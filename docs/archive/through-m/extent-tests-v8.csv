@@ -1,0 +1,76 @@
+test,input,n,accept,other,rule
+CE-06,0..256,257,86,171,residual mod 3 = 0 before cardinality
+CE-07,0..256,257,43,214,residual mod 6 = 0 before cardinality
+CE-09,0..256,257,65,192,residual mod 4 = 0 before cardinality
+CE-15,0..256,257,129,128,residual mod 2 = 0 before cardinality
+CE-22,0..256,257,86,171,residual mod 3 = 0 before cardinality
+CE-23,0..256,257,43,214,residual mod 6 = 0 before cardinality
+CE-25,0..256,257,52,205,residual mod 5 = 0 before cardinality
+CE-27,0..256,257,29,228,residual mod 9 = 0 before cardinality
+CE-28,0..256,257,29,228,residual mod 9 = 0 before cardinality
+CE-31,0..256,257,257,0,residual mod 1 = 0 before cardinality
+CE-32,0..256,257,65,192,residual mod 4 = 0 before cardinality
+CE-42,0..256,257,257,0,residual mod 1 = 0 before cardinality
+CE-47,0..256,257,33,224,residual mod 8 = 0 before cardinality
+CE-48,0..256,257,43,214,residual mod 6 = 0 before cardinality
+CE-49,0..256,257,129,128,residual mod 2 = 0 before cardinality
+CE-52,0..256,257,257,0,residual mod 1 = 0 before cardinality
+C1,0..15,16,16,0,identity range only
+C2,0..63,64,64,0,identity range only
+C3,0..15,16,16,0,identity range only
+C4,0..255,256,85,171,minimum item budget
+C5,0..255,256,256,0,identity range only
+C6,0..255,256,63,193,minimum item budget
+C7,0..255,256,59,197,minimum item budget
+C8,0..255,256,63,193,minimum item budget
+C9,0..255,256,63,193,minimum item budget
+C10,1..255,255,254,1,minimum item budget
+C11,1..255,255,250,5,minimum item budget
+C12,1..255,255,14,241,minimum item budget
+C13,1..255,255,125,130,minimum item budget
+C14,1..255,255,255,0,identity range only
+C15,1..255,255,255,0,identity range only
+C16,0..15,16,16,0,identity range only
+C17,0..255,256,256,0,identity range only
+C18,0..255,256,256,0,identity range only
+C19,0..255,256,256,0,identity range only
+C20,0..255,256,256,0,identity range only
+C21,1..255,255,255,0,identity range only
+C22,1..255,255,255,0,identity range only
+C23,1..300,300,300,0,identity range only
+C24,0..255,256,256,0,identity range only
+C25,0..255,256,256,0,identity range only
+C26,0..255,256,256,0,identity range only
+C27,1..255,255,255,0,identity range only
+C28,0..255,256,256,0,identity range only
+L68,L=0,1,0,1,no split
+L68,L=1,1,0,1,no split
+L68,L=2,1,1,0,2+0
+L68,L=3,1,1,0,3+0
+L68,L=4,1,0,1,no split
+L68,L=5,1,1,0,2+3 or 5+0
+L68,L=6,1,1,0,3+3 or 6+0
+L68,L=7,1,0,1,no split
+L68,L=8,1,1,0,5+3
+L68,L=9,1,1,0,6+3 or 9+0
+L68,L=10,1,0,1,no split
+L68,L=11,1,0,1,no split
+L68,L=12,1,1,0,9+3
+L68,L=13,1,0,1,no split
+EPCO-UL,16-bit ID,65536,3,65533,two-octet vs one-octet LI only
+EPCO-DL,16-bit ID,65536,8,65528,two-octet vs one-octet LI only
+AA,8-bit tag,256,17,239,different vs same dispatch compared to literal assigned table
+FLOW-1,body 0..255,256,1,255,typed body requires 1 octets
+FLOW-2,body 0..255,256,1,255,typed body requires 3 octets
+FLOW-3,body 0..255,256,1,255,typed body requires 3 octets
+FLOW-4,body 0..255,256,1,255,typed body requires 3 octets
+FLOW-5,body 0..255,256,1,255,typed body requires 3 octets
+FLOW-6,body 0..255,256,1,255,typed body requires 2 octets
+FLOW-7,body 0..255,256,1,255,typed body requires 1 octets
+N3Q-1,body 0..255,256,1,255,typed body requires 1 octets
+N3Q-2,body 0..255,256,1,255,typed body requires 3 octets
+N3Q-3,body 0..255,256,1,255,typed body requires 3 octets
+N3Q-4,body 0..255,256,1,255,typed body requires 3 octets
+N3Q-5,body 0..255,256,1,255,typed body requires 3 octets
+N3Q-6,body 0..255,256,1,255,typed body requires 2 octets
+N3Q-14,body 0..255,256,1,255,typed body requires 1 octets

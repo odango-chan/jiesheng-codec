@@ -1,13 +1,37 @@
 name: Layered schema fixture
 on:
   push:
-    branches: [dev, design/language-v1-rc1]
+    branches: [dev, design/language-v1-rc1, validation/phase3-schema-mapping, design/rc1-review-fixes]
     paths:
+      - 'experiments/poc/phase3/**'
+      - 'tests/fixtures/upstream/**'
+      - 'tools/check_examples.py'
+      - 'examples/NAS/**'
+      - 'examples/NEWNAS/**'
+      - 'docs/engineering/profiles/newnas/**'
+      - 'docs/engineering/profiles/README*.md'
+      - 'docs/engineering/profiles/nas/schema-*-v8.csv'
+      - 'docs/engineering/profiles/nas/delegated-structure-*'
+      - 'docs/engineering/profiles/nas/incomplete-rule-impact-audit*.md'
+      - 'docs/engineering/profiles/nas/README*.md'
       - 'experiments/poc/nas-rc1/**'
-      - 'docs/design/schema/**'
-      - 'docs/validation/nas/nas-schema-mapping*.md'
-      - 'docs/design/generic-codec/fixtures/layered/**'
+      - 'docs/engineering/language/**'
+      - 'docs/engineering/profiles/nas/nas-schema-mapping*.md'
+      - 'docs/engineering/profiles/nas/nas-framing*.md'
+      - 'tests/fixtures/language/layered/**'
       - '.github/workflows/layered-schema-fixture.yml'
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.github/workflows/layered-schema-fixture.yml'
+      - 'tools/check_docs.py'
+      - 'tools/check_examples.py'
+      - 'examples/**'
+      - 'tests/fixtures/language/**'
+      - 'docs/engineering/**'
+      - 'tests/fixtures/upstream/**'
+      - 'experiments/poc/nas-rc1/**'
+      - 'experiments/poc/phase3/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -o Acquire::Retries=1 && sudo apt-get install -y protobuf-compiler python3-protobuf
-      - working-directory: docs/design/generic-codec/fixtures/layered
+      - working-directory: tests/fixtures/language/layered
         run: |
           protoc --version
           mkdir -p /tmp/layered
@@ -54,7 +78,6 @@ jobs:
           PY
           PYTHONPATH=/tmp/layered /usr/bin/python3 check_rc1.py /tmp/layered/schema.pb
       - name: Check RC1 documents and compile author examples
-        if: github.ref == 'refs/heads/design/language-v1-rc1'
         run: |
           /usr/bin/python3 - <<'PY'
           # Structural checks only. The matrix and proof claims require review.
@@ -62,7 +85,7 @@ jobs:
           from collections import Counter
           from pathlib import Path
 
-          base = Path('docs/verification/formal')
+          base = Path('docs/engineering/verification')
           ledger = base/'traceability/TRACEABILITY.md'
           records = ledger.read_text(encoding='utf-8')
           claims = re.findall(r'^\| (A\d-(?:COMMON|NAS)-\d{3}) \|', records, re.M)
@@ -72,37 +95,45 @@ jobs:
           assert 'SP-05' in records and 'QC-P6' in records
           print('86 unique primary claims and 302 source assignments')
           paths = [ledger]
-          pairs = [
-              "docs/design/schema/language-design",
-              "docs/design/schema/type-system",
-              "docs/design/schema/encoding-rules",
-              "docs/design/schema/compilation-design",
-              "docs/design/schema/semantic-contracts",
-              "docs/design/generic-codec/grammar-coverage",
-              "docs/design/schema/language-implementation-proof",
-              "docs/design/generic-codec/schema-contract",
-              "docs/design/generic-codec/README",
-              "docs/design/generic-codec/architecture",
-              "docs/design/generic-codec/derivation-and-instantiation",
-              "docs/design/generic-codec/rust-runtime",
-              "docs/design/generic-codec/wire-primitives-design",
-              "docs/validation/nas/nas-schema-mapping"
+          owners = [
+              "docs/engineering/language/language-design",
+              "docs/engineering/language/type-system",
+              "docs/engineering/language/encoding-rules",
+              "docs/engineering/language/compilation-design",
+              "docs/engineering/language/semantic-contracts",
+              "docs/engineering/architecture/grammar-coverage",
+              "docs/engineering/language/language-implementation-proof",
+              "docs/engineering/verification/formal-verification",
+              "docs/engineering/architecture/schema-contract",
+              "docs/engineering/architecture/README",
+              "docs/engineering/architecture/architecture",
+              "docs/engineering/architecture/derivation-and-instantiation",
+              "docs/engineering/runtime/rust-runtime",
+              "docs/engineering/architecture/wire-primitives-design",
+              "docs/engineering/profiles/nas/nas-schema-mapping",
+              "docs/engineering/profiles/nas/nas-framing",
+              "docs/engineering/profiles/nas/delegated-structure-inventory",
+              "docs/engineering/profiles/nas/incomplete-rule-impact-audit",
+              "docs/engineering/profiles/newnas/newnas-schema-mapping",
+              "docs/engineering/profiles/README",
+              "docs/engineering/profiles/nas/README",
+              "docs/engineering/profiles/newnas/README"
           ]
-          for stem in pairs:
-              pair = [Path(stem+suffix) for suffix in ('.md','.zh-CN.md')]
-              paths.extend(pair)
-              en, zh = (p.read_text(encoding='utf-8') for p in pair)
-              for pattern in (r'^#+ ', r'<a id="[^"]+"', r'A\d-(?:COMMON|NAS)-\d{3}'):
-                  assert re.findall(pattern,en,re.M) == re.findall(pattern,zh,re.M), (stem,pattern)
+          for stem in owners:
+              path = Path(stem+'.md')
+              paths.append(path)
+              en = path.read_text(encoding='utf-8')
+              ids = re.findall(r'<a id="([^"]+)"', en)
+              assert len(ids) == len(set(ids)), (stem,'duplicate anchor')
+              assert re.search(r'^#+ ', en, re.M), (stem,'missing heading')
               if stem.endswith(('grammar-coverage','language-design','type-system','compilation-design')):
-                  assert re.findall(r'```([^\n]*)\n([\s\S]*?)```',en) == re.findall(r'```([^\n]*)\n([\s\S]*?)```',zh)
+                  assert en.count('```') % 2 == 0, (stem,'unclosed example')
               if stem.endswith('grammar-coverage'):
-                  for doc in (en,zh):
-                      assert re.findall(r'^\| C(\d+) [A-Z][a-zA-Z]+ \|',doc,re.M) == [str(i) for i in range(1,12)]
+                  assert re.findall(r'^\| C(\d+) [A-Z][a-zA-Z]+ \|',en,re.M) == [str(i) for i in range(1,12)]
               if stem.endswith('semantic-contracts'):
                   for formula in ('Sequence(List PlanNode','Bits(logicalLength, List Octet)','b + u·L','q=b+u·L','Act(c) = First(c)','Entry(b) ∧ Link(c,p,b)'):
-                      assert formula in en and formula in zh, formula
-          print('Bilingual structure, RC1 examples, selected formulas OK',len(pairs))
+                      assert formula in en, formula
+          print('Engineering owners, constructor order, selected formulas OK',len(owners))
           count = 0
           for path in paths:
               source = path.read_text(encoding='utf-8')
@@ -120,13 +151,13 @@ jobs:
                   count += 1
           print('Resolved local links',count)
           for name in ('language-design','type-system'):
-              source = Path('docs/design/schema/'+name+'.md').read_text(encoding='utf-8')
+              source = Path('docs/engineering/language/'+name+'.md').read_text(encoding='utf-8')
               example = re.search(r'```protobuf\n([\s\S]+?)```',source)[1]
               if name == 'type-system':
                   example = 'syntax="proto3"; package demo; import "core/options.proto"; message Fields { option (codec.SEQUENCE)=true;\n' + example + '}\n'
               Path('/tmp/layered/'+name+'.proto').write_text(example,encoding='utf-8')
           PY
-          protoc -I/tmp/layered -Idocs/design/generic-codec/fixtures/layered -I/usr/include --include_imports --descriptor_set_out=/tmp/layered/authors.pb language-design.proto type-system.proto
+          protoc -I/tmp/layered -Itests/fixtures/language/layered -I/usr/include --include_imports --descriptor_set_out=/tmp/layered/authors.pb language-design.proto type-system.proto
           echo 'Both author examples compiled'
   joint-nas:
     runs-on: ubuntu-latest
@@ -138,3 +169,61 @@ jobs:
       - run: python -m pip install -r experiments/poc/nas-rc1/requirements.txt
       - run: python -m grpc_tools.protoc --version
       - run: python -B experiments/poc/nas-rc1/check.py "$RUNNER_TEMP/nas-author"
+
+      - name: Recompile all tracked NAS entries
+        run: python -B tools/check_examples.py NAS "$RUNNER_TEMP/nas-author"
+      - name: Compare corrected NAS profile with selected A4 obligations
+        env:
+          PLAN_EVIDENCE: ${{ runner.temp }}/phase3/NAS-RC1
+        run: python -B experiments/poc/phase3/a4_delta.py "$RUNNER_TEMP/nas-author"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase3-NAS-RC1
+          path: ${{ runner.temp }}/phase3/NAS-RC1/
+          if-no-files-found: error
+      - name: Publish the verified NAS author snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: nas-rc1
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/nas-author/src/**/*.proto
+            ${{ runner.temp }}/nas-author/python/**/*.py
+            ${{ runner.temp }}/nas-author/profiles/*.pb
+            ${{ runner.temp }}/nas-author/python.pb
+            ${{ runner.temp }}/nas-author/*.json
+            ${{ runner.temp }}/nas-author/SHA256SUMS
+
+  phase3:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        snapshot: [NAS, NEWNAS]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - run: python -m grpc_tools.protoc --version
+      - run: python -B experiments/poc/phase3/check.py ${{ matrix.snapshot }}
+        env:
+          PLAN_EVIDENCE: ${{ runner.temp }}/phase3/${{ matrix.snapshot }}
+          PHASE3_EVIDENCE: ${{ runner.temp }}/phase3
+          NEWNAS_CANDIDATE: ${{ runner.temp }}/newnas-rc1
+      - name: Recompile the tracked NEWNAS profile
+        if: matrix.snapshot == 'NEWNAS'
+        run: python -B tools/check_examples.py NEWNAS "$RUNNER_TEMP/newnas-rc1"
+      - uses: actions/upload-artifact@v4
+        if: matrix.snapshot == 'NEWNAS'
+        with:
+          name: newnas-rc1
+          path: ${{ runner.temp }}/newnas-rc1/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase3-${{ matrix.snapshot }}
+          path: ${{ runner.temp }}/phase3/${{ matrix.snapshot }}/
+          if-no-files-found: error

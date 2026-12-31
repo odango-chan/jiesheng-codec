@@ -1,0 +1,3168 @@
+// CA 5GS NAS information element structures (5GSM).
+//
+// Scope of this file: the information elements that appear in the 3GPP
+// TS 24.501 V19.6.2 PDU SESSION MODIFICATION REQUEST message (table 8.3.7.1.1),
+// with their full value-part structures. The message itself, including the
+// header and the IE occurrence metadata (IEI, format, presence, order), is in
+// nas_5gsm.proto.
+//
+// Wire-format facts are carried by the custom options in nas_options.proto.
+// Conditional presence is expressed with stable rule identifiers declared in
+// conditional-rules.json together with the normative clause. No behaviour is
+// implemented in the schema.
+//
+// ABI note: ProtoBuf field numbers are a stable namespace that is independent
+// of NAS IEIs. They must never be changed or reused; IEI values live only in
+// custom options. Each message reserves a range for future additions.
+
+syntax = "proto3";
+
+package ca.protocol.nas.v1;
+
+import "nas_rc1.proto";
+import "nas_5gsm_common.proto";
+
+option java_package = "dev.connectionagent.protocol.nas.v1";
+option java_multiple_files = true;
+
+option (MODULE) = {
+  schema_version: "2.4.0"
+  specification: "3GPP TS 24.501 V19.6.2"
+  schema_identity: "ca.protocol.nas.v1.nas_5gsm_ies"
+  field_number_policy: "field numbers are a stable ABI namespace; they are never derived from or changed with NAS IEIs"
+  iei_mapping_policy: "NAS IEIs are stored in field option the occurrence option only; a field number must never equal an IEI by construction and is checked by tests"
+};
+
+// ---------------------------------------------------------------------------
+// 5GSM capability, TS 24.501 clause 9.11.4.1, table 9.11.4.1.1.
+//
+// Bit-level IE. Value part octets 1..13 (IE octets 3..15). Octet 1 is
+// mandatory; octets 2..13 are optional and the last four octets in this
+// release are spare. The schema models the definable bits and keeps the spare
+// tail as typed octets so that forward-extension octets survive a round trip.
+// ---------------------------------------------------------------------------
+message FiveGsmCapability {
+  option (IE) = {
+    name: "5GSM capability"
+    clause: "9.11.4.1"
+    table: "9.11.4.1.1"
+    value_min_octets: 1
+    value_max_octets: 13
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 3
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.1.1"
+      notes: "bits 8..3 of value octet 3 are spare and coded as zero in V19.6.2"
+    }
+  };
+
+  // Octet 1, bit 1: reflective QoS supported.
+  bool reflective_qos = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+
+  // Octet 1, bit 2: multi-homed IPv6 PDU session supported.
+  bool multi_homed_ipv6_pdu_session = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+
+  // Octet 1, bit 3: Ethernet PDN type in S1 mode supported.
+  bool ethernet_pdn_type_in_s1_mode = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
+
+  // Octet 1, bits 4 to 7: supported ATSSS steering functionalities and modes.
+  AtsssSteering atsss_steering = 4 [(COMPONENT) = {bit_octet: 1 bit_msb: 7 bit_width: 4}];
+
+  // Octet 1, bit 8: transfer of port management information containers.
+  bool transfer_of_port_management_information_containers = 5 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 1}];
+
+  // Octet 2, bit 1: access performance measurements per QoS flow rule.
+  bool access_performance_measurements_per_qos_flow_rule = 6 [(COMPONENT) = {bit_octet: 2 bit_msb: 1 bit_width: 1}];
+
+  // Octet 2, bit 2: figure 9.11.4.1.1 reserves this bit as SDNAEPC but table
+  // 9.11.4.1.1 does not define it in V19.6.2. The bit is modelled so the octet
+  // is fully described; it has no defined semantics in this release.
+  bool sdn_aepc_undefined_in_r19_6_2 = 7 [(COMPONENT) = {bit_octet: 2 bit_msb: 2 bit_width: 1}];
+
+  // Octet 2, bit 3: (S)RTP multiplexed media identification information.
+  bool srtp_multiplexed_media_identification_information = 8 [(COMPONENT) = {bit_octet: 2 bit_msb: 3 bit_width: 1}];
+
+  // Octet 2, bits 4 and 5: ATSSS-LL functionality support.
+  AtsssLlSupport atsss_ll_support = 9 [(COMPONENT) = {bit_octet: 2 bit_msb: 5 bit_width: 2}];
+
+  // Octet 2, bit 6: MPTCP with any steering mode.
+  bool mptcp_any_steering_mode = 10 [(COMPONENT) = {bit_octet: 2 bit_msb: 6 bit_width: 1}];
+
+  // Octet 2, bit 7: MPQUIC-UDP with any steering mode.
+  bool mpquic_udp_any_steering_mode = 11 [(COMPONENT) = {bit_octet: 2 bit_msb: 7 bit_width: 1}];
+
+  // Octet 2, bit 8: MPQUIC-IP with any steering mode.
+  bool mpquic_ip_any_steering_mode = 12 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 1}];
+
+  // Octet 3, bit 1: MPQUIC-E with any steering mode.
+  bool mpquic_e_any_steering_mode = 13 [(COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
+
+  // Octet 3, bit 2: extended 802.1Q C-TAG/S-TAG PCP/DEI packet filter component.
+  bool extended_802_1q_pcp_dei = 14 [(COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
+
+  // Octets 4..13 are spare and shall be coded as zero when present. They are
+  // preserved as octets because later releases may define them.
+  bytes spare_octets = 15 [(COMPONENT) = {bit_octet: 4 bit_width: 80}];
+
+  reserved 16 to 31;
+}
+
+// ---------------------------------------------------------------------------
+// 5GSM cause, TS 24.501 clause 9.11.4.2, table 9.11.4.2.1.
+// ---------------------------------------------------------------------------
+message FiveGsmCause {
+  option (IE) = {
+    name: "5GSM cause"
+    clause: "9.11.4.2"
+    table: "9.11.4.2.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    notes: "any value other than the enumerated ones is interpreted by the UE as 0x1F and by the network as 0x6F; that interpretation is a receiver rule and is not encoded here"
+  };
+  FiveGsmCauseValue cause = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+
+  reserved 2 to 15;
+}
+
+// ---------------------------------------------------------------------------
+// Maximum number of supported packet filters, TS 24.501 clause 9.11.4.9,
+// table 9.11.4.9.1. 11-bit field: the eight bits of value octet 1 plus bits
+// 8..6 of value octet 2; bits 5..1 of value octet 2 are spare.
+// ---------------------------------------------------------------------------
+message MaxNumberOfSupportedPacketFilters {
+  option (IE) = {
+    name: "Maximum number of supported packet filters"
+    clause: "9.11.4.9"
+    table: "9.11.4.9.1"
+    value_min_octets: 2
+    value_max_octets: 2
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 2
+      bit_msb: 5
+      bit_width: 5
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.9.1"
+      notes: "bits 5..1 of value octet 2 are spare and coded as zero"
+    }
+  };
+  uint32 maximum_number_of_supported_packet_filters = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 11 value_min: 17 value_max: 1024}];
+
+  reserved 2 to 15;
+}
+
+// ---------------------------------------------------------------------------
+// Always-on PDU session requested, TS 24.501 clause 9.11.4.4, table 9.11.4.4.1.
+// Type 1 IE: the IEI is the high half octet and the value is the low half
+// octet of the same octet (TS 24.007 clause 11.2.1.1.4).
+// ---------------------------------------------------------------------------
+message AlwaysOnPduSessionRequested {
+  option (IE) = {
+    name: "Always-on PDU session requested"
+    clause: "9.11.4.4"
+    table: "9.11.4.4.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    notes: "type 1 IE; the single described octet is the low half octet, the IEI occupies the high half octet"
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 4
+      bit_width: 3
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.4.1"
+      notes: "bits 4..2 of the value half octet are spare and coded as zero"
+    }
+  };
+  bool always_on_pdu_session_requested = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+
+  reserved 2 to 15;
+}
+
+// ---------------------------------------------------------------------------
+// Integrity protection maximum data rate, TS 24.501 clause 9.11.4.7,
+// table 9.11.4.7.2. Two one-octet values. The enum carries the octet value.
+// ---------------------------------------------------------------------------
+message IntegrityProtectionMaximumDataRate {
+  option (IE) = {
+    name: "Integrity protection maximum data rate"
+    clause: "9.11.4.7"
+    table: "9.11.4.7.2"
+    value_min_octets: 2
+    value_max_octets: 2
+  };
+  optional IntegrityProtectionDataRate uplink = 1 [(M) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  optional IntegrityProtectionDataRate downlink = 2 [(M) = {bit_octet: 2 bit_msb: 8 bit_width: 8}];
+
+  reserved 3 to 15;
+}
+
+// ---------------------------------------------------------------------------
+// IP header compression configuration, TS 24.501 clause 9.11.4.24,
+// table 9.11.4.24.1.
+// ---------------------------------------------------------------------------
+message IpHeaderCompressionConfiguration {
+  option (IE) = {
+    name: "IP header compression configuration"
+    clause: "9.11.4.24"
+    table: "9.11.4.24.1"
+    value_min_octets: 3
+    value_max_octets: 255
+    value_layout_rule_id: "R-IPHC-CONFIGURATION-LAYOUT"
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 1
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.24.1"
+      notes: "bit 8 of the ROHC profile octet is spare and coded as zero"
+    }
+  };
+
+  // Value octet 1: one bit per ROHC profile. The No Compression profile 0x0000
+  // is always supported and has no bit.
+  bool rohc_profile_0x0002_udp_ip = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool rohc_profile_0x0003_esp_ip = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+  bool rohc_profile_0x0004_ip = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
+  bool rohc_profile_0x0006_tcp_ip = 4 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
+  bool rohc_profile_0x0102_udp_ip = 5 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
+  bool rohc_profile_0x0103_esp_ip = 6 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 1}];
+  bool rohc_profile_0x0104_ip = 7 [(COMPONENT) = {bit_octet: 1 bit_msb: 7 bit_width: 1}];
+
+  // Value octets 2 and 3: MAX_CID, 14 bits (octet 2 bit 8 is the MSB, octet 3
+  // bit 1 is the LSB). Range 1..16383.
+  uint32 max_cid = 8 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16 value_source: "wire" value_min: 1 value_max: 16383 delegation_rule_id: "R-DELEGATED-IPHC-MAX-CID"}];
+
+  // Value octet 4: additional IP header compression context parameters type.
+  // The profile-specific mapping is defined by TS 24.501 table 9.11.4.24.1 and
+  // the corresponding ROHC profile; the type octet is preserved as a number.
+  optional IphcAdditionalContextParametersType additional_context_parameters_type = 9 [(C) = {bit_octet: 4 bit_msb: 8 bit_width: 8}];
+
+  // Value octets 5..n: additional IP header compression context setup
+  // parameters container.
+  optional bytes additional_context_parameters_container = 10 [(C) = {value_min_octets: 1 value_max_octets: 251 value_source: "wire" delegation_rule_id: "R-DELEGATED-IPHC-CONTAINER"}];
+
+  reserved 11 to 31;
+}
+
+// ---------------------------------------------------------------------------
+// Ethernet header compression configuration, TS 24.501 clause 9.11.4.28,
+// table 9.11.4.28.1. Two-bit CID length in value octet 1.
+// ---------------------------------------------------------------------------
+message EthernetHeaderCompressionConfiguration {
+  option (IE) = {
+    name: "Ethernet header compression configuration"
+    clause: "9.11.4.28"
+    table: "9.11.4.28.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.28.1"
+      notes: "bits 8..3 are spare and coded as zero"
+    }
+  };
+  EthernetHeaderCompressionCidLength cid_length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 2}];
+
+  reserved 2 to 15;
+}
+
+// ---------------------------------------------------------------------------
+// Port management information container, TS 24.501 clause 9.11.4.27,
+// table 9.11.4.27.1. The container carries a TS 24.539 port management service
+// message. Its structure is owned by TS 24.539 and is not a 5GSM IE.
+// ---------------------------------------------------------------------------
+message PortManagementInformationContainer {
+  option (IE) = {
+    name: "Port management information container"
+    clause: "9.11.4.27"
+    table: "9.11.4.27.1"
+    value_min_octets: 1
+    value_max_octets: 65535
+    definition_source: "3GPP TS 24.539 Release 19 (non-specific reference [19BA]; exact version not established) clause 8"
+    notes: "the container content is a TS 24.539 port management service message; modelling it belongs to a TS 24.539 schema, not to this NAS IE schema"
+  };
+  bytes port_management_information_container = 1 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-PORT-MGMT-CONTAINER"}];
+
+  reserved 2 to 15;
+}
+
+// ---------------------------------------------------------------------------
+// Extended protocol configuration options, TS 24.501 clause 9.11.4.6.
+// The clause delegates the value part to TS 24.008 clause 10.5.6.3A, which is
+// in turn TS 24.008 clause 10.5.6.3 from octet 3 onwards.
+// ---------------------------------------------------------------------------
+message ExtendedProtocolConfigurationOptions {
+  option (IE) = {
+    name: "Extended protocol configuration options"
+    clause: "9.11.4.6"
+    table: "9.11.4.6"
+    value_min_octets: 1
+    value_max_octets: 65535
+    definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.6.3A"
+    value_layout_rule_id: "R-EPCO-CONTAINER-LAYOUT"
+    notes: "value part equals octet 3 and above of the TS 24.008 PCO IE; the configuration protocol options list is followed by the additional parameters list"
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 1
+      value: 1
+      spec_ref: "TS 24.008 clause 10.5.6.3, figure 10.5.136"
+      notes: "extension bit coded as 1"
+    }
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 7
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.008 clause 10.5.6.3, figure 10.5.136"
+      notes: "bits 7..4 are spare and coded as zero"
+    }
+  };
+
+  // Value octet 1: configuration protocol in bits 3..1, spare bits 4..7, and
+  // the extension bit in bit 8 (coded as 1).
+  uint32 configuration_protocol = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+
+  // Configuration protocol options list: protocol identifier, one-octet
+  // length, and protocol identifier contents.
+  repeated ProtocolConfigurationOption protocol_options = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-EPCO-PROTOCOL-OPTION-LAYOUT" value_source: "inherit"}];
+
+  // Additional parameters list. Its boundary with the configuration protocol
+  // options list is a semantic rule based on the identifier value.
+  repeated AdditionalParameter additional_parameters = 3 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-EPCO-ADDITIONAL-PARAMETER-LAYOUT" value_source: "inherit"}];
+
+  reserved 4 to 15;
+}
+
+message ProtocolConfigurationOption {
+  // Two-octet protocol identifier, e.g. 0xC021 (LCP), 0xC023 (PAP),
+  // 0xC223 (CHAP), 0x8021 (IPCP), per IETF RFC 3232.
+  uint32 protocol_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16}];
+
+  // One-octet length of the protocol identifier contents.
+  uint32 length = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 8 value_source: "derived" length_width_rule_id: "R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH" length_derivation_rule_id: "R-LENGTH-PCO-OPTION-CONTENTS"}];
+
+  // Protocol-specific contents (for example PPP LCP/PAP/CHAP/IPCP). The
+  // structure is owned by the referenced protocol specification, not by NAS.
+  bytes contents = 3 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-PCO-UNIT-CONTENTS"}];
+}
+
+message AdditionalParameter {
+  // Two-octet container identifier, e.g. 0x0023 and 0x0024 (two-octet-length
+  // QoS rules / QoS flow descriptions support indicators in the MS-to-network
+  // direction) or 0x0041 (Service-level-AA container with two-octet length).
+  uint32 container_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16}];
+
+  // Container length octet(s). The field is always present; only its width
+  // depends on the container identifier and the message direction. The width
+  // is declared by the structured length-width rule; it is not derived from
+  // the note or from the field name.
+  uint32 length = 2 [(M) = {bit_octet: 3 bit_width: 8 value_source: "derived" length_width_rule_id: "R-EPCO-CONTAINER-LENGTH-WIDTH" length_derivation_rule_id: "R-LENGTH-EPCO-ADDITIONAL-CONTENTS"}];
+
+  // Typed container value for container identifiers that this UE-to-network
+  // message can carry with a modelled structure; unknown containers stay
+  // representable. Direction matters: in the MS-to-network direction (the
+  // direction of PDU SESSION MODIFICATION REQUEST) container IDs 0023H/0024H
+  // are support indicators with empty contents, while the same IDs in the
+  // network-to-MS direction would carry QoS rules / QoS flow descriptions
+  // value parts (TS 24.008 clause 10.5.6.3A, table 10.5.6.3A.1). This schema models
+  // the UE-to-network message only, so the network-to-MS value form is not
+  // declared and would be preserved by the UnknownAdditionalParameter fallback.
+  oneof value {
+    EpcoSupportIndicator qos_rules_two_octet_length_support = 3 [(COMPONENT) = {value_source: "inherit" discriminator: 35 discriminator_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID discriminator_source_kind: SIBLING discriminator_source_field: "container_identifier"}];
+
+    EpcoSupportIndicator qos_flow_descriptions_two_octet_length_support = 4 [(COMPONENT) = {value_source: "inherit" discriminator: 36 discriminator_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID discriminator_source_kind: SIBLING discriminator_source_field: "container_identifier"}];
+
+    ServiceLevelAaContainer service_level_aa_container = 5 [(COMPONENT) = {value_source: "inherit" discriminator: 65 discriminator_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID discriminator_source_kind: SIBLING discriminator_source_field: "container_identifier"}];
+
+    UnknownAdditionalParameter unknown = 15 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "container_identifier"}];
+  }
+}
+
+// Empty container contents of an ePCO additional-parameter support indicator.
+// In the MS-to-network direction (the direction modelled by this package)
+// container IDs 0023H and 0024H only signal that the sender supports receiving
+// the two-octet-length form: the contents field is empty and the length field
+// is zero (TS 24.008 clause 10.5.6.3A, table 10.5.6.3A.1). The message is intentionally empty;
+// the presence of the selected oneof member carries the information.
+message EpcoSupportIndicator {
+  option (STRUCTURE) = {
+    value_octets: 0
+    notes: "support indicator with empty contents and zero length"
+  };
+}
+
+message UnknownAdditionalParameter {
+  option (STRUCTURE) = {
+    layout_rule_id: "R-UNKNOWN-ADDITIONAL-PARAMETER-LAYOUT"
+    notes: "the container length field is modelled on AdditionalParameter; this message carries only the length-delimited container value"
+  };
+
+  // Container value octets. The length field that delimits them belongs to the
+  // enclosing AdditionalParameter message, so an untyped container is framed
+  // exactly like a typed one and its contents are preserved verbatim.
+  bytes contents = 3 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-UNKNOWN-EPCO-CONTAINER"}];
+
+  reserved 1, 2;
+}
+
+// ---------------------------------------------------------------------------
+// Mapped EPS bearer contexts, TS 24.501 clause 9.11.4.8, table 9.11.4.8.1.
+// The outer container is fully modelled. The EPS parameter contents are
+// defined by TS 24.301 / TS 24.008 and are carried as typed octets with an
+// explicit delegation boundary.
+// ---------------------------------------------------------------------------
+message MappedEpsBearerContexts {
+  option (IE) = {
+    name: "Mapped EPS bearer contexts"
+    clause: "9.11.4.8"
+    table: "9.11.4.8.1"
+    value_min_octets: 4
+    value_max_octets: 65535
+  };
+  repeated MappedEpsBearerContext contexts = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-MAPPED-EPS-CONTEXT-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 15;
+}
+
+message MappedEpsBearerContext {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 4
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.8.2"
+      notes: "bits 1..4 of the EPS bearer identity octet are spare and coded as zero"
+    }
+    fixed_bit_regions {
+      bit_octet: 4
+      bit_msb: 6
+      bit_width: 1
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.8.2"
+      notes: "spare bit 6 of the operation octet"
+    }
+  };
+
+  // Value octet 1: bits 5..8 carry the EPS bearer identity, bits 1..4 are
+  // spare.
+  uint32 eps_bearer_identity = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4}];
+
+  // Value octets 2 and 3: length of the mapped EPS bearer context.
+  uint32 length = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16 value_source: "derived" length_derivation_rule_id: "R-LENGTH-MAPPED-EPS-CONTEXT"}];
+
+  // Value octet 4: operation code (bits 8 and 7), spare bit 6, E bit (bit 5),
+  // number of EPS parameters (bits 4..1).
+  EpsBearerOperationCode operation_code = 3 [(COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 2}];
+  bool e_bit = 4 [(COMPONENT) = {bit_octet: 4 bit_msb: 5 bit_width: 1}];
+  uint32 number_of_eps_parameters = 5 [(COMPONENT) = {bit_octet: 4 bit_msb: 4 bit_width: 4 value_source: "derived" count_rule_id: "R-COUNT-MAPPED-EPS-PARAMETERS"}];
+  repeated EpsParameter eps_parameters = 6 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-MAPPED-EPS-PARAMETER-LAYOUT" count_source_field: "number_of_eps_parameters" value_source: "inherit"}];
+}
+
+message EpsParameter {
+  EpsParameterIdentifier identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  uint32 length = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" length_derivation_rule_id: "R-LENGTH-EPS-PARAMETER-CONTENTS"}];
+
+  // EPS parameter contents are defined by TS 24.301 or TS 24.008 depending on
+  // the identifier. The mapping is explicit: this field is not a substitute
+  // for the NAS IE structure, it is the documented specification boundary.
+  bytes contents = 3 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-EPS-PARAMETER-CONTENTS"}];
+}
+
+// ---------------------------------------------------------------------------
+// Requested QoS rules, TS 24.501 clause 9.11.4.13, table 9.11.4.13.1.
+// The value part is a sequence of QoS rules. Each QoS rule starts with its
+// identifier and a two-octet length, so the list layout is rule-based rather
+// than a plain repeated TLV.
+// ---------------------------------------------------------------------------
+message RequestedQosRules {
+  option (IE) = {
+    name: "Requested QoS rules"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.4.13"
+    table: "9.11.4.13.1"
+    value_min_octets: 4
+    value_max_octets: 65535
+    notes: "the IEI is defined through the QoS rules IE (table 8.3.7.1.1 maps the Requested QoS rules IEI 7A to this structure)"
+    spec_conflicts {
+      id: "C-8.3.2-AUTHORIZED-QOS-RULES-LV-E-MAX"
+      clause: "3GPP TS 24.501 V19.6.2 clause 8.3.2.1 and table 8.3.2.1.1"
+      clause_assertion: "Table 8.3.2.1.1 declares Authorized QoS rules as mandatory LV-E 6-65538; an LV-E carrier has a two-octet length field and can encode at most 65535 value octets."
+      table: "3GPP TS 24.501 V19.6.2 table 8.3.2.1.1 (PDU session establishment accept, Authorized QoS rules row)"
+      table_assertion: "The table's total length 6..65538 implies a value range of 4..65536 octets, one octet above the two-octet LV-E length limit."
+      schema_resolution: "PduSessionEstablishmentAccept.authorized_qos_rules retains the table's 4..65536 value bounds while the QoS rules IE metadata is 4..65535; the LV-E format and two-octet length_indicator express the 65535-octet physical cap. 65536 is not encodable and is not usable as an enforced bound pending owner review."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+    }
+    spec_conflicts {
+      id: "C-9.11.4.13-QOS-RULES-MAX-LENGTH"
+      clause: "3GPP TS 24.501 V19.6.2 clause 9.11.4.13"
+      clause_assertion: "Clause 9.11.4.13 defines QoS rules as a type 6 IE with minimum total length 7 and maximum total length 65538 octets; TLV-E framing gives a value range of 4..65535 octets."
+      table: "3GPP TS 24.501 V19.6.2 table 8.3.2.1.1 (Authorized QoS rules row, LV-E 6-65538)"
+      table_assertion: "The 8.3.2.1.1 occurrence row uses LV-E (two-octet length, no IEI) and its 6..65538 total implies a value maximum of 65536, one octet above the clause value maximum 65535 and above the two-octet length limit."
+      schema_resolution: "RequestedQosRules metadata records 4..65535 (the clause and encodable value maximum); the 8.3.2 occurrence retains the table's 4..65536. The 65536 upper bound is recorded for traceability and is not an enforceable value pending owner review."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+    }
+  };
+  repeated QosRule qos_rules = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-QOSRULE-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 15;
+}
+
+message QosRule {
+  // QoS rule identifier: value octet 1.
+  uint32 qos_rule_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
+
+  // Length of QoS rule: value octets 2 and 3. It counts the octets after the
+  // length field. It is a real wire field and is derived on encode.
+  uint32 length_of_qos_rule = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16 value_source: "derived" length_derivation_rule_id: "R-LENGTH-QOSRULE"}];
+
+  // Rule operation code: bits 8..6 of the operation octet; the DQR bit and the
+  // number of packet filters share the same octet.
+  QosRuleOperationCode rule_operation_code = 3 [(COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 3}];
+  bool dqr = 4 [(COMPONENT) = {bit_octet: 4 bit_msb: 5 bit_width: 1}];
+  uint32 number_of_packet_filters = 5 [(COMPONENT) = {bit_octet: 4 bit_msb: 4 bit_width: 4 value_source: "derived" value_min: 0 value_max: 15 count_rule_id: "R-COUNT-QOSRULE-PACKET-FILTERS"}];
+
+  // The packet filter list encoding depends on the rule operation:
+  // delete existing -> empty list (length of QoS rule set to one);
+  // modify-existing-and-delete-filters -> identifiers only;
+  // create / replace / add -> full packet filters;
+  // modify-without-modifying -> no list.
+  oneof packet_filter_list {
+    PacketFilterIdentifiers packet_filter_identifiers = 6 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
+
+    PacketFilterList packet_filters = 7 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
+  }
+
+  // QoS rule precedence: trailer octet after the packet filter list. Absent for
+  // the delete operation.
+  optional uint32 qos_rule_precedence = 8 [(C) = {encoding_order: 8 variable_position: true placement_rule_id: "R-QOSRULE-TRAILER-OCTETS" value_min: 0 value_max: 255}];
+
+  // Segregation bit and QoS flow identifier share the last trailer octet.
+  // Neither octet is present for the delete operation.
+  optional bool segregation = 9 [(C) = {encoding_order: 9 bit_octet: 1 bit_msb: 7 bit_width: 1 variable_position: true placement_rule_id: "R-QOSRULE-TRAILER-OCTETS"}];
+  optional uint32 qos_flow_identifier = 10 [(C) = {encoding_order: 10 bit_octet: 1 bit_msb: 6 bit_width: 6 variable_position: true placement_rule_id: "R-QOSRULE-TRAILER-OCTETS" value_min: 1 value_max: 63}];
+
+  reserved 11 to 31;
+}
+
+// Packet filter identifier list used by the "modify existing QoS rule and
+// delete packet filters" operation. Each identifier is one octet with a
+// four-bit spare field and a four-bit value. The "delete existing QoS rule"
+// operation does not carry this list: its packet filter list is empty and the
+// length of the QoS rule is set to one.
+message PacketFilterIdentifiers {
+  option (STRUCTURE) = {
+    layout_rule_id: "R-PACKET-FILTER-IDENTIFIERS-LAYOUT"
+  };
+  repeated PacketFilterIdentifier identifiers = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-PACKET-FILTER-IDENTIFIER-ELEMENT" value_source: "inherit"}];
+}
+
+// One packet filter identifier list element. The value is the low half octet;
+// the high half octet is spare and coded as zero (figure 9.11.4.13.3).
+message PacketFilterIdentifier {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.13.3"
+      notes: "bits 8..5 are spare and coded as zero"
+    }
+  };
+  uint32 identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4 value_min: 0 value_max: 15}];
+}
+
+// Packet filter list used by create / add / replace operations and by the
+// non-3GPP delay budget entry. The wrapper carries no length and no count of its
+// own: the repeated packet filters end with the enclosing container, which is a
+// QoS rule with its own length in the QoS rule case but has no per-entry length
+// in the non-3GPP delay budget case.
+message PacketFilterList {
+  option (STRUCTURE) = {
+    layout_rule_id: "R-PACKET-FILTER-LIST-LAYOUT"
+    notes: "Wrapper-only structure: the list is a concatenation of PacketFilter elements terminated by the enclosing container. It carries no count; a caller context that does not provide an enclosing boundary must fail closed."
+  };
+  repeated PacketFilter packet_filters = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-PACKET-FILTER-ELEMENT" value_source: "inherit"}];
+}
+
+message PacketFilter {
+  PacketFilterDirection direction = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 2}];
+  uint32 identifier = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
+  uint32 length_of_packet_filter_contents = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" length_derivation_rule_id: "R-LENGTH-PACKET-FILTER-CONTENTS"}];
+
+  // Packet filter contents: one or more packet filter components, each encoded
+  // as a component type identifier followed by a fixed-size value.
+  repeated PacketFilterComponent components = 4 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED element_layout_rule_id: "R-PACKET-FILTER-COMPONENT-ELEMENT" value_source: "inherit"}];
+}
+
+// A packet filter component. The wire encoding is component-type octet plus
+// component value; the oneof is the mutually exclusive typed view. The unknown
+// member preserves future component types.
+message PacketFilterComponent {
+  oneof component {
+    MatchAllComponent match_all = 1 [(COMPONENT) = {value_source: "inherit" discriminator: 1 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    Ipv4AddressAndMask ipv4_remote_address = 2 [(COMPONENT) = {value_source: "inherit" discriminator: 16 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    Ipv4AddressAndMask ipv4_local_address = 3 [(COMPONENT) = {value_source: "inherit" discriminator: 17 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    Ipv6AddressAndPrefixLength ipv6_remote_address_prefix = 4 [(COMPONENT) = {value_source: "inherit" discriminator: 33 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    Ipv6AddressAndPrefixLength ipv6_local_address_prefix = 5 [(COMPONENT) = {value_source: "inherit" discriminator: 35 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    ProtocolIdentifierComponent protocol_identifier_next_header = 6 [(COMPONENT) = {value_source: "inherit" discriminator: 48 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    SinglePortComponent single_local_port = 7 [(COMPONENT) = {value_source: "inherit" discriminator: 64 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    PortRangeComponent local_port_range = 8 [(COMPONENT) = {value_source: "inherit" discriminator: 65 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    SinglePortComponent single_remote_port = 9 [(COMPONENT) = {value_source: "inherit" discriminator: 80 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    PortRangeComponent remote_port_range = 10 [(COMPONENT) = {value_source: "inherit" discriminator: 81 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    SecurityParameterIndexComponent security_parameter_index = 11 [(COMPONENT) = {value_source: "inherit" discriminator: 96 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    TypeOfServiceAndMask type_of_service_traffic_class = 12 [(COMPONENT) = {value_source: "inherit" discriminator: 112 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    FlowLabelComponent flow_label = 13 [(COMPONENT) = {value_source: "inherit" discriminator: 128 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    MacAddressComponent destination_mac_address = 14 [(COMPONENT) = {value_source: "inherit" discriminator: 129 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    MacAddressComponent source_mac_address = 15 [(COMPONENT) = {value_source: "inherit" discriminator: 130 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    VlanIdentifierComponent c_tag_vid = 16 [(COMPONENT) = {value_source: "inherit" discriminator: 131 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    VlanIdentifierComponent s_tag_vid = 17 [(COMPONENT) = {value_source: "inherit" discriminator: 132 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    VlanPcpDeiComponent c_tag_pcp_dei = 18 [(COMPONENT) = {value_source: "inherit" discriminator: 133 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    ExtendedVlanPcpDeiComponent extended_c_tag_pcp_dei = 19 [(COMPONENT) = {value_source: "inherit" discriminator: 138 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    VlanPcpDeiComponent s_tag_pcp_dei = 20 [(COMPONENT) = {value_source: "inherit" discriminator: 134 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    ExtendedVlanPcpDeiComponent extended_s_tag_pcp_dei = 21 [(COMPONENT) = {value_source: "inherit" discriminator: 139 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    EthertypeComponent ethertype = 22 [(COMPONENT) = {value_source: "inherit" discriminator: 135 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    MacAddressRangeComponent destination_mac_address_range = 23 [(COMPONENT) = {value_source: "inherit" discriminator: 136 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    MacAddressRangeComponent source_mac_address_range = 24 [(COMPONENT) = {value_source: "inherit" discriminator: 137 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    RtpMultiplexedMediaIdentificationInformation rtp_multiplexed_media_identification_information = 25 [(COMPONENT) = {value_source: "inherit" discriminator: 145 discriminator_kind: NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+
+    UnknownPacketFilterComponent unknown = 99 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET}];
+  }
+}
+
+message MatchAllComponent {
+  option (STRUCTURE) = {
+    value_octets: 0
+    notes: "match-all has no component value; only the component type octet is encoded"
+  };
+  // Match-all has no component value.
+  reserved 1 to 15;
+}
+
+message Ipv4AddressAndMask {
+  bytes ipv4_address = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 32}];
+  bytes ipv4_address_mask = 2 [(COMPONENT) = {bit_octet: 5 bit_width: 32}];
+}
+
+message Ipv6AddressAndPrefixLength {
+  bytes ipv6_address = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
+  uint32 prefix_length = 2 [(COMPONENT) = {bit_octet: 17 bit_width: 8}];
+}
+
+message ProtocolIdentifierComponent {
+  uint32 protocol_identifier_next_header = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 8}];
+}
+
+message SinglePortComponent {
+  uint32 port = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 16}];
+}
+
+message PortRangeComponent {
+  uint32 port_range_low_limit = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 16}];
+  uint32 port_range_high_limit = 2 [(COMPONENT) = {bit_octet: 3 bit_width: 16}];
+}
+
+message SecurityParameterIndexComponent {
+  uint32 security_parameter_index = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 32}];
+}
+
+message TypeOfServiceAndMask {
+  uint32 type_of_service_traffic_class = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 8}];
+  uint32 mask = 2 [(COMPONENT) = {bit_octet: 2 bit_width: 8}];
+}
+
+message FlowLabelComponent {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.13.7/9.11.4.13.8"
+      notes: "bits 8..5 of the first octet are spare and coded as zero"
+    }
+  };
+  uint32 flow_label = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 20 value_min: 0 value_max: 1048575}];
+}
+
+message MacAddressComponent {
+  bytes mac_address = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 48}];
+}
+
+message MacAddressRangeComponent {
+  bytes mac_address_range_low_limit = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 48}];
+  bytes mac_address_range_high_limit = 2 [(COMPONENT) = {bit_octet: 7 bit_width: 48}];
+}
+
+message VlanIdentifierComponent {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.13.7/9.11.4.13.8"
+      notes: "bits 8..5 of the first octet are spare and coded as zero"
+    }
+  };
+  uint32 vid = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 12 value_min: 0 value_max: 4095}];
+}
+
+message VlanPcpDeiComponent {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 table 9.11.4.13.1"
+      notes: "bits 8..5 are spare and coded as zero"
+    }
+  };
+  uint32 pcp = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 3}];
+  bool dei = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+}
+
+message ExtendedVlanPcpDeiComponent {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 2
+      value: 0
+      spec_ref: "TS 24.501 figures 9.11.4.13.7/9.11.4.13.8"
+      notes: "bits 8..7 are spare and coded as zero"
+    }
+  };
+  bool pcp_present = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 1}];
+  optional uint32 pcp = 2 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 3}];
+  bool dei_present = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
+  optional bool dei = 4 [(C) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+}
+
+message EthertypeComponent {
+  uint32 ethertype = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 16}];
+}
+
+// (S)RTP multiplexed media identification information component value part:
+// one-octet number of entries followed by entries.
+message RtpMultiplexedMediaIdentificationInformation {
+  uint32 number_of_entries = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-RTP-MMII-ENTRIES"}];
+  repeated RtpMultiplexedMediaIdentificationInformationEntry entries = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-RTP-MMII-ENTRY-LAYOUT" count_source_field: "number_of_entries" value_source: "inherit"}];
+}
+
+message RtpMultiplexedMediaIdentificationInformationEntry {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 2
+      bit_msb: 8
+      bit_width: 3
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.13.6"
+      notes: "bits 8..6 of the presence-indicator octet are spare and coded as zero"
+    }
+  };
+
+  // First octet of every entry: length of the value part of this entry.
+  uint32 length_of_value_part = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" length_derivation_rule_id: "R-LENGTH-RTP-MMII-ENTRY"}];
+  bool ssrc_present = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 1 bit_width: 1}];
+  bool payload_type_present = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 2 bit_width: 1}];
+  bool mid_identification_tag_present = 4 [(COMPONENT) = {bit_octet: 2 bit_msb: 3 bit_width: 1}];
+  bool rtp_sdes_header_extension_id_for_mid_present = 5 [(COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 1}];
+  bool rtcp_packet_type_present = 6 [(COMPONENT) = {bit_octet: 2 bit_msb: 5 bit_width: 1}];
+  optional uint32 ssrc = 7 [(C) = {bit_width: 32}];
+  optional uint32 payload_type = 8 [(C) = {bit_width: 8}];
+  optional MidIdentificationTag mid_identification_tag = 9 [(C) = {}];
+  optional uint32 rtp_sdes_header_extension_id_for_mid = 10 [(C) = {bit_width: 8}];
+  optional uint32 rtcp_packet_type = 11 [(C) = {bit_width: 8}];
+}
+
+// MID identification-tag value: a 1-octet length followed by the tag octets.
+message MidIdentificationTag {
+  option (STRUCTURE) = {
+    layout_rule_id: "R-RTP-MMII-MID-TAG-LAYOUT"
+  };
+  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" length_derivation_rule_id: "R-LENGTH-RTP-MMII-MID-TAG"}];
+  bytes tag = 2;
+}
+
+message UnknownPacketFilterComponent {
+  uint32 type_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 8}];
+  bytes value = 2 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT"}];
+}
+
+// ---------------------------------------------------------------------------
+// Requested QoS flow descriptions, TS 24.501 clause 9.11.4.12,
+// table 9.11.4.12.1.
+// ---------------------------------------------------------------------------
+message RequestedQosFlowDescriptions {
+  option (IE) = {
+    name: "Requested QoS flow descriptions"
+    clause: "9.11.4.12"
+    table: "9.11.4.12.1"
+    value_min_octets: 3
+    value_max_octets: 65535
+  };
+  repeated QosFlowDescription qos_flow_descriptions = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-QOS-FLOW-DESCRIPTION-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 15;
+}
+
+message QosFlowDescription {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 2
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.12.2"
+      notes: "bits 8..7 of the QFI octet are spare and coded as zero"
+    }
+    fixed_bit_regions {
+      bit_octet: 2
+      bit_msb: 5
+      bit_width: 5
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.12.2"
+      notes: "bits 5..1 of the operation octet are spare and coded as zero"
+    }
+    fixed_bit_regions {
+      bit_octet: 3
+      bit_msb: 8
+      bit_width: 1
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.12.2"
+      notes: "bit 8 of the parameter count octet is spare and coded as zero"
+    }
+  };
+
+  // Value octet 1: bits 6..1 carry the QFI, bits 8..7 are spare.
+  uint32 qos_flow_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 6 value_min: 1 value_max: 63}];
+
+  // Value octet 2: operation code in bits 8..6, bits 5..1 spare.
+  QosFlowOperationCode operation_code = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 3}];
+
+  // Value octet 3: E bit in bit 7, number of parameters in bits 6..1, bit 8
+  // spare.
+  bool e_bit = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 7 bit_width: 1}];
+  uint32 number_of_parameters = 4 [(COMPONENT) = {bit_octet: 3 bit_msb: 6 bit_width: 6 value_source: "derived" value_min: 0 value_max: 63 count_rule_id: "R-COUNT-QOS-FLOW-PARAMETERS"}];
+  repeated QosFlowParameter parameters = 5 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-QOS-FLOW-PARAMETER-LAYOUT" count_source_field: "number_of_parameters" value_source: "inherit"}];
+}
+
+message QosFlowParameter {
+  // Value octet 1: parameter identifier.
+  QosFlowParameterIdentifier identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+
+  // Value octet 2: length of the parameter contents.
+  uint32 length = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" length_derivation_rule_id: "R-LENGTH-QOS-FLOW-PARAMETER-CONTENTS"}];
+
+  oneof value {
+    FiveQi five_qi = 3 [(COMPONENT) = {value_source: "inherit" discriminator: 1 discriminator_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    QosFlowBitRate gfbr_uplink = 4 [(COMPONENT) = {value_source: "inherit" discriminator: 2 discriminator_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    QosFlowBitRate gfbr_downlink = 5 [(COMPONENT) = {value_source: "inherit" discriminator: 3 discriminator_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    QosFlowBitRate mfbr_uplink = 6 [(COMPONENT) = {value_source: "inherit" discriminator: 4 discriminator_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    QosFlowBitRate mfbr_downlink = 7 [(COMPONENT) = {value_source: "inherit" discriminator: 5 discriminator_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    AveragingWindow averaging_window = 8 [(COMPONENT) = {value_source: "inherit" discriminator: 6 discriminator_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    EpsBearerIdentityParameter eps_bearer_identity = 9 [(COMPONENT) = {value_source: "inherit" discriminator: 7 discriminator_kind: NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    UnknownQosFlowParameter unknown = 15 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+  }
+}
+
+message FiveQi {
+  uint32 value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_min: 1 value_max: 255}];
+}
+
+// GFBR/MFBR parameter: one-octet unit followed by a two-octet value.
+// TS 24.501 figure 9.11.4.12.4 defines the parameter contents as exactly three
+// octets: the unit octet and the 16-bit value. Both parts are mandatory on the
+// wire, so the parameter contents can never be shorter than three octets; a
+// strict decoder must reject a shortened parameter instead of silently skipping
+// a field that starts beyond the available contents.
+//
+// Unit coding 0 needs a direction-aware reading. Table 9.11.4.12.1 marks unit
+// coding 0 as a value that is not used for sending, but NOTE 2 of the current
+// Release says that when that value is nevertheless received it is interpreted
+// as a unit of 1 Kbps. The receiver rule is therefore not "reject": a full
+// three-octet parameter with unit 0 is valid input and the raw 0 is preserved
+// in the ProtoBuf message; normalization of 0 to the 1 Kbps unit is a
+// consumer-level interpretation, not a wire rejection.
+//
+// A generic value_min cannot express that split: it would reject the value in
+// both directions. This schema therefore declares no value range on unit. The
+// encode-side "not used" constraint is not expressed by registry v4 metadata
+// (no direction-scoped value-domain rule exists); an encoder driven only by
+// this descriptor may emit unit 0 and must not claim full conformance on that
+// point. This limitation is recorded in evidence/conformance.json and
+// evidence/commands.md.
+message QosFlowBitRate {
+  BitRateUnitValue unit = 1 [(M) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  uint32 value = 2 [(M) = {bit_octet: 2 bit_msb: 8 bit_width: 16}];
+}
+
+message AveragingWindow {
+  uint32 milliseconds = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16}];
+}
+
+message EpsBearerIdentityParameter {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 4
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 table 9.11.4.12.1"
+      notes: "bits 1..4 of the parameter contents are spare and coded as zero"
+    }
+  };
+  uint32 eps_bearer_identity = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4}];
+}
+
+message UnknownQosFlowParameter {
+  option (STRUCTURE) = {
+    notes: "value is length-delimited by the enclosing QosFlowParameter.length field"
+  };
+  bytes value = 1 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-UNKNOWN-QOS-FLOW-PARAM"}];
+}
+
+// ---------------------------------------------------------------------------
+// Requested MBS container, TS 24.501 clause 9.11.4.30, table 9.11.4.30.1.
+// ---------------------------------------------------------------------------
+message RequestedMbsContainer {
+  option (IE) = {
+    name: "Requested MBS container"
+    clause: "9.11.4.30"
+    table: "9.11.4.30.1"
+    value_min_octets: 5
+    value_max_octets: 65535
+    notes: "TS 24.501 clause 9.11.4.30 codes the TMGI as described in TS 24.008 clause 10.5.6.13 starting from octet 2, so the embedded TMGI itself starts with the 1-octet length of TMGI contents. That length octet delimits the TMGI; there is no TMGI width ambiguity to record as a specification conflict."
+  };
+  repeated MulticastMbsSessionInformation multicast_mbs_session_information = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-MBS-SESSION-INFORMATION-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 15;
+}
+
+message MulticastMbsSessionInformation {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.30.2"
+      notes: "bits 8..5 are spare and coded as zero"
+    }
+  };
+
+  // Value octet 1: MBS operation in bits 4..3, type of multicast MBS session ID
+  // in bits 2..1, bits 8..5 spare.
+  MbsOperation mbs_operation = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 2}];
+  MulticastMbsSessionIdType type_of_multicast_mbs_session_id = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 2}];
+
+  oneof multicast_mbs_session_id {
+    Tmgi tmgi = 3 [(COMPONENT) = {value_source: "inherit" discriminator: 1 discriminator_kind: NAS_DISCRIMINATOR_KIND_MULTICAST_MBS_SESSION_ID_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "type_of_multicast_mbs_session_id"}];
+
+    SourceSpecificIpMulticastAddressIpv4 source_specific_ip_multicast_address_ipv4 = 4 [(COMPONENT) = {value_source: "inherit" discriminator: 2 discriminator_kind: NAS_DISCRIMINATOR_KIND_MULTICAST_MBS_SESSION_ID_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "type_of_multicast_mbs_session_id"}];
+
+    SourceSpecificIpMulticastAddressIpv6 source_specific_ip_multicast_address_ipv6 = 5 [(COMPONENT) = {value_source: "inherit" discriminator: 3 discriminator_kind: NAS_DISCRIMINATOR_KIND_MULTICAST_MBS_SESSION_ID_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "type_of_multicast_mbs_session_id"}];
+  }
+}
+
+// TMGI embedded in the multicast MBS session ID, TS 24.501 clause 9.11.4.30
+// figure 9.11.4.30.3. TS 24.501 states that the TMGI is coded as described in
+// TS 24.008 clause 10.5.6.13 "starting from octet 2", so the embedded structure
+// begins with the TS 24.008 octet 2 "length of TMGI contents" octet. That octet
+// is part of the embedded TMGI and therefore delimits it even when another
+// multicast MBS session information entry follows.
+message Tmgi {
+  option (STRUCTURE) = {
+    layout_rule_id: "R-MBS-TMGI-SESSION-ID-LAYOUT"
+    notes: "TS 24.008 clause 10.5.6.13 figure 10.5.154 starts at octet 2 inside this IE: 1-octet length of TMGI contents, 3-octet MBMS Service ID, and the optional 3-octet MCC/MNC. The length octet (3 or 6) gives the TMGI boundary, so the TMGI framing is executable; only the MBMS Service ID and MCC/MNC value domains are delegated."
+  };
+
+  // TS 24.008 octet 2: length of TMGI contents. It counts the octets after
+  // this length octet: 3 (MBMS Service ID only) or 6 (MBMS Service ID and
+  // MCC/MNC). Any other value contradicts the encoded content and must be
+  // rejected.
+  uint32 length_of_tmgi_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 3 value_max: 6 length_derivation_rule_id: "R-LENGTH-TMGI-CONTENTS"}];
+
+  // TS 24.008 octets 3..5: the 3-octet MBMS Service ID. The NAS descriptor fixes
+  // the width; the value domain is delegated to TS 23.003 and the allocating
+  // administration.
+  bytes mbms_service_id = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 24 value_source: "wire" delegation_rule_id: "R-DELEGATED-TMGI"}];
+
+  // TS 24.008 octets 6..8: optional MCC and MNC. If octet 6 is included then
+  // octets 7 and 8 shall also be included, so the block is exactly 3 octets and
+  // is present if and only if the length of TMGI contents is 6.
+  optional bytes mcc_mnc = 3 [(C) = {bit_octet: 5 bit_msb: 8 bit_width: 24 delegation_rule_id: "R-DELEGATED-TMGI-MCC-MNC"}];
+}
+message SourceSpecificIpMulticastAddressIpv4 {
+  bytes source_ipv4_address = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 32}];
+  bytes destination_ipv4_address = 2 [(COMPONENT) = {bit_octet: 5 bit_width: 32}];
+}
+
+message SourceSpecificIpMulticastAddressIpv6 {
+  bytes source_ipv6_address = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
+  bytes destination_ipv6_address = 2 [(COMPONENT) = {bit_octet: 17 bit_width: 128}];
+}
+
+// ---------------------------------------------------------------------------
+// Service-level-AA container, TS 24.501 clause 9.11.2.10,
+// table 9.11.2.10.1. The parameter type is the IEI of the embedded IE.
+// ---------------------------------------------------------------------------
+message ServiceLevelAaContainer {
+  option (IE) = {
+    name: "Service-level-AA container"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.2.10"
+    table: "9.11.2.10.1"
+    value_min_octets: 1
+    value_max_octets: 65535
+    value_layout_rule_id: "R-SERVICE-LEVEL-AA-CONTAINER-LAYOUT"
+    spec_conflicts {
+      id: "C-8.3.17-SERVICE-LEVEL-AA-CONTAINER-LV-E-MAX"
+      clause: "3GPP TS 24.501 V19.6.2 clause 8.3.17.1 and table 8.3.17.1.1"
+      clause_assertion: "Table 8.3.17.1.1 declares the mandatory Service-level-AA container as LV-E 5-65538; an LV-E carrier can encode at most 65535 value octets."
+      table: "3GPP TS 24.501 V19.6.2 table 8.3.17.1.1 (Service-level authentication command, Service-level-AA container row)"
+      table_assertion: "The table's total length 5..65538 implies a value range of 3..65536 octets, one octet above the two-octet LV-E length limit."
+      schema_resolution: "Service-level-AA container IE metadata is 1..65535; ServiceLevelAuthenticationCommand.service_level_aa_container retains the table's 3..65536 bounds. The LV-E format and two-octet length_indicator express the 65535-octet physical cap; 65536 is not encodable and is not usable as an enforced bound pending owner review."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+    }
+    spec_conflicts {
+      id: "C-8.3.18-SERVICE-LEVEL-AA-CONTAINER-LV-E-MAX"
+      clause: "3GPP TS 24.501 V19.6.2 clause 8.3.18.1 and table 8.3.18.1.1"
+      clause_assertion: "Table 8.3.18.1.1 declares the mandatory Service-level-AA container as LV-E 5-65538; an LV-E carrier can encode at most 65535 value octets."
+      table: "3GPP TS 24.501 V19.6.2 table 8.3.18.1.1 (Service-level authentication complete, Service-level-AA container row)"
+      table_assertion: "The table's total length 5..65538 implies a value range of 3..65536 octets, one octet above the two-octet LV-E length limit."
+      schema_resolution: "Service-level-AA container IE metadata is 1..65535; ServiceLevelAuthenticationComplete.service_level_aa_container retains the table's 3..65536 bounds. The LV-E format and two-octet length_indicator express the 65535-octet physical cap; 65536 is not encodable and is not usable as an enforced bound pending owner review."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+    }
+  };
+  repeated ServiceLevelAaParameter parameters = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-SERVICE-LEVEL-AA-PARAMETER-LAYOUT" value_source: "inherit" consistency_rule_id: "R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING"}];
+
+  reserved 2 to 15;
+}
+
+message ServiceLevelAaParameter {
+  ServiceLevelAaParameterType parameter_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  optional uint32 length = 2 [(C) = {value_source: "derived" length_width_rule_id: "R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH" length_derivation_rule_id: "R-LENGTH-SERVICE-LEVEL-AA-PARAMETER"}];
+
+  oneof value {
+    ServiceLevelDeviceId service_level_device_id = 3 [(COMPONENT) = {value_source: "inherit" discriminator: 16 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "parameter_type"}];
+
+    ServiceLevelAaServerAddress service_level_aa_server_address = 4 [(COMPONENT) = {value_source: "inherit" discriminator: 32 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "parameter_type"}];
+
+    ServiceLevelAaResponse service_level_aa_response = 5 [(COMPONENT) = {value_source: "inherit" discriminator: 48 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "parameter_type"}];
+
+    ServiceLevelAaPayloadTypeIndicator service_level_aa_payload_type = 6 [(COMPONENT) = {value_source: "inherit" discriminator: 64 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "parameter_type"}];
+
+    ServiceLevelAaPayload service_level_aa_payload = 7 [(COMPONENT) = {value_source: "inherit" discriminator: 112 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "parameter_type"}];
+
+    ServiceLevelAaPendingIndication service_level_aa_pending_indication = 8 [(COMPONENT) = {value_source: "inherit" discriminator: 10 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "parameter_type"}];
+
+    ServiceLevelAaServiceStatusIndication service_level_aa_service_status_indication = 9 [(COMPONENT) = {value_source: "inherit" discriminator: 80 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "parameter_type"}];
+
+    UnknownServiceLevelAaParameter unknown = 15 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "parameter_type"}];
+  }
+}
+
+message ServiceLevelDeviceId {
+  option (IE) = {
+    name: "Service-level device ID"
+    clause: "9.11.2.11"
+    table: "9.11.2.11.1"
+    value_min_octets: 1
+    value_max_octets: 255
+  };
+  string device_id = 1 [(COMPONENT) = {utf8: true}];
+}
+
+message ServiceLevelAaServerAddress {
+  option (IE) = {
+    name: "Service-level-AA server address"
+    clause: "9.11.2.12"
+    table: "9.11.2.12.1"
+    value_min_octets: 2
+    value_max_octets: 255
+  };
+
+  // Service-level-AA server address type, TS 24.501 table 9.11.2.12.1: 1 IPv4,
+  // 2 IPv6, 3 IPv4v6, 4 FQDN. All other values are spare and are ignored if
+  // received; no value is marked reserved, so the open enum keeps them.
+  enum ServerAddressType {
+    SERVER_ADDRESS_TYPE_UNSPECIFIED = 0;
+    SERVER_ADDRESS_TYPE_IPV4 = 1;
+    SERVER_ADDRESS_TYPE_IPV6 = 2;
+    SERVER_ADDRESS_TYPE_IPV4V6 = 3;
+    SERVER_ADDRESS_TYPE_FQDN = 4;
+  }
+
+  ServerAddressType address_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+
+  oneof address {
+    bytes ipv4_address = 2 [(COMPONENT) = {value_source: "inherit" discriminator: 1 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_SERVER_ADDRESS_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "address_type"}];
+    bytes ipv6_address = 3 [(COMPONENT) = {value_source: "inherit" discriminator: 2 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_SERVER_ADDRESS_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "address_type"}];
+    ServiceLevelAaServerAddressIpv4v6 ipv4v6_address = 4 [(COMPONENT) = {value_source: "inherit" discriminator: 3 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_SERVER_ADDRESS_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "address_type"}];
+    bytes fqdn = 5 [(COMPONENT) = {value_source: "wire" discriminator: 4 discriminator_kind: NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_SERVER_ADDRESS_TYPE discriminator_source_kind: SIBLING discriminator_source_field: "address_type" delegation_rule_id: "R-DELEGATED-FQDN"}];
+  }
+}
+
+message ServiceLevelAaServerAddressIpv4v6 {
+  bytes ipv4_address = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 32}];
+  bytes ipv6_address = 2 [(COMPONENT) = {bit_octet: 5 bit_width: 128}];
+}
+
+message ServiceLevelAaPayload {
+  option (IE) = {
+    name: "Service-level-AA payload"
+    clause: "9.11.2.13"
+    table: "9.11.2.13.1"
+    value_min_octets: 1
+    value_max_octets: 65535
+  };
+  bytes payload = 1 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-SERVICE-LEVEL-AA-PAYLOAD"}];
+}
+
+message ServiceLevelAaResponse {
+  option (IE) = {
+    name: "Service-level-AA response"
+    clause: "9.11.2.14"
+    table: "9.11.2.14.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 table 9.11.2.14.1"
+      notes: "bits 8..5 of the response octet are spare and coded as zero"
+    }
+  };
+  ServiceLevelAaResult service_level_aa_result = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 2}];
+  ServiceLevelAaResult c2_authorization_result = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 2}];
+}
+
+message ServiceLevelAaPayloadTypeIndicator {
+  option (IE) = {
+    name: "Service-level-AA payload type"
+    clause: "9.11.2.15"
+    table: "9.11.2.15.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  ServiceLevelAaPayloadTypeValue payload_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+}
+
+message ServiceLevelAaPendingIndication {
+  option (IE) = {
+    name: "Service-level-AA pending indication"
+    clause: "9.11.2.17"
+    table: "9.11.2.17.1"
+    value_min_octets: 1
+    value_max_octets: 1
+    notes: "type 1 IE; the value fills the low half octet"
+  };
+  bool service_level_aa_procedure_to_be_performed = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1 value_bits: 4}];
+}
+
+message ServiceLevelAaServiceStatusIndication {
+  option (IE) = {
+    name: "Service-level-AA service status indication"
+    clause: "9.11.2.18"
+    table: "9.11.2.18.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  bool uas_services_enabled = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+}
+
+message UnknownServiceLevelAaParameter {
+  bytes contents = 1 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-UNKNOWN-SERVICE-LEVEL-AA-PARAM"}];
+}
+
+// ---------------------------------------------------------------------------
+// Non-3GPP delay budget, TS 24.501 clause 9.11.4.37, table 9.11.4.37.1.
+// ---------------------------------------------------------------------------
+message Non3gppDelayBudget {
+  option (IE) = {
+    name: "Non-3GPP delay budget"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.4.37"
+    table: "9.11.4.37.1"
+    value_min_octets: 3
+    value_max_octets: 65535
+    notes: "the minimum-length contradiction is recorded structurally in spec_conflicts; the schema follows the table and figure (value minimum 3) and a strict validator must not treat the conflicting clause value as an unconditional normative conclusion"
+    spec_conflicts {
+      id: "C-NON-3GPP-DELAY-BUDGET-MIN-LENGTH"
+      clause: "3GPP TS 24.501 V19.6.2 clause 9.11.4.37"
+      clause_assertion: "Clause 9.11.4.37 describes the Non-3GPP delay budget as a type 6 IE whose minimum total length is 8 octets."
+      table: "3GPP TS 24.501 V19.6.2 table 8.3.7.1.1 and figure 9.11.4.37.1"
+      table_assertion: "Table 8.3.7.1.1 gives the message IE length as 6-n and figure 9.11.4.37.1 requires three value octets (2-octet delay budget plus one flag octet), i.e. a 6-octet IE."
+      schema_resolution: "The schema encodes value_min_octets 3 for this IE (6-octet total), following the table and the figure."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+    }
+    spec_conflicts {
+      id: "C-NON-3GPP-DELAY-BUDGET-PF-LIST-BOUNDARY"
+      clause: "3GPP TS 24.501 V19.6.2 clause 9.11.4.37, table 9.11.4.37.1"
+      clause_assertion: "The packet filter list is present if PFPI is set to 1 and its encoding follows figure 9.11.4.13.4 and table 9.11.4.13.1."
+      table: "3GPP TS 24.501 V19.6.2 figure 9.11.4.37.2"
+      table_assertion: "The non-3GPP delay budget entry provides neither a packet filter count nor a per-entry length, while the referenced QoS rule packet filter list takes its element count from the QoS rule operation octet, which this IE does not carry."
+      schema_resolution: "The schema models the packet filter list as an optional PacketFilterList wrapper whose repeated PacketFilter elements are framed by R-PACKET-FILTER-LIST-LAYOUT. Because neither the wrapper nor the entry carries a count or a per-entry length, the end of the list is not derivable when more than one delay budget entry is concatenated. R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT therefore stays INCOMPLETE and a strict engine must fail closed when a delay budget entry carries a packet filter list."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+      rule_ids: "R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT"
+      rule_ids: "R-PACKET-FILTER-LIST-LAYOUT"
+    }
+  };
+  repeated Non3gppDelayBudgetEntry delay_budgets = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 15;
+}
+
+message Non3gppDelayBudgetEntry {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 3
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.37.2"
+      notes: "bits 8..3 of the flag octet are spare and coded as zero"
+    }
+  };
+
+  // Value octets 1 and 2: non-3GPP delay budget in units of 0.5 ms.
+  uint32 non_3gpp_delay_budget_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16}];
+
+  // Value octet 3: packet filter presence indicator (bit 1) and QoS flow
+  // identifier presence indicator (bit 2); bits 3..8 are spare.
+  bool packet_filter_present = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 1 bit_width: 1}];
+  bool qfi_present = 3 [(COMPONENT) = {bit_octet: 3 bit_msb: 2 bit_width: 1}];
+  optional uint32 number_of_qfis = 4 [(C) = {bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-DELAY-BUDGET-QFIS"}];
+  repeated QosFlowIdentifierValue qfis = 5 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-NON-3GPP-DELAY-BUDGET-QFI-ELEMENT" count_source_field: "number_of_qfis" value_source: "inherit"}];
+  optional PacketFilterList packet_filters = 6 [(C) = {value_source: "inherit"}];
+}
+
+// One QFI in the Non-3GPP delay budget list of QFIs. The 6-bit value occupies
+// bits 6..1; bits 8..7 are reserved and coded as zero (table 9.11.4.37.1).
+message QosFlowIdentifierValue {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 2
+      value: 0
+      spec_ref: "TS 24.501 table 9.11.4.37.1"
+      notes: "bits 8..7 are reserved and coded as zero"
+    }
+  };
+  uint32 qfi = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 6 value_min: 1 value_max: 63}];
+}
+
+// ---------------------------------------------------------------------------
+// URSP rule enforcement reports, TS 24.501 clause 9.11.4.38,
+// table 9.11.4.38.1.
+// ---------------------------------------------------------------------------
+message UrspRuleEnforcementReports {
+  option (IE) = {
+    name: "URSP rule enforcement reports"
+    clause: "9.11.4.38"
+    table: "9.11.4.38.1"
+    value_min_octets: 2
+    value_max_octets: 255
+  };
+  repeated UrspRuleEnforcementReport reports = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-URSP-RULE-ENFORCEMENT-REPORT-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 15;
+}
+
+message UrspRuleEnforcementReport {
+  uint32 number_of_connection_capability_identifiers = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-URSP-CC-IDS"}];
+  repeated ConnectionCapabilityIdentifier connection_capability_identifiers = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-URSP-CONNECTION-CAPABILITY-IDENTIFIER-ELEMENT" count_source_field: "number_of_connection_capability_identifiers" value_source: "inherit"}];
+}
+
+// One connection capability identifier as it appears on the wire. The NAS IE
+// puts consecutive identifiers in consecutive octets (figure 9.11.4.38.2); the
+// value namespace is owned by TS 24.526 table 5.2.1.
+message ConnectionCapabilityIdentifier {
+  bytes identifier = 1 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-URSP-CC-ID-VALUE"}];
+}
+
+// ---------------------------------------------------------------------------
+// Non-3GPP device information, TS 24.501 clause 9.11.4.41,
+// table 9.11.4.41.1.
+// ---------------------------------------------------------------------------
+message Non3gppDeviceInformation {
+  option (IE) = {
+    name: "Non-3GPP device information"
+    clause: "9.11.4.41"
+    table: "9.11.4.41.1"
+    value_min_octets: 4
+    value_max_octets: 65535
+    value_layout_rule_id: "R-NON-3GPP-DEVICE-INFORMATION-LAYOUT"
+    notes: "PDU session type is a three-bit field (bits 3..1 of value octet 1) with the values 001/010/011/101 (IPv4/IPv6/IPv4v6/Ethernet), matching table 9.11.4.11.1."
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 5
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.41.1"
+      notes: "bits 8..4 of value octet 1 are spare and coded as zero"
+    }
+  };
+
+  // Value octet 1: PDU session type value in bits 3..1, bits 8..4 spare.
+  Non3gppPduSessionType pdu_session_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+  repeated Non3gppDevice devices = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-NON-3GPP-DEVICE-LAYOUT" value_source: "inherit"}];
+
+  reserved 3 to 15;
+}
+
+message Non3gppDevice {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 2
+      bit_msb: 8
+      bit_width: 2
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.41.2"
+      notes: "bits 8..7 of the identifier length octet are spare and coded as zero"
+    }
+  };
+
+  // Value octets 1: length of non-3GPP device information (this entry).
+  uint32 length = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" length_derivation_rule_id: "R-LENGTH-NON-3GPP-DEVICE"}];
+
+  // Value octet 2: bits 6..1 length of the non-3GPP device identifier, bits
+  // 8..7 spare.
+  uint32 length_of_non_3gpp_device_identifier = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 6 bit_width: 6 length_derivation_rule_id: "R-LENGTH-NON-3GPP-DEVICE-ID"}];
+  bytes non_3gpp_device_identifier = 3 [(COMPONENT) = {value_source: "wire" delegation_rule_id: "R-DELEGATED-NON-3GPP-DEVICE-ID"}];
+
+  // Connection information is absent when the UE requests to suspend QoS
+  // differentiation. Its variant is selected by the PDU session type of the
+  // containing IE.
+  oneof connection_information {
+    Ipv4ConnectionInformation ipv4_connection_information = 4 [(COMPONENT) = {value_source: "inherit" discriminator: 1 discriminator_kind: NAS_DISCRIMINATOR_KIND_NON_3GPP_PDU_SESSION_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD discriminator_source_field: "pdu_session_type" discriminator_source_message: "ca.protocol.nas.v1.Non3gppDeviceInformation"}];
+
+    Ipv6ConnectionInformation ipv6_connection_information = 5 [(COMPONENT) = {value_source: "inherit" discriminator: 2 discriminator_kind: NAS_DISCRIMINATOR_KIND_NON_3GPP_PDU_SESSION_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD discriminator_source_field: "pdu_session_type" discriminator_source_message: "ca.protocol.nas.v1.Non3gppDeviceInformation"}];
+
+    Ipv4v6ConnectionInformation ipv4v6_connection_information = 6 [(COMPONENT) = {value_source: "inherit" discriminator: 3 discriminator_kind: NAS_DISCRIMINATOR_KIND_NON_3GPP_PDU_SESSION_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD discriminator_source_field: "pdu_session_type" discriminator_source_message: "ca.protocol.nas.v1.Non3gppDeviceInformation"}];
+
+    EthernetConnectionInformation ethernet_connection_information = 7 [(COMPONENT) = {value_source: "inherit" discriminator: 5 discriminator_kind: NAS_DISCRIMINATOR_KIND_NON_3GPP_PDU_SESSION_TYPE discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD discriminator_source_field: "pdu_session_type" discriminator_source_message: "ca.protocol.nas.v1.Non3gppDeviceInformation"}];
+  }
+}
+
+message PortRange {
+  uint32 port_range_low_limit = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16}];
+  uint32 port_range_high_limit = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 16}];
+}
+
+message Ipv6AddressAndPrefix {
+  bytes ipv6_address = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
+  uint32 prefix_length = 2 [(COMPONENT) = {bit_octet: 17 bit_width: 8}];
+}
+
+message Ipv4ConnectionInformation {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.41.3"
+      notes: "bits 8..3 of the indicator octet are spare and coded as zero"
+    }
+    layout_rule_id: "R-IPV4-CONNECTION-INFORMATION-LAYOUT"
+  };
+
+  // First octet: I4API in bit 1, I4PRPI in bit 2; bits 3..8 spare.
+  bool ipv4_address_present = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool ipv4_port_range_present = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+  optional bytes ipv4_address = 3 [(C) = {bit_width: 32}];
+  optional uint32 number_of_ipv4_port_ranges = 4 [(C) = {bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-NON-3GPP-IPV4-PORT-RANGES"}];
+  repeated PortRange ipv4_port_ranges = 5 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT" count_source_field: "number_of_ipv4_port_ranges" value_source: "inherit"}];
+}
+
+message Ipv6ConnectionInformation {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.41.4"
+      notes: "bits 8..3 of the indicator octet are spare and coded as zero"
+    }
+    layout_rule_id: "R-IPV6-CONNECTION-INFORMATION-LAYOUT"
+  };
+
+  // First octet: I6ATI in bit 1, I6PRPI in bit 2; bits 3..8 spare.
+  bool ipv6_prefix_present = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool ipv6_port_range_present = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+
+  // Exactly one of the IPv6 address and the IPv6 prefix is present; the I6ATI
+  // bit in ipv6_prefix_present selects which form (0 = address, 1 = prefix).
+  // Both alternatives are mutually exclusive members of one oneof, so they
+  // share the same encoding position.
+  oneof ipv6_address_or_prefix {
+    bytes ipv6_address = 3 [(COMPONENT) = {bit_width: 128 discriminator: 0 discriminator_kind: NAS_DISCRIMINATOR_KIND_IPV6_ADDRESS_OR_PREFIX discriminator_source_kind: SIBLING discriminator_source_field: "ipv6_prefix_present"}];
+
+    Ipv6AddressAndPrefix ipv6_prefix = 4 [(COMPONENT) = {discriminator: 1 discriminator_kind: NAS_DISCRIMINATOR_KIND_IPV6_ADDRESS_OR_PREFIX discriminator_source_kind: SIBLING discriminator_source_field: "ipv6_prefix_present"}];
+  }
+
+  optional uint32 number_of_ipv6_port_ranges = 5 [(C) = {encoding_order: 5 bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-NON-3GPP-IPV6-PORT-RANGES"}];
+  repeated PortRange ipv6_port_ranges = 6 [(COMPONENT) = {encoding_order: 6 repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT" count_source_field: "number_of_ipv6_port_ranges" value_source: "inherit"}];
+}
+
+message Ipv4v6ConnectionInformation {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 2
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.41.5"
+      notes: "bits 8..7 of the indicator octet are spare and coded as zero"
+    }
+    layout_rule_id: "R-IPV4V6-CONNECTION-INFORMATION-LAYOUT"
+  };
+
+  // I4API, TS 24.501 table 9.11.4.41.1: 00 no IPv4 address applicable,
+  // 01 applicable IPv4 address included, 10 applicable IPv4 address not
+  // included (the PDU session IPv4 address applies), 11 reserved.
+  enum Ipv4AddressPresence {
+    IPV4_ADDRESS_PRESENCE_NO_IPV4_ADDRESS_APPLICABLE = 0;
+    IPV4_ADDRESS_PRESENCE_APPLICABLE_IPV4_ADDRESS_INCLUDED = 1;
+    IPV4_ADDRESS_PRESENCE_APPLICABLE_IPV4_ADDRESS_NOT_INCLUDED = 2;
+    IPV4_ADDRESS_PRESENCE_RESERVED = 3;
+  }
+
+  // I6APPI, TS 24.501 table 9.11.4.41.1: 00 no IPv6 address or prefix
+  // included, 01 IPv6 address included, 10 IPv6 prefix included, 11 reserved.
+  enum Ipv6AddressOrPrefixPresence {
+    IPV6_ADDRESS_OR_PREFIX_PRESENCE_NONE = 0;
+    IPV6_ADDRESS_OR_PREFIX_PRESENCE_ADDRESS = 1;
+    IPV6_ADDRESS_OR_PREFIX_PRESENCE_PREFIX = 2;
+    IPV6_ADDRESS_OR_PREFIX_PRESENCE_RESERVED = 3;
+  }
+
+  // First octet: I4API bits 1..2, I4PRPI bit 3, I6APPI bits 4..5, I6PRPI
+  // bit 6, bits 7..8 spare.
+  Ipv4AddressPresence ipv4_address_presence = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 2}];
+  bool ipv4_port_range_present = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
+  Ipv6AddressOrPrefixPresence ipv6_address_or_prefix_presence = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 2}];
+  bool ipv6_port_range_present = 4 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 1}];
+  optional bytes ipv4_address = 5 [(C) = {bit_width: 32}];
+  optional uint32 number_of_ipv4_port_ranges = 6 [(C) = {bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES"}];
+  repeated PortRange ipv4_port_ranges = 7 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT" count_source_field: "number_of_ipv4_port_ranges" value_source: "inherit"}];
+
+  // Exactly one IPv6 form is present; I6APPI selects it
+  // (1 = IPv6 address included, 2 = IPv6 prefix included).
+  // Both alternatives are mutually exclusive members of one oneof, so they
+  // share the same encoding position.
+  oneof ipv6_address_or_prefix {
+    bytes ipv6_address = 8 [(COMPONENT) = {bit_width: 128 discriminator: 1 discriminator_kind: NAS_DISCRIMINATOR_KIND_IPV6_ADDRESS_OR_PREFIX discriminator_source_kind: SIBLING discriminator_source_field: "ipv6_address_or_prefix_presence"}];
+
+    Ipv6AddressAndPrefix ipv6_prefix = 9 [(COMPONENT) = {discriminator: 2 discriminator_kind: NAS_DISCRIMINATOR_KIND_IPV6_ADDRESS_OR_PREFIX discriminator_source_kind: SIBLING discriminator_source_field: "ipv6_address_or_prefix_presence"}];
+  }
+
+  optional uint32 number_of_ipv6_port_ranges = 10 [(C) = {encoding_order: 10 bit_width: 8 value_source: "derived" count_rule_id: "R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES"}];
+  repeated PortRange ipv6_port_ranges = 11 [(COMPONENT) = {encoding_order: 11 repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT" count_source_field: "number_of_ipv6_port_ranges" value_source: "inherit"}];
+}
+
+message EthernetConnectionInformation {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 7
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.41.6"
+      notes: "bits 8..2 of the indicator octet are spare and coded as zero"
+    }
+    layout_rule_id: "R-ETHERNET-CONNECTION-INFORMATION-LAYOUT"
+  };
+
+  // First octet: VTPI in bit 1; bits 2..8 spare.
+  bool vlan_tag_id_present = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bytes mac_address = 2 [(COMPONENT) = {bit_octet: 2 bit_width: 48}];
+  optional uint32 vlan_tag_id = 3 [(C) = {bit_octet: 8 bit_msb: 8 bit_width: 16 delegation_rule_id: "R-DELEGATED-VLAN-TAG-ID"}];
+}
+
+// ==== NEW 5GSM IEs (full-schema round) ====
+
+// ==========================================================================
+// AlwaysOnPduSessionIndication: TS 24.501 clause 9.11.4.3 (Always-on PDU session indication)
+// ==========================================================================
+message AlwaysOnPduSessionIndication {
+  option (IE) = {
+    name: "Always-on PDU session indication"
+    clause: "9.11.4.3"
+    table: "9.11.4.3.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 4
+      bit_width: 3
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.3"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  bool apsi = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// AllowedSscMode: TS 24.501 clause 9.11.4.5 (Allowed SSC mode)
+// ==========================================================================
+message AllowedSscMode {
+  option (IE) = {
+    name: "Allowed SSC mode"
+    clause: "9.11.4.5"
+    table: "9.11.4.5.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 4
+      bit_width: 1
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.5"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  bool ssc1 = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool ssc2 = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+  bool ssc3 = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
+
+  reserved 4 to 23;
+}
+
+// ==========================================================================
+// PduAddress: TS 24.501 clause 9.11.4.10 (PDU address)
+// ==========================================================================
+message PduAddress {
+  option (IE) = {
+    name: "PDU address"
+    clause: "9.11.4.10"
+    table: "9.11.4.10.1"
+    value_min_octets: 5
+    value_max_octets: 29
+    notes: "Value part: one type octet (bits 8..5 spare, bit 4 SI6LLA, bits 3..1 PDU session type value), the PDU address information selected by the PDU session type (IPv4 address; IPv6 interface identifier; or interface identifier followed by an IPv4 address), and, when SI6LLA is set, the 16-octet SMF IPv6 link local address. The optional SMF address follows the variable-length PDU address information."
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.10.1, table 9.11.4.10.1"
+      notes: "bits 8..5 of value octet 1 are spare and shall be coded as zero"
+    }
+  };
+
+  // Value octet 1, bits 3..1: PDU session type value.
+  PduAddressSessionType pdu_session_type_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+
+  // Value octet 1, bit 4: SMF's IPv6 link local address presence indicator.
+  bool si6lla = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
+
+  // PDU address information selected by the PDU session type value.
+  oneof pdu_address_information {
+    PduAddressIpv4Information pdu_address_ipv4 = 3 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "pdu_session_type_value"}];
+
+    PduAddressIpv6Information pdu_address_ipv6 = 4 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "pdu_session_type_value"}];
+
+    PduAddressIpv4v6Information pdu_address_ipv4v6 = 5 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "pdu_session_type_value"}];
+  }
+
+  // Optional 16-octet SMF IPv6 link local address after the PDU address
+  // information. Present only when SI6LLA is set and not in the UE to network
+  // direction.
+  optional bytes smf_ipv6_link_local_address = 6 [(C) = {variable_position: true placement_rule_id: "R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT"}];
+
+  reserved 7 to 26;
+}
+
+// PDU address information for the IPv4 PDU session type: the 4-octet IPv4
+// address (value octets 2..5).
+message PduAddressIpv4Information {
+  option (STRUCTURE) = {
+    value_octets: 4
+    notes: "PDU address information for an IPv4 PDU session: value octets 2..5"
+  };
+  bytes ipv4_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 32}];
+}
+
+// PDU address information for the IPv6 PDU session type: the 8-octet interface
+// identifier for the IPv6 link local address (value octets 2..9).
+message PduAddressIpv6Information {
+  option (STRUCTURE) = {
+    value_octets: 8
+    notes: "PDU address information for an IPv6 PDU session: value octets 2..9"
+  };
+  bytes interface_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 64}];
+}
+
+// PDU address information for the IPv4v6 PDU session type: the 8-octet
+// interface identifier (value octets 2..9) followed by the 4-octet IPv4
+// address (value octets 10..13).
+message PduAddressIpv4v6Information {
+  option (STRUCTURE) = {
+    value_octets: 12
+    notes: "PDU address information for an IPv4v6 PDU session: value octets 2..13"
+  };
+  bytes interface_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 64}];
+  bytes ipv4_address = 2 [(COMPONENT) = {bit_octet: 9 bit_msb: 8 bit_width: 32}];
+}
+
+// PDU session type value of the PDU address IE, TS 24.501 table 9.11.4.10.1
+// (bits 3 to 1 of value octet 1). Codes 100..111 and 000 are reserved.
+enum PduAddressSessionType {
+  PDU_ADDRESS_SESSION_TYPE_RESERVED_0 = 0;
+  PDU_ADDRESS_SESSION_TYPE_IPV4 = 1;
+  PDU_ADDRESS_SESSION_TYPE_IPV6 = 2;
+  PDU_ADDRESS_SESSION_TYPE_IPV4V6 = 3;
+  reserved 4 to 7;
+}
+
+// ==========================================================================
+// PduSessionType: TS 24.501 clause 9.11.4.11 (PDU session type)
+// ==========================================================================
+message PduSessionType {
+  option (IE) = {
+    name: "PDU session type"
+    clause: "9.11.4.11"
+    table: "9.11.4.11.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 4
+      bit_width: 1
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.11"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  PduSessionTypeValue pdu_session_type_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// SessionAmbr: TS 24.501 clause 9.11.4.14 (Session-AMBR)
+// ==========================================================================
+message SessionAmbr {
+  option (IE) = {
+    name: "Session-AMBR"
+    clause: "9.11.4.14"
+    table: "9.11.4.14.1"
+    value_min_octets: 6
+    value_max_octets: 6
+  };
+  BitRateUnitValue unit_for_session_ambr_for_downlink = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  uint32 session_ambr_for_downlink = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 16}];
+  BitRateUnitValue unit_for_session_ambr_for_uplink = 3 [(COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 8}];
+  uint32 session_ambr_for_uplink = 4 [(COMPONENT) = {bit_octet: 5 bit_msb: 8 bit_width: 16}];
+
+  reserved 5 to 24;
+}
+
+// ==========================================================================
+// SmPduDnRequestContainer: TS 24.501 clause 9.11.4.15 (SM PDU DN request container)
+// ==========================================================================
+message SmPduDnRequestContainer {
+  option (IE) = {
+    name: "SM PDU DN request container"
+    clause: "9.11.4.15"
+    table: "9.11.4.15.1"
+    value_min_octets: 1
+    value_max_octets: 253
+    definition_source: "IETF RFC 7542 (Network Access Identifier)"
+    notes: "DN-specific identity in NAI format framed by the type 4 length octet; the NAI format is owned by IETF RFC 7542."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-SM-PDU-DN-REQUEST-CONTAINER"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// SscMode: TS 24.501 clause 9.11.4.16 (SSC mode)
+// ==========================================================================
+message SscMode {
+  option (IE) = {
+    name: "SSC mode"
+    clause: "9.11.4.16"
+    table: "9.11.4.16.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 4
+      bit_width: 1
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.16"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  SscModeValue ssc_mode_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// ReattemptIndicator: TS 24.501 clause 9.11.4.17 (Re-attempt indicator)
+// ==========================================================================
+message ReattemptIndicator {
+  option (IE) = {
+    name: "Re-attempt indicator"
+    clause: "9.11.4.17"
+    table: "9.11.4.17.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.17"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  bool ratc = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool eplmnc = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+
+  reserved 3 to 22;
+}
+
+// ==========================================================================
+// FiveGsmNetworkFeatureSupport: TS 24.501 clause 9.11.4.18 (5GSM network feature support)
+// ==========================================================================
+message FiveGsmNetworkFeatureSupport {
+  option (IE) = {
+    name: "5GSM network feature support"
+    clause: "9.11.4.18"
+    table: "9.11.4.18.1"
+    value_min_octets: 1
+    value_max_octets: 13
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 2
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 3
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 4
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 5
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 6
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 7
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 8
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 9
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 10
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 11
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 12
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+    fixed_bit_regions {
+      bit_octet: 13
+      bit_msb: 8
+      bit_width: 8
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.18"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  bool ept_s1 = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool naps = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+
+  reserved 3 to 22;
+}
+
+// ==========================================================================
+// ServingPlmnRateControl: TS 24.501 clause 9.11.4.20 (Serving PLMN rate control)
+// ==========================================================================
+message ServingPlmnRateControl {
+  option (IE) = {
+    name: "Serving PLMN rate control"
+    clause: "9.11.4.20"
+    table: "9.11.4.20.1"
+    value_min_octets: 2
+    value_max_octets: 2
+    definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.4.28"
+    notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.4.28; only the NAS framing is modelled here."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-SERVING_PLMN_RATE_CONTROL"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// FiveGsmCongestionReattemptIndicator: TS 24.501 clause 9.11.4.21 (5GSM congestion re-attempt indicator)
+// ==========================================================================
+message FiveGsmCongestionReattemptIndicator {
+  option (IE) = {
+    name: "5GSM congestion re-attempt indicator"
+    clause: "9.11.4.21"
+    table: "9.11.4.21.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.21"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  bool abo = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool catbo = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+
+  reserved 3 to 22;
+}
+
+// ==========================================================================
+// AtsssContainer: TS 24.501 clause 9.11.4.22 (ATSSS container)
+// ==========================================================================
+message AtsssContainer {
+  option (IE) = {
+    name: "ATSSS container"
+    clause: "9.11.4.22"
+    table: "9.11.4.22.1"
+    value_min_octets: 0
+    value_max_octets: 65535
+    definition_source: "3GPP TS 24.193 Release 19 (non-specific reference [13B]; exact version not established; clause not cited by TS 24.501 V19.6.2)"
+    notes: "ATSSS container contents framed by the type 6 length; the contents are defined in TS 24.193."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-ATSSS-CONTAINER"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// ControlPlaneOnlyIndication: TS 24.501 clause 9.11.4.23 (Control plane only indication)
+// ==========================================================================
+message ControlPlaneOnlyIndication {
+  option (IE) = {
+    name: "Control plane only indication"
+    clause: "9.11.4.23"
+    table: "9.11.4.23.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 4
+      bit_width: 3
+      value: 0
+      spec_ref: "TS 24.501 9.11.4.23"
+      notes: "spare/fixed bits: Spare"
+    }
+  };
+  bool cpoi_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// DsTtEthernetPortMacAddress: TS 24.501 clause 9.11.4.25 (DS-TT Ethernet port MAC address)
+// ==========================================================================
+message DsTtEthernetPortMacAddress {
+  option (IE) = {
+    name: "DS-TT Ethernet port MAC address"
+    clause: "9.11.4.25"
+    table: "9.11.4.25.1"
+    value_min_octets: 6
+    value_max_octets: 6
+  };
+  bytes ds_tt_ethernet_port_mac_address_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 48}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// UeDsTtResidenceTime: TS 24.501 clause 9.11.4.26 (UE-DS-TT residence time)
+// ==========================================================================
+message UeDsTtResidenceTime {
+  option (IE) = {
+    name: "UE-DS-TT residence time"
+    clause: "9.11.4.26"
+    table: "9.11.4.26.1"
+    value_min_octets: 8
+    value_max_octets: 8
+    definition_source: "IEEE Std 1588-2019 correctionField (clause not cited by TS 24.501 V19.6.2)"
+  };
+  bytes ue_ds_tt_residence_time_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 64 delegation_rule_id: "R-DELEGATED-UE-DS-TT-RESIDENCE-TIME"}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// RemoteUeContextList: TS 24.501 clause 9.11.4.29 (Remote UE context list)
+// ==========================================================================
+message RemoteUeContextList {
+  option (IE) = {
+    name: "Remote UE context list"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.4.29"
+    table: "9.11.4.29.1"
+    value_min_octets: 13
+    value_max_octets: 65535
+    value_layout_rule_id: "R-REMOTE-UE-CONTEXT-LIST-LAYOUT"
+    spec_conflicts {
+      id: "C-REMOTE-UE-CONTEXT-PROTOCOL-SPARE-BITS"
+      clause: "3GPP TS 24.501 V19.6.2 clause 9.11.4.29, table 9.11.4.29.2"
+      clause_assertion: "The table states that bits 4 to 8 of octet j+1 are spare and shall be coded as zero."
+      table: "3GPP TS 24.501 V19.6.2 figure 9.11.4.29.2 and the UPRI4I and TPRI4I rows of table 9.11.4.29.2"
+      table_assertion: "The figure and the same table place UPRI4I in bit 5 and TPRI4I in bit 4 of octet j+1, with bits 8 to 6 spare and the protocol used by the remote UE in bits 3 to 1."
+      schema_resolution: "The schema encodes bits 8..6 of octet j+1 as spare and coded zero, bit 5 as UPRI4I, bit 4 as TPRI4I and bits 3..1 as the protocol used by the remote UE, following the figure and the indicator rows."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+      rule_ids: "R-REMOTE-UE-CONTEXT-LAYOUT"
+      rule_ids: "R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT"
+    }
+    notes: "The value part is the number of remote UE contexts (one octet) followed by that many remote UE contexts (figure 9.11.4.29.1). Each context (figure 9.11.4.29.2) starts with a one-octet length of the remote UE context that counts the octets following that length octet; TS 24.501 does not state the inclusion convention explicitly and the schema follows the entry-length convention of clauses 9.11.4.13 and 9.11.4.39."
+  };
+
+  // Value octet 1: number of remote UE contexts that follow.
+  uint32 number_of_remote_ue_contexts = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 count_rule_id: "R-COUNT-REMOTE-UE-CONTEXTS"}];
+
+  // Remote UE contexts: each starts with its own one-octet length so the list
+  // can be walked without relying on the count alone.
+  repeated RemoteUeContext remote_ue_contexts = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-REMOTE-UE-CONTEXT-LAYOUT" value_source: "inherit"}];
+
+  reserved 3 to 22;
+}
+
+// One remote UE context, TS 24.501 figure 9.11.4.29.2: length of the remote UE
+// context, remote UE ID format and type, length of the remote UE ID, the remote
+// UE ID, the protocol octet with the IPv4 port range indicators, the address
+// information and the optional HPLMN ID.
+message RemoteUeContext {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 2
+      bit_msb: 8
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.29.2, table 9.11.4.29.2"
+      notes: "bits 8..5 of the remote UE ID type octet are spare and shall be coded as zero"
+    }
+    notes: "the fields after length of remote UE ID have a variable octet offset because the remote UE ID length varies"
+  };
+
+  // Value octet 1: length of the remote UE context. It counts the octets after
+  // this length octet (the schema convention for an entry length; see the IE
+  // notes).
+  uint32 length_of_remote_ue_context = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 11 value_max: 255 length_derivation_rule_id: "R-LENGTH-REMOTE-UE-CONTEXT"}];
+
+  // Value octet 2, bit 4: remote UE ID format (NAI or 64-bit string).
+  RemoteUeIdFormat remote_ue_id_format = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 1}];
+
+  // Value octet 2, bits 3..1: remote UE ID type.
+  RemoteUeIdType remote_ue_id_type = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 3 bit_width: 3}];
+
+  // Value octet 3: length of the remote UE ID field.
+  uint32 length_of_remote_ue_id = 4 [(COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 1 value_max: 255 length_derivation_rule_id: "R-LENGTH-REMOTE-UE-ID"}];
+
+  // The remote UE ID: a typed oneof view selected by the remote UE ID type and
+  // format of this context.
+  RemoteUeId remote_ue_id = 5 [(COMPONENT) = {value_source: "inherit"}];
+
+  // Value octet j+1 and the address information that follows: the protocol
+  // octet (IPv4 port range indicators and protocol used by the remote UE) and
+  // the address information variant it selects.
+  RemoteUeProtocolAndAddressInformation protocol_and_address_information = 6 [(COMPONENT) = {value_source: "inherit"}];
+
+  // Optional HPLMN ID of the 5G ProSe remote UE, present when the remote UE ID
+  // type is a PRUK ID and the format is a 64-bit string.
+  optional bytes hplmn_id = 7 [(C) = {delegation_rule_id: "R-DELEGATED-REMOTE-UE-HPLMN-ID"}];
+
+  reserved 8 to 27;
+}
+
+// Remote UE ID oneof view of a remote UE context. The wire octets are the remote
+// UE ID field of the enclosing context; the type and format of that context
+// select the member.
+message RemoteUeId {
+  oneof remote_ue_id {
+    RemoteUeIdNai nai = 1 [(C) = {value_source: "inherit" discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD discriminator_source_field: "remote_ue_id_type" discriminator_source_message: "ca.protocol.nas.v1.RemoteUeContext"}];
+
+    RemoteUeId64BitString pruk_id_64bit = 2 [(C) = {value_source: "inherit" discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD discriminator_source_field: "remote_ue_id_type" discriminator_source_message: "ca.protocol.nas.v1.RemoteUeContext"}];
+
+    RemoteUeIdMobileIdentity mobile_identity = 3 [(C) = {value_source: "inherit" discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD discriminator_source_field: "remote_ue_id_type" discriminator_source_message: "ca.protocol.nas.v1.RemoteUeContext"}];
+  }
+}
+
+// Remote UE ID in NAI format, TS 24.501 table 9.11.4.29.2. The NAI format is
+// defined outside TS 24.501; the remote UE ID length octet delimits the string.
+message RemoteUeIdNai {
+  bytes nai = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-REMOTE-UE-ID-NAI"}];
+}
+
+// Remote UE ID as a 64-bit string, TS 24.501 table 9.11.4.29.2: the UP-PRUK ID
+// encoded using binary encoding in 8 octets.
+message RemoteUeId64BitString {
+  option (STRUCTURE) = {
+    value_octets: 8
+    notes: "the 64-bit string is 8 octets and must match length_of_remote_ue_id"
+  };
+  bytes pruk_id_64bit = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 64 value_source: "wire" delegation_rule_id: "R-DELEGATED-REMOTE-UE-ID-PRUK"}];
+}
+
+// Remote UE ID as a 5GS mobile identity value part for IMEI or IMEISV,
+// TS 24.501 table 9.11.4.29.2. Clause 9.11.3.4 owns that structure and the
+// remote UE ID length octet delimits the payload.
+message RemoteUeIdMobileIdentity {
+  bytes mobile_identity = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-REMOTE-UE-ID-MOBILE-IDENTITY"}];
+}
+
+// Protocol and address information of a remote UE context, TS 24.501 figure
+// 9.11.4.29.2 octets j+1 onwards: UPRI4I, TPRI4I and the protocol used by the
+// remote UE, followed by the address information selected by those fields.
+message RemoteUeProtocolAndAddressInformation {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 3
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.29.2"
+      notes: "bits 8..6 of octet j+1 are spare and shall be coded as zero (the table sentence saying bits 4 to 8 are spare is recorded as conflict C-REMOTE-UE-CONTEXT-PROTOCOL-SPARE-BITS)"
+    }
+    notes: "octet 1 is the protocol octet at octet j+1; the address information follows it and is absent for the Unstructured and No IP info protocols"
+  };
+
+  // Bit 5 of the protocol octet: UDP port range for IPv4 indicator.
+  bool udp_port_range_for_ipv4_indicator = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
+
+  // Bit 4 of the protocol octet: TCP port range for IPv4 indicator.
+  bool tcp_port_range_for_ipv4_indicator = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
+
+  // Bits 3..1 of the protocol octet: protocol used by the remote UE.
+  RemoteUeProtocol protocol_used = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+
+  // Address information selected by the protocol and the two port range
+  // indicators.
+  oneof address_information {
+    RemoteUeIpv4AddressInformation ipv4_address_information = 4 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "protocol_used"}];
+    RemoteUeIpv4UdpPortRangeInformation ipv4_udp_port_range_information = 5 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "protocol_used"}];
+    RemoteUeIpv4TcpPortRangeInformation ipv4_tcp_port_range_information = 6 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "protocol_used"}];
+    RemoteUeIpv4UdpTcpPortRangeInformation ipv4_udp_tcp_port_range_information = 7 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "protocol_used"}];
+    RemoteUeIpv6AddressInformation ipv6_address_information = 8 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "protocol_used"}];
+    RemoteUeEthernetAddressInformation ethernet_address_information = 9 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "protocol_used"}];
+  }
+
+  reserved 10 to 29;
+}
+
+// IPv4 address part of the remote UE address information: 4 octets.
+message RemoteUeIpv4AddressInformation {
+  option (STRUCTURE) = {
+    value_octets: 4
+  };
+  bytes ipv4_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 32}];
+}
+
+// IPv4 address followed by the UDP port range: 8 octets.
+message RemoteUeIpv4UdpPortRangeInformation {
+  option (STRUCTURE) = {
+    value_octets: 8
+  };
+  bytes ipv4_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 32}];
+  RemoteUePortRange udp_port_range = 2 [(COMPONENT) = {bit_octet: 5 bit_msb: 8 bit_width: 32}];
+}
+
+// IPv4 address followed by the TCP port range: 8 octets.
+message RemoteUeIpv4TcpPortRangeInformation {
+  option (STRUCTURE) = {
+    value_octets: 8
+  };
+  bytes ipv4_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 32}];
+  RemoteUePortRange tcp_port_range = 2 [(COMPONENT) = {bit_octet: 5 bit_msb: 8 bit_width: 32}];
+}
+
+// IPv4 address followed by the UDP port range and then the TCP port range:
+// 12 octets.
+message RemoteUeIpv4UdpTcpPortRangeInformation {
+  option (STRUCTURE) = {
+    value_octets: 12
+  };
+  bytes ipv4_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 32}];
+  RemoteUePortRange udp_port_range = 2 [(COMPONENT) = {bit_octet: 5 bit_msb: 8 bit_width: 32}];
+  RemoteUePortRange tcp_port_range = 3 [(COMPONENT) = {bit_octet: 9 bit_msb: 8 bit_width: 32}];
+}
+
+// IPv6 address information of a remote UE: the /64 IPv6 prefix in 8 octets.
+message RemoteUeIpv6AddressInformation {
+  option (STRUCTURE) = {
+    value_octets: 8
+  };
+  bytes ipv6_prefix = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 64}];
+}
+
+// Ethernet address information of a remote UE: the 6-octet remote UE MAC
+// address.
+message RemoteUeEthernetAddressInformation {
+  option (STRUCTURE) = {
+    value_octets: 6
+  };
+  bytes mac_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 48}];
+}
+
+// One UDP or TCP port range of the remote UE address information: the lowest
+// port number followed by the highest port number, each two octets.
+message RemoteUePortRange {
+  option (STRUCTURE) = {
+    value_octets: 4
+    notes: "lowest port number (octets 1 and 2) followed by the highest port number (octets 3 and 4)"
+  };
+  uint32 lowest_port = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16}];
+  uint32 highest_port = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 16}];
+}
+
+// Remote UE ID format, TS 24.501 table 9.11.4.29.2 (bit 4 of octet 6): 0 is the
+// network access identifier (NAI) and 1 is a 64-bit string.
+enum RemoteUeIdFormat {
+  REMOTE_UE_ID_FORMAT_NAI = 0;
+  REMOTE_UE_ID_FORMAT_64_BIT_STRING = 1;
+}
+
+// Remote UE ID type, TS 24.501 table 9.11.4.29.2 (bits 3 to 1 of octet 6).
+// Codes 000 and 101..111 are reserved.
+enum RemoteUeIdType {
+  REMOTE_UE_ID_TYPE_RESERVED_0 = 0;
+  REMOTE_UE_ID_TYPE_UP_PRUK_ID = 1;
+  REMOTE_UE_ID_TYPE_CP_PRUK_ID = 2;
+  REMOTE_UE_ID_TYPE_IMEI = 3;
+  REMOTE_UE_ID_TYPE_IMEISV = 4;
+  reserved 5 to 7;
+}
+
+// Protocol used by the remote UE, TS 24.501 table 9.11.4.29.2 (bits 3 to 1 of
+// octet j+1). Values 011 and 110..111 are reserved.
+enum RemoteUeProtocol {
+  REMOTE_UE_PROTOCOL_NO_IP_INFO = 0;
+  REMOTE_UE_PROTOCOL_IPV4 = 1;
+  REMOTE_UE_PROTOCOL_IPV6 = 2;
+  REMOTE_UE_PROTOCOL_UNSTRUCTURED = 4;
+  REMOTE_UE_PROTOCOL_ETHERNET = 5;
+  reserved 3, 6 to 7;
+}
+
+// ==========================================================================
+// ReceivedMbsContainer: TS 24.501 clause 9.11.4.31 (Received MBS container)
+// ==========================================================================
+message ReceivedMbsContainer {
+  option (IE) = {
+    name: "Received MBS container"
+    clause: "9.11.4.31"
+    table: "9.11.4.31.1"
+    value_min_octets: 6
+    value_max_octets: 65535
+    value_layout_rule_id: "R-RECEIVED-MBS-CONTAINER-LAYOUT"
+    notes: "The value part is a concatenation of Received MBS information entries (figure 9.11.4.31.1). Each entry (figure 9.11.4.31.2) is self-delimiting: its TMGI starts with the 1-octet length of TMGI contents and the optional blocks that follow are selected by flags with fixed or length-delimited widths, so the next entry begins immediately after the last included block."
+  };
+  repeated ReceivedMbsInformation received_mbs_information = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-RECEIVED-MBS-INFORMATION-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 21;
+}
+
+// One Received MBS information entry, TS 24.501 figure 9.11.4.31.2: the two
+// flag octets, the TMGI, the optional source and destination IP addresses, the
+// optional MBS service area, the optional MBS timers and the optional MBS
+// security container.
+message ReceivedMbsInformation {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 2
+      bit_msb: 8
+      bit_width: 3
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.31.2, table 9.11.4.31.1"
+      notes: "bits 8..6 of the second flag octet are spare and shall be coded as zero"
+    }
+    notes: "the fields after the TMGI have a variable octet offset because the TMGI length varies"
+  };
+
+  // Value octet 1, bits 8..6: rejection cause. It is meaningful when MBS
+  // decision is "MBS join is rejected" or "Remove UE from multicast MBS
+  // session"; otherwise the bits are spare and coded as zero, which is the
+  // "no additional information provided" value.
+  MbsRejectionCause rejection_cause = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 3}];
+
+  // Value octet 1, bits 5..4: MBS service area indication.
+  MbsServiceAreaIndication mbs_service_area_indication = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 2}];
+
+  // Value octet 1, bits 3..1: MBS decision.
+  MbsDecision mbs_decision = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+
+  // Value octet 2, bit 5: IP address type of the source and destination IP
+  // address information. Ignored when IPAE is 0.
+  MbsIpAddressType ip_address_type = 4 [(COMPONENT) = {bit_octet: 2 bit_msb: 5 bit_width: 1}];
+
+  // Value octet 2, bit 4: MBS security container indication.
+  bool mbs_security_container_indication = 5 [(COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 1}];
+
+  // Value octet 2, bits 3..2: MBS timer indication.
+  MbsTimerIndication mbs_timer_indication = 6 [(COMPONENT) = {bit_octet: 2 bit_msb: 3 bit_width: 2}];
+
+  // Value octet 2, bit 1: IP address existence.
+  bool ip_address_existence = 7 [(COMPONENT) = {bit_octet: 2 bit_msb: 1 bit_width: 1}];
+
+  // TMGI, coded as described in TS 24.008 clause 10.5.6.13 starting from octet
+  // 2, so the embedded TMGI begins with the 1-octet length of TMGI contents.
+  Tmgi tmgi = 8 [(COMPONENT) = {element_layout_rule_id: "R-MBS-TMGI-SESSION-ID-LAYOUT" value_source: "inherit"}];
+
+  // Source IP address information when IPAE is set and IPAT is IPv4.
+  optional bytes source_ipv4_address = 9 [(C) = {}];
+
+  // Source IP address information when IPAE is set and IPAT is IPv6.
+  optional bytes source_ipv6_address = 10 [(C) = {}];
+
+  // Destination IP address information when IPAE is set and IPAT is IPv4.
+  optional bytes destination_ipv4_address = 11 [(C) = {}];
+
+  // Destination IP address information when IPAE is set and IPAT is IPv6.
+  optional bytes destination_ipv6_address = 12 [(C) = {}];
+
+  // MBS service area as an MBS TAI list: present when MSAI is "MBS service area
+  // included as MBS TAI list" or "as MBS TAI list and NR CGI list".
+  optional MbsTaiList mbs_tai_list = 13 [(C) = {value_source: "inherit"}];
+
+  // MBS service area as an NR CGI list: present when MSAI is "MBS service area
+  // included as NR CGI list" or "as MBS TAI list and NR CGI list".
+  optional NrCgiList nr_cgi_list = 14 [(C) = {value_source: "inherit"}];
+
+  // MBS start time when MTI indicates "MBS start time included": 6 octets coded
+  // as described in TS 24.008 clause 10.5.3.9 starting from octet 2.
+  optional bytes mbs_start_time = 15 [(C) = {delegation_rule_id: "R-DELEGATED-MBS-START-TIME"}];
+
+  // MBS back-off timer when MTI indicates "MBS back-off timer included": one
+  // octet coded as octet 3 of TS 24.008 clause 10.5.7.4a.
+  optional bytes mbs_backoff_timer = 16 [(C) = {delegation_rule_id: "R-DELEGATED-MBS-BACK-OFF-TIMER"}];
+
+  // MBS security container when MSCI is set.
+  optional MbsSecurityContainer mbs_security_container = 17 [(C) = {value_source: "inherit"}];
+
+  reserved 18 to 40;
+}
+
+// MBS TAI list of the MBS service area, TS 24.501 table 9.11.4.31.1. It is coded
+// as octet 2 and above of the 5GS tracking area identity list IE (clause
+// 9.11.3.9): a one-octet length of the 5GS tracking area identity list contents
+// followed by that many content octets.
+message MbsTaiList {
+  option (STRUCTURE) = {
+    notes: "MBS TAI list: one-octet length of the 5GS tracking area identity list contents and the content octets"
+  };
+  uint32 length_of_mbs_tai_list_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-LENGTH-MBS-TAI-LIST"}];
+  bytes tai_list_contents = 2 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-MBS-TAI-LIST"}];
+}
+
+// NR CGI list of the MBS service area, TS 24.501 figure 9.11.4.31.6: a one-octet
+// length of the NR CGI list contents followed by the NR CGI entries.
+message NrCgiList {
+  option (STRUCTURE) = {
+    notes: "NR CGI list: one-octet length of the NR CGI list contents followed by 8-octet NR CGIs"
+  };
+  uint32 length_of_nr_cgi_list_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-LENGTH-NR-CGI-LIST-CONTENTS"}];
+  repeated NrCgi nr_cgis = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-NR-CGI-LAYOUT" value_source: "inherit"}];
+  reserved 3 to 22;
+}
+
+// One NR CGI, TS 24.501 figure 9.11.4.31.7: the 36-bit NR Cell ID (5 octets with
+// the low nibble of the fifth octet spare) and the 3-octet MCC/MNC block.
+message NrCgi {
+  option (STRUCTURE) = {
+    value_octets: 8
+    fixed_bit_regions {
+      bit_octet: 5
+      bit_msb: 4
+      bit_width: 4
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.31.7, table 9.11.4.31.1"
+      notes: "bits 1 to 4 of the fifth NR Cell ID octet are spare and shall be coded as zero"
+    }
+  };
+  uint64 nr_cell_id = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 36 value_source: "wire" value_min: 0 value_max: 68719476735 delegation_rule_id: "R-DELEGATED-NR-CELL-ID"}];
+  bytes mcc_mnc = 2 [(COMPONENT) = {bit_octet: 6 bit_msb: 8 bit_width: 24 delegation_rule_id: "R-DELEGATED-NR-CGI-MCC-MNC"}];
+}
+
+// MBS security container, TS 24.501 figure 9.11.4.31.10: number of MBS security
+// keys sets followed by that many MBS security keys sets.
+message MbsSecurityContainer {
+  option (STRUCTURE) = {
+    notes: "number of MBS security keys sets (octet i+1) followed by the security keys sets"
+  };
+  uint32 number_of_mbs_security_keys_sets = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-COUNT-MBS-SECURITY-KEYS-SETS"}];
+  repeated MbsSecurityKeysSet mbs_security_keys_sets = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-MBS-SECURITY-KEYS-SET-LAYOUT" value_source: "inherit"}];
+  reserved 3 to 22;
+}
+
+// One MBS security keys set, TS 24.501 figure 9.11.4.31.11: the MTKI flag octet,
+// the key domain ID, the MSK ID, the MSK and, when MTKI is set, the MTK ID and
+// the encrypted MTK.
+message MbsSecurityKeysSet {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 7
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.31.11, table 9.11.4.31.1"
+      notes: "bits 2 to 8 of octet i+2 are spare and shall be coded as zero"
+    }
+    notes: "a keys set is 24 octets, or 42 octets when MTKI is set: the widths of the key fields are fixed by table 9.11.4.31.1"
+  };
+
+  // Bit 1 of octet i+2: MTK indication.
+  bool mtk_indication = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+
+  // 3-octet key domain ID (octets i+3 to i+5), defined in TS 33.246.
+  bytes key_domain_id = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 24 value_source: "wire" delegation_rule_id: "R-DELEGATED-MBS-KEY-DOMAIN-ID"}];
+
+  // 4-octet MSK ID (octets i+6 to i+9), defined in TS 33.246.
+  bytes msk_id = 3 [(COMPONENT) = {bit_octet: 5 bit_msb: 8 bit_width: 32 value_source: "wire" delegation_rule_id: "R-DELEGATED-MBS-MSK-ID"}];
+
+  // 16-octet MSK (octets i+10 to i+25), defined in TS 33.246.
+  bytes msk = 4 [(COMPONENT) = {bit_octet: 9 bit_msb: 8 bit_width: 128 value_source: "wire" delegation_rule_id: "R-DELEGATED-MBS-MSK"}];
+
+  // 2-octet MTK ID (octets i+26 to i+27), included when MTKI is set.
+  optional bytes mtk_id = 5 [(C) = {bit_octet: 25 bit_msb: 8 bit_width: 16 value_source: "wire" delegation_rule_id: "R-DELEGATED-MBS-MTK-ID"}];
+
+  // 16-octet encrypted MTK (octets i+28 to i+43), included when MTKI is set.
+  optional bytes encrypted_mtk = 6 [(C) = {bit_octet: 27 bit_msb: 8 bit_width: 128 value_source: "wire" delegation_rule_id: "R-DELEGATED-MBS-ENCRYPTED-MTK"}];
+
+  reserved 7 to 26;
+}
+
+// MBS decision (MD), TS 24.501 table 9.11.4.31.1 (bits 3 to 1 of octet 4). 000
+// and 110..111 are unused and interpreted as 000 if received.
+enum MbsDecision {
+  MBS_DECISION_UNUSED_0 = 0;
+  MBS_DECISION_MBS_SERVICE_AREA_UPDATE = 1;
+  MBS_DECISION_MBS_JOIN_IS_ACCEPTED = 2;
+  MBS_DECISION_MBS_JOIN_IS_REJECTED = 3;
+  MBS_DECISION_REMOVE_UE_FROM_MULTICAST_MBS_SESSION = 4;
+  MBS_DECISION_MBS_SECURITY_INFORMATION_UPDATE = 5;
+  reserved 6 to 7;
+}
+
+// MBS service area indication (MSAI), TS 24.501 table 9.11.4.31.1 (bits 5 and
+// 4 of octet 4). All four codes are defined.
+enum MbsServiceAreaIndication {
+  MBS_SERVICE_AREA_INDICATION_NOT_INCLUDED = 0;
+  MBS_SERVICE_AREA_INDICATION_MBS_TAI_LIST = 1;
+  MBS_SERVICE_AREA_INDICATION_NR_CGI_LIST = 2;
+  MBS_SERVICE_AREA_INDICATION_MBS_TAI_LIST_AND_NR_CGI_LIST = 3;
+}
+
+// Rejection cause, TS 24.501 table 9.11.4.31.1 (bits 8 to 6 of octet 4). 111 is
+// unused and interpreted as 000 if received.
+enum MbsRejectionCause {
+  MBS_REJECTION_CAUSE_NO_ADDITIONAL_INFORMATION = 0;
+  MBS_REJECTION_CAUSE_INSUFFICIENT_RESOURCES = 1;
+  MBS_REJECTION_CAUSE_USER_NOT_AUTHORIZED_TO_USE_MBS_SERVICE = 2;
+  MBS_REJECTION_CAUSE_MULTICAST_MBS_SESSION_NOT_STARTED_OR_WILL_NOT_START_SOON = 3;
+  MBS_REJECTION_CAUSE_USER_OUTSIDE_OF_LOCAL_MBS_SERVICE_AREA = 4;
+  MBS_REJECTION_CAUSE_SESSION_CONTEXT_NOT_FOUND = 5;
+  MBS_REJECTION_CAUSE_MULTICAST_MBS_SESSION_IS_RELEASED = 6;
+  reserved 7;
+}
+
+// IP address type (IPAT), TS 24.501 table 9.11.4.31.1 (bit 5 of octet 5).
+enum MbsIpAddressType {
+  MBS_IP_ADDRESS_TYPE_IPV4 = 0;
+  MBS_IP_ADDRESS_TYPE_IPV6 = 1;
+}
+
+// MBS timer indication (MTI), TS 24.501 table 9.11.4.31.1 (bits 3 and 2 of
+// octet 5). 11 is unused and interpreted as 00 if received.
+enum MbsTimerIndication {
+  MBS_TIMER_INDICATION_NO_MBS_TIMERS = 0;
+  MBS_TIMER_INDICATION_MBS_START_TIME = 1;
+  MBS_TIMER_INDICATION_MBS_BACK_OFF_TIMER = 2;
+  reserved 3;
+}
+
+// ==========================================================================
+// PduSessionPairId: TS 24.501 clause 9.11.4.32 (PDU session pair ID)
+// ==========================================================================
+message PduSessionPairId {
+  option (IE) = {
+    name: "PDU session pair ID"
+    clause: "9.11.4.32"
+    table: "9.11.4.32.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  uint32 pdu_session_pair_id = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 6}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// Rsn: TS 24.501 clause 9.11.4.33 (RSN)
+// ==========================================================================
+message Rsn {
+  option (IE) = {
+    name: "RSN"
+    clause: "9.11.4.33"
+    table: "9.11.4.33.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  RsnValue rsn = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+
+  reserved 2 to 21;
+}
+
+// ==========================================================================
+// EcsAddress: TS 24.501 clause 9.11.4.34 (ECS address)
+// ==========================================================================
+message EcsAddress {
+  option (IE) = {
+    name: "ECS address"
+    specification: "3GPP TS 24.501 V19.6.2"
+    clause: "9.11.4.34"
+    table: "9.11.4.34.1"
+    value_min_octets: 5
+    value_max_octets: 65535
+    value_layout_rule_id: "R-ECS-ADDRESS-LAYOUT"
+    spec_conflicts {
+      id: "C-ECS-ADDRESS-TYPE-NIBBLE-ORDER"
+      clause: "3GPP TS 24.501 V19.6.2 clause 9.11.4.34, table 9.11.4.34.1"
+      clause_assertion: "Table 9.11.4.34.1 places the type of ECS address in bits 1 to 4 of octet 4 and the type of spatial validity condition in bits 5 to 8 of octet 4."
+      table: "3GPP TS 24.501 V19.6.2 figure 9.11.4.34.1"
+      table_assertion: "Figure 9.11.4.34.1 draws the type of ECS address in the left (more significant) nibble of octet 4 and the type of spatial validity condition in the right (less significant) nibble."
+      schema_resolution: "The schema follows the explicit bit positions of table 9.11.4.34.1: type of ECS address in bits 4 to 1 (bit_msb 4, width 4) and type of spatial validity condition in bits 8 to 5 (bit_msb 8, width 4) of value octet 1."
+      validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
+      rule_ids: "R-ECS-ADDRESS-LAYOUT"
+    }
+    notes: "Value part: one type octet (type of ECS address and type of spatial validity condition), the ECS address selected by the type, the optional spatial validity condition contents selected by the type of spatial validity condition, and the optional information block (EAMI/ESPILI indicator octet, ECS authentication methods, ECS supported PLMNs information list). For the unspecified type of ECS address the remaining octets are passed to the upper layers. Because the type 6 minimum length is 8 octets (value 5 octets) the EAMI/ESPILI indicator octet is included only when the ECS authentication methods or the ECS supported PLMNs information list is included; that interpretation is recorded in rule R-ECS-OPTIONAL-INFORMATION-PRESENCE."
+  };
+
+  // Value octet 1, bits 4..1: type of ECS address (table 9.11.4.34.1).
+  EcsAddressType type_of_ecs_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
+
+  // Value octet 1, bits 8..5: type of spatial validity condition (table
+  // 9.11.4.34.1).
+  EcsSpatialValidityConditionType type_of_spatial_validity_condition = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4}];
+
+  // ECS address selected by the type of ECS address.
+  oneof ecs_address {
+    EcsIpv4Address ipv4_address = 3 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "type_of_ecs_address"}];
+
+    EcsIpv6Address ipv6_address = 4 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "type_of_ecs_address"}];
+
+    EcsFqdnAddress fqdn_address = 5 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "type_of_ecs_address"}];
+
+    EcsUnspecifiedAddressInformation unspecified_address_information = 6 [(C) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "type_of_ecs_address"}];
+  }
+
+  // Spatial validity condition contents: present when the type of spatial
+  // validity condition is geographical service area, tracking area or
+  // country-wide, and not when the ECS address type is unspecified.
+  optional EcsGeographicalValidityContents geographical_validity_contents = 7 [(C) = {value_source: "inherit"}];
+  optional EcsTrackingAreaValidityContents tracking_area_validity_contents = 8 [(C) = {value_source: "inherit"}];
+  optional EcsCountryWideValidityContents country_wide_validity_contents = 9 [(C) = {value_source: "inherit"}];
+
+  // Optional information block: EAMI/ESPILI indicator octet, ECS
+  // authentication methods and ECS supported PLMNs information list.
+  optional EcsInformationIndicators information_indicators = 10 [(C) = {value_source: "inherit"}];
+  optional EcsAuthenticationMethods ecs_authentication_methods = 11 [(C) = {value_source: "inherit"}];
+  optional EcsSupportedPlmnsInformationList ecs_supported_plmns_information_list = 12 [(C) = {value_source: "inherit"}];
+
+  reserved 13 to 32;
+}
+
+// IPv4 ECS address, TS 24.501 table 9.11.4.34.1: 4 octets in IE octets 5 to 8.
+message EcsIpv4Address {
+  option (STRUCTURE) = {
+    value_octets: 4
+  };
+  bytes ipv4_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 32}];
+}
+
+// IPv6 ECS address, TS 24.501 table 9.11.4.34.1: 16 octets in IE octets 5 to
+// 20, encoded according to IETF RFC 4291.
+message EcsIpv6Address {
+  option (STRUCTURE) = {
+    value_octets: 16
+  };
+  bytes ipv6_address = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 128}];
+}
+
+// FQDN ECS address, TS 24.501 table 9.11.4.34.1: one-octet length of FQDN value
+// in octet 5 and the FQDN value in octets 6 to a.
+message EcsFqdnAddress {
+  option (STRUCTURE) = {
+    notes: "one-octet length of FQDN value followed by the FQDN value"
+  };
+  uint32 length_of_fqdn_value = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-LENGTH-ECS-FQDN"}];
+  bytes fqdn_value = 2 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-ECS-FQDN"}];
+  reserved 3 to 22;
+}
+
+// Unspecified ECS address, TS 24.501 table 9.11.4.34.1: for the unspecified
+// type the remaining fields of the ECS address IE are passed to the upper
+// layers, so the remaining octets of the IE are carried as a delegated payload.
+message EcsUnspecifiedAddressInformation {
+  bytes upper_layer_information = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-ECS-UPPER-LAYER-INFORMATION"}];
+}
+
+// Spatial validity condition contents for the geographical service area type,
+// TS 24.501 figure 9.11.4.34.2 and table 9.11.4.34.2: a 2-octet length of the
+// spatial validity condition contents followed by the geographical service area.
+message EcsGeographicalValidityContents {
+  option (STRUCTURE) = {
+    notes: "2-octet length of the spatial validity condition contents followed by the geographical service area"
+  };
+  uint32 length_of_spatial_validity_condition_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 0 value_max: 65535 length_derivation_rule_id: "R-LENGTH-ECS-GEOGRAPHICAL-VALIDITY"}];
+  bytes geographical_service_area = 2 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-ECS-GEOGRAPHICAL-SERVICE-AREA"}];
+  reserved 3 to 22;
+}
+
+// Spatial validity condition contents for the tracking area type, TS 24.501
+// figure 9.11.4.34.2 and table 9.11.4.34.2: a 2-octet length of the spatial
+// validity condition contents followed by one or more TAIs.
+message EcsTrackingAreaValidityContents {
+  option (STRUCTURE) = {
+    notes: "2-octet length of the spatial validity condition contents followed by 6-octet TAIs"
+  };
+  uint32 length_of_spatial_validity_condition_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 0 value_max: 65535 length_derivation_rule_id: "R-LENGTH-ECS-TRACKING-AREA-VALIDITY"}];
+  repeated EcsTai tracking_areas = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-ECS-TAI-LAYOUT" value_source: "inherit"}];
+  reserved 3 to 22;
+}
+
+// Spatial validity condition contents for the country-wide type, TS 24.501
+// figure 9.11.4.34.2 and table 9.11.4.34.2: a 2-octet length of the spatial
+// validity condition contents followed by one or more MCCs.
+message EcsCountryWideValidityContents {
+  option (STRUCTURE) = {
+    notes: "2-octet length of the spatial validity condition contents followed by 2-octet MCC values"
+  };
+  uint32 length_of_spatial_validity_condition_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 0 value_max: 65535 length_derivation_rule_id: "R-LENGTH-ECS-COUNTRY-WIDE-VALIDITY"}];
+  repeated EcsMcc mccs = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-ECS-MCC-LAYOUT" value_source: "inherit"}];
+  reserved 3 to 22;
+}
+
+// One tracking area identity of the ECS address tracking area spatial validity
+// condition: a 5GS tracking area identity (clause 9.11.3.8) starting from octet
+// 2, i.e. the 3-octet MCC/MNC and the 3-octet TAC.
+message EcsTai {
+  option (STRUCTURE) = {
+    value_octets: 6
+    notes: "TAI value: MCC/MNC (octets 1..3) followed by the TAC (octets 4..6), matching octets 2 to 7 of the 5GS tracking area identity IE"
+  };
+  bytes plmn = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 24}];
+  uint32 tac = 2 [(COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 24 value_min: 0 value_max: 16777215}];
+  reserved 3 to 22;
+}
+
+// One MCC of the ECS address country-wide spatial validity condition, TS 24.501
+// table 9.11.4.34.2: the first MCC digit in bits 1 to 4 of octet b, the second
+// MCC digit in bits 5 to 8 of octet b, the third MCC digit in bits 1 to 4 of
+// octet b+1, and bits 5 to 8 of octet b+1 padded with 1.
+message EcsMcc {
+  option (STRUCTURE) = {
+    value_octets: 2
+    fixed_bit_regions {
+      bit_octet: 2
+      bit_msb: 8
+      bit_width: 4
+      value: 15
+      spec_ref: "TS 24.501 table 9.11.4.34.2"
+      notes: "bits 5 to 8 of octet b+1 shall be padded with 1"
+    }
+  };
+  uint32 mcc_digit_1 = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4 value_min: 0 value_max: 9}];
+  uint32 mcc_digit_2 = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 4 value_min: 0 value_max: 9}];
+  uint32 mcc_digit_3 = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 4 value_min: 0 value_max: 15}];
+  reserved 4 to 23;
+}
+
+// ECS authentication methods and ECS supported PLMNs information list
+// indicator octet (octet m*), TS 24.501 figure 9.11.4.34.1: bits 8..3 spare,
+// bit 2 ESPILI and bit 1 EAMI.
+message EcsInformationIndicators {
+  option (STRUCTURE) = {
+    value_octets: 1
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 6
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.34.1"
+      notes: "bits 8..3 of octet m* are spare and coded as zero"
+    }
+  };
+  bool ecs_authentication_methods_indicator = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool ecs_supported_plmns_information_list_indicator = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+  reserved 3 to 22;
+}
+
+// ECS authentication methods octet (octet o*), TS 24.501 table 9.11.4.34.3:
+// bits 8..4 spare, bit 3 TLSGI, bit 2 TLSAI and bit 1 TLSCSCI.
+message EcsAuthenticationMethods {
+  option (STRUCTURE) = {
+    value_octets: 1
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 5
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.34.3"
+      notes: "bits 8..4 of octet o* are spare and coded as zero"
+    }
+  };
+  bool tls_client_server_certificate_indicator = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+  bool tls_with_akma_indicator = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 2 bit_width: 1}];
+  bool tls_with_gba_indicator = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 1}];
+  reserved 4 to 23;
+}
+
+// ECS supported PLMNs information list, TS 24.501 figure 9.11.4.34.4: a 3-octet
+// length of the list contents followed by supported PLMN information entries.
+message EcsSupportedPlmnsInformationList {
+  option (STRUCTURE) = {
+    notes: "3-octet length of the ECS supported PLMNs information list contents followed by supported PLMN information entries"
+  };
+  uint32 length_of_ecs_supported_plmns_information_list_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 24 value_source: "derived" value_min: 0 value_max: 16777215 length_derivation_rule_id: "R-LENGTH-ECS-SUPPORTED-PLMNS-LIST"}];
+  repeated EcsSupportedPlmnInformation supported_plmn_information = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-ECS-SUPPORTED-PLMN-INFORMATION-LAYOUT" value_source: "inherit"}];
+  reserved 3 to 22;
+}
+
+// Supported PLMN information, TS 24.501 figure 9.11.4.34.5: a 3-octet length of
+// the supported PLMN information contents, the 3-octet PLMN identity and the
+// ECSP information entries.
+message EcsSupportedPlmnInformation {
+  option (STRUCTURE) = {
+    notes: "3-octet length of the supported PLMN information contents, 3-octet PLMN identity, ECSP information entries"
+  };
+  uint32 length_of_supported_plmn_information_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 24 value_source: "derived" value_min: 0 value_max: 16777215 length_derivation_rule_id: "R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION"}];
+  bytes plmn_identity = 2 [(COMPONENT) = {bit_octet: 4 bit_msb: 8 bit_width: 24}];
+  repeated EcsEcspInformation ecsp_information = 3 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-ECS-ECSP-INFORMATION-LAYOUT" value_source: "inherit"}];
+  reserved 4 to 23;
+}
+
+// ECSP information, TS 24.501 figure 9.11.4.34.6: a 2-octet length of the ECSP
+// identifier contents followed by the ECSP identifier as a UTF-8 string.
+message EcsEcspInformation {
+  option (STRUCTURE) = {
+    notes: "2-octet length of the ECSP identifier contents followed by the ECSP identifier (UTF-8 string)"
+  };
+  uint32 length_of_ecsp_identifier_contents = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 0 value_max: 65535 length_derivation_rule_id: "R-LENGTH-ECS-ECSP-IDENTIFIER"}];
+  bytes ecsp_identifier = 2;
+  reserved 3 to 22;
+}
+
+// Type of ECS address, TS 24.501 table 9.11.4.34.1 (bits 1 to 4 of octet 4).
+// Values 0011..1110 are spare; the receiving entity ignores an ECS address IE
+// with a spare type.
+enum EcsAddressType {
+  ECS_ADDRESS_TYPE_IPV4 = 0;
+  ECS_ADDRESS_TYPE_IPV6 = 1;
+  ECS_ADDRESS_TYPE_FQDN = 2;
+  ECS_ADDRESS_TYPE_UNSPECIFIED = 15;
+  reserved 3 to 14;
+}
+
+// Type of spatial validity condition, TS 24.501 table 9.11.4.34.1 (bits 5 to 8
+// of octet 4). Values 0100..1111 are spare; the receiving entity ignores a
+// spatial validity condition with an unknown type.
+enum EcsSpatialValidityConditionType {
+  ECS_SPATIAL_VALIDITY_CONDITION_TYPE_NO_SPATIAL_VALIDITY_CONDITION = 0;
+  ECS_SPATIAL_VALIDITY_CONDITION_TYPE_GEOGRAPHICAL_SERVICE_AREA = 1;
+  ECS_SPATIAL_VALIDITY_CONDITION_TYPE_TRACKING_AREA = 2;
+  ECS_SPATIAL_VALIDITY_CONDITION_TYPE_COUNTRY_WIDE = 3;
+  reserved 4 to 15;
+}
+
+// ==========================================================================
+// N3qai: TS 24.501 clause 9.11.4.36 (N3QAI)
+// ==========================================================================
+message N3qai {
+  option (IE) = {
+    name: "N3QAI"
+    clause: "9.11.4.36"
+    table: "9.11.4.36.1"
+    value_min_octets: 6
+    value_max_octets: 65535
+    value_layout_rule_id: "R-N3QAI-LAYOUT"
+    notes: "The value part is a concatenation of one or more N3QAI blocks (figure 9.11.4.36.1). Each block (figure 9.11.4.36.2) carries the number of QFIs, the QFI list, the number of N3QAI parameters and the N3QAI parameter list; the two count octets make every block self-delimiting."
+  };
+  repeated N3qaiEntry n3qai_entries = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-N3QAI-ENTRY-LAYOUT" value_source: "inherit"}];
+  reserved 2 to 21;
+}
+
+// One N3QAI block, TS 24.501 figure 9.11.4.36.2: number of QFIs, the QFI list,
+// the number of N3QAI parameters and the N3QAI parameter list.
+message N3qaiEntry {
+  option (STRUCTURE) = {
+    notes: "block layout: number of QFIs octet, QFI octets, number of N3QAI parameters octet, N3QAI parameters"
+  };
+
+  // Value octet 1: number of QFIs associated with the N3QAI parameters.
+  uint32 number_of_qfis = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-COUNT-N3QAI-QFIS"}];
+
+  // QFI list: one octet per QoS flow identifier, each carrying a QFI value.
+  repeated N3qaiQosFlowIdentifier qfis = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-N3QAI-QFI-ELEMENT" value_source: "inherit"}];
+
+  // Octet after the QFI list: number of N3QAI parameters in the parameter list.
+  uint32 number_of_n3qai_parameters = 3 [(COMPONENT) = {value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-COUNT-N3QAI-PARAMETERS"}];
+
+  // N3QAI parameter list: each parameter is an identifier octet, a length
+  // octet and the parameter contents.
+  repeated N3qaiParameter parameters = 4 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-N3QAI-PARAMETER-LAYOUT" value_source: "inherit"}];
+
+  reserved 5 to 24;
+}
+
+// One QFI octet of the N3QAI QFI list, TS 24.501 table 9.11.4.36.1: 0 is
+// reserved, 1..63 are QFI values, and the remaining values are spare (the UE
+// ignores a spare value).
+message N3qaiQosFlowIdentifier {
+  option (STRUCTURE) = {
+    value_octets: 1
+  };
+  uint32 qos_flow_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_min: 1 value_max: 63}];
+}
+
+// One N3QAI parameter, TS 24.501 figure 9.11.4.36.4: one-octet parameter
+// identifier, one-octet length of the parameter contents and the contents.
+message N3qaiParameter {
+  option (STRUCTURE) = {
+    notes: "parameter layout: identifier octet, length of contents octet, parameter contents"
+  };
+  N3qaiParameterIdentifier identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  uint32 length_of_parameter_contents = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 length_derivation_rule_id: "R-LENGTH-N3QAI-PARAMETER-CONTENTS"}];
+
+  // Parameter contents, typed by the parameter identifier.
+  oneof contents {
+    // 01H: 5QI; the contents format follows table 9.11.4.12.1 of clause 9.11.4.12.
+    FiveQi five_qi = 3 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    // 02H: GFBR uplink.
+    QosFlowBitRate gfbr_uplink = 4 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    // 03H: GFBR downlink.
+    QosFlowBitRate gfbr_downlink = 5 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    // 04H: MFBR uplink.
+    QosFlowBitRate mfbr_uplink = 6 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    // 05H: MFBR downlink.
+    QosFlowBitRate mfbr_downlink = 7 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    // 06H: Averaging window.
+    AveragingWindow averaging_window = 8 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    // 07H..0DH: formats follow TS 24.502 table 9.3.1.1-2.
+    N3qaiDelegatedParameterContents resource_type = 9 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+    N3qaiDelegatedParameterContents priority_level = 10 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+    N3qaiDelegatedParameterContents packet_delay_budget = 11 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+    N3qaiDelegatedParameterContents packet_error_rate = 12 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+    N3qaiDelegatedParameterContents maximum_data_burst_volume = 13 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+    N3qaiDelegatedParameterContents maximum_packet_loss_rate_downlink = 14 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+    N3qaiDelegatedParameterContents maximum_packet_loss_rate_uplink = 15 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    // 0EH: ARP as a one-octet binary value.
+    N3qaiArpParameter arp = 16 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    // 0FH: periodicity in microseconds.
+    N3qaiPeriodicityParameter periodicity = 17 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+
+    // Any identifier not typed above: the length octet still delimits the
+    // contents, so the receiver can discard the parameter while preserving it.
+    UnknownN3qaiParameterContents unknown_parameter = 18 [(COMPONENT) = {value_source: "inherit" discriminator_source_kind: SIBLING discriminator_source_field: "identifier"}];
+  }
+
+  reserved 19 to 38;
+}
+
+// Parameter contents for the N3QAI parameter identifiers 07H..0DH whose format
+// follows TS 24.502 table 9.3.1.1-2. The NAS boundary is the one-octet length
+// of the enclosing N3qaiParameter.
+message N3qaiDelegatedParameterContents {
+  bytes parameter_contents = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-N3QAI-TS24502-PARAMETER-CONTENTS"}];
+}
+
+// ARP parameter contents for N3QAI identifier 0EH: a one-octet binary
+// representation of ARP; the valid ARP priority level range is 1 to 15.
+message N3qaiArpParameter {
+  option (STRUCTURE) = {
+    value_octets: 1
+  };
+  uint32 arp = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_min: 1 value_max: 15}];
+}
+
+// Periodicity parameter contents for N3QAI identifier 0FH: the binary
+// representation of the periodicity in microseconds. TS 24.501 does not state
+// a fixed width for this value; the one-octet length of the enclosing
+// N3qaiParameter carries the width.
+message N3qaiPeriodicityParameter {
+  option (STRUCTURE) = {
+    notes: "the value width is not fixed by TS 24.501 V19.6.2; the enclosing N3qaiParameter length octet gives the number of octets"
+  };
+  bytes periodicity_value = 1;
+}
+
+// Forward-compatible contents of an N3QAI parameter identifier that this schema
+// does not type. The enclosing one-octet length still delimits the contents.
+message UnknownN3qaiParameterContents {
+  option (STRUCTURE) = {
+    notes: "length-delimited by the enclosing N3qaiParameter length field; the receiver discards an unsupported parameter"
+  };
+  bytes parameter_contents = 1;
+}
+
+// N3QAI parameter identifiers, TS 24.501 table 9.11.4.36.1. Values 10H..FFH
+// are not defined in this version of the protocol and are discarded by the
+// receiver; the open enum preserves them so an unknown parameter can be framed
+// by its one-octet length and forwarded.
+enum N3qaiParameterIdentifier {
+  N3QAI_PARAMETER_IDENTIFIER_UNSPECIFIED = 0;
+  N3QAI_PARAMETER_IDENTIFIER_5QI = 0x01;
+  N3QAI_PARAMETER_IDENTIFIER_GFBR_UPLINK = 0x02;
+  N3QAI_PARAMETER_IDENTIFIER_GFBR_DOWNLINK = 0x03;
+  N3QAI_PARAMETER_IDENTIFIER_MFBR_UPLINK = 0x04;
+  N3QAI_PARAMETER_IDENTIFIER_MFBR_DOWNLINK = 0x05;
+  N3QAI_PARAMETER_IDENTIFIER_AVERAGING_WINDOW = 0x06;
+  N3QAI_PARAMETER_IDENTIFIER_RESOURCE_TYPE = 0x07;
+  N3QAI_PARAMETER_IDENTIFIER_PRIORITY_LEVEL = 0x08;
+  N3QAI_PARAMETER_IDENTIFIER_PACKET_DELAY_BUDGET = 0x09;
+  N3QAI_PARAMETER_IDENTIFIER_PACKET_ERROR_RATE = 0x0A;
+  N3QAI_PARAMETER_IDENTIFIER_MAXIMUM_DATA_BURST_VOLUME = 0x0B;
+  N3QAI_PARAMETER_IDENTIFIER_MAXIMUM_PACKET_LOSS_RATE_DOWNLINK = 0x0C;
+  N3QAI_PARAMETER_IDENTIFIER_MAXIMUM_PACKET_LOSS_RATE_UPLINK = 0x0D;
+  N3QAI_PARAMETER_IDENTIFIER_ARP = 0x0E;
+  N3QAI_PARAMETER_IDENTIFIER_PERIODICITY = 0x0F;
+}
+
+// ==========================================================================
+// ProtocolDescription: TS 24.501 clause 9.11.4.39 (Protocol description)
+// ==========================================================================
+message ProtocolDescription {
+  option (IE) = {
+    name: "Protocol description"
+    clause: "9.11.4.39"
+    table: "9.11.4.39.1"
+    value_min_octets: 3
+    value_max_octets: 65535
+    value_layout_rule_id: "R-PROTOCOL-DESCRIPTION-LAYOUT"
+    notes: "The value part is a concatenation of protocol description entries (figure 9.11.4.39.1). Each entry begins with a 2-octet length of the protocol description entry (octets following that length field) so the entries are self-delimiting; a length of 1 carries only the QRI and deletes the protocol description of that QoS rule, a length greater than 1 adds or replaces it."
+  };
+  repeated ProtocolDescriptionEntry entries = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 21;
+}
+
+// One protocol description entry, TS 24.501 figure 9.11.4.39.2. Value octets 1
+// and 2 are the length of the protocol description; the octets after that
+// length field are the entry contents: QRI, flag octet, optional RTP header
+// extension information and optional RTP payload information list.
+message ProtocolDescriptionEntry {
+  option (STRUCTURE) = {
+    notes: "entry layout: 2-octet length, QRI, flag octet (when length > 1), optional RTP header extension type/id, optional RTP payload information list"
+  };
+
+  // Value octets 1..2: length of the protocol description entry. It counts the
+  // octets after this length field. A value of 1 is the delete entry (QRI
+  // only); a value greater than 1 is the add/replace entry.
+  uint32 length_of_protocol_description = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" value_min: 1 value_max: 65535 length_derivation_rule_id: "R-LENGTH-PROTOCOL-DESCRIPTION"}];
+
+  // Value octet 3: QoS rule identifier associated with this protocol
+  // description entry.
+  uint32 qos_rule_identifier = 2 [(COMPONENT) = {bit_octet: 3 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
+
+  // Value octet 4: flag octet, present when the entry length is greater than 1.
+  optional ProtocolDescriptionFlags flags = 3 [(C) = {bit_octet: 4 bit_msb: 8 bit_width: 8 value_source: "inherit"}];
+
+  // Value octets 5 and 6: RTP header extension type and id, present when
+  // HEIPI is set.
+  optional RtpHeaderExtensionInformation rtp_header_extension_information = 4 [(C) = {bit_octet: 5 bit_msb: 8 bit_width: 16 value_source: "inherit"}];
+
+  // RTP payload information list, present when PILPI is set. It follows the
+  // RTP header extension information when that block is present and otherwise
+  // immediately follows the flag octet.
+  optional RtpPayloadInformationList rtp_payload_information_list = 5 [(C) = {value_source: "inherit" variable_position: true placement_rule_id: "R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PLACEMENT"}];
+
+  reserved 6 to 25;
+}
+
+// Flag octet of a protocol description entry, TS 24.501 figure 9.11.4.39.2.
+// Bits 8 and 7 are spare, bit 6 is PILPI, bit 5 is HEIPI and bits 4..1 are the
+// transport protocol.
+message ProtocolDescriptionFlags {
+  option (STRUCTURE) = {
+    value_octets: 1
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 2
+      value: 0
+      spec_ref: "TS 24.501 figure 9.11.4.39.2"
+      notes: "bits 8 and 7 of the flag octet are spare and coded as zero"
+    }
+  };
+
+  // Bit 6: RTP payload information list presence indicator.
+  bool rtp_payload_information_list_presence_indicator = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 1}];
+
+  // Bit 5: RTP header extension information presence indicator.
+  bool rtp_header_extension_information_presence_indicator = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
+
+  // Bits 4..1: transport protocol.
+  ProtocolDescriptionTransportProtocol transport_protocol = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
+
+  reserved 4 to 23;
+}
+
+// RTP header extension information of a protocol description entry, TS 24.501
+// figure 9.11.4.39.2 octets 8 and 9.
+message RtpHeaderExtensionInformation {
+  option (STRUCTURE) = {
+    value_octets: 2
+    notes: "RTP header extension type (octet 1) followed by the RTP header extension id (octet 2)"
+  };
+  RtpHeaderExtensionType rtp_header_extension_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  uint32 rtp_header_extension_id = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_min: 1 value_max: 255}];
+  reserved 3 to 22;
+}
+
+// RTP payload information list of a protocol description entry, TS 24.501
+// figure 9.11.4.39.3. It starts with a 2-octet length of the list contents and
+// carries a variable number of RTP payload information entries.
+message RtpPayloadInformationList {
+  option (STRUCTURE) = {
+    notes: "2-octet length of the RTP payload information list contents followed by the RTP payload information entries"
+  };
+  uint32 length_of_rtp_payload_information_list = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 16 value_source: "derived" length_derivation_rule_id: "R-LENGTH-RTP-PAYLOAD-INFORMATION-LIST"}];
+  repeated RtpPayloadInformation rtp_payload_information = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-RTP-PAYLOAD-INFORMATION-LAYOUT" value_source: "inherit"}];
+  reserved 3 to 22;
+}
+
+// One RTP payload information entry, TS 24.501 figure 9.11.4.39.4: RTP payload
+// format, number of RTP payload types and the RTP payload type list.
+message RtpPayloadInformation {
+  option (STRUCTURE) = {
+    notes: "RTP payload format (octet 1), number of RTP payload types (octet 2), RTP payload types (octets 3..)"
+  };
+  RtpPayloadFormat rtp_payload_format = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8}];
+  uint32 number_of_rtp_payload_types = 2 [(COMPONENT) = {bit_octet: 2 bit_msb: 8 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255 count_rule_id: "R-COUNT-RTP-PAYLOAD-TYPES"}];
+  repeated RtpPayloadType rtp_payload_types = 3 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-RTP-PAYLOAD-TYPE-ELEMENT" value_source: "inherit"}];
+  reserved 4 to 23;
+}
+
+// One RTP payload type octet, TS 24.501 figure 9.11.4.39.4.
+message RtpPayloadType {
+  option (STRUCTURE) = {
+    value_octets: 1
+  };
+  uint32 rtp_payload_type = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 127}];
+}
+
+// Transport protocol of a protocol description entry, TS 24.501 table
+// 9.11.4.39.1 (bits 4 to 1 of the flag octet). All values other than 0001 and
+// 0010 are spare and the corresponding protocol description entry is ignored.
+enum ProtocolDescriptionTransportProtocol {
+  PROTOCOL_DESCRIPTION_TRANSPORT_PROTOCOL_SPARE_0 = 0;
+  PROTOCOL_DESCRIPTION_TRANSPORT_PROTOCOL_RTP = 1;
+  PROTOCOL_DESCRIPTION_TRANSPORT_PROTOCOL_SRTP = 2;
+  reserved 3 to 15;
+}
+
+// RTP header extension type, TS 24.501 table 9.11.4.39.1 (octet 8). Only
+// 0000 0001 is defined (RTP Header Extension for PDU Set Marking, TS 26.522
+// clause 4.2); all other values are spare and the corresponding entry is
+// ignored.
+enum RtpHeaderExtensionType {
+  RTP_HEADER_EXTENSION_TYPE_SPARE_0 = 0;
+  RTP_HEADER_EXTENSION_TYPE_RTP_HEADER_EXTENSION_FOR_PDU_SET_MARKING = 1;
+  reserved 2 to 255;
+}
+
+// RTP payload format, TS 24.501 table 9.11.4.39.1 (octet 12). Only 0000 0001
+// (H.264/AVC) and 0000 0010 (H.265/HEVC) are defined; all other values are
+// spare and the corresponding RTP payload information entry is ignored.
+enum RtpPayloadFormat {
+  RTP_PAYLOAD_FORMAT_SPARE_0 = 0;
+  RTP_PAYLOAD_FORMAT_H264_AVC = 1;
+  RTP_PAYLOAD_FORMAT_H265_HEVC = 2;
+  reserved 3 to 255;
+}
+
+// ==========================================================================
+// EcnMarkingForL4sIndication: TS 24.501 clause 9.11.4.40 (ECN marking for L4S indication)
+// ==========================================================================
+message EcnMarkingForL4sIndication {
+  option (IE) = {
+    name: "ECN marking for L4S indication"
+    clause: "9.11.4.40"
+    table: "9.11.4.40.1"
+    value_min_octets: 0
+    value_max_octets: 255
+    value_layout_rule_id: "R-ECN-MARKING-L4S-INDICATION-LAYOUT"
+    notes: "The value part is the list of one-octet ECN marking for L4S indication entries (figure 9.11.4.40.1). The IE length equals the number of entries and therefore the value-part length; the type 4 minimum IE length of 2 octets gives a value minimum of 0 octets."
+  };
+  repeated EcnMarkingForL4sIndicationEntry entries = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL element_layout_rule_id: "R-ECN-MARKING-L4S-ENTRY-LAYOUT" value_source: "inherit"}];
+
+  reserved 2 to 21;
+}
+
+// One ECN marking for L4S indication entry: one octet carrying the QoS rule
+// identifier that needs ECN marking for L4S.
+message EcnMarkingForL4sIndicationEntry {
+  option (STRUCTURE) = {
+    value_octets: 1
+    notes: "one-octet ECN marking for L4S indication entry (value octet 1)"
+  };
+  uint32 qos_rule_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 8 bit_width: 8 value_min: 0 value_max: 255}];
+}

@@ -1,0 +1,74 @@
+name: PFCP schema witnesses
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'experiments/poc/phase4/**'
+      - 'experiments/poc/phase3/declaration_image.py'
+      - 'experiments/poc/phase3/prefix_review.py'
+      - 'docs/engineering/profiles/pfcp/**'
+      - 'tests/fixtures/language/layered/core/options.proto'
+      - 'experiments/poc/nas-rc1/requirements.txt'
+      - '.github/workflows/pfcp-schema-witness.yml'
+  push:
+    branches: [dev, validation/phase4-pfcp]
+    paths:
+      - 'experiments/poc/phase4/**'
+      - 'experiments/poc/phase3/declaration_image.py'
+      - 'experiments/poc/phase3/prefix_review.py'
+      - 'docs/engineering/profiles/pfcp/**'
+      - 'tests/fixtures/language/layered/core/options.proto'
+      - 'experiments/poc/nas-rc1/requirements.txt'
+      - '.github/workflows/pfcp-schema-witness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-fingerprint:
+    # Recheck the external edition on demand. Routine probes need no PDF download.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record independent edition fingerprint without retaining the standard
+        run: |
+          curl -fsSL --max-time 60 --retry 2 -o "$RUNNER_TEMP/standard.pdf" 'https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf'
+          echo "43ff0908192aa7d0dc244a4ba5c8e5f3bafad2623c7e4562d5434c940df614ae  $RUNNER_TEMP/standard.pdf" | sha256sum -c -
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+          pdftotext -f 1 -l 1 "$RUNNER_TEMP/standard.pdf" - | grep -F '19.5.0'
+          pdfinfo "$RUNNER_TEMP/standard.pdf" | grep '^Pages:'
+          pdftotext -layout "$RUNNER_TEMP/standard.pdf" "$RUNNER_TEMP/std.txt"
+          for item in 'Update PDR IE within PFCP Session Modification Request' 'Repeated Information Elements' 'CHOOSE ID' 'Enterprise ID' 'QER ID'; do
+            grep -Fq "$item" "$RUNNER_TEMP/std.txt"
+          done
+  descriptors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile each restricted root separately and check projections
+        run: |
+          out="$RUNNER_TEMP/pfcp"
+          mkdir -p "$out"
+          for name in heartbeat pdr update session; do
+            python -m grpc_tools.protoc -Iexperiments/poc/phase4 \
+              -Itests/fixtures/language/layered \
+              --include_imports --descriptor_set_out="$out/$name.pb" \
+              --python_out="$out" core/options.proto "$name.proto"
+          done
+          PYTHONPATH="$out" python -B experiments/poc/phase4/check.py "$out"
+          PYTHONPATH="$out" python -B experiments/poc/phase4/exit_review.py "$out"
+          sha256sum experiments/poc/phase4/*.py experiments/poc/phase3/{declaration_image,prefix_review}.py experiments/poc/phase4/*.proto tests/fixtures/language/layered/core/options.proto > "$out/INPUTS"
+          cd "$out"
+          sha256sum *.pb *.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pfcp-descriptors
+          path: |
+            ${{ runner.temp }}/pfcp/*.pb
+            ${{ runner.temp }}/pfcp/SHA256SUMS
+            ${{ runner.temp }}/pfcp/INPUTS
+            ${{ runner.temp }}/pfcp/*.json
+          if-no-files-found: error

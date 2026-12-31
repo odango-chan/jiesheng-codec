@@ -1,0 +1,21 @@
+[Study index](README.md) · [Original lines 1003–1021](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#L1003-L1021) · Historical evidence only
+
+
+<a id="placement-scope"></a>
+### 4.1.21 Placement admission by operation · PROPOSED
+
+The [NAS Profile](https://github.com/odango-chan/jiesheng-codec/pull/27) supplies the release decisions. Apply [LD-PT](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/compilation-design.md#ld-placement) separately for local position and complete owner. The table records eligibility for generation, without claiming production support or authorizing removal of v8.
+
+| Source path | Encode | Decode | Limit |
+|---|---|---|---|
+| [P07](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/examples/NAS/schema/nas_rules.proto#L10433-L10578) | Generate three adjacent LVs | Generate checked sequential reads | Profile must bind n+1. Child and aggregate checks remain. |
+| [P09](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/examples/NAS/schema/nas_rules.proto#L11701-L11757) | Generate only after corrected binding | Same restriction, with a bounded TLV | Never accept unchanged v8 as equivalent. Require a known carrier, typed 16-octet width and independent flag constraint. |
+| [P05](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/examples/NAS/schema/nas_rules.proto#L9088-L9369) flags 00 | Suppress suffix, measure emitted IDs | Suppress suffix. Require unique ID end to admit the owner. | No general excess-tolerant split from E alone. |
+| P05 flags 10/11 | Derive end of first list from emitted size | Use validated plain length, then additional LV only for 11 | Exact lists inside the entry. Handle entry and item excess separately. |
+| P05 flags 01 | Reject | Outside supported shapes | No inference of a missing prefix. Receiver recovery needs its own authority. |
+
+**P07.** Figure 9.11.3.96.2 and table .1 require separate S-NSSAI and TAI length/value pairs. Reusing m+1 aliases the two prefixes and moves the second read back by 1+S octets. Even equal prefix bytes would have two owners. For D=3, S=1, T=7 the zero-based prefix positions are 0, 4 and 6. The next entry starts at 14. A limit at 13 fails before the final value completes. No fallback to position 4. The largest envelope is 223 octets. Eight such entries plus a three-octet TLV-E header yield 1,787, matching §9.11.3.96. This arithmetic does not certify any child content.
+
+**P09.** Join direction and field number using [both carriers](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/schema-fields-v8.csv). Separate the outer sufficient-only condition from the inner biconditional. For the Request value starting with 0x0A, type 2 and s=1, eight following bytes and no tail, the old condition makes absence consistent. Reject that uplink flag even if bytes follow the TLV. Changing the site to Accept does not repair the short value. Its selected known size is 25. Do not infer a downlink context from the absence of an uplink fact.
+
+**P05.** Write flags in LCI, CAILI order. For 00, only the first four content octets have fixed ownership. Table 9.11.3.86.1 note 2 fixes the sent length when there is no allowed ID. Note 4 permits plain IDs without a prefix. Neither supplies the received count. With E=12 and residual bytes `00 00 00 01 00 00 00 02`, the [split relation](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/design/schema/semantic-contracts.md#residual-split) permits (2,0) and (1,4) even if at least one ID is required. Both resume at the same next entry but export different values. This counterexample concerns the information available to the compiler. It does not certify either excess interpretation as a valid transmission. See [scope tests](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/verification/formal/formal-verification.md#placement-scope-proof).

@@ -1,0 +1,524 @@
+id,component,version,assignment
+W1,102+103+104+105,0,five_gs_registration_type_value=3 payload_container=0 mico_indication=0 t3324_value=0 five_gmm_capability=0 ue_security_capability=0 payload_container_type=0 requested_t3512_value=0
+W2,102+103+104+105,0,five_gs_registration_type_value=1 payload_container=0 mico_indication=0 t3324_value=0 five_gmm_capability=1 ue_security_capability=1 payload_container_type=0 requested_t3512_value=0
+W3,102+103+104+105,1,five_gs_registration_type_value=3 payload_container=0 mico_indication=0 t3324_value=0 five_gmm_capability=0 ue_security_capability=0 payload_container_type=0 requested_t3512_value=0
+W4,102+103+104+105,1,five_gs_registration_type_value=1 payload_container=0 mico_indication=0 t3324_value=0 five_gmm_capability=1 ue_security_capability=1 payload_container_type=0 requested_t3512_value=0
+W5,102+103+104+105,0,five_gs_registration_type_value=1 payload_container=0 mico_indication=0 t3324_value=0 five_gmm_capability=1 ue_security_capability=1 payload_container_type=1 requested_t3512_value=0
+W6,102+103+104+105,1,five_gs_registration_type_value=1 payload_container=0 mico_indication=0 t3324_value=0 five_gmm_capability=1 ue_security_capability=1 payload_container_type=1 requested_t3512_value=0
+W7,102+103+104+105,0,five_gs_registration_type_value=1 payload_container=0 mico_indication=1 t3324_value=1 five_gmm_capability=1 ue_security_capability=1 payload_container_type=0 requested_t3512_value=1
+W8,102+103+104+105,1,five_gs_registration_type_value=1 payload_container=0 mico_indication=1 t3324_value=1 five_gmm_capability=1 ue_security_capability=1 payload_container_type=0 requested_t3512_value=1
+W9,16+17-reg,0,type_of_identity=1 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=1 suci_spare_bit8=1 suci_spare_bit4=1 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=1 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W10,16+17-reg,0,type_of_identity=2 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=1 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W11,16+17-reg,1,type_of_identity=1 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=1 suci_spare_bit8=1 suci_spare_bit4=1 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=1 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W12,16+17-reg,1,type_of_identity=2 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=1 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W13,16+17-reg,0,type_of_identity=3 guti_or_stmsi_fixed_bits=0 identity_digit_1=1 odd_even_indication=1 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=1 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W14,16+17-reg,1,type_of_identity=3 guti_or_stmsi_fixed_bits=0 identity_digit_1=1 odd_even_indication=1 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=1 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W15,16+17-reg,0,type_of_identity=6 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=1 mac_spare_bits=1 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=1 eui64=0 no_identity=0
+W16,16+17-reg,1,type_of_identity=6 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=1 mac_spare_bits=1 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=1 eui64=0 no_identity=0
+W17,16+17-reg,0,type_of_identity=7 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=1 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=1 no_identity=0
+W18,16+17-reg,1,type_of_identity=7 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=1 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=1 no_identity=0
+W19,18,0,supi_format=1 suci_imsi=0 suci_nai=1
+W20,18,0,supi_format=0 suci_imsi=1 suci_nai=0
+W21,18,1,supi_format=1 suci_imsi=0 suci_nai=1
+W22,18,1,supi_format=0 suci_imsi=1 suci_nai=0
+W23,19,0,protection_scheme_id=1 msin_digits=0 encrypted_scheme_output=1
+W24,19,0,protection_scheme_id=0 msin_digits=1 encrypted_scheme_output=0
+W25,19,1,protection_scheme_id=1 msin_digits=0 encrypted_scheme_output=1
+W26,19,1,protection_scheme_id=0 msin_digits=1 encrypted_scheme_output=0
+W27,16+17-GUTI,0,type_of_identity=2 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=1 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W28,16+17-GUTI,1,type_of_identity=2 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=1 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W29,35-reg,0,payload_container_type_value=5 event_notification=0 multiple_payloads=0 payload_content=1
+W30,102+103+104+105,0,five_gs_registration_type_value=1 payload_container=1 mico_indication=0 t3324_value=0 five_gmm_capability=1 ue_security_capability=1 payload_container_type=1 requested_t3512_value=0
+W31,35-reg,1,payload_container_type_value=5 event_notification=0 multiple_payloads=0 payload_content=1
+W32,102+103+104+105,1,five_gs_registration_type_value=1 payload_container=1 mico_indication=0 t3324_value=0 five_gmm_capability=1 ue_security_capability=1 payload_container_type=1 requested_t3512_value=0
+W33,23,0,length_of_mapped_snssai_content=1 mapped_hplmn_sd=0
+W34,23,0,length_of_mapped_snssai_content=4 mapped_hplmn_sd=1
+W35,23,1,length_of_mapped_snssai_content=1 mapped_hplmn_sd=0
+W36,23,1,length_of_mapped_snssai_content=4 mapped_hplmn_sd=1
+W37,26,0,paging_restriction_type=1 pdu_session_masks=0
+W38,26,0,paging_restriction_type=3 pdu_session_masks=1
+W39,26,1,paging_restriction_type=1 pdu_session_masks=0
+W40,26,1,paging_restriction_type=3 pdu_session_masks=1
+W41,15,0,parameter_type=10 length=0
+W42,15,0,parameter_type=16 length=1
+W43,15,1,parameter_type=10 length=0
+W44,15,1,parameter_type=16 length=1
+W45,25-req,0,type_of_information=1 paging_subgroup_id=0 ue_paging_probability=1
+W46,25-req,1,type_of_information=1 paging_subgroup_id=0 ue_paging_probability=1
+W47,74-req,0,type_of_information=1 lp_wusps_paging_subgroup_id=0 ue_paging_probability_information=1
+W48,74-req,1,type_of_information=1 lp_wusps_paging_subgroup_id=0 ue_paging_probability_information=1
+W49,20,0,type_of_list=1 non_consecutive_tac_list=0 consecutive_tac_list=1 different_plmn_tai_list=0
+W50,20,0,type_of_list=0 non_consecutive_tac_list=1 consecutive_tac_list=0 different_plmn_tai_list=0
+W51,20,1,type_of_list=1 non_consecutive_tac_list=0 consecutive_tac_list=1 different_plmn_tai_list=0
+W52,20,1,type_of_list=0 non_consecutive_tac_list=1 consecutive_tac_list=0 different_plmn_tai_list=0
+W53,20,0,type_of_list=2 non_consecutive_tac_list=0 consecutive_tac_list=0 different_plmn_tai_list=1
+W54,20,1,type_of_list=2 non_consecutive_tac_list=0 consecutive_tac_list=0 different_plmn_tai_list=1
+W55,24,0,length_of_rejected_snssai=1 sd=0
+W56,24,0,length_of_rejected_snssai=4 sd=1
+W57,24,1,length_of_rejected_snssai=1 sd=0
+W58,24,1,length_of_rejected_snssai=4 sd=1
+W59,34,0,type_of_list=1 non_consecutive_tac_list=0 consecutive_tac_list=1 different_plmn_tai_list=0 all_tais=0
+W60,34,0,type_of_list=0 non_consecutive_tac_list=1 consecutive_tac_list=0 different_plmn_tai_list=0 all_tais=0
+W61,34,1,type_of_list=1 non_consecutive_tac_list=0 consecutive_tac_list=1 different_plmn_tai_list=0 all_tais=0
+W62,34,1,type_of_list=0 non_consecutive_tac_list=1 consecutive_tac_list=0 different_plmn_tai_list=0 all_tais=0
+W63,34,0,type_of_list=2 non_consecutive_tac_list=0 consecutive_tac_list=0 different_plmn_tai_list=1 all_tais=0
+W64,34,1,type_of_list=2 non_consecutive_tac_list=0 consecutive_tac_list=0 different_plmn_tai_list=1 all_tais=0
+W65,34,0,type_of_list=3 non_consecutive_tac_list=0 consecutive_tac_list=0 different_plmn_tai_list=0 all_tais=1
+W66,34,1,type_of_list=3 non_consecutive_tac_list=0 consecutive_tac_list=0 different_plmn_tai_list=0 all_tais=1
+W67,40+41+42+43+44-update,0,sor_data_type=0 ap=1 ack=1 msssnpnsils=0 list_type=1 mssnpnsi=0 list_indication=1 mssi=0 update_data=1 acknowledgement_data=0
+W68,40+41+42+43+44-update,1,sor_data_type=0 ap=1 ack=1 msssnpnsils=0 list_type=1 mssnpnsi=0 list_indication=1 mssi=0 update_data=1 acknowledgement_data=0
+W69,45+46+47,0,list_type=1 list_indication=0 ap=0 secured_packet=0 plmn_id_and_access_technology_list=0 additional_parameters=0
+W70,45+46+47,0,list_type=0 list_indication=0 ap=0 secured_packet=1 plmn_id_and_access_technology_list=0 additional_parameters=0
+W71,45+46+47,1,list_type=1 list_indication=0 ap=0 secured_packet=0 plmn_id_and_access_technology_list=0 additional_parameters=0
+W72,45+46+47,1,list_type=0 list_indication=0 ap=0 secured_packet=1 plmn_id_and_access_technology_list=0 additional_parameters=0
+W73,45+46+47,0,list_type=1 list_indication=1 ap=0 secured_packet=0 plmn_id_and_access_technology_list=1 additional_parameters=0
+W74,45+46+47,1,list_type=1 list_indication=1 ap=0 secured_packet=0 plmn_id_and_access_technology_list=1 additional_parameters=0
+W75,45+46+47,0,list_type=1 list_indication=0 ap=1 secured_packet=0 plmn_id_and_access_technology_list=0 additional_parameters=1
+W76,45+46+47,1,list_type=1 list_indication=0 ap=1 secured_packet=0 plmn_id_and_access_technology_list=0 additional_parameters=1
+W77,48,0,ap=0 length_of_plmn_id_and_access_technology_list=0
+W78,48,0,ap=1 length_of_plmn_id_and_access_technology_list=1
+W79,45+46+47,0,list_type=1 list_indication=1 ap=1 secured_packet=0 plmn_id_and_access_technology_list=1 additional_parameters=1
+W80,48,1,ap=0 length_of_plmn_id_and_access_technology_list=0
+W81,48,1,ap=1 length_of_plmn_id_and_access_technology_list=1
+W82,45+46+47,1,list_type=1 list_indication=1 ap=1 secured_packet=0 plmn_id_and_access_technology_list=1 additional_parameters=1
+W83,49+50+51,0,si=0 sssi=0 sssli=0 sor_cmci=0 sor_snpn_si=0 sor_snpn_si_ls=0
+W84,49+50+51,0,si=1 sssi=0 sssli=0 sor_cmci=1 sor_snpn_si=0 sor_snpn_si_ls=0
+W85,49+50+51,1,si=0 sssi=0 sssli=0 sor_cmci=0 sor_snpn_si=0 sor_snpn_si_ls=0
+W86,49+50+51,1,si=1 sssi=0 sssli=0 sor_cmci=1 sor_snpn_si=0 sor_snpn_si_ls=0
+W87,49+50+51,0,si=0 sssi=1 sssli=0 sor_cmci=0 sor_snpn_si=1 sor_snpn_si_ls=0
+W88,49+50+51,1,si=0 sssi=1 sssli=0 sor_cmci=0 sor_snpn_si=1 sor_snpn_si_ls=0
+W89,49+50+51,0,si=0 sssi=0 sssli=1 sor_cmci=0 sor_snpn_si=0 sor_snpn_si_ls=1
+W90,49+50+51,1,si=0 sssi=0 sssli=1 sor_cmci=0 sor_snpn_si=0 sor_snpn_si_ls=1
+W91,52,0,criterion_type=2 dnn=0 snssai_sst=1 snssai_sst_and_sd=0
+W92,52,0,criterion_type=1 dnn=1 snssai_sst=0 snssai_sst_and_sd=0
+W93,52,1,criterion_type=2 dnn=0 snssai_sst=1 snssai_sst_and_sd=0
+W94,52,1,criterion_type=1 dnn=1 snssai_sst=0 snssai_sst_and_sd=0
+W95,52,0,criterion_type=3 dnn=0 snssai_sst=0 snssai_sst_and_sd=1
+W96,52,1,criterion_type=3 dnn=0 snssai_sst=0 snssai_sst_and_sd=1
+W97,53+54,0,clsi=0 clgi=0 ch_controlled_prioritized_list_of_preferred_snpns=0 ch_controlled_prioritized_list_of_gins=0
+W98,53+54,0,clsi=1 clgi=0 ch_controlled_prioritized_list_of_preferred_snpns=1 ch_controlled_prioritized_list_of_gins=0
+W99,53+54,1,clsi=0 clgi=0 ch_controlled_prioritized_list_of_preferred_snpns=0 ch_controlled_prioritized_list_of_gins=0
+W100,53+54,1,clsi=1 clgi=0 ch_controlled_prioritized_list_of_preferred_snpns=1 ch_controlled_prioritized_list_of_gins=0
+W101,53+54,0,clsi=0 clgi=1 ch_controlled_prioritized_list_of_preferred_snpns=0 ch_controlled_prioritized_list_of_gins=1
+W102,53+54,1,clsi=0 clgi=1 ch_controlled_prioritized_list_of_preferred_snpns=0 ch_controlled_prioritized_list_of_gins=1
+W103,55+56,0,clslsi=0 clglsi=0 ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services=0 ch_controlled_prioritized_list_of_preferred_gins_for_localized_services=0
+W104,55+56,0,clslsi=1 clglsi=0 ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services=1 ch_controlled_prioritized_list_of_preferred_gins_for_localized_services=0
+W105,55+56,1,clslsi=0 clglsi=0 ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services=0 ch_controlled_prioritized_list_of_preferred_gins_for_localized_services=0
+W106,55+56,1,clslsi=1 clglsi=0 ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services=1 ch_controlled_prioritized_list_of_preferred_gins_for_localized_services=0
+W107,55+56,0,clslsi=0 clglsi=1 ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services=0 ch_controlled_prioritized_list_of_preferred_gins_for_localized_services=1
+W108,55+56,1,clslsi=0 clglsi=1 ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services=0 ch_controlled_prioritized_list_of_preferred_gins_for_localized_services=1
+W109,57+58+59,0,time_ind=0 laii=0 lvii=0 time_validity_information=0 location_assistance_information=0 location_validity_information=0
+W110,57+58+59,0,time_ind=1 laii=0 lvii=0 time_validity_information=1 location_assistance_information=0 location_validity_information=0
+W111,57+58+59,1,time_ind=0 laii=0 lvii=0 time_validity_information=0 location_assistance_information=0 location_validity_information=0
+W112,57+58+59,1,time_ind=1 laii=0 lvii=0 time_validity_information=1 location_assistance_information=0 location_validity_information=0
+W113,57+58+59,0,time_ind=0 laii=1 lvii=0 time_validity_information=0 location_assistance_information=1 location_validity_information=0
+W114,57+58+59,1,time_ind=0 laii=1 lvii=0 time_validity_information=0 location_assistance_information=1 location_validity_information=0
+W115,57+58+59,0,time_ind=0 laii=0 lvii=1 time_validity_information=0 location_assistance_information=0 location_validity_information=1
+W116,57+58+59,1,time_ind=0 laii=0 lvii=1 time_validity_information=0 location_assistance_information=0 location_validity_information=1
+W117,60+61+62,0,gadi=0 taipi=0 taisi=0 geographical_area_descriptions=0 tracking_area_information_of_plmns=0 tracking_area_information_of_snpns=0
+W118,60+61+62,0,gadi=1 taipi=0 taisi=0 geographical_area_descriptions=1 tracking_area_information_of_plmns=0 tracking_area_information_of_snpns=0
+W119,60+61+62,1,gadi=0 taipi=0 taisi=0 geographical_area_descriptions=0 tracking_area_information_of_plmns=0 tracking_area_information_of_snpns=0
+W120,60+61+62,1,gadi=1 taipi=0 taisi=0 geographical_area_descriptions=1 tracking_area_information_of_plmns=0 tracking_area_information_of_snpns=0
+W121,60+61+62,0,gadi=0 taipi=1 taisi=0 geographical_area_descriptions=0 tracking_area_information_of_plmns=1 tracking_area_information_of_snpns=0
+W122,60+61+62,1,gadi=0 taipi=1 taisi=0 geographical_area_descriptions=0 tracking_area_information_of_plmns=1 tracking_area_information_of_snpns=0
+W123,60+61+62,0,gadi=0 taipi=0 taisi=1 geographical_area_descriptions=0 tracking_area_information_of_plmns=0 tracking_area_information_of_snpns=1
+W124,60+61+62,1,gadi=0 taipi=0 taisi=1 geographical_area_descriptions=0 tracking_area_information_of_plmns=0 tracking_area_information_of_snpns=1
+W125,63,0,taci=0 tac_list=0
+W126,63,0,taci=1 tac_list=1
+W127,63,1,taci=0 tac_list=0
+W128,63,1,taci=1 tac_list=1
+W129,31,0,criteria_length=0 psac=0 standardized_access_category_octet=0
+W130,31,0,criteria_length=0 psac=1 standardized_access_category_octet=1
+W131,31,1,criteria_length=0 psac=0 standardized_access_category_octet=0
+W132,31,1,criteria_length=0 psac=1 standardized_access_category_octet=1
+W133,32,0,criteria_type=1 dnn=0 os_app=1 snssai=0
+W134,32,0,criteria_type=0 dnn=1 os_app=0 snssai=0
+W135,32,1,criteria_type=1 dnn=0 os_app=1 snssai=0
+W136,32,1,criteria_type=0 dnn=1 os_app=0 snssai=0
+W137,32,0,criteria_type=2 dnn=0 os_app=0 snssai=1
+W138,32,1,criteria_type=2 dnn=0 os_app=0 snssai=1
+W139,33,0,snssai_value_length=1 sd=0
+W140,33,0,snssai_value_length=4 sd=1
+W141,33,1,snssai_value_length=1 sd=0
+W142,33,1,snssai_value_length=4 sd=1
+W143,22,0,length_of_tais_list=0 tais_list=0
+W144,22,0,length_of_tais_list=7 tais_list=1
+W145,22,1,length_of_tais_list=0 tais_list=0
+W146,22,1,length_of_tais_list=7 tais_list=1
+W147,27+28+29+30,0,cause=0 length_of_rejected_snssai=1 sd=0 type_of_list=0 back_off_timer_value=0 mapped_hplmn_sst=0 mapped_hplmn_sd=0
+W148,27+28+29+30,0,cause=3 length_of_rejected_snssai=1 sd=0 type_of_list=1 back_off_timer_value=1 mapped_hplmn_sst=0 mapped_hplmn_sd=0
+W149,27+28+29+30,1,cause=0 length_of_rejected_snssai=1 sd=0 type_of_list=0 back_off_timer_value=0 mapped_hplmn_sst=0 mapped_hplmn_sd=0
+W150,27+28+29+30,1,cause=3 length_of_rejected_snssai=1 sd=0 type_of_list=1 back_off_timer_value=1 mapped_hplmn_sst=0 mapped_hplmn_sd=0
+W151,27+28+29+30,0,cause=0 length_of_rejected_snssai=4 sd=1 type_of_list=0 back_off_timer_value=0 mapped_hplmn_sst=0 mapped_hplmn_sd=0
+W152,27+28+29+30,1,cause=0 length_of_rejected_snssai=4 sd=1 type_of_list=0 back_off_timer_value=0 mapped_hplmn_sst=0 mapped_hplmn_sd=0
+W153,27+28+29+30,0,cause=0 length_of_rejected_snssai=8 sd=1 type_of_list=0 back_off_timer_value=0 mapped_hplmn_sst=1 mapped_hplmn_sd=1
+W154,27+28+29+30,1,cause=0 length_of_rejected_snssai=5 sd=1 type_of_list=0 back_off_timer_value=0 mapped_hplmn_sst=1 mapped_hplmn_sd=0
+W155,27+28+29+30,1,cause=0 length_of_rejected_snssai=8 sd=1 type_of_list=0 back_off_timer_value=0 mapped_hplmn_sst=1 mapped_hplmn_sd=1
+W156,25-assign,0,type_of_information=0 paging_subgroup_id=1 ue_paging_probability=0
+W157,25-assign,1,type_of_information=0 paging_subgroup_id=1 ue_paging_probability=0
+W158,64+65,0,lci=0 caili=0 length_of_cag_id_list=0 length_of_additional_info_list=0 additional_info_items=0
+W159,64+65,0,lci=1 caili=0 length_of_cag_id_list=1 length_of_additional_info_list=0 additional_info_items=0
+W160,64+65,1,lci=0 caili=0 length_of_cag_id_list=0 length_of_additional_info_list=0 additional_info_items=0
+W161,64+65,1,lci=1 caili=0 length_of_cag_id_list=1 length_of_additional_info_list=0 additional_info_items=0
+W162,64+65,0,lci=1 caili=1 length_of_cag_id_list=1 length_of_additional_info_list=1 additional_info_items=1
+W163,64+65,1,lci=1 caili=1 length_of_cag_id_list=1 length_of_additional_info_list=1 additional_info_items=1
+W164,66,0,tvii=0 time_validity_information=0
+W165,66,0,tvii=1 time_validity_information=1
+W166,66,1,tvii=0 time_validity_information=0
+W167,66,1,tvii=1 time_validity_information=1
+W168,67,0,length=1 sd=0
+W169,67,0,length=4 sd=1
+W170,67,1,length=1 sd=0
+W171,67,1,length=4 sd=1
+W172,72,0,iei=2 extended_ladn_information=0 snssai_location_validity_information=1 partially_allowed_nssai=0 partially_rejected_nssai=0 unknown=0
+W173,72,0,iei=1 extended_ladn_information=1 snssai_location_validity_information=0 partially_allowed_nssai=0 partially_rejected_nssai=0 unknown=0
+W174,72,1,iei=2 extended_ladn_information=0 snssai_location_validity_information=1 partially_allowed_nssai=0 partially_rejected_nssai=0 unknown=0
+W175,72,1,iei=1 extended_ladn_information=1 snssai_location_validity_information=0 partially_allowed_nssai=0 partially_rejected_nssai=0 unknown=0
+W176,72,0,iei=3 extended_ladn_information=0 snssai_location_validity_information=0 partially_allowed_nssai=1 partially_rejected_nssai=0 unknown=0
+W177,72,1,iei=3 extended_ladn_information=0 snssai_location_validity_information=0 partially_allowed_nssai=1 partially_rejected_nssai=0 unknown=0
+W178,72,0,iei=4 extended_ladn_information=0 snssai_location_validity_information=0 partially_allowed_nssai=0 partially_rejected_nssai=1 unknown=0
+W179,72,1,iei=4 extended_ladn_information=0 snssai_location_validity_information=0 partially_allowed_nssai=0 partially_rejected_nssai=1 unknown=0
+W180,73,0,length_of_time_window=16 recurrence=0 recurrence_end_time=0
+W181,73,0,length_of_time_window=17 recurrence=1 recurrence_end_time=0
+W182,73,1,length_of_time_window=16 recurrence=0 recurrence_end_time=0
+W183,73,1,length_of_time_window=17 recurrence=1 recurrence_end_time=0
+W184,73,0,length_of_time_window=25 recurrence=1 recurrence_end_time=1
+W185,73,1,length_of_time_window=25 recurrence=1 recurrence_end_time=1
+W186,74-assign,0,type_of_information=0 lp_wusps_paging_subgroup_id=1 ue_paging_probability_information=0
+W187,74-assign,1,type_of_information=0 lp_wusps_paging_subgroup_id=1 ue_paging_probability_information=0
+W188,40+41+42+43+44-ack,0,sor_data_type=1 ap=0 ack=0 msssnpnsils=1 list_type=0 mssnpnsi=1 list_indication=0 mssi=1 update_data=0 acknowledgement_data=1
+W189,40+41+42+43+44-ack,1,sor_data_type=1 ap=0 ack=0 msssnpnsils=1 list_type=0 mssnpnsi=1 list_indication=0 mssi=1 update_data=0 acknowledgement_data=1
+W190,106+107,0,cause_value=3 lower_bound_timer_value=0 extended_five_gmm_cause=0
+W191,106+107,0,cause_value=78 lower_bound_timer_value=1 extended_five_gmm_cause=0
+W192,106+107,1,cause_value=3 lower_bound_timer_value=0 extended_five_gmm_cause=0
+W193,106+107,1,cause_value=78 lower_bound_timer_value=1 extended_five_gmm_cause=0
+W194,106+107,0,cause_value=15 lower_bound_timer_value=0 extended_five_gmm_cause=1
+W195,106+107,1,cause_value=15 lower_bound_timer_value=0 extended_five_gmm_cause=1
+W196,69,0,n3iwf_identifier_type=2 ipv4_address=0 ipv6_address=1 ipv4v6_address=0 fqdn=0
+W197,69,0,n3iwf_identifier_type=1 ipv4_address=1 ipv6_address=0 ipv4v6_address=0 fqdn=0
+W198,69,1,n3iwf_identifier_type=2 ipv4_address=0 ipv6_address=1 ipv4v6_address=0 fqdn=0
+W199,69,1,n3iwf_identifier_type=1 ipv4_address=1 ipv6_address=0 ipv4v6_address=0 fqdn=0
+W200,69,0,n3iwf_identifier_type=3 ipv4_address=0 ipv6_address=0 ipv4v6_address=1 fqdn=0
+W201,69,1,n3iwf_identifier_type=3 ipv4_address=0 ipv6_address=0 ipv4v6_address=1 fqdn=0
+W202,69,0,n3iwf_identifier_type=4 ipv4_address=0 ipv6_address=0 ipv4v6_address=0 fqdn=1
+W203,69,1,n3iwf_identifier_type=4 ipv4_address=0 ipv6_address=0 ipv4v6_address=0 fqdn=1
+W204,70+71,0,a=0 b=0 tngf_id_ind=0 ssid_ind=0 tngf_id_length=0 tngf_id=0 ssid_length=0 ssid=0
+W205,70+71,0,a=0 b=0 tngf_id_ind=1 ssid_ind=0 tngf_id_length=1 tngf_id=1 ssid_length=0 ssid=0
+W206,70+71,1,a=0 b=0 tngf_id_ind=0 ssid_ind=0 tngf_id_length=0 tngf_id=0 ssid_length=0 ssid=0
+W207,70+71,1,a=0 b=0 tngf_id_ind=1 ssid_ind=0 tngf_id_length=1 tngf_id=1 ssid_length=0 ssid=0
+W208,70+71,0,a=0 b=0 tngf_id_ind=0 ssid_ind=1 tngf_id_length=0 tngf_id=0 ssid_length=1 ssid=1
+W209,70+71,1,a=0 b=0 tngf_id_ind=0 ssid_ind=1 tngf_id_length=0 tngf_id=0 ssid_length=1 ssid=1
+W210,108+109+110+111+112,0,payload_container_type_value=2 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=0
+W211,108+109+110+111+112,0,payload_container_type_value=1 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=1
+W212,108+109+110+111+112,1,payload_container_type_value=2 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=0
+W213,108+109+110+111+112,1,payload_container_type_value=1 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=1
+W214,108+109+110+111+112,0,payload_container_type_value=1 request_type=0 additional_information=1 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=1
+W215,108+109+110+111+112,1,payload_container_type_value=1 request_type=0 additional_information=1 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=1
+W216,108+109+110+111+112,0,payload_container_type_value=1 request_type_value=1 request_type=1 additional_information=0 ma_pdu_session_information=1 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=1
+W217,108+109+110+111+112,1,payload_container_type_value=1 request_type_value=1 request_type=1 additional_information=0 ma_pdu_session_information=1 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=1
+W218,108+109+110+111+112,0,payload_container_type_value=1 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=1 payload_container_information=0 pdu_session_id=1
+W219,108+109+110+111+112,1,payload_container_type_value=1 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=1 payload_container_information=0 pdu_session_id=1
+W220,108+109+110+111+112,0,payload_container_type_value=7 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=1 pdu_session_id=0
+W221,108+109+110+111+112,1,payload_container_type_value=7 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=1 pdu_session_id=0
+W222,35-UL,0,payload_container_type_value=1 event_notification=0 multiple_payloads=0 payload_content=1
+W223,35-UL,1,payload_container_type_value=1 event_notification=0 multiple_payloads=0 payload_content=1
+W224,35-UL,0,payload_container_type_value=15 event_notification=0 multiple_payloads=1 payload_content=0
+W225,108+109+110+111+112,0,payload_container_type_value=15 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=0
+W226,35-UL,1,payload_container_type_value=15 event_notification=0 multiple_payloads=1 payload_content=0
+W227,108+109+110+111+112,1,payload_container_type_value=15 request_type=0 additional_information=0 ma_pdu_session_information=0 non_3gpp_access_path_switching_indication=0 payload_container_information=0 pdu_session_id=0
+W228,113+114+115+116,0,payload_container_type_value=2 five_gmm_cause=0 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=0
+W229,113+114+115+116,0,payload_container_type_value=1 five_gmm_cause=0 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=1
+W230,113+114+115+116,1,payload_container_type_value=2 five_gmm_cause=0 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=0
+W231,113+114+115+116,1,payload_container_type_value=1 five_gmm_cause=0 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=1
+W232,113+114+115+116,0,payload_container_type_value=1 five_gmm_cause=0 additional_information=1 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=1
+W233,113+114+115+116,1,payload_container_type_value=1 five_gmm_cause=0 additional_information=1 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=1
+W234,113+114+115+116,0,payload_container_type_value=1 five_gmm_cause=0 additional_information=0 back_off_timer_value=1 lower_bound_timer_value=0 pdu_session_id=1
+W235,113+114+115+116,1,payload_container_type_value=1 five_gmm_cause=0 additional_information=0 back_off_timer_value=1 lower_bound_timer_value=0 pdu_session_id=1
+W236,113+114+115+116,0,payload_container_type_value=1 cause_value=78 five_gmm_cause=1 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=1 pdu_session_id=1
+W237,113+114+115+116,1,payload_container_type_value=1 cause_value=78 five_gmm_cause=1 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=1 pdu_session_id=1
+W238,35-DL,0,payload_container_type_value=1 event_notification=0 multiple_payloads=0 payload_content=1
+W239,35-DL,0,payload_container_type_value=10 event_notification=1 multiple_payloads=0 payload_content=0
+W240,113+114+115+116,0,payload_container_type_value=10 five_gmm_cause=0 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=0
+W241,35-DL,1,payload_container_type_value=1 event_notification=0 multiple_payloads=0 payload_content=1
+W242,35-DL,1,payload_container_type_value=10 event_notification=1 multiple_payloads=0 payload_content=0
+W243,113+114+115+116,1,payload_container_type_value=10 five_gmm_cause=0 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=0
+W244,35-DL,0,payload_container_type_value=15 event_notification=0 multiple_payloads=1 payload_content=0
+W245,113+114+115+116,0,payload_container_type_value=15 five_gmm_cause=0 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=0
+W246,35-DL,1,payload_container_type_value=15 event_notification=0 multiple_payloads=1 payload_content=0
+W247,113+114+115+116,1,payload_container_type_value=15 five_gmm_cause=0 additional_information=0 back_off_timer_value=0 lower_bound_timer_value=0 pdu_session_id=0
+W248,117,0,five_gmm_cause=0 lower_bound_timer_value=0
+W249,117,0,cause_value=78 five_gmm_cause=1 lower_bound_timer_value=1
+W250,117,1,five_gmm_cause=0 lower_bound_timer_value=0
+W251,117,1,cause_value=78 five_gmm_cause=1 lower_bound_timer_value=1
+W252,16+17-STMSI,0,type_of_identity=4 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=1 mac_address=0 eui64=0 no_identity=0
+W253,16+17-STMSI,1,type_of_identity=4 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=1 mac_address=0 eui64=0 no_identity=0
+W254,118,0,cause_value=3 lower_bound_timer_value=0
+W255,118,0,cause_value=78 lower_bound_timer_value=1
+W256,118,1,cause_value=3 lower_bound_timer_value=0
+W257,118,1,cause_value=78 lower_bound_timer_value=1
+W258,16+17-response,0,type_of_identity=0 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=1 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=1
+W259,16+17-response,0,type_of_identity=2 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=1 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W260,16+17-response,1,type_of_identity=0 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=1 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=1
+W261,16+17-response,1,type_of_identity=2 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=1 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W262,16+17-response,0,type_of_identity=3 guti_or_stmsi_fixed_bits=0 identity_digit_1=1 odd_even_indication=1 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=1 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W263,16+17-response,1,type_of_identity=3 guti_or_stmsi_fixed_bits=0 identity_digit_1=1 odd_even_indication=1 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=1 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W264,16+17-response,0,type_of_identity=1 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=1 suci_spare_bit8=1 suci_spare_bit4=1 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=1 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W265,16+17-response,1,type_of_identity=1 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=1 suci_spare_bit8=1 suci_spare_bit4=1 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=1 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W266,16+17-response,0,type_of_identity=6 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=1 mac_spare_bits=1 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=1 eui64=0 no_identity=0
+W267,16+17-response,1,type_of_identity=6 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=1 mac_spare_bits=1 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=1 eui64=0 no_identity=0
+W268,16+17-response,0,type_of_identity=7 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=1 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=1 no_identity=0
+W269,16+17-response,1,type_of_identity=7 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=1 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=1 no_identity=0
+W270,16+17-response,0,type_of_identity=4 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=1 mac_address=0 eui64=0 no_identity=0
+W271,16+17-response,1,type_of_identity=4 guti_or_stmsi_fixed_bits=1 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=1 mac_address=0 eui64=0 no_identity=0
+W272,119,0,selected_eps_nas_security_algorithms=0 replayed_s1_ue_security_capabilities=0
+W273,119,0,selected_eps_nas_security_algorithms=0 replayed_s1_ue_security_capabilities=1
+W274,119,1,selected_eps_nas_security_algorithms=0 replayed_s1_ue_security_capabilities=0
+W275,119,1,selected_eps_nas_security_algorithms=0 replayed_s1_ue_security_capabilities=1
+W276,16+17-SV,0,type_of_identity=5 guti_or_stmsi_fixed_bits=0 identity_digit_1=1 odd_even_indication=1 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=1 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W277,16+17-SV,1,type_of_identity=5 guti_or_stmsi_fixed_bits=0 identity_digit_1=1 odd_even_indication=1 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=1 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W278,16+17-PEI,0,type_of_identity=6 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=1 mac_spare_bits=1 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=1 eui64=0 no_identity=0
+W279,16+17-PEI,1,type_of_identity=6 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=1 mac_spare_bits=1 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=1 eui64=0 no_identity=0
+W280,16+17-PEI,0,type_of_identity=7 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=1 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=1 no_identity=0
+W281,16+17-PEI,1,type_of_identity=7 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=0 suci_spare_bit8=0 suci_spare_bit4=0 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=1 five_g_guti=0 imei_or_imeisv=0 suci=0 five_g_s_tmsi=0 mac_address=0 eui64=1 no_identity=0
+W282,120+121+122,0,payload_container=0 payload_container_type=0 additional_information=0 pdu_session_id=0
+W283,120+121+122,0,payload_container_type_value=2 payload_container=0 payload_container_type=1 additional_information=0 pdu_session_id=0
+W284,120+121+122,1,payload_container=0 payload_container_type=0 additional_information=0 pdu_session_id=0
+W285,120+121+122,1,payload_container_type_value=2 payload_container=0 payload_container_type=1 additional_information=0 pdu_session_id=0
+W286,120+121+122,0,payload_container_type_value=8 payload_container=0 payload_container_type=1 additional_information=0 pdu_session_id=1
+W287,120+121+122,1,payload_container_type_value=8 payload_container=0 payload_container_type=1 additional_information=0 pdu_session_id=1
+W288,120+121+122,0,payload_container_type_value=7 payload_container=0 payload_container_type=1 additional_information=1 pdu_session_id=0
+W289,120+121+122,1,payload_container_type_value=7 payload_container=0 payload_container_type=1 additional_information=1 pdu_session_id=0
+W290,21,0,data_type=1 control_plane_user_data=0 sms_data=1 location_services_message=0
+W291,21,0,data_type=0 control_plane_user_data=1 sms_data=0 location_services_message=0
+W292,21,1,data_type=1 control_plane_user_data=0 sms_data=1 location_services_message=0
+W293,21,1,data_type=0 control_plane_user_data=1 sms_data=0 location_services_message=0
+W294,21,0,data_type=2 control_plane_user_data=0 sms_data=0 location_services_message=1
+W295,21,1,data_type=2 control_plane_user_data=0 sms_data=0 location_services_message=1
+W296,35-CP,0,payload_container_type_value=2 event_notification=0 multiple_payloads=0 payload_content=1
+W297,120+121+122,0,payload_container_type_value=2 payload_container=1 payload_container_type=1 additional_information=0 pdu_session_id=0
+W298,35-CP,1,payload_container_type_value=2 event_notification=0 multiple_payloads=0 payload_content=1
+W299,120+121+122,1,payload_container_type_value=2 payload_container=1 payload_container_type=1 additional_information=0 pdu_session_id=0
+W300,68,0,ue_id_type=1 suci=0 cp_pruk_id=1
+W301,68,0,ue_id_type=0 suci=1 cp_pruk_id=0
+W302,68,1,ue_id_type=1 suci=0 cp_pruk_id=1
+W303,68,1,ue_id_type=0 suci=1 cp_pruk_id=0
+W304,16+17-relay,0,type_of_identity=1 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=1 suci_spare_bit8=1 suci_spare_bit4=1 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=1 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W305,16+17-relay,1,type_of_identity=1 guti_or_stmsi_fixed_bits=0 identity_digit_1=0 odd_even_indication=0 supi_format=1 suci_spare_bit8=1 suci_spare_bit4=1 mauri=0 mac_spare_bits=0 no_identity_spare_bits=0 eui64_spare_bits=0 five_g_guti=0 imei_or_imeisv=0 suci=1 five_g_s_tmsi=0 mac_address=0 eui64=0 no_identity=0
+W306,10+11+12,0,n=0 rule_operation_code=1 qos_rule_precedence=1 segregation=1 qos_flow_identifier=1 packet_filter_identifiers=0 packet_filters=1
+W307,10+11+12,0,n=1 rule_operation_code=5 qos_rule_precedence=1 segregation=1 qos_flow_identifier=1 packet_filter_identifiers=1 packet_filters=0
+W308,10+11+12,1,n=0 rule_operation_code=1 qos_rule_precedence=1 segregation=1 qos_flow_identifier=1 packet_filter_identifiers=0 packet_filters=1
+W309,10+11+12,1,n=1 rule_operation_code=5 qos_rule_precedence=0 segregation=0 qos_flow_identifier=0 packet_filter_identifiers=1 packet_filters=0
+W310,10+11+12,0,n=0 rule_operation_code=2 qos_rule_precedence=0 segregation=0 qos_flow_identifier=0 packet_filter_identifiers=0 packet_filters=0
+W311,10+11+12,1,n=0 rule_operation_code=2 qos_rule_precedence=0 segregation=0 qos_flow_identifier=0 packet_filter_identifiers=0 packet_filters=0
+W312,9,0,pcp_present=0 dei_present=0 pcp=0 dei=0
+W313,10+11+12,0,n=1 rule_operation_code=1 qos_rule_precedence=1 segregation=1 qos_flow_identifier=1 packet_filter_identifiers=0 packet_filters=1
+W314,9,0,pcp_present=1 dei_present=0 pcp=1 dei=0
+W315,9,1,pcp_present=0 dei_present=0 pcp=0 dei=0
+W316,10+11+12,1,n=1 rule_operation_code=1 qos_rule_precedence=1 segregation=1 qos_flow_identifier=1 packet_filter_identifiers=0 packet_filters=1
+W317,9,1,pcp_present=1 dei_present=0 pcp=1 dei=0
+W318,9,0,pcp_present=0 dei_present=1 pcp=0 dei=1
+W319,9,1,pcp_present=0 dei_present=1 pcp=0 dei=1
+W320,13,0,mode=1 ssrc_present=0 payload_type_present=1 mid_identification_tag_present=0 rtp_sdes_header_extension_id_for_mid_present=0 rtcp_packet_type_present=0 ssrc=0 payload_type=1 mid_identification_tag=0 rtp_sdes_header_extension_id_for_mid=0 rtcp_packet_type=0
+W321,13,0,mode=1 ssrc_present=1 payload_type_present=1 mid_identification_tag_present=0 rtp_sdes_header_extension_id_for_mid_present=0 rtcp_packet_type_present=0 ssrc=1 payload_type=1 mid_identification_tag=0 rtp_sdes_header_extension_id_for_mid=0 rtcp_packet_type=0
+W322,13,1,mode=1 ssrc_present=0 payload_type_present=1 mid_identification_tag_present=0 rtp_sdes_header_extension_id_for_mid_present=0 rtcp_packet_type_present=0 ssrc=0 payload_type=1 mid_identification_tag=0 rtp_sdes_header_extension_id_for_mid=0 rtcp_packet_type=0
+W323,13,1,mode=1 ssrc_present=1 payload_type_present=1 mid_identification_tag_present=0 rtp_sdes_header_extension_id_for_mid_present=0 rtcp_packet_type_present=0 ssrc=1 payload_type=1 mid_identification_tag=0 rtp_sdes_header_extension_id_for_mid=0 rtcp_packet_type=0
+W324,13,0,mode=2 ssrc_present=0 payload_type_present=0 mid_identification_tag_present=1 rtp_sdes_header_extension_id_for_mid_present=0 rtcp_packet_type_present=1 ssrc=0 payload_type=0 mid_identification_tag=1 rtp_sdes_header_extension_id_for_mid=0 rtcp_packet_type=1
+W325,13,1,mode=2 ssrc_present=0 payload_type_present=0 mid_identification_tag_present=1 rtp_sdes_header_extension_id_for_mid_present=0 rtcp_packet_type_present=1 ssrc=0 payload_type=0 mid_identification_tag=1 rtp_sdes_header_extension_id_for_mid=0 rtcp_packet_type=1
+W326,13,0,mode=1 ssrc_present=0 payload_type_present=1 mid_identification_tag_present=1 rtp_sdes_header_extension_id_for_mid_present=1 rtcp_packet_type_present=0 ssrc=0 payload_type=1 mid_identification_tag=1 rtp_sdes_header_extension_id_for_mid=1 rtcp_packet_type=0
+W327,13,1,mode=1 ssrc_present=0 payload_type_present=1 mid_identification_tag_present=1 rtp_sdes_header_extension_id_for_mid_present=1 rtcp_packet_type_present=0 ssrc=0 payload_type=1 mid_identification_tag=1 rtp_sdes_header_extension_id_for_mid=1 rtcp_packet_type=0
+W328,14-UL,0,@direction=0 id=1 flow=1 e=1 count=1 eps_bearer_identity=0
+W329,14-UL,1,@direction=0 id=1 flow=1 e=1 count=1 eps_bearer_identity=0
+W330,2,0,L=3 additional_context_parameters_type=0 additional_context_parameters_container=0
+W331,2,0,L=5 additional_context_parameters_type=1 additional_context_parameters_container=1
+W332,2,1,L=3 additional_context_parameters_type=0 additional_context_parameters_container=0
+W333,2,1,L=4 additional_context_parameters_type=1 additional_context_parameters_container=0
+W334,2,1,L=5 additional_context_parameters_type=1 additional_context_parameters_container=1
+W335,1,0,length_of_tmgi_contents=3 mcc_mnc=0
+W336,1,0,length_of_tmgi_contents=6 mcc_mnc=1
+W337,1,1,length_of_tmgi_contents=3 mcc_mnc=0
+W338,1,1,length_of_tmgi_contents=6 mcc_mnc=1
+W339,3+4,0,n=0 packet_filter_present=0 qfi_present=0 packet_filters=0 number_of_qfis=0 qfis=0
+W340,3+4,0,n=0 packet_filter_present=1 qfi_present=0 packet_filters=1 number_of_qfis=0 qfis=0
+W341,3+4,1,n=0 packet_filter_present=0 qfi_present=0 packet_filters=0 number_of_qfis=0 qfis=0
+W342,3+4,1,n=0 packet_filter_present=1 qfi_present=0 packet_filters=1 number_of_qfis=0 qfis=0
+W343,3+4,0,n=0 packet_filter_present=0 qfi_present=1 packet_filters=0 number_of_qfis=1 qfis=1
+W344,3+4,1,n=0 packet_filter_present=0 qfi_present=1 packet_filters=0 number_of_qfis=1 qfis=1
+W345,6,0,ipv4_address_present=0 ipv4_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0
+W346,6,0,ipv4_address_present=1 ipv4_port_range_present=0 ipv4_address=1 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0
+W347,6,1,ipv4_address_present=0 ipv4_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0
+W348,6,1,ipv4_address_present=1 ipv4_port_range_present=0 ipv4_address=1 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0
+W349,6,0,ipv4_address_present=0 ipv4_port_range_present=1 ipv4_address=0 number_of_ipv4_port_ranges=1 ipv4_port_ranges=1
+W350,6,1,ipv4_address_present=0 ipv4_port_range_present=1 ipv4_address=0 number_of_ipv4_port_ranges=1 ipv4_port_ranges=1
+W351,7,0,ipv6_prefix_present=1 ipv6_port_range_present=0 ipv6_address=0 ipv6_prefix=1 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W352,7,0,ipv6_prefix_present=0 ipv6_port_range_present=0 ipv6_address=1 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W353,7,1,ipv6_prefix_present=1 ipv6_port_range_present=0 ipv6_address=0 ipv6_prefix=1 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W354,7,1,ipv6_prefix_present=0 ipv6_port_range_present=0 ipv6_address=1 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W355,7,0,ipv6_prefix_present=0 ipv6_port_range_present=1 ipv6_address=1 ipv6_prefix=0 number_of_ipv6_port_ranges=1 ipv6_port_ranges=1
+W356,7,1,ipv6_prefix_present=0 ipv6_port_range_present=1 ipv6_address=1 ipv6_prefix=0 number_of_ipv6_port_ranges=1 ipv6_port_ranges=1
+W357,8,0,ipv4_address_presence=0 ipv6_address_or_prefix_presence=0 ipv4_port_range_present=0 ipv6_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=0 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W358,8,0,ipv4_address_presence=1 ipv6_address_or_prefix_presence=0 ipv4_port_range_present=0 ipv6_port_range_present=0 ipv4_address=1 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=0 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W359,8,1,ipv4_address_presence=0 ipv6_address_or_prefix_presence=0 ipv4_port_range_present=0 ipv6_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=0 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W360,8,1,ipv4_address_presence=1 ipv6_address_or_prefix_presence=0 ipv4_port_range_present=0 ipv6_port_range_present=0 ipv4_address=1 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=0 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W361,8,0,ipv4_address_presence=0 ipv6_address_or_prefix_presence=0 ipv4_port_range_present=1 ipv6_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=1 ipv4_port_ranges=1 ipv6_address=0 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W362,8,1,ipv4_address_presence=0 ipv6_address_or_prefix_presence=0 ipv4_port_range_present=1 ipv6_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=1 ipv4_port_ranges=1 ipv6_address=0 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W363,8,0,ipv4_address_presence=0 ipv6_address_or_prefix_presence=1 ipv4_port_range_present=0 ipv6_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=1 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W364,8,1,ipv4_address_presence=0 ipv6_address_or_prefix_presence=1 ipv4_port_range_present=0 ipv6_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=1 ipv6_prefix=0 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W365,8,0,ipv4_address_presence=0 ipv6_address_or_prefix_presence=2 ipv4_port_range_present=0 ipv6_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=0 ipv6_prefix=1 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W366,8,1,ipv4_address_presence=0 ipv6_address_or_prefix_presence=2 ipv4_port_range_present=0 ipv6_port_range_present=0 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=0 ipv6_prefix=1 number_of_ipv6_port_ranges=0 ipv6_port_ranges=0
+W367,8,0,ipv4_address_presence=0 ipv6_address_or_prefix_presence=0 ipv4_port_range_present=0 ipv6_port_range_present=1 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=0 ipv6_prefix=0 number_of_ipv6_port_ranges=1 ipv6_port_ranges=1
+W368,8,1,ipv4_address_presence=0 ipv6_address_or_prefix_presence=0 ipv4_port_range_present=0 ipv6_port_range_present=1 ipv4_address=0 number_of_ipv4_port_ranges=0 ipv4_port_ranges=0 ipv6_address=0 ipv6_prefix=0 number_of_ipv6_port_ranges=1 ipv6_port_ranges=1
+W369,5,0,vlan_tag_id_present=0 vlan_tag_id=0
+W370,5,0,vlan_tag_id_present=1 vlan_tag_id=1
+W371,5,1,vlan_tag_id_present=0 vlan_tag_id=0
+W372,5,1,vlan_tag_id_present=1 vlan_tag_id=1
+W373,75+76-UL,0,@direction=0 pdu_session_type_value=2 si6lla=0 smf_ipv6_link_local_address=0 pdu_address_ipv4=0 pdu_address_ipv6=1 pdu_address_ipv4v6=0
+W374,75+76-UL,1,@direction=0 pdu_session_type_value=2 si6lla=0 smf_ipv6_link_local_address=0 pdu_address_ipv4=0 pdu_address_ipv6=1 pdu_address_ipv4v6=0
+W375,93,0,pdu_session_type_value=4 pdu_address=0
+W376,93,0,pdu_session_type_value=1 pdu_address=1
+W377,93,1,pdu_session_type_value=4 pdu_address=0
+W378,93,1,pdu_session_type_value=1 pdu_address=1
+W379,75+76-DL,0,@direction=1 pdu_session_type_value=2 si6lla=0 smf_ipv6_link_local_address=0 pdu_address_ipv4=0 pdu_address_ipv6=1 pdu_address_ipv4v6=0
+W380,93,0,pdu_session_type_value=2 pdu_address=1
+W381,75+76-DL,0,@direction=1 pdu_session_type_value=1 si6lla=0 smf_ipv6_link_local_address=0 pdu_address_ipv4=1 pdu_address_ipv6=0 pdu_address_ipv4v6=0
+W382,75+76-DL,1,@direction=1 pdu_session_type_value=2 si6lla=0 smf_ipv6_link_local_address=0 pdu_address_ipv4=0 pdu_address_ipv6=1 pdu_address_ipv4v6=0
+W383,93,1,pdu_session_type_value=2 pdu_address=1
+W384,75+76-DL,1,@direction=1 pdu_session_type_value=1 si6lla=0 smf_ipv6_link_local_address=0 pdu_address_ipv4=1 pdu_address_ipv6=0 pdu_address_ipv4v6=0
+W385,75+76-DL,0,@direction=1 pdu_session_type_value=3 si6lla=0 smf_ipv6_link_local_address=0 pdu_address_ipv4=0 pdu_address_ipv6=0 pdu_address_ipv4v6=1
+W386,93,0,pdu_session_type_value=3 pdu_address=1
+W387,75+76-DL,1,@direction=1 pdu_session_type_value=3 si6lla=0 smf_ipv6_link_local_address=0 pdu_address_ipv4=0 pdu_address_ipv6=0 pdu_address_ipv4v6=1
+W388,93,1,pdu_session_type_value=3 pdu_address=1
+W389,75+76-DL,0,@direction=1 pdu_session_type_value=1 si6lla=1 smf_ipv6_link_local_address=1 pdu_address_ipv4=1 pdu_address_ipv6=0 pdu_address_ipv4v6=0
+W390,75+76-DL,1,@direction=1 pdu_session_type_value=1 si6lla=1 smf_ipv6_link_local_address=1 pdu_address_ipv4=1 pdu_address_ipv6=0 pdu_address_ipv4v6=0
+W391,14-DL,0,@direction=1 id=7 flow=1 e=1 count=1 eps_bearer_identity=1
+W392,14-DL,1,@direction=1 id=1 flow=1 e=1 count=1 eps_bearer_identity=0
+W393,14-DL,1,@direction=1 id=7 flow=1 e=1 count=1 eps_bearer_identity=1
+W394,84+85+86+87+88,0,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W395,84+85+86+87+88,0,ip_address_existence=1 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=1 source_ipv6_address=0 destination_ipv4_address=1 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W396,84+85+86+87+88,1,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W397,84+85+86+87+88,1,ip_address_existence=1 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=1 source_ipv6_address=0 destination_ipv4_address=1 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W398,84+85+86+87+88,0,ip_address_existence=1 ip_address_type=1 mbs_service_area_indication=0 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=1 destination_ipv4_address=0 destination_ipv6_address=1 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W399,84+85+86+87+88,1,ip_address_existence=1 ip_address_type=1 mbs_service_area_indication=0 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=1 destination_ipv4_address=0 destination_ipv6_address=1 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W400,84+85+86+87+88,0,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=1 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=1 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W401,84+85+86+87+88,1,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=1 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=1 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W402,84+85+86+87+88,0,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=2 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=1 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W403,84+85+86+87+88,1,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=2 mbs_timer_indication=0 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=1 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=0
+W404,84+85+86+87+88,0,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=1 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=1 mbs_backoff_timer=0 mbs_security_container=0
+W405,84+85+86+87+88,1,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=1 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=1 mbs_backoff_timer=0 mbs_security_container=0
+W406,84+85+86+87+88,0,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=2 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=1 mbs_security_container=0
+W407,84+85+86+87+88,1,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=2 mbs_security_container_indication=0 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=1 mbs_security_container=0
+W408,84+85+86+87+88,0,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=0 mbs_security_container_indication=1 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=1
+W409,84+85+86+87+88,1,ip_address_existence=0 ip_address_type=0 mbs_service_area_indication=0 mbs_timer_indication=0 mbs_security_container_indication=1 source_ipv4_address=0 source_ipv6_address=0 destination_ipv4_address=0 destination_ipv6_address=0 mbs_tai_list=0 nr_cgi_list=0 mbs_start_time=0 mbs_backoff_timer=0 mbs_security_container=1
+W410,89,0,mtk_indication=0 mtk_id=0 encrypted_mtk=0
+W411,89,0,mtk_indication=1 mtk_id=1 encrypted_mtk=1
+W412,89,1,mtk_indication=0 mtk_id=0 encrypted_mtk=0
+W413,89,1,mtk_indication=1 mtk_id=1 encrypted_mtk=1
+W414,77,0,identifier=2 five_qi=0 gfbr_uplink=1 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W415,77,0,identifier=1 five_qi=1 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W416,77,1,identifier=2 five_qi=0 gfbr_uplink=1 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W417,77,1,identifier=1 five_qi=1 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W418,77,0,identifier=3 five_qi=0 gfbr_uplink=0 gfbr_downlink=1 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W419,77,1,identifier=3 five_qi=0 gfbr_uplink=0 gfbr_downlink=1 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W420,77,0,identifier=4 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=1 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W421,77,1,identifier=4 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=1 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W422,77,0,identifier=5 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=1 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W423,77,1,identifier=5 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=1 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W424,77,0,identifier=6 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=1 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W425,77,1,identifier=6 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=1 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W426,77,0,identifier=7 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=1 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W427,77,1,identifier=7 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=1 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W428,77,0,identifier=8 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=1 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W429,77,1,identifier=8 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=1 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W430,77,0,identifier=9 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=1 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W431,77,1,identifier=9 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=1 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W432,77,0,identifier=10 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=1 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W433,77,1,identifier=10 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=1 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W434,77,0,identifier=11 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=1 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W435,77,1,identifier=11 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=1 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W436,77,0,identifier=12 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=1 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W437,77,1,identifier=12 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=1 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=0
+W438,77,0,identifier=13 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=1 arp=0 periodicity=0
+W439,77,1,identifier=13 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=1 arp=0 periodicity=0
+W440,77,0,identifier=14 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=1 periodicity=0
+W441,77,1,identifier=14 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=1 periodicity=0
+W442,77,0,identifier=15 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=1
+W443,77,1,identifier=15 five_qi=0 gfbr_uplink=0 gfbr_downlink=0 mfbr_uplink=0 mfbr_downlink=0 averaging_window=0 resource_type=0 priority_level=0 packet_delay_budget=0 packet_error_rate=0 maximum_data_burst_volume=0 maximum_packet_loss_rate_downlink=0 maximum_packet_loss_rate_uplink=0 arp=0 periodicity=1
+W444,78+79+80,0,del=1 H=0 P=0 n=0 length_of_protocol_description=1 flags=0 rtp_header_extension_information=0 rtp_payload_information_list=0
+W445,78+79+80,0,del=0 H=0 P=0 n=0 length_of_protocol_description=2 rtp_header_extension_information_presence_indicator=0 rtp_payload_information_list_presence_indicator=0 flags=1 rtp_header_extension_information=0 rtp_payload_information_list=0
+W446,78+79+80,1,del=1 H=0 P=0 n=0 length_of_protocol_description=1 flags=0 rtp_header_extension_information=0 rtp_payload_information_list=0
+W447,78+79+80,1,del=0 H=0 P=0 n=0 length_of_protocol_description=2 rtp_header_extension_information_presence_indicator=0 rtp_payload_information_list_presence_indicator=0 flags=1 rtp_header_extension_information=0 rtp_payload_information_list=0
+W448,78+79+80,0,del=0 H=1 P=0 n=0 length_of_protocol_description=4 rtp_header_extension_information_presence_indicator=1 rtp_payload_information_list_presence_indicator=0 flags=1 rtp_header_extension_information=1 rtp_payload_information_list=0
+W449,78+79+80,1,del=0 H=1 P=0 n=0 length_of_protocol_description=4 rtp_header_extension_information_presence_indicator=1 rtp_payload_information_list_presence_indicator=0 flags=1 rtp_header_extension_information=1 rtp_payload_information_list=0
+W450,78+79+80,0,del=0 H=0 P=1 n=0 length_of_protocol_description=6 rtp_header_extension_information_presence_indicator=0 rtp_payload_information_list_presence_indicator=1 flags=1 rtp_header_extension_information=0 rtp_payload_information_list=1
+W451,78+79+80,1,del=0 H=0 P=1 n=0 length_of_protocol_description=6 rtp_header_extension_information_presence_indicator=0 rtp_payload_information_list_presence_indicator=1 flags=1 rtp_header_extension_information=0 rtp_payload_information_list=1
+W452,94+95+96+97,0,cause=8 back_off_timer_value=0 allowed_ssc_mode=0 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W453,94+95+96+97,0,cause=8 back_off_timer_value=1 allowed_ssc_mode=0 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W454,94+95+96+97,1,cause=8 back_off_timer_value=0 allowed_ssc_mode=0 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W455,94+95+96+97,1,cause=8 back_off_timer_value=1 allowed_ssc_mode=0 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W456,94+95+96+97,0,cause=8 back_off_timer_value=0 allowed_ssc_mode=1 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W457,94+95+96+97,1,cause=8 back_off_timer_value=0 allowed_ssc_mode=1 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W458,94+95+96+97,0,cause=67 back_off_timer_value=1 allowed_ssc_mode=0 five_gsm_congestion_re_attempt_indicator=1 re_attempt_indicator=0
+W459,94+95+96+97,1,cause=67 back_off_timer_value=1 allowed_ssc_mode=0 five_gsm_congestion_re_attempt_indicator=1 re_attempt_indicator=0
+W460,94+95+96+97,0,cause=8 back_off_timer_value=1 allowed_ssc_mode=0 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=1
+W461,94+95+96+97,1,cause=8 back_off_timer_value=1 allowed_ssc_mode=0 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=1
+W462,98+99+100,0,cause=8 back_off_timer_value=0 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W463,98+99+100,0,cause=8 back_off_timer_value=1 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W464,98+99+100,1,cause=8 back_off_timer_value=0 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W465,98+99+100,1,cause=8 back_off_timer_value=1 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=0
+W466,98+99+100,1,cause=67 back_off_timer_value=1 five_gsm_congestion_re_attempt_indicator=1 re_attempt_indicator=0
+W467,98+99+100,0,cause=8 back_off_timer_value=1 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=1
+W468,98+99+100,1,cause=8 back_off_timer_value=1 five_gsm_congestion_re_attempt_indicator=0 re_attempt_indicator=1
+W469,101,0,back_off_timer_value=0 cause=8 five_gsm_congestion_re_attempt_indicator=0
+W470,101,0,back_off_timer_value=1 cause=67 five_gsm_congestion_re_attempt_indicator=1
+W471,101,1,back_off_timer_value=0 cause=8 five_gsm_congestion_re_attempt_indicator=0
+W472,101,1,back_off_timer_value=1 cause=67 five_gsm_congestion_re_attempt_indicator=1
+W473,81+82+83,0,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=0 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W474,81+82+83,0,remote_ue_id_type=1 remote_ue_id_format=1 protocol_used=0 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=0 pruk_id_64bit=1 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=1
+W475,81+82+83,1,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=0 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W476,81+82+83,1,remote_ue_id_type=1 remote_ue_id_format=1 protocol_used=0 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=0 pruk_id_64bit=1 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=1
+W477,81+82+83,0,remote_ue_id_type=3 remote_ue_id_format=0 protocol_used=0 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=0 pruk_id_64bit=0 mobile_identity=1 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W478,81+82+83,1,remote_ue_id_type=3 remote_ue_id_format=0 protocol_used=0 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=0 pruk_id_64bit=0 mobile_identity=1 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W479,81+82+83,0,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=1 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=1 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W480,81+82+83,1,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=1 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=1 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W481,81+82+83,0,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=1 udp_port_range_for_ipv4_indicator=1 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=1 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W482,81+82+83,1,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=1 udp_port_range_for_ipv4_indicator=1 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=1 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W483,81+82+83,0,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=1 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=1 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=1 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W484,81+82+83,1,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=1 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=1 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=1 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W485,81+82+83,0,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=1 udp_port_range_for_ipv4_indicator=1 tcp_port_range_for_ipv4_indicator=1 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=1 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W486,81+82+83,1,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=1 udp_port_range_for_ipv4_indicator=1 tcp_port_range_for_ipv4_indicator=1 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=1 ipv6_address_information=0 ethernet_address_information=0 hplmn_id=0
+W487,81+82+83,0,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=2 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=1 ethernet_address_information=0 hplmn_id=0
+W488,81+82+83,1,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=2 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=1 ethernet_address_information=0 hplmn_id=0
+W489,81+82+83,0,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=5 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=1 hplmn_id=0
+W490,81+82+83,1,remote_ue_id_type=1 remote_ue_id_format=0 protocol_used=5 udp_port_range_for_ipv4_indicator=0 tcp_port_range_for_ipv4_indicator=0 nai=1 pruk_id_64bit=0 mobile_identity=0 ipv4_address_information=0 ipv4_udp_port_range_information=0 ipv4_tcp_port_range_information=0 ipv4_udp_tcp_port_range_information=0 ipv6_address_information=0 ethernet_address_information=1 hplmn_id=0
+W491,36+37+38,0,upu_data_type=1 reg=0 ack=0 uhp=1 list_data=0 ack_data=1
+W492,36+37+38,0,upu_data_type=0 reg=1 ack=1 uhp=0 list_data=1 ack_data=0
+W493,36+37+38,1,upu_data_type=1 reg=0 ack=0 uhp=1 list_data=0 ack_data=1
+W494,36+37+38,1,upu_data_type=0 reg=1 ack=1 uhp=0 list_data=1 ack_data=0
+W495,39,0,data_set_type=2 secured_packet=0 default_configured_nssai=1 disaster_roaming_information=0 me_routing_indicator=0 protected_header_information=0
+W496,39,0,data_set_type=1 secured_packet=1 default_configured_nssai=0 disaster_roaming_information=0 me_routing_indicator=0 protected_header_information=0
+W497,39,1,data_set_type=2 secured_packet=0 default_configured_nssai=1 disaster_roaming_information=0 me_routing_indicator=0 protected_header_information=0
+W498,39,1,data_set_type=1 secured_packet=1 default_configured_nssai=0 disaster_roaming_information=0 me_routing_indicator=0 protected_header_information=0
+W499,39,0,data_set_type=3 secured_packet=0 default_configured_nssai=0 disaster_roaming_information=1 me_routing_indicator=0 protected_header_information=0
+W500,39,1,data_set_type=3 secured_packet=0 default_configured_nssai=0 disaster_roaming_information=1 me_routing_indicator=0 protected_header_information=0
+W501,39,0,data_set_type=4 secured_packet=0 default_configured_nssai=0 disaster_roaming_information=0 me_routing_indicator=1 protected_header_information=0
+W502,39,1,data_set_type=4 secured_packet=0 default_configured_nssai=0 disaster_roaming_information=0 me_routing_indicator=1 protected_header_information=0
+W503,39,0,data_set_type=5 secured_packet=0 default_configured_nssai=0 disaster_roaming_information=0 me_routing_indicator=0 protected_header_information=1
+W504,39,1,data_set_type=5 secured_packet=0 default_configured_nssai=0 disaster_roaming_information=0 me_routing_indicator=0 protected_header_information=1
+W505,90+91+92,0,tail=-1 type_of_ecs_address=1 type_of_spatial_validity_condition=0 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=0 ipv6_address=1 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W506,90+91+92,0,tail=-1 type_of_ecs_address=0 type_of_spatial_validity_condition=0 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W507,90+91+92,1,tail=-1 type_of_ecs_address=1 type_of_spatial_validity_condition=0 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=0 ipv6_address=1 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W508,90+91+92,1,tail=-1 type_of_ecs_address=0 type_of_spatial_validity_condition=0 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W509,90+91+92,0,tail=-1 type_of_ecs_address=2 type_of_spatial_validity_condition=0 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=0 ipv6_address=0 fqdn_address=1 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W510,90+91+92,1,tail=-1 type_of_ecs_address=2 type_of_spatial_validity_condition=0 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=0 ipv6_address=0 fqdn_address=1 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W511,90+91+92,0,tail=-1 type_of_ecs_address=15 type_of_spatial_validity_condition=0 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=0 ipv6_address=0 fqdn_address=0 unspecified_address_information=1 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W512,90+91+92,1,tail=-1 type_of_ecs_address=15 type_of_spatial_validity_condition=0 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=0 ipv6_address=0 fqdn_address=0 unspecified_address_information=1 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W513,90+91+92,0,tail=-1 type_of_ecs_address=0 type_of_spatial_validity_condition=1 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=1 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W514,90+91+92,1,tail=-1 type_of_ecs_address=0 type_of_spatial_validity_condition=1 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=1 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W515,90+91+92,0,tail=-1 type_of_ecs_address=0 type_of_spatial_validity_condition=2 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=1 country_wide_validity_contents=0
+W516,90+91+92,1,tail=-1 type_of_ecs_address=0 type_of_spatial_validity_condition=2 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=1 country_wide_validity_contents=0
+W517,90+91+92,0,tail=-1 type_of_ecs_address=0 type_of_spatial_validity_condition=3 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=1
+W518,90+91+92,1,tail=-1 type_of_ecs_address=0 type_of_spatial_validity_condition=3 information_indicators=0 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=1
+W519,90+91+92,0,tail=1 type_of_ecs_address=0 type_of_spatial_validity_condition=0 information_indicators=1 ecs_authentication_methods=1 ecs_supported_plmns_information_list=0 ecs_authentication_methods_indicator=1 ecs_supported_plmns_information_list_indicator=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W520,90+91+92,1,tail=0 type_of_ecs_address=0 type_of_spatial_validity_condition=0 information_indicators=1 ecs_authentication_methods=0 ecs_supported_plmns_information_list=0 ecs_authentication_methods_indicator=0 ecs_supported_plmns_information_list_indicator=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W521,90+91+92,1,tail=1 type_of_ecs_address=0 type_of_spatial_validity_condition=0 information_indicators=1 ecs_authentication_methods=1 ecs_supported_plmns_information_list=0 ecs_authentication_methods_indicator=1 ecs_supported_plmns_information_list_indicator=0 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W522,90+91+92,0,tail=2 type_of_ecs_address=0 type_of_spatial_validity_condition=0 information_indicators=1 ecs_authentication_methods=0 ecs_supported_plmns_information_list=1 ecs_authentication_methods_indicator=0 ecs_supported_plmns_information_list_indicator=1 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0
+W523,90+91+92,1,tail=2 type_of_ecs_address=0 type_of_spatial_validity_condition=0 information_indicators=1 ecs_authentication_methods=0 ecs_supported_plmns_information_list=1 ecs_authentication_methods_indicator=0 ecs_supported_plmns_information_list_indicator=1 ipv4_address=1 ipv6_address=0 fqdn_address=0 unspecified_address_information=0 geographical_validity_contents=0 tracking_area_validity_contents=0 country_wide_validity_contents=0

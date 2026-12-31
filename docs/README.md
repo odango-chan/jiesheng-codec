@@ -1,14 +1,12 @@
-# Documentation
+# Jiesheng documentation
 
-Use formal methods in design, keep proofs independent, and use validation for protocol and test evidence. Define semantics once.
+| I want to… | Start here |
+|---|---|
+| Change a contract, assess an implementation or review a proof obligation | [Engineering](engineering/README.md) · one living English source per topic |
+| Read or prepare a technical edition | [Publications](publications/README.md) · 中文与英文 LaTeX / PDF |
+| Understand why a proposal was retained, narrowed or rejected | [Decision records](engineering/decisions/README.md) |
+| Reproduce an earlier calculation or locate a counterexample | [Evidence archive](archive/README.md) |
 
-| Area | Responsibility | Current entry |
-|---|---|---|
-| Design | Syntax, semantics, Rust mapping and contracts | [Generic Codec](design/generic-codec/README.md) · [Language–Rust crosswalk](design/schema/language-implementation-proof.md) |
-| Verification | Proof obligations, theorems and proof evidence | [Formal verification](verification/formal/README.md) |
-| Validation | Protocol mappings, coverage matrices and tests | [NAS](validation/nas/README.md) |
-| Experiments | POC and performance exploration | [POC](experiments/poc/README.md) |
-| Assets | Centralized module-specific figures | [assets](assets/) |
+For Schema authoring, start with [NAS and NEWNAS](../examples/README.md). To reproduce the original mappings, use [the upstream inputs](../tests/fixtures/upstream/README.md). For old paths, see [the migration register](archive/9db1eaff/README.md).
 
-The current priority is NAS expressiveness of Schema semantics. Language, Rust implementation design and formal obligation discovery proceed concurrently; production implementation and proof completion remain separate gated activities. Design document migration is incomplete; existing entries remain authoritative.
-
+Operational instructions are in [AGENTS.md](AGENTS.md). Older Chinese Markdown is historical evidence. A frozen language, an accepted proof plan, a completed proof and a released product are separate claims.

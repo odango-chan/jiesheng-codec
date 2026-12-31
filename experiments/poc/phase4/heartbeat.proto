@@ -1,0 +1,52 @@
+syntax = "proto3";
+package pfcp.heartbeat;
+import "core/options.proto";
+
+// TS 29.244 V19.5.0 §§7.2.2, 7.4.2.1, 8.2.65. Restricted structural witness.
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pfcp.heartbeat.Request" RESTRICTED: true
+  SET: {
+    NAME: "heartbeat" WIDTH: 16
+    ROW: { ID: "timestamp" KEY: 96 MEMBER: 1 LIMIT: 1 FIRST: true
+           FRAME: { PREFIX_BITS: 16 IGNORE_SUFFIX: true } }
+    // 56 is known but unexpected here. 32766 is a synthetic forward-O test key.
+    ROW: { ID: "unexpected_pdr_id" KEY: 56 ACTION: SKIP RECEIVE_ONLY: true FRAME: { PREFIX_BITS: 16 } }
+    ROW: { ID: "future_optional_probe" KEY: 32766 ACTION: SKIP RECEIVE_ONLY: true FRAME: { PREFIX_BITS: 16 } }
+    ROW: { ID: "outside" OTHERWISE: true ACTION: UNSUPPORTED }
+  }
+};
+
+message Request {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "send_spare" PHASE: SEND TEST_EXPR: {
+    OP: EQ ARG: { REF: "spare" } ARG: { U: 0 }
+  }};
+  uint32 version = 1 [(codec.LAYOUT).GROUP_BITS = 8, (codec.BITS) = 3, (codec.INTEGER).UNSIGNED_VALUE = 1];
+  uint32 spare = 2 [(codec.BITS) = 2];
+  uint32 fo = 3 [(codec.BITS) = 1, (codec.INTEGER).UNSIGNED_VALUE = 0];
+  uint32 mp = 4 [(codec.BITS) = 1, (codec.INTEGER).UNSIGNED_VALUE = 0];
+  uint32 s = 5 [(codec.BITS) = 1, (codec.INTEGER).UNSIGNED_VALUE = 0];
+  uint32 kind = 6 [(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_VALUE = 1];
+  Remainder body = 7 [(codec.FRAME).PREFIX_BITS = 16];
+}
+
+message Remainder {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "send_last" PHASE: SEND TEST_EXPR: {
+    OP: EQ ARG: { REF: "last" } ARG: { U: 0 }
+  }};
+  option (codec.CHECK) = { ID: "require_timestamp" TEST_EXPR: {
+    OP: EQ ARG: { MATCH: { PATH: "items[]" TEST: { PRESENT: "timestamp" } CAP: 1 } }
+    ARG: { U: 1 }
+  }};
+  uint32 sequence_number = 1 [(codec.BITS) = 24];
+  uint32 last = 2 [(codec.BITS) = 8];
+  repeated Item items = 3 [(codec.SEQUENCE_OF).END = true];
+}
+
+message Item {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "heartbeat" PREFIX_BITS: 16 };
+    uint32 timestamp = 1 [(codec.BITS) = 32];
+  }
+}

@@ -1,0 +1,123 @@
+syntax = "proto3";
+package demo;
+import "core/options.proto";
+
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".demo.Packet"
+  SET: {
+    NAME: "items" WIDTH: 8
+    ROW: { ID: "alpha" KEY: 1 MEMBER: 4 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "beta" KEY: 2 MEMBER: 5 FRAME: { PREFIX_BITS: 8 }
+           LIMIT: 1 FIRST: true SKIP_ON_RANGE: "beta.value" }
+    ROW: { ID: "alias" KEY: 3 MEMBER: 5 FRAME: { PREFIX_BITS: 8 }
+           LIMIT: 1 FIRST: true RECEIVE_ONLY: true SKIP_ON_RANGE: "beta.value" }
+    ROW: { ID: "pair" KEY: 4 MEMBER: 6 FRAME: { PREFIX_BITS: 8 } SKIP_ON_CHECK: "equal" }
+    ROW: { ID: "other" OTHERWISE: true ACTION: SKIP FRAME: { PREFIX_BITS: 8 } }
+  }
+  SET: {
+    NAME: "units" WIDTH: 8
+    ROW: { ID: "zero" KEY: 0 ACTION: EMPTY }
+    ROW: { ID: "data" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "legacy" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }
+  }
+};
+
+message Item {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "items" PREFIX_BITS: 8 };
+    bytes alpha = 4 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 0 MAX: 255 }];
+    Beta beta = 5;
+    Pair pair = 6;
+  }
+}
+message Beta {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_RANGE = { MAX: 7 }];
+}
+message Body {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [(codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 8 }];
+  uint32 end = 2 [(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_VALUE = 255];
+}
+message Packet {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "echo" TEST_EXPR: {
+    OP: EQ ARG: { REF: "kind" } ARG: { REF: "echo" }
+  }};
+  uint32 kind = 9 [(codec.BITS) = 3, (codec.LAYOUT).GROUP_BITS = 8];
+  uint32 flags = 2 [(codec.BITS) = 5];
+  optional uint32 extra = 3 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }
+  }];
+  Body body = 4 [(codec.FRAME).PREFIX_BITS = 8];
+  uint32 echo = 5 [(codec.BITS) = 8];
+}
+
+message Shared {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { BIT_OFFSET: 0 BIT_WIDTH: 4 };
+    uint32 a = 1 [(codec.CASE) = 10, (codec.BITS) = 8];
+    uint32 b = 2 [(codec.CASE) = 11, (codec.BITS) = 8];
+  }
+  uint32 next = 3 [(codec.BITS) = 8];
+}
+
+message Pair {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "equal" TEST_EXPR: {
+    OP: EQ ARG: { REF: "a" } ARG: { REF: "b" }
+  }};
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+
+// Independent library fragments. Bind EdgeCases as a separate ROOT for its vector.
+message Empty {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "parent" TEST_EXPR: {
+    OP: EQ ARG: { REF: "../flag" } ARG: { U: 1 }
+  }};
+}
+message EdgeCases {
+  option (codec.SEQUENCE) = true;
+  uint32 flag = 1 [(codec.BITS) = 8];
+  Empty checked = 2;
+  bytes data = 3 [(codec.OCTET_STRING) = {}, (codec.FRAME) = { PREFIX_BITS: 8 INCLUDED_BITS: 8 }];
+  uint32 next = 4 [(codec.BITS) = 8];
+  codec.BitValue slice = 5 [(codec.BIT_STRING).SIZE.RANGE = { MIN: 1 MAX: 65 },
+                            (codec.FRAME) = { PREFIX_BITS: 8 UNIT: BITS }];
+  uint32 last = 6 [(codec.BITS) = 7];
+}
+
+// Independent RC1 review fragments, each usable as its own root.
+message UnitCase {
+  option (codec.SEQUENCE) = true;
+  optional uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "units" KEY: { REF: "key" } };
+    uint32 value = 2 [(codec.BITS) = 8];
+  }
+}
+message MarkerCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    MARKER: { WIDTH: 16 VALUE: 65535 } MAX_PHYSICAL: 3
+  }];
+}
+message ParentMarkerCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    MARKER: { WIDTH: 16 VALUE: 65535 PARENT: true } MAX_PHYSICAL: 3
+  }];
+  uint32 end = 2 [(codec.BITS) = 16, (codec.INTEGER).UNSIGNED_VALUE = 65535];
+}
+
+// Independent derived assertion over a framed scalar, not the frame's bound.
+message SpanCase {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  uint32 body = 2 [(codec.BITS) = 8,
+      (codec.FRAME) = { PREFIX_BITS: 8 IGNORE_SUFFIX: true }];
+}

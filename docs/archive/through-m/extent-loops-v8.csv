@@ -1,0 +1,54 @@
+id,owner,field,item,mode,item_end,sites,uses,stride,smallest,item_candidates,status,probe,limit,two_item_unique,two_item_multiple,two_item_none,one_or_two,first_collision,first_review
+CE-01,E1,ExtendedProtocolConfigurationOptions.additional_parameters,E3,CARRIER_REMAINDER,ITEM_R7,15,15,,3,254,SLICE,INNER_EVIDENCE,"Marker handoff, selected width and direction",1,250,6,251,7=3+4=4+3,0
+CE-02,E11,PacketFilter.components,E13,LOCAL_REMAINDER,CHOICE,1,4,,1,256,SLICE,INNER_EVIDENCE,Unknown component width remains excluded,1,254,2,255,3=1+2=2+1,0
+CE-03,E12,PacketFilterList.packet_filters,E11,COUNT_BY_OP,ITEM_R7,2,4,,3,254,SLICE,INNER_EVIDENCE,QosRule count before suffix. Delay budget wrapper incomplete,1,250,6,251,7=3+4=4+3,0
+CE-04,E16,ServiceLevelAaContainer.parameters,E17,CARRIER_REMAINDER,ITEM_R7,12,26,,1,256,SLICE,INNER_EVIDENCE,Check no-length shared octet and progress,1,254,2,255,3=1+2=2+1,0
+CE-05,E28,FiveGsTrackingAreaIdentityList.partial_tracking_area_identity_lists,E29,CARRIER_REMAINDER,PARTIAL,17,23,,7,24,SHAPE,INNER_EVIDENCE,Require a separate end for each partial TAI list,2,52,203,0,17=7+10=10+7,0
+CE-06,E30,NonConsecutiveTacList.tacs,E33,COUNT_MAP,STRIDE,1,23,3,3,1,SHAPE,EXACT_MOD,5-bit TAI map and TAC stride,1,0,256,0,,0
+CE-07,E32,DifferentPlmnTaiList.tai_entries,E34,COUNT_MAP,STRIDE,1,23,6,6,1,SHAPE,EXACT_MOD,5-bit TAI map and TAI stride,1,0,256,0,,0
+CE-08,E35,CagInformationList.entries,E36,CARRIER_REMAINDER,ITEM_R7,5,5,,5,63,SHAPE,INNER_EVIDENCE,Bound entry before reading IDs,1,61,195,0,14=5+9=9+5,0
+CE-09,E36,CagInformationListEntry.cag_ids,E37,LOCAL_REMAINDER,STRIDE,1,5,4,4,1,SHAPE,EXACT_MOD,Consume only after PLMN and flags,1,0,256,0,,1
+CE-10,E42,CipheringKeyData.ciphering_data_sets,E43,CARRIER_REMAINDER,ITEM_R7,1,1,,30,158,SLICE,INNER_EVIDENCE,Prove nested raw lengths and optional TAI stop,1,196,60,128,61=30+31=31+30,0
+CE-11,E44,LadnIndication.ladn_dnn_values,E45,CARRIER_REMAINDER,ITEM_R7,1,1,,2,100,SHAPE,INNER_EVIDENCE,Check DNN prefix and value,2,197,58,98,5=2+3=3+2,0
+CE-12,E46,LadnInformation.entries,E47,CARRIER_REMAINDER,ITEM_R7,2,2,,10,205,SHAPE,INNER_EVIDENCE,Re-anchor TAI length after DNN,1,236,20,195,21=10+11=11+10,0
+CE-13,E48,MappedNssai.mapped_snssai_contents,E49,CARRIER_REMAINDER,ITEM_R7,1,1,,2,2,SHAPE,INNER_EVIDENCE,Check optional SD and encoded size,2,1,254,0,7=2+5=5+2,0
+CE-14,E50,Nssai.snssai_values,E51,CARRIER_REMAINDER,ITEM_R7,7,7,,2,5,SHAPE,INNER_EVIDENCE,Check S-NSSAI shape,4,8,245,3,5=2+3=3+2,0
+CE-15,E52,PduSessionReactivationResultErrorCause.entries,E53,CARRIER_REMAINDER,STRIDE,2,2,2,2,1,SHAPE,EXACT_MOD,Reject odd tail under exact policy,1,0,256,0,,1
+CE-16,E54,RejectedNssai.rejected_snssais,E55,CARRIER_REMAINDER,ITEM_R7,4,4,,2,2,SHAPE,INNER_EVIDENCE,High nibble excludes cause,2,1,254,0,7=2+5=5+2,0
+CE-17,E60,ExtendedRejectedNssai.partial_lists,E61,CARRIER_REMAINDER,PARTIAL,4,4,,3,71,SLICE,INNER_EVIDENCE,Per-partial count after optional timer,3,140,114,68,7=3+4=4+3,0
+CE-18,E61,ExtendedRejectedNssaiPartialList.rejected_snssais,E62,COUNT_MAP,ITEM_R7,1,4,,2,4,SHAPE,INNER_EVIDENCE,4-bit count map. v8 L=5 gap. Require SD at 2-4 before migration,4,5,248,0,7=2+5=5+2,0
+CE-19,E63,OperatorDefinedAccessCategoryDefinitions.definitions,E64,CARRIER_REMAINDER,ITEM_R7,2,2,,7,250,SLICE,INNER_EVIDENCE,Bound each definition first,1,242,14,243,15=7+8=8+7,0
+CE-20,E65,OperatorDefinedAccessCategoryCriteria.components,E66,IMPORT_END,CHOICE,1,2,,3,254,SLICE,INNER_EVIDENCE,End before optional category octet,1,250,6,251,7=3+4=4+3,0
+CE-21,E74,ServiceAreaList.partial_lists,E75,CARRIER_REMAINDER,PARTIAL,2,2,,4,25,SHAPE,INNER_EVIDENCE,Service area type 11 has no count loop,2,54,201,0,11=4+7=7+4,0
+CE-22,E78,ServiceAreaListPlmnTacs.tacs,E77,COUNT_MAP,STRIDE,1,2,3,3,1,SHAPE,EXACT_MOD,Service area TAC mapping,1,0,256,0,,0
+CE-23,E81,ServiceAreaListDifferentPlmnTais.tais,E80,COUNT_MAP,STRIDE,1,2,6,6,1,SHAPE,EXACT_MOD,Service area TAI mapping,1,0,256,0,,0
+CE-24,E90,UeParametersUpdateListData.update_data_sets,E92,IMPORT_END,ITEM_R7,1,1,,4,253,SLICE,INNER_EVIDENCE,Require selected terminal arm and skip fixed header,1,248,8,249,9=4+5=5+4,0
+CE-25,E96,SorPlmnAccessTechnologyList.entries,E97,GATED_REGION,STRIDE,1,2,5,5,1,SHAPE,EXACT_MOD,AP selects length or certified tail,1,0,256,0,,0
+CE-26,E99,SorCmci.rules,E100,LOCAL_REMAINDER,ITEM_R7,1,2,,4,253,SLICE,INNER_EVIDENCE,Bound each CMCI rule,1,248,8,249,9=4+5=5+4,0
+CE-27,E103,SorSnpnList.snpn_identities,E105,LOCAL_REMAINDER,STRIDE,1,2,9,9,1,SHAPE,EXACT_MOD,SNPN identity stride,1,0,256,0,,0
+CE-28,E104,SorGinList.gins,E105,LOCAL_REMAINDER,STRIDE,1,2,9,9,1,SHAPE,EXACT_MOD,GIN use of identity stride,1,0,256,0,,0
+CE-29,E107,SorSnpnInfoList.snpn_infos,E109,LOCAL_REMAINDER,ITEM_R7,1,2,,12,245,HOLD,INNER_EVIDENCE,Guard GAD exclusion,1,232,24,233,25=12+13=13+12,0
+CE-30,E108,SorGinInfoList.gin_infos,E109,LOCAL_REMAINDER,ITEM_R7,1,2,,12,245,HOLD,INNER_EVIDENCE,Guard GAD exclusion,1,232,24,233,25=12+13=13+12,0
+CE-31,E121,NssrgValuesForSnssai.nssrg_values,E122,LOCAL_REMAINDER,STRIDE,1,2,1,1,1,SHAPE,EXACT_MOD,Subtract inner S-NSSAI prefix and value,1,0,256,0,,0
+CE-32,E124,ExtendedCagInformationListEntry.cag_ids,E125,GATED_REGION,STRIDE,1,5,4,4,1,SHAPE,EXACT_MOD,LCI selects named region or terminal tail,1,0,256,0,,0
+CE-33,E124,ExtendedCagInformationListEntry.additional_info_items,E126,GATED_REGION,ITEM_R7,1,5,,7,16,SHAPE,INNER_EVIDENCE,Require LCI and CAILI,2,28,227,0,31=7+24=24+7,0
+CE-34,E130,NsagSnssaiList.snssais,E131,LOCAL_REMAINDER,ITEM_R7,1,2,,2,2,SHAPE,INNER_EVIDENCE,Bound each S-NSSAI,2,1,254,0,7=2+5=5+2,0
+CE-35,E142,AlternativeNssai.entries,E143,CARRIER_REMAINDER,COMPOSE,2,2,,4,12,SHAPE,INNER_EVIDENCE,Two local length-prefixed children,2,24,231,8,9=4+5=5+4,0
+CE-36,E144,Type6IeContainer.entries,E145,CARRIER_REMAINDER,ITEM_R7,1,1,,3,245,SLICE,INNER_EVIDENCE,Match inner type and length,1,241,15,241,16=3+13=13+3,0
+CE-37,E146,SnssaiLocationValidityInformation.entries,E147,CARRIER_REMAINDER,ITEM_R7,2,2,,14,152,SHAPE,INNER_EVIDENCE,Check nested NR CGI count,3,226,28,143,29=14+15=15+14,0
+CE-38,E150,SnssaiTimeValidityInformation.entries,E151,CARRIER_REMAINDER,ITEM_R7,2,2,,21,231,SLICE,INNER_EVIDENCE,Bound time validity child,1,214,42,214,43=21+22=22+21,0
+CE-39,E152,SnssaiTimeValidityBlock.time_windows,E153,LOCAL_REMAINDER,ITEM_R7,1,2,,17,3,SHAPE,INNER_EVIDENCE,Check recurrence length,3,3,251,0,35=17+18=18+17,0
+CE-40,E155,PartialNssai.entries,E156,CARRIER_REMAINDER,COMPOSE,4,4,,10,111,SHAPE,INNER_EVIDENCE,Keep inner TAI count boundary,3,222,32,103,21=10+11=11+10,0
+CE-41,E160,OnDemandNssai.information,E161,CARRIER_REMAINDER,ITEM_R7,2,2,,3,7,SHAPE,INNER_EVIDENCE,Resolve timer suffix independently,4,14,239,5,7=3+4=4+3,0
+CE-42,E165,EcnMarkingForL4sIndication.entries,E166,CARRIER_REMAINDER,STRIDE,2,2,1,1,1,SHAPE,EXACT_MOD,Check identifier range,1,0,256,0,,1
+CE-43,E167,N3qai.n3qai_entries,E168,CARRIER_REMAINDER,ITEM_COUNT,2,2,,2,255,SLICE,INNER_EVIDENCE,Resolve missing parameter count width,1,252,4,253,5=2+3=3+2,0
+CE-44,E171,ProtocolDescription.entries,E172,CARRIER_REMAINDER,ITEM_R7,2,2,,3,252,SLICE,INNER_EVIDENCE,Bound optional RTP list,2,249,6,250,7=3+4=4+3,0
+CE-45,E175,RtpPayloadInformationList.rtp_payload_information,E176,LOCAL_REMAINDER,ITEM_COUNT,1,2,,2,255,SLICE,INNER_EVIDENCE,Count payload types per record,1,252,4,253,5=2+3=3+2,0
+CE-46,E182,ReceivedMbsContainer.received_mbs_information,E183,CARRIER_REMAINDER,COMPOSE,2,2,,6,251,SLICE,INNER_EVIDENCE,Resolve flags and all child returns,1,244,12,245,13=6+7=7+6,0
+CE-47,E185,NrCgiList.nr_cgis,E186,LOCAL_REMAINDER,STRIDE,1,2,8,8,1,SHAPE,EXACT_MOD,Include spare nibble,1,0,256,0,,1
+CE-48,E191,EcsTrackingAreaValidityContents.tracking_areas,E193,LOCAL_REMAINDER,STRIDE,1,1,6,6,1,SHAPE,EXACT_MOD,Six-octet entries,1,0,256,0,,1
+CE-49,E192,EcsCountryWideValidityContents.mccs,E194,LOCAL_REMAINDER,STRIDE,1,1,2,2,1,SHAPE,EXACT_MOD,Two octets including fixed nibble,1,0,256,0,,1
+CE-50,E197,EcsSupportedPlmnsInformationList.supported_plmn_information,E198,LOCAL_REMAINDER,ITEM_R7,1,1,,6,250,SLICE,INNER_EVIDENCE,Check 24-bit nested length,1,243,13,244,14=6+8=8+6,0
+CE-51,E198,EcsSupportedPlmnInformation.ecsp_information,E199,LOCAL_REMAINDER,ITEM_R7,1,1,,2,255,SLICE,INNER_EVIDENCE,Subtract preceding PLMN fields,1,252,4,253,5=2+3=3+2,0
+CE-52,E200,PacketFilterIdentifiers.identifiers,E10,COUNT_BY_OP,STRIDE,1,3,1,1,1,SHAPE,EXACT_MOD,QosRule count before suffix,1,0,256,0,,0
+CE-53,E205,Non3gppDeviceInformation.devices,E20,CARRIER_REMAINDER,ITEM_R7,1,1,,3,254,SLICE,INNER_EVIDENCE,Check nested six-bit identifier length,1,250,6,251,7=3+4=4+3,0
