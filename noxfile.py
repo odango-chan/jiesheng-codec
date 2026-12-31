@@ -3,16 +3,17 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import tomllib
 
 import nox
 
 
 def check_graph(session):
-    metadata = json.loads(session.run(
-        "cargo", "metadata", "--locked", "--format-version", "1",
-        external=True, silent=True,
-    ))
+    # Keep Cargo's progress diagnostics on stderr, separate from its JSON.
+    command = ["cargo", "metadata", "--locked", "--format-version", "1"]
+    session.log(" ".join(command))
+    metadata = json.loads(subprocess.check_output(command))
     root = Path("rust/crates/jiesheng-core/Cargo.toml").resolve()
     core, = [p for p in metadata["packages"] if Path(p["manifest_path"]) == root]
     if (metadata["workspace_members"] != [core["id"]]
@@ -42,9 +43,12 @@ def rust(session):
     session.run("cargo", "clippy", "--locked", "--workspace", "--all-targets",
                 "--", "-D", "warnings", external=True)
     session.run("cargo", "deny", "--locked", "check", external=True)
-    db, = (Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "advisory-dbs").glob("advisory-db-*")
+    storage = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "advisory-dbs"
+    db, = [p for p in storage.iterdir() if p.is_dir()]
     session.run("git", "-C", str(db), "rev-parse", "HEAD", external=True)
     session.run("date", "-u", "+%FT%TZ", external=True)
+    session.run("python", "-m", "unittest", "discover", "-s", "tools",
+                "-p", "test_check_vectors.py", "-v", external=True)
     session.run("python", "tools/check_vectors.py", external=True)
     for flags in ([], ["--release"]):
         session.run("cargo", "test", "--locked", "-p", "jiesheng-core",

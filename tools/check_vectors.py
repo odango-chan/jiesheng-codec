@@ -125,15 +125,18 @@ def validate(raw, path):
                 and error["path"] == basis["use"].split(".") and error["rule"] == rule
                 and error["dimension"] is None and error["published"] is False,
                 "private range error")
-        failed = actions[number(error["ordinal"])]
+        ordinal = number(error["ordinal"])
+        require(ordinal < len(actions), "action ordinal")
+        failed = actions[ordinal]
         require(number(error["bit"]) == number(failed["start"]), "first error bit")
         state(error["state"], extent)
 
 
-def check():
+def check(manifest=None):
     paths = sorted(ROOT.rglob("case.json"))
     require(len(paths) == 7, "inventory")
-    manifest = (ROOT / "SHA256SUMS").read_bytes()
+    if manifest is None:
+        manifest = (ROOT / "SHA256SUMS").read_bytes()
     actual = bytearray()
     for path in paths:
         require(not path.is_symlink(), "symlink")
