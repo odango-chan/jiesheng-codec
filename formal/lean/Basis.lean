@@ -7,7 +7,7 @@ open Separation
    access sites with the effective exclusive ceiling, and to the number
    of paid repeat attempts. A site is a structural occurrence, not a
    key or a value. The projection is deliberately permissive. Ignore
-   data, allow either branch, any smaller bound and any finite number
+   data, allow either branch, any smaller bound (including a C6 suffix reserve) and any finite number
    of iterations. A delegate is kept fixed and has no local children.
    An interface with an extra child evaluator is outside this test. -/
 inductive Kind where
@@ -33,7 +33,7 @@ inductive Trace : Form → Nat → Hits → Nat → Prop
   | yes {i a c b x n} : Trace a b x n → Trace (.choice i a c) b x n
   | no {i a c b x n} : Trace c b x n → Trace (.choice i a c) b x n
   | zero {i a b} : Trace (.repeatBody i a) b [] 0
-  | more {i a b x y n m} : Trace a b x n → Trace (.repeatBody i a) b y m →
+  | more {i a b e x y n m} : e ≤ b → Trace a e x n → Trace (.repeatBody i a) b y m →
       Trace (.repeatBody i a) b (x ++ y) (n+m+1)
 
 def straight : Form → List Nat
@@ -58,7 +58,7 @@ theorem no_access (h : Trace f b xs n) (free : without .c1 f) : xs = [] := by
   | limit _ _ ih => exact ih free.2
   | yes _ ih => exact ih free.2.1
   | no _ ih => exact ih free.2.2
-  | more _ _ ih jh => rw [ih free.2,jh free]; rfl
+  | more _ _ _ ih jh => rw [ih free.2,jh free]; rfl
 
 theorem single (h : Trace f b xs n) (free : without .c2 f) (nonePaid : n = 0) :
     xs.length ≤ 1 := by
@@ -70,7 +70,7 @@ theorem single (h : Trace f b xs n) (free : without .c2 f) (nonePaid : n = 0) :
   | no _ ih => exact ih free.2.2 nonePaid
   | more => omega
 
-theorem inherited (h : Trace f b xs n) (free : without .c3 f) :
+theorem inherited (h : Trace f b xs n) (free : without .c3 f) (nonePaid : n = 0) :
     ∀ x ∈ xs, x.2 = b := by
   induction h with
   | access => simp
@@ -78,12 +78,10 @@ theorem inherited (h : Trace f b xs n) (free : without .c3 f) :
   | limit => exact False.elim (free.1 rfl)
   | seq _ _ ih jh =>
     intro x hx
-    exact (List.mem_append.mp hx).elim (ih free.2.1 x) (jh free.2.2 x)
-  | yes _ ih => exact ih free.2.1
-  | no _ ih => exact ih free.2.2
-  | more _ _ ih jh =>
-    intro x hx
-    exact (List.mem_append.mp hx).elim (ih free.2 x) (jh free x)
+    exact (List.mem_append.mp hx).elim (ih free.2.1 (by omega) x) (jh free.2.2 (by omega) x)
+  | yes _ ih => exact ih free.2.1 nonePaid
+  | no _ ih => exact ih free.2.2 nonePaid
+  | more => omega
 
 theorem fixed (h : Trace f b xs n) (free : without .c4 f) (nonePaid : n = 0) :
     xs.map Prod.fst = straight f := by
@@ -136,7 +134,7 @@ theorem c3 :
       ¬ ∃ g, without .c3 g ∧ Trace g 24 [(1,16)] 0 := by
   refine ⟨.limit (e := 16) (by decide) .access,?_⟩
   rintro ⟨_,h,t⟩
-  have bad : 16 = 24 := inherited t h (1,16) (by simp)
+  have bad : 16 = 24 := inherited t h rfl (1,16) (by simp)
   contradiction
 
 def branch := Form.choice 0 (.primitive 1) (.primitive 2)
@@ -156,7 +154,7 @@ theorem attempts (m b : Nat) :
   | succ m ih =>
     rw [List.replicate_succ]
     simpa only [List.singleton_append,Nat.zero_add] using
-      (Trace.more (i := 0) Trace.access ih)
+      (Trace.more (i := 0) (Nat.le_refl _) Trace.access ih)
 
 theorem c6 (g : Form) (free : without .c6 g) :
     ∃ m, Trace (.repeatBody 0 (.primitive 1)) m (List.replicate m (1,m)) m ∧
@@ -166,5 +164,17 @@ theorem c6 (g : Form) (free : without .c6 g) :
   have bad := (finite h free).1
   rw [List.length_replicate] at bad
   omega
+
+theorem paid_witness :
+    Trace (.repeatBody 0 (.primitive 1)) 8 [(1,8)] 1 ∧
+      ¬ ∃ g, without .c6 g ∧ Trace g 8 [(1,8)] 1 := by
+  refine ⟨attempts 1 8,?_⟩
+  rintro ⟨_,h,t⟩
+  have bad := (finite t h).2
+  contradiction
+
+theorem reserve_witness :
+    Trace (.repeatBody 0 (.primitive 1)) 16 [(1,8),(1,16)] 2 := by
+  exact Trace.more (e := 8) (by decide) (.access (i := 1)) (attempts 1 16)
 
 end Basis

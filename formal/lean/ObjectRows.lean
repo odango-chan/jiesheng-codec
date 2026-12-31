@@ -1,0 +1,148 @@
+import Forward
+
+namespace ObjectRows
+open Decision Inverse
+
+/- RV-06/07. One binding fixes revision, operation, lexical environment
+   and ordered priorities. The payload predicate belongs to that row,
+   not to another row with an equal target. The caller checks static
+   mask shape, row IDs, complement cardinality and closure at Load. -/
+abbrev Key := List Nat
+
+structure Test where
+  code : Nat
+  mask : Nat
+
+def tuple : List Test → Key → Bool
+  | [],[] => true
+  | c :: cs,x :: xs => ((x &&& c.mask) == c.code) && tuple cs xs
+  | _,_ => false
+
+def matchesKey : List Test → Key → Prop
+  | [],[] => True
+  | c :: cs,x :: xs => (x &&& c.mask) = c.code ∧ matchesKey cs xs
+  | _,_ => False
+
+theorem tuple_exact (cs : List Test) (k : Key) :
+    tuple cs k = true ↔ matchesKey cs k := by
+  induction cs generalizing k with
+  | nil => cases k <;> simp [tuple,matchesKey]
+  | cons c cs ih => cases k <;> simp [tuple,matchesKey,ih]
+
+structure Entry (X : Type) where
+  id : Nat
+  owner : List Nat
+  frame : Option Nat
+  edge : Edge
+  accepts : X → Prop
+
+structure Rule (X : Type) where
+  tests : List Test
+  entry : Entry X
+
+variable {X : Type}
+
+def compile (r : Rule X) : Row Key (Entry X) :=
+  ⟨r.entry.id,tuple r.tests,r.entry⟩
+
+def first (k : Key) (rs : List (Rule X)) :=
+  (select k (rs.map compile)).map Row.value
+
+def Member (rs : List (Rule X)) (k : Key) (e : Entry X) : Prop :=
+  ∃ pre r post, rs = pre ++ r :: post ∧
+    (∀ a ∈ pre, ¬ matchesKey a.tests k) ∧ matchesKey r.tests k ∧ r.entry = e
+
+theorem indexed (rs : List (Rule X)) (k : Key) (e : Entry X) :
+    first k rs = some e ↔ Member rs k e := by
+  constructor
+  · induction rs with
+    | nil => intro h; contradiction
+    | cons a rs ih =>
+      by_cases h : matchesKey a.tests k
+      · intro ok
+        have eq : a.entry = e := by simpa [first,compile,select,tuple_exact,h] using ok
+        exact ⟨[],a,rs,rfl,by simp,h,eq⟩
+      · intro ok
+        have rest : first k rs = some e := by
+          simpa [first,compile,select,tuple_exact,h] using ok
+        obtain ⟨pre,r,post,rfl,no,yes,eq⟩ := ih rest
+        exact ⟨a :: pre,r,post,rfl,List.forall_mem_cons.mpr ⟨h,no⟩,yes,eq⟩
+  · rintro ⟨pre,r,post,rfl,no,yes,rfl⟩
+    have skipped : ∀ x ∈ pre.map compile, x.test k = false := by
+      intro x hx
+      obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hx
+      simpa [compile,← tuple_exact] using no a ha
+    rw [first,List.map_append,skip _ _ _ skipped,List.map_cons,select,
+      if_pos (show (compile r).test k = true from (tuple_exact _ _).mpr yes)]
+    rfl
+
+theorem missing (rs : List (Rule X)) (k : Key) :
+    first k rs = none ↔ ∀ r ∈ rs, ¬ matchesKey r.tests k := by
+  simp [first,miss,compile,← tuple_exact]
+
+def within : List Nat → Key → Bool
+  | [],[] => true
+  | w :: ws,x :: xs => decide (x < 2^w) && within ws xs
+  | _,_ => false
+
+inductive Answer (X : Type) where
+  | unavailable
+  | malformed
+  | miss
+  | chosen (e : Entry X)
+
+def lookup (ws : List Nat) (rs : List (Rule X)) (fallback : Option (Entry X)) :
+    Option Key → Answer X
+  | none => .unavailable
+  | some k =>
+    if within ws k then
+      match first k rs <|> fallback with
+      | none => .miss
+      | some e => .chosen e
+    else .malformed
+
+def EffectiveRow (rs : List (Rule X)) (fallback : Option (Entry X)) (k : Key)
+    (e : Entry X) : Prop :=
+  Member rs k e ∨ ((∀ r ∈ rs, ¬ matchesKey r.tests k) ∧ fallback = some e)
+
+theorem lookup_exact (ws : List Nat) (rs : List (Rule X)) (fallback : Option (Entry X))
+    (k : Key) (e : Entry X) :
+    lookup ws rs fallback (some k) = .chosen e ↔
+      within ws k = true ∧ EffectiveRow rs fallback k e := by
+  simp only [lookup,EffectiveRow,← indexed,← missing]
+  cases within ws k <;> cases first k rs <;> cases fallback <;> simp
+
+def Payload (x : X) (e : Entry X) : Prop :=
+  (∃ a, e.edge.action = .value a) ∧ e.accepts x
+
+def Relation (ws : List Nat) (rs : List (Rule X)) (fallback : Option (Entry X))
+    (key : Option Key) (component : Option X) : Prop :=
+  ∀ x, component = some x → ∃ k e, key = some k ∧ within ws k = true ∧
+    EffectiveRow rs fallback k e ∧ Payload x e
+
+theorem absent (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
+    (key : Option Key) (x : X) :
+    Relation ws rs fb key none ∧ ¬ Relation ws rs fb none (some x) := by
+  constructor
+  · intro y h; contradiction
+  · intro h
+    obtain ⟨_,_,bad,_⟩ := h x rfl
+    contradiction
+
+theorem same_row (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
+    (k : Key) (e : Entry X) (x : X) (hit : lookup ws rs fb (some k) = .chosen e) :
+    Relation ws rs fb (some k) (some x) ↔ Payload x e := by
+  constructor
+  · intro h
+    obtain ⟨k',a,key,fit,chosen,good⟩ := h x rfl
+    obtain rfl := Option.some.inj key
+    have eq := (lookup_exact ws rs fb k a).mpr ⟨fit,chosen⟩
+    rw [hit] at eq
+    obtain rfl := Answer.chosen.inj eq
+    exact good
+  · intro good y hy
+    obtain rfl := Option.some.inj hy
+    obtain ⟨fit,chosen⟩ := (lookup_exact _ _ _ _ _).mp hit
+    exact ⟨k,e,rfl,fit,chosen,good⟩
+
+end ObjectRows
