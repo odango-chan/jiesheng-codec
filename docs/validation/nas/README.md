@@ -2,7 +2,7 @@
 
 **Status:** mapping baseline exists · clause-level reconciliation and complete conformance remain open.
 
-[Phase 3 delta](nas-schema-mapping.md#phase3-delta) · Descriptor and mapping indexes checked. Instance conformance remains open.
+[Phase 3 delta](nas-schema-mapping.md#phase3-delta) · [A4 sites and counterexamples](nas-schema-mapping.md#a4-delta) · Three discrepancies await disposition.
 
 ## Canonical documents
 
