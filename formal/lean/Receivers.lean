@@ -1042,7 +1042,7 @@ theorem append_excess (lim : Vector) (site : Site V A) (i f rule reason : Nat)
   rw [stable]
   by_cases eq : f = g
   · simp [framed,x,omission,eq,kept]
-  · simp [framed,x,omission,eq]
+  · simp [framed,x,omission,eq,kept]
 
 /- NI-P10/13. The continuation is arbitrary, including a second failure.
    It sees the original absolute end and post-recovery ledger. -/
