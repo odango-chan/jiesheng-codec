@@ -107,7 +107,8 @@ theorem two_power (i j : Nat) (h : i ≤ j) : (2 : Int)^i ≤ 2^j := by
   induction j generalizing i with
   | zero =>
     have hz : i = 0 := by omega
-    rw [hz]
+    subst i
+    exact Int.le_refl _
   | succ j ih =>
     cases i with
     | zero =>

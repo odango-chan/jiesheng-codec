@@ -827,4 +827,173 @@ theorem recovered_control :
     (Transaction.spent short).current .steps = 1 ∧ (unwind s short).staged = s.staged :=
   ⟨rfl,rfl,rfl,rfl,rfl⟩
 
+/- NI-P13/18. The sibling observes the pre-body facts, the exact
+   frame end, one outer disposition and the charge of the complete
+   prefix. Nested body effects have no other export at this point. -/
+def omission (s : State (Store V A) Book) (h : Header) (f rule reason : Nat) : Item V :=
+  ⟨some f,h.key,s.pos,h.stop,.skip rule reason⟩
+
+def localCost (site : Site V A) (s : State (Store V A) Book)
+    (i f : Nat) (h : Header) (x : Item V) : List Prefixes.Event :=
+  (Funding.reference (site.header i s.pos s.cap s.staged.facts)).1 ++
+    site.inspect i s.pos h :: ((Funding.reference (site.body i f h s.staged.facts)).1 ++
+      [site.evidence i x])
+
+theorem resumes_iff (lim : Vector) (site : Site V A) (i f : Nat)
+    (s t : State (Store V A) Book) (h : Header) (event : LocalEvent)
+    (d : Error) (rule : Nat) (xs : List Dynamic.Event)
+    (index : i = s.staged.committed.length)
+    (framed : (Funding.reference (site.header i s.pos s.cap s.staged.facts)).2 = .ok h)
+    (fit : s.pos ≤ h.body ∧ h.body ≤ h.stop ∧ h.stop ≤ s.cap)
+    (selected : classify site.policy s.pos h s.staged.committed = .select f)
+    (bad : (Funding.reference (site.body i f h s.staged.facts)).2 =
+      .error (.localSyntax event d))
+    (allow : permission site.policy i f h event d = some rule) (positive : s.pos < h.stop) :
+    runOne lim site i s = .ok t xs ↔
+      let x := omission s h f rule event.reason
+      let bill := localCost site s i f h x
+      (∀ k, Prefixes.required s.book bill k ≤ lim k) ∧
+      t = ⟨h.stop,s.cap,⟨s.staged.committed ++ [x],s.staged.facts⟩,
+        Prefixes.finish s.book bill⟩ ∧ xs = [] := by
+  let x := omission s h f rule event.reason
+  let bill := localCost site s i f h x
+  have ref : Funding.reference (request site i s.pos s.cap s.staged) =
+      (bill,.ok ⟨x,s.staged.facts⟩) := by
+    simp only [request,if_pos index,follow_ref,framed,examine,if_pos fit,
+      Funding.reference,selected,dispatch,bad,afterBody,allow,if_pos positive,skip,record] <;> rfl
+  rw [successful]
+  constructor
+  · rintro ⟨b,r,pay,_,ret,ev⟩
+    have ok := (Funding.result_iff _ _ _ _ _).mp pay
+    rw [ref] at ok
+    obtain ⟨funded,book,result⟩ := ok
+    have eq : (⟨x,s.staged.facts⟩ : Receipt V A) = r := Except.ok.inj result
+    rw [← book,← eq] at ret
+    exact ⟨funded,ret,ev⟩
+  · rintro ⟨funded,ret,ev⟩
+    refine ⟨Prefixes.finish s.book bill,⟨x,s.staged.facts⟩,?_,
+      ⟨rfl,Nat.le_of_lt positive,fit.2.2⟩,ret,ev⟩
+    rw [Funding.result_iff,ref]
+    exact ⟨funded,rfl,rfl⟩
+
+theorem no_catch (lim : Vector) (site : Site V A) (i f : Nat)
+    (s : State (Store V A) Book) (h : Header) (event : LocalEvent) (d : Error)
+    (index : i = s.staged.committed.length)
+    (framed : (Funding.reference (site.header i s.pos s.cap s.staged.facts)).2 = .ok h)
+    (fit : s.pos ≤ h.body ∧ h.body ≤ h.stop ∧ h.stop ≤ s.cap)
+    (selected : classify site.policy s.pos h s.staged.committed = .select f)
+    (bad : (Funding.reference (site.body i f h s.staged.facts)).2 =
+      .error (.localSyntax event d))
+    (reject : permission site.policy i f h event d = none ∨ h.stop ≤ s.pos) :
+    (∀ t xs, runOne lim site i s ≠ .ok t xs) ∧
+    let plan := request site i s.pos s.cap s.staged
+    (∀ k, Prefixes.required s.book (Funding.reference plan).1 k ≤ lim k) →
+      runOne lim site i s = .fail d (Prefixes.finish s.book (Funding.reference plan).1) [] := by
+  have ref : (Funding.reference (request site i s.pos s.cap s.staged)).2 = .error d := by
+    simp only [request,if_pos index,follow_ref,framed,examine,if_pos fit,
+      Funding.reference,selected,dispatch,bad,afterBody]
+    cases allow : permission site.policy i f h event d with
+    | none => rfl
+    | some rule =>
+      have small := reject.resolve_left (by rw [allow]; contradiction)
+      simp [Nat.not_lt.mpr small,Funding.reference]
+  obtain ⟨closed,rejects⟩ := Funding.rejection _ s.book d ref lim
+  constructor
+  · intro t xs ok
+    obtain ⟨b,r,pay,_⟩ := (successful _ _ _ _ _ _).mp ok
+    exact closed b r pay
+  · dsimp only
+    intro enough
+    simp only [runOne,rejects enough]
+
+/- RX-P3. Induct over committed history, keeping the full raw prefix
+   for ranking and the stable subsequence for every value projection. -/
+theorem selected_rank (policy : Policy) (p f : Nat) (h : Header) (xs : List (Item V))
+    (picked : classify policy p h xs = .select f) : rank f xs ≤ policy.limit f := by
+  let test := fun g =>
+    if rank g xs ≤ policy.limit g then Route.select g
+    else match policy.excess g with
+      | some (rule,reason) => Route.skip (some g) rule reason
+      | none => Route.reject (.child p (policy.excessCode g))
+  have enough : ∀ g, test g = .select f → rank f xs ≤ policy.limit f := by
+    intro g eq
+    unfold test at eq
+    split at eq
+    · rename_i room
+      obtain rfl := Route.select.inj eq
+      exact room
+    · split at eq <;> contradiction
+  cases blocked : h.mandatory with
+  | some => simp [classify,blocked] at picked
+  | none =>
+    cases hit : policy.known h.key with
+    | some g =>
+      exact enough g (by simpa only [classify,blocked,hit] using picked)
+    | none =>
+      cases k : policy.unknown p h.key with
+      | fallback g =>
+        exact enough g (by simpa only [classify,blocked,hit,k,unrecognized] using picked)
+      | ignore => simp [classify,blocked,hit,k,unrecognized] at picked
+      | reject => simp [classify,blocked,hit,k,unrecognized] at picked
+
+theorem keep_has_room (site : Site V A) (i p q f : Nat) (o : Store V A) (r : Receipt V A)
+    (v : V) (trans : Transition site i p q o r)
+    (slot : r.item.field = some f) (value : r.item.action = .keep v) :
+    rank f o.committed ≤ site.policy.limit f := by
+  obtain ⟨_,h,_,_,eff⟩ := trans
+  generalize chosen : classify site.policy p h o.committed = route at eff
+  cases eff with
+  | bypass => contradiction
+  | recover => contradiction
+  | accept _ =>
+    obtain rfl := Option.some.inj slot
+    exact selected_rank _ _ _ _ _ chosen
+
+def Ranked (policy : Policy) (xs : List (Item V)) : Prop :=
+  ∀ f, kept (framed f xs) = first (policy.limit f) f xs
+
+theorem ranked_step (site : Site V A) (i p q : Nat) (o : Store V A) (r : Receipt V A)
+    (trans : Transition site i p q o r) (inv : Ranked site.policy o.committed) :
+    Ranked site.policy (o.committed ++ [r.item]) := by
+  intro f
+  by_cases full : site.policy.limit f < rank f o.committed
+  · rw [stable,no_replacement _ _ _ _ full,inv f]
+    by_cases matchSlot : r.item.field = some f
+    · cases action : r.item.action with
+      | keep v =>
+        exact False.elim (Nat.not_le.mpr full (keep_has_room _ _ _ _ _ _ _ v trans matchSlot action))
+      | skip => simp [framed,matchSlot,kept,action]
+    · simp [framed,matchSlot,kept]
+  · have bound : (framed f (o.committed ++ [r.item])).length ≤ site.policy.limit f := by
+      have room := Nat.le_of_not_lt full
+      unfold rank at room
+      by_cases good : r.item.field = some f
+      · simpa [framed,good] using room
+      · have le := Nat.le_trans (Nat.le_succ _) room
+        simpa [framed,good] using le
+    rw [first,List.take_of_length_le bound]
+
+theorem ranked_history (site : Site V A) (i p z : Nat) (o t : Store V A)
+    (ws : List Nat) (items : List (Item V)) (xs : List Dynamic.Event)
+    (hist : History site i p o ws z t items xs) (inv : Ranked site.policy o.committed) :
+    Ranked site.policy t.committed := by
+  induction hist with
+  | done => exact inv
+  | step trans _ _ ih => exact ih (ranked_step _ _ _ _ _ _ trans inv)
+
+theorem first_projection (site : Site V A) (i p z : Nat) (o t : Store V A)
+    (ws : List Nat) (items : List (Item V)) (xs : List Dynamic.Event)
+    (hist : History site i p o ws z t items xs) (fresh : o.committed = []) (f : Nat) :
+    let effective := Projection.project f 0 t.committed
+    effective.map Prod.snd = first (site.policy.limit f) f t.committed ∧
+    effective.length ≤ site.policy.limit f := by
+  have ranked := ranked_history _ _ _ _ _ _ _ _ _ hist
+    (fun g => by simp [fresh,framed,first])
+  dsimp only
+  have eq := (Projection.values f 0 t.committed).trans (ranked f)
+  refine ⟨eq,?_⟩
+  have bound := first_limit (site.policy.limit f) f t.committed
+  rw [← eq,List.length_map] at bound
+  exact bound
+
 end Receivers

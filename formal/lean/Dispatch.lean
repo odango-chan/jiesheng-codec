@@ -90,7 +90,7 @@ theorem handoff (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
       within ws k = true ∧ EffectiveRow rs fb k e ∧
         (∀ d, required s charges d ≤ lim d) ∧ finish s charges = t := by
   rw [result_iff,chosen]
-  cases h : within ws k <;> simp [h,decideAt,actual_rows,and_comm,and_left_comm,and_assoc]
+  cases h : within ws k <;> simp [h,decideAt,actual_rows,and_comm,and_assoc]
 
 theorem before_rows (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
     (d : Stop) (lim : Vector) (s : Book) (k : Key) (bad : within ws k = false) :
@@ -135,6 +135,6 @@ theorem frozen_ticket (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X
       (Decision.visits k (rs.map compile)).map cost := by
     simp [decideAt,picked.1,actual_rows]
   simp only [send,reference,chosenKey,Continuation.logical,ok,trace,Continuation.pass,measure]
-  cases (reference (body e)).2 <;> simp [Continuation.pass,reference]
+  cases (reference (body e)).2 <;> simp [reference]
 
 end Dispatch
