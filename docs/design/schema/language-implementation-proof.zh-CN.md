@@ -114,6 +114,7 @@ Rust 设计不是形式化工作的下游文书。每种表示和操作都隐含
 | [公共接口](../generic-codec/rust-runtime.zh-CN.md#public-api) | [请求与交付](../../verification/formal/formal-verification.zh-CN.md#public-api-proof)分别检查 X 与 H | 把显式零视为缺席，或把交付失败误报为报文错误 |
 | [格式合同](../generic-codec/rust-runtime.zh-CN.md#format-contract) | [跨视图义务](../../verification/formal/formal-verification.zh-CN.md#format-proof)检查两种顺序、披露和版本选择 | 位不变却将局部标签错挂到另一父项，或从父项与大小阈值推断隐藏位 |
 | [单份文档](../generic-codec/rust-runtime.zh-CN.md#single-view) | [投影等价](../../verification/formal/formal-verification.zh-CN.md#single-view-proof) | 过早丢弃改变晚检查，或根提交前输出前缀逸出 |
+| [末次使用](../generic-codec/rust-runtime.zh-CN.md#last-reader) | [安全复用](../../verification/formal/formal-verification.zh-CN.md#last-reader-proof) | 晚读操作数、祖先撤销或披露裁决仍需已释放槽 |
 | [Python 绑定](../repository/repository-architecture.zh-CN.md#python-rust-binding) | [A8 核对](../../verification/formal/formal-verification.zh-CN.md#binding-proof)连接安装类、声明、请求和交付 | 存根与运行时修订不一，或默认取值器抹掉存在性 |
 | [描述符选型](../repository/repository-architecture.zh-CN.md#descriptor-review) | [A5 读取至 A8 交付](../../verification/formal/formal-verification.zh-CN.md#descriptor-proof) | 类型化字段仍在，但扩展消失或原始编码改变 |
 | [可选采集](../../verification/formal/formal-verification.zh-CN.md#output-proof) | 消去采集后核心行为一致 | 展示预扣覆盖核心首错 |

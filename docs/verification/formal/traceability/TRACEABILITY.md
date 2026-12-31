@@ -58,6 +58,20 @@ The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural 
 - A7-COMMON-004 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Overlap two plan generations and live exports. Compare exact physical fit with one byte short. Charge aliases once and moving blocks twice during overlap. / 两版计划与未释放导出共存。比较刚好满足与少一字节。别名计一次，搬移重叠时新旧块各计一次。
 - A8-COMMON-002 / A8-COMMON-005 — Retain a view after one-shot rendering, fail PB export and mutate a later send object. Verify promised release, visibility and input stability on each target. / 一次性渲染后仍持有视图，令 PB 导出失败并修改后续发送对象。逐平台核验释放承诺、可见性与输入稳定性。
 
+<a id="last-reader-cases"></a>
+## Reader lifetimes · 读者生命期 · #43 / #44
+
+**TO PROVE / 待证** · [Design](../../../design/generic-codec/rust-runtime.md#last-reader) · [设计](../../../design/generic-codec/rust-runtime.zh-CN.md#last-reader) · [Plan](../formal-verification.md#last-reader-proof) · [方案](../formal-verification.zh-CN.md#last-reader-proof) · [Intervals](../../../validation/nas/nas-schema-mapping.md#last-reader-cost) · [区间](../../../validation/nas/nas-schema-mapping.zh-CN.md#last-reader-cost)
+
+| Existing obligations / 既有义务 | Evidence required / 所需证据 |
+|---|---|
+| A5-COMMON-004 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 | Cover all readers and restoration edges per use site, choose before consumption. / 逐使用点覆盖所有读者及恢复边，消费前选择路径。 |
+| A7-COMMON-001 · A7-COMMON-003 · A7-COMMON-005 · A7-COMMON-006 | Distinguishing suffixes for pending guards, order and ancestor edits, preserve paid work. / 对待决守卫、顺序和祖先修改构造区分后缀，保留已付工作。 |
+| A7-COMMON-004 · A7-COMMON-010 · A7-COMMON-011 | Check live-set coverage separately from packing, charge actual overlapping storage. / 分别检查存活集覆盖及装槽，按实际重叠存储计费。 |
+| A8-COMMON-002 · A8-COMMON-005 | Compare disclosed output, statuses, ownership and atomic delivery at release boundaries. / 在释放边界比较获准输出、状态、所有权和原子交付。 |
+
+Two schedules × 2,448 probes × three interval sets check arithmetic only. / 两种调度 × 2,448 个探针 × 三组区间仅核对算术。
+
 <a id="single-view-cases"></a>
 ## Single document · 单份文档 · #43 / #44
 

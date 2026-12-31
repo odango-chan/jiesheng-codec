@@ -665,6 +665,25 @@ Use B only for a plan, view and policy whose unresolved set, rollback storage, o
 
 **Review decision.** Retain A as reference. First qualify ordered dumps with bounded pending facts. Keep A for repeat use and as the default for value and detail documents pending target evidence. [NAS comparison](../../validation/nas/nas-schema-mapping.md#single-view-cost) · [Proof plan](../../verification/formal/formal-verification.md#single-view-proof).
 
+<a id="last-reader"></a>
+
+### 25.6 Releasing facts during a single dump · #43 / #44
+
+**Decision for review.** Keep A as the reference and default for [§25.5](#single-view). Explore B as an internal strategy for a preselected dump only. [NAS sizing](../../validation/nas/nas-schema-mapping.md#last-reader-cost) separates values needed for later decisions from records waiting for final layout. At most 13 simultaneous fact slots in the sampled orders can coexist with a much larger storage requirement. Joint peaks reach 224 slots on local release or 778 on root release. These numbers belong to the study. They must never become constants in a protocol-neutral runtime.
+
+**Evidence required at Load.** For each supported plan, entry, target, view version and policy, associate a stable operation and binding with its producer, typed fact, readers, owner, release condition, capacity and fallback. Keep this evidence separate from Schema syntax. A shared subplan may have different readers at different use sites. Identify an instance by its live scope, iteration, arm and origin. A declaration id alone loses distinct occurrences.
+
+| Class | Retain through the last possible use |
+|---|---|
+| Guard and selector | Preserve unknown, absent, explicit zero, selected empty and ignored states where observable. Defer a check only when an independent boundary permits progress. |
+| Region and sibling | Keep original order, counts, endpoints and aggregate state through relevant parent checks, duplicate handling, recovery and diagnostics. A child return alone proves none of these dead. |
+| Bit and presentation | Resolve origin, all contributing bits, gaps, public label, continuation, column width and disclosure. A final local row may enter the private buffer only in final order with any necessary undo still live. |
+| Ownership and recovery | Keep the owner of slices, delegated spans and previous versions through the last possible rollback, error projection or output read. Separately charge copied material. |
+
+At a transition, complete the old reads and secure recovery state before reusing a slot. If old and new facts must coexist, split the transition and price both. A pending check must own every operand it will later need. Storing a name alone cannot reconstruct a discarded value. A sealed subtree may still require an ancestor undo record. Only root commit may publish. Core charges, first fault, optional view limits and failure atomicity follow §25.5.
+
+**Selection.** Apply [the proof criteria](../../verification/formal/formal-verification.md#last-reader-proof) before considering savings. Use public information available before consumption. If the root is unknown, require one strategy safe across all possible roots or use A. A per-probe maximum cannot justify a production reservation. Reject B for an unbounded wait, an opaque reader without a contract, uncertain order or insufficient isolation. Do not switch by secret-dependent size or retry. A disabled view must leave enough protected capacity to finish core checks. No change to ordinary Decode, Python PB, Schema Language or Semantic Contracts.
+
 <a id="format-contract"></a>
 
 ## 26. Formatted Output · final design review for #43

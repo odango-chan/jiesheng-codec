@@ -524,6 +524,26 @@ X carries effective values, K the endpoint and R required wire evidence and diag
 
 **Performance gate.** Keep the same one-document facade, entry, input owner, output bytes, authorization, limits and Python conversion. Compare fixed capacity and identical growth separately. Include early and late failures, recovery, repeated fields and a no-view control. Record allocations, bytes moved, peak live and reserved capacity, maximum deferred state, rendering discarded, native CPU time, GIL time, p50 / p95 latency and throughput at fixed concurrency. Distinguish whole-call Python text delivery from the native phase. Establish equivalence before reporting speed. The structural calculations do not qualify any root.
 
+<a id="last-reader-proof"></a>
+
+### Last use, slot reuse and rollback · #43 / #44
+
+**TO PROVE.** Refine the [single-view relation](#single-view-proof) for [§25.6](../../design/generic-codec/rust-runtime.md#last-reader). [NAS intervals](../../validation/nas/nas-schema-mapping.md#last-reader-cost) check a finite packing calculation. [Traceability](traceability/TRACEABILITY.md#last-reader-cases) retains the existing obligations.
+
+1. **A5–A6 · completeness.** In state s a fact is live if some admissible continuation can still read its current version before replacement, including a restored version after undo. Work backwards over normal, fault, delegate, recovery and retry-of-alternative edges. At joins union possible readers. Kill only the exact overwritten version after protecting any restoration. Bound loops by an invariant over active occurrences and pending aggregates. A valid certificate covers that live set at every reachable step. Prove availability of A for every uncovered request.
+2. **A7 · sufficiency.** Relate every required fact in logical X and its evidence to an exact retained value or a proved sufficient summary. Include cursor, unresolved obligations, original order, typed presence, protected bytes, private output and ancestors' undo state. Two prefixes collapsed by that representation must agree on admissible continuations and residual observations for every common suffix. A distinguishing suffix invalidates the release. Replacing text with the same displayed characters cannot establish equality of typed facts.
+3. **A7 · conditional minimum.** For fixed half-open intervals and interchangeable single slots, let m be the maximum number covering one event. Those intervals require m distinct slots. Process starts in order and reuse any ended slot. Opening a new slot implies every earlier slot is occupied at that start, so the algorithm never exceeds m. This establishes the exact minimum only for that set. Different widths, aliasing, simultaneous reads and writes, operand copies and changed schedules require a new argument. Price output growth, scratch, owners and actual overlap separately.
+4. **A7–A8 · observation.** Compare every charged prefix, including work retained on rollback. Inject faults before and after the last read, undo, growth and root commit boundary. Match the reference first fault, K, R, authorized diagnostic order, capture and view statuses, byte limits and delivered bytes. Confirm zero published prefixes on failure. Vary protected facts with fixed public observations. Retention decisions must not introduce observable differences.
+
+| Attempt to discard | Distinguishing test |
+|---|---|
+| First late operand or absence marker | Supply a second operand that makes the first decisive. Pair absent with explicit zero and a selected empty arm. |
+| Earlier sibling or rollback version | Interpose an ignored occurrence in a physical adjacency check. Reject a child after editing an earlier private row and resume the parent. |
+| Mask, origin or width | Vary the last protected contribution to a shared octet, local origin and last public offset across a width boundary. Compare the entire dump. |
+| Scratch at sampled maximum | Add a repeated element, delayed delegate, deeper recovery and late core fault under tight output limits. Require independent bounds or preselection of A. |
+
+These are planned challenges. An interval match does not discharge the semantic obligations or predict elapsed time.
+
 <a id="format-proof"></a>
 ### Formatted Output · review obligations for #43
 

@@ -1065,6 +1065,155 @@ B 各申请一块帧、一块合并工作区和一块输出。3S 按含根预留
 
 **准入另判。** 按 field_path 首段分组 669 个[消息位置](schema-fields-v8.csv)。365 个 OPTIONAL_IE 位置涉及 39 个根。固定转储 F = 0 时这 39 个根的探针 0 均显示峰值降低，F = 16N 时仅剩 24 个，F = 0 双方倍增时为 28 个。35 个四位标识符位置及 30 个标为 EXECUTABLE 的消息位置各涉及 12 个根，可能重叠。这些仅供筛查，不覆盖全部嵌套使用点，也不能证明某输入到达该处。复用第 6.5 节 `CipheringDataSet` 晚裁决、第 6.11 节共享字节及恢复、[#8 交接](https://github.com/odango-chan/jiesheng-codec/pull/45)中的有序探测与已计费回退。启用 B 前须逐使用点提供末次读取证据。
 
+<a id="last-reader-cost"></a>
+
+### 6.16 读下一字段时还要保留什么 · #43 / #44
+
+**静态区间研究。** 将[第 6.15 节](#single-view-cost)对所有出现项统一预留的假设换成三种明确的留存调度。保持 v8 结构、原生字节计价和单份转储请求不变。结果为各指定区间集合所需的最少同规格槽数。真实解码器可以压缩标志，也可能需要更大的记录和更长的生命期。这里没有 RC1 执行轨迹，也不能据此设置安全限额。[运行时裁决](../../design/generic-codec/rust-runtime.zh-CN.md#last-reader) · [验证](../../verification/formal/formal-verification.zh-CN.md#last-reader-proof)。
+
+#### 输入与过滤
+
+- 按第 6.3 节声明序从[字段表](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/profileplan-fields.csv)重建 2,448 个[生命期探针](runtime-lifetime-v8.csv)，逐行匹配[详情台账](detail-storage-v8.csv)的 `occ`。排除 9 个存储声明。并集达到 1,921 个线缆声明、5,946 条完整路径。选中的重复字段贡献列表及一个符号元素。58 个消息与 6 个补充根分列。
+- 按 edge 将[展开路径](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/dependency-paths-v8.csv)与[读取表](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/dependency-reads-v8.csv)关联。1,190 条中排除 410 条纯语义元数据及 3 条仅编码读取。余下 777 条含值读取 739、存在性读取 33、方向读取 5。方向是已有操作事实。按源分类，这 777 条中前序 710、前向 8、外部 59。不引入调用方 Context。计数对象是展开操作数，并非独立规则。
+- 匹配全部 35 个[选择来源](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/choice-sources-v8.csv)、82 个[长度前缀](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/length-boundary-v8.csv)及 28 个[计数来源](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/count-v8.csv)。从[位对照表](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/bit-pairs-v8.csv)区分 1,034 对共享字段、214 对混合项与 2 对固定位。其中 1,034 对字段有 1,028 对在某探针内同时出现。另 6 对缺少见证不能证明互斥。39 个重叠候选不按简单掩码共享处理，仍须做原归属及相容性检查。
+
+#### 区间集合复算
+
+从零开始为相继事件编号。打开宿主，对各非存储字段分别记进入与退出，二者之间递归访问选中子项，最后关闭宿主。省略的可选项或列表有进入和退出，但无值记录。每个真实 oneof 在首成员处为全组插入一次判定事件，就地访问选中成员，跳过其余成员声明。沿用第 6.3 节选支及省略规则。事件号仅表示合成顺序，绝非线缆偏移。
+
+| 读者 | 本模型的留存区间 |
+|---|---|
+| 条件 | 在已访问宿主内，消费方在进入时或共享选支判定点读取。未选分支也有该判定标记。来源位于省略分支下时，取最近已记录祖先作为缺席标记。来源自退出保留至读取点。来源较晚时，每个消费方从判定点至最晚所需来源退出保留一个待检查项。 |
+| 带标签检查 | 在宿主关闭时读取。另将目标状态从字段退出留到该关闭点，含稀疏探针中的缺席标记。 |
+| 选择器 | 定位最近同名宿主，包含祖先。其字段保留到组判定，或把判定延迟至该字段退出。本地 `$octet` 判别量不另占跨事件槽。 |
+| 长度与计数 | 活动前缀从退出留到声明宿主关闭。此保守选择覆盖子项返回和出口检查。有更早末读证据时可以缩短。 |
+| 共享字节 | 共存字段自较早进入至较晚退出保留掩码。混合项或固定位对按整个宿主预留。此估算仅按完整宿主实例与局部载体合并。物理复用前须证实实际原点相同。 |
+
+使用半开区间，同一事件先释放再申请。同一事实键的多处使用合为最早起点到最晚终点。字段事实按完整实例路径标识。待检查项、待定选择和掩码分别建键。零时长不占槽。字段合槽假定能表达全部必需区别。生产环境缺少独立边界证据时，不得由尚未读到来源推断缺席。
+
+- **H · 事实。** 统计上述同时存活的区间。声明序扫描在各独立探针合计形成 50,194 个合并区间，含 20,557 个掩码。单次同时存活最多 13 个。79 个探针为零仅表示无本模型的跨事件事实，CallState 仍存在。
+- **J · 局部释放。** 对每个活动的根层 [OPTIONAL_IE](schema-fields-v8.csv)，从其自身和子树各活动字段进入时分别增加一个待展示槽，含一项的列表加两个。到该 IE 字段退出时统一释放。假定此时可以安全归入私有输出。与事实区间同时取峰值。
+- **U · 根释放。** 同样的展示槽全部留到根关闭，用于考察顺序或策略长期未决的影响。两种调度都未计任意文本副本、多次重复、无界委托或隐藏前缀。不能直接相加事实与待决队列各自的峰值。
+
+#### 复核与见证
+
+仅将根层 OPTIONAL_IE 所在位置彼此反排，保留各子树内部及其他位置。固定第 6.15 节基线，此项只扰动顺序，不断言线序合法。H 在 562 例中变化（42 升、520 降），J 有 570 例变化，U 有 711 例变化。RegistrationRequest 探针 0 从 7 / 82 / 346 变为 8 / 87 / 346。按两种顺序和各区间集分别按起点排序，分配首个可复用槽。2 × 2,448 × 3 = 14,688 个计数与事件扫描一致。这只核对已构造区间的装槽，无法发现遗漏的读者。
+
+声明序探针中，772 条非方向操作数路径在已访问宿主内产生 29,257 次建模读取，含未选分支的判定标记。其中 528 次的来源较晚。按等待的消费方合并后，共 522 个待检查项，分布在 522 个探针中。即使短暂等待，也可能需要先前操作数、留存的输入切片或判定摘要。槽计价假设能容纳这些信息或已在别处计入。
+
+- **RegistrationAccept · 0。** 在 229 个合并区间中，首次出现 13 个区间重叠是在 `sor_transparent_container` 内的事件 630。存活项为四个条件事实（`clglsi`、`time_ind`、`laii`、`lvii`）、三个长度和六个掩码。最大 IE 有 215 条展示记录。J 为 224，低于 13 + 215。共 772 条可选记录时 U 达 773，低于 13 + 772。
+- **EcsAddress · 0。** 两次晚读合用一个 `information_indicators` 待检查项 [50,89)，等到 `ecs_supported_plmns_information_list` 退出。PduSessionModificationRequest 探针 0 中 `additional_context_parameters_type` 的等待区间为 [216,219)。无论等待长短，都须另证解析边界。
+- **AuthenticationRequest · 0。** 父载体 4 [9,18) 和 `ng_ksi` 局部载体 1 [11,14) 计两个键。仅凭局部编号无法确定物理同一性。合并前须检验分离原点与共享可见性。
+
+#### 转储增量成本
+
+在第 6.15 节 B₀ 上增加 F = 16q 字节。例如在可表示时，四个 32 位字分别容纳带类型的键、实例、载荷或引用、撤销索引。引用目标、溢出存储及未计读者另算。为观察敏感性，此处将各槽计在 C 和 3S 之外。具体布局中已证重叠的部分扣除一次。仍保留完整私有输出。H 仅计事实，假设其余暂存已有空间。J 和 U 分别是完整 q 值，不能再加 H。这些价格不适用于 JSON 或树。
+
+| 声明序 · 探针 0 | H / J / U | A 字节 | B₀ 字节 | B(J) 字节 | B(U) 字节 |
+|---|---:|---:|---:|---:|---:|
+| AuthenticationRequest | 2 / 2 / 6 | 5960 | 5648 | 5680 | 5744 |
+| RegistrationRequest | 7 / 82 / 346 | 32476 | 19456 | 20768 | 24992 |
+| RegistrationAccept | 13 / 224 / 773 | 54040 | 28512 | 32096 | 40880 |
+| ConfigurationUpdateCommand | 7 / 38 / 468 | 40048 | 19424 | 20032 | 26912 |
+| SecurityModeReject | 0 / 0 / 0 | 5104 | 5136 | 5136 | 5136 |
+| PduSessionModificationRequest | 7 / 22 / 157 | 15860 | 11040 | 11392 | 13552 |
+| PduSessionEstablishmentAccept | 9 / 44 / 168 | 21596 | 12384 | 13088 | 15072 |
+
+**预留。** 精确 q 是事后信息。每个根按各调度在该根全部探针及两种顺序上分别取最大值，作为 Jmax 或 Umax 对该根各探针统一预留。样本之外的重数、顺序、恢复、诊断、列宽裁决或委托可能超出该值。沿用第 6.15 节固定及从 256 字节倍增的模型。每格列出 2,448 例中 B 相对 A 的峰值更低 / 相等 / 更高例数。
+
+| q | 固定容量 | 双方扩容 |
+|---|---:|---:|
+| H | 2,073 / 59 / 316 | 1,066 / 10 / 1,372 |
+| J | 1,183 / 55 / 1,210 | 963 / 51 / 1,434 |
+| U | 1,140 / 7 / 1,301 | 923 / 3 / 1,522 |
+| Jmax | 1,145 / 9 / 1,294 | 925 / 7 / 1,516 |
+| Umax | 1,101 / 13 / 1,334 | 896 / 7 / 1,545 |
+
+Jmax 每槽改为 32 字节后，仅固定 977 例或扩容 897 例降低。按 16 字节 Jmax 计，RegistrationAccept 探针 0 固定容量省 40.6%。同根稀疏 S 的 A = 6,880，B₀ = 7,168，B(J = 1) = 7,184，B(Jmax = 224) = 10,752。SecurityModeReject 即使零槽也更大。禁止丢弃事实后按观察到的规模选路。
+
+**分配及工作量。** 58 个独立消息探针 0 合计 Jmax 为 1,327 槽，Umax 为 3,692 槽。每槽 16 字节、与工作区合并预留时得到下表。若单独申请非空暂存区，两个 B 方案各多 45 次。下表为累计申请，不能当作同时存活字节。
+
+| 次数 / 字节 | A | B(Jmax) | B(Umax) |
+|---|---:|---:|---:|
+| 固定 | 741 / 487,144 | 174 / 193,776 | 174 / 231,616 |
+| 双方扩容 | 868 / 693,160 | 301 / 399,792 | 301 / 437,632 |
+
+这些探针仍启动 1,078 个事实区间，J 或 U 还启动 3,353 条待展示记录。提前释放可以复用容量，写入次数可能一次也没少。实际写入、反复修改、复制、晚期丢弃和延迟须分开测量。不能从分配减少推断吞吐。
+
+**筛查结果。** Jmax 每槽 16 字节且输出固定时，58 个消息根中有 13 个在各自所有探针上严格降低。扩容时仍满足的只有 IdentityRequest、Notification 和 SecurityModeCommand。各仅 3 个探针，扩容最小余量为 128、128、660 字节。若只对这三个根的探针 0 切换，固定申请次数从 741 降到 719，字节从 487,144 降到 481,064。增加复杂度前应先检验这些有限的收益。本次不授予任何生产路径资格。
+
+<details>
+<summary>各根样本最大槽数与固定 / 扩容最小节省字节（先列 58 条消息，再列 6 个补充根）</summary>
+
+| 根 | 探针数 | Hmax | Jmax | Umax | 固定最小 A − B(Jmax) | 扩容最小 A − B(Jmax) |
+|---|---:|---:|---:|---:|---:|---:|
+| AuthenticationFailure | 3 | 0 | 2 | 2 | -64 | -200 |
+| AuthenticationReject | 3 | 0 | 2 | 2 | 0 | -128 |
+| AuthenticationRequest | 3 | 2 | 2 | 6 | 96 | -196 |
+| AuthenticationResponse | 3 | 0 | 2 | 4 | 0 | -176 |
+| AuthenticationResult | 3 | 2 | 6 | 8 | 32 | -260 |
+| ConfigurationUpdateCommand | 34 | 7 | 38 | 473 | -864 | -992 |
+| ConfigurationUpdateComplete | 3 | 0 | 0 | 0 | 64 | -64 |
+| ControlPlaneServiceRequest | 5 | 8 | 28 | 119 | -480 | -960 |
+| DeregistrationAcceptUeOriginating | 3 | 0 | 0 | 0 | 64 | -64 |
+| DeregistrationAcceptUeTerminated | 3 | 0 | 0 | 0 | 64 | -64 |
+| DeregistrationRequestUeOriginating | 30 | 3 | 3 | 4 | -44 | -44 |
+| DeregistrationRequestUeTerminated | 5 | 9 | 40 | 113 | -672 | -1152 |
+| DlNasTransport | 3 | 7 | 8 | 17 | -160 | -640 |
+| FiveGmmStatus | 3 | 0 | 0 | 0 | -32 | -96 |
+| FiveGsmStatus | 3 | 0 | 0 | 0 | -32 | -96 |
+| IdentityRequest | 3 | 2 | 2 | 2 | 160 | 128 |
+| IdentityResponse | 30 | 3 | 3 | 3 | -36 | -76 |
+| NetworkSliceSpecificAuthenticationCommand | 3 | 0 | 0 | 0 | 0 | -168 |
+| NetworkSliceSpecificAuthenticationComplete | 3 | 0 | 0 | 0 | 0 | -168 |
+| NetworkSliceSpecificAuthenticationResult | 3 | 0 | 0 | 0 | 0 | -168 |
+| Notification | 3 | 2 | 2 | 2 | 160 | 128 |
+| NotificationResponse | 3 | 1 | 18 | 18 | -256 | -384 |
+| PduSessionAuthenticationCommand | 130 | 4 | 24 | 24 | -400 | -1012 |
+| PduSessionAuthenticationComplete | 130 | 4 | 24 | 24 | -400 | -1012 |
+| PduSessionAuthenticationResult | 130 | 4 | 24 | 26 | -576 | -1020 |
+| PduSessionEstablishmentAccept | 130 | 13 | 44 | 178 | -704 | -960 |
+| PduSessionEstablishmentReject | 130 | 8 | 28 | 49 | -704 | -768 |
+| PduSessionEstablishmentRequest | 130 | 4 | 24 | 99 | -608 | -704 |
+| PduSessionModificationCommand | 130 | 12 | 42 | 199 | -992 | -1120 |
+| PduSessionModificationCommandReject | 130 | 4 | 24 | 24 | -640 | -1032 |
+| PduSessionModificationComplete | 130 | 4 | 24 | 26 | -576 | -1020 |
+| PduSessionModificationReject | 130 | 7 | 27 | 33 | -688 | -752 |
+| PduSessionModificationRequest | 130 | 12 | 42 | 191 | -992 | -1120 |
+| PduSessionReleaseCommand | 130 | 7 | 27 | 45 | -688 | -752 |
+| PduSessionReleaseComplete | 130 | 4 | 24 | 26 | -576 | -1028 |
+| PduSessionReleaseReject | 130 | 4 | 24 | 24 | -640 | -1032 |
+| PduSessionReleaseRequest | 130 | 4 | 24 | 26 | -576 | -1028 |
+| RegistrationAccept | 34 | 13 | 224 | 778 | -3872 | -4288 |
+| RegistrationComplete | 8 | 13 | 224 | 224 | -3968 | -4096 |
+| RegistrationReject | 6 | 10 | 41 | 127 | -912 | -976 |
+| RegistrationRequest | 34 | 8 | 87 | 351 | -1456 | -1776 |
+| RelayAuthenticationRequest | 3 | 0 | 0 | 0 | 128 | -172 |
+| RelayAuthenticationResponse | 3 | 0 | 0 | 0 | 128 | -172 |
+| RelayKeyAccept | 3 | 0 | 2 | 2 | 64 | -148 |
+| RelayKeyReject | 3 | 0 | 2 | 2 | -64 | -200 |
+| RelayKeyRequest | 58 | 5 | 5 | 5 | -144 | -528 |
+| RemoteUeReport | 8 | 10 | 30 | 54 | -608 | -736 |
+| RemoteUeReportResponse | 3 | 0 | 0 | 0 | 64 | -64 |
+| SecurityModeCommand | 3 | 4 | 8 | 21 | 704 | 660 |
+| SecurityModeComplete | 30 | 3 | 28 | 57 | -480 | -608 |
+| SecurityModeReject | 3 | 0 | 0 | 0 | -32 | -96 |
+| SecurityProtected5gsNasMessage | 3 | 0 | 0 | 0 | 48 | -16 |
+| ServiceAccept | 5 | 2 | 18 | 78 | -416 | -544 |
+| ServiceLevelAuthenticationCommand | 34 | 2 | 2 | 2 | -192 | -512 |
+| ServiceLevelAuthenticationComplete | 34 | 2 | 2 | 2 | -192 | -512 |
+| ServiceReject | 5 | 9 | 40 | 111 | -896 | -960 |
+| ServiceRequest | 30 | 3 | 21 | 76 | -272 | -340 |
+| UlNasTransport | 3 | 7 | 11 | 35 | -208 | -688 |
+| EcsAddress | 6 | 5 | 5 | 5 | -128 | -288 |
+| IntraN1ModeNasTransparentContainer | 3 | 2 | 2 | 2 | -64 | -96 |
+| N1ModeToS1ModeNasTransparentContainer | 3 | 0 | 0 | 0 | 160 | -64 |
+| S1ModeToN1ModeNasTransparentContainer | 3 | 2 | 2 | 2 | -32 | -96 |
+| TimeDuration | 3 | 0 | 0 | 0 | 176 | -48 |
+| UeParametersUpdateTransparentContainer | 12 | 4 | 4 | 4 | -208 | -384 |
+
+</details>
+
 ## 7. 完成标准
 
 满足以下条件时，映射工作才算完成：

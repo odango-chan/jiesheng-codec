@@ -1062,6 +1062,155 @@ The 58 runs contain 3,962 packed value words, 2,985 priced payload bytes and 4,0
 
 **Eligibility is separate.** Group the 669 [message sites](schema-fields-v8.csv) by the first component of field_path. The 365 OPTIONAL_IE sites touch 39 roots. At probe 0, all 39 show a lower fixed dump peak at F = 0, only 24 at F = 16N and 28 under doubling at F = 0. The 35 four-bit identifiers and 30 message sites marked EXECUTABLE each touch 12 roots, with possible overlap. These are review flags. They say nothing about all nested uses or whether a given input reaches the site. Reuse §6.5's late `CipheringDataSet` decision, §6.11's shared byte and recovery, and the [#8 handoff](https://github.com/odango-chan/jiesheng-codec/pull/45) on ordered probes and charged rollback. Require last-reader evidence per use before enabling B.
 
+<a id="last-reader-cost"></a>
+
+### 6.16 Which facts must survive the next field? · #43 / #44
+
+**Static interval study.** Replace the uniform per-occurrence allowance in [§6.15](#single-view-cost) with three explicit retention schedules. Keep the same v8 shapes, native byte prices and single dump request. The result is the minimum number of interchangeable slots for each specified interval set. A real decoder may use packed flags or need larger records and longer lifetimes. These are neither RC1 execution traces nor safe allocation limits. [Runtime decision](../../design/generic-codec/rust-runtime.md#last-reader) · [Verification](../../verification/formal/formal-verification.md#last-reader-proof).
+
+#### Inputs and filters
+
+- Use the [field inventory](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/profileplan-fields.csv) in §6.3 declaration order to rebuild the 2,448 [lifetime probes](runtime-lifetime-v8.csv). Match `occ` on every row of the [detail ledger](detail-storage-v8.csv). Exclude the 9 storage declarations. The union reaches 1,921 wire declarations and 5,946 full paths. A repeated field contributes a list and one symbolic item when selected. The 58 messages and 6 extra roots remain separate.
+- Join [expanded paths](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/dependency-paths-v8.csv) to [reads](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/dependency-reads-v8.csv) by edge. Of 1,190 paths, exclude 410 semantic-only and 3 encode-only reads. The remaining 777 include 739 value, 33 presence and 5 direction reads. Direction is an existing operation fact. Of the 777, 710 are earlier, 8 forward and 59 external by the source classification. No caller Context is required. The counting unit is an expanded operand.
+- Match all 35 [CHOICE sources](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/choice-sources-v8.csv), 82 [length prefixes](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/length-boundary-v8.csv) and 28 [count sources](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/count-v8.csv). From the [bit pairs](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/bit-pairs-v8.csv) separate 1,034 shared field pairs, 214 mixed pairs and 2 fixed pairs. Both fields coexist in some probe for 1,028 of the 1,034. Absence of a witness for the other 6 does not prove exclusion. Keep the 39 overlap candidates outside simple mask sharing. They still need the original ownership and compatibility checks.
+
+#### Reproduce the interval sets
+
+Number successive events from zero. Open the owner, visit each non-storage field with distinct entry and exit events, recursively enclose the selected child, then close the owner. An omitted optional or list has entry and exit but no value record. At the first member of each real oneof, insert a group decision event for all members. Visit the selected member there and skip the other member declarations. Use the §6.3 branch and omission rules. The event numbers are synthetic order positions, never wire offsets.
+
+| Reader | Retention interval in this model |
+|---|---|
+| Conditions | For a consumer in a visited owner, read at entry or at the shared choice decision. An unselected arm still has that decision marker. If a producer lies below an omitted branch use its nearest recorded ancestor as an absence marker. Hold the producer from exit to the reader. For a later source hold one pending check per consumer from the decision to the latest required source exit. |
+| Tagged checks | Read at owner close. Also hold the target status from its field exit to that close. This includes the observed absence marker in a sparse probe. |
+| Selector | Resolve the nearest named owner, including ancestors. Hold its field up to the group decision or defer the decision until the field exit. The local `$octet` discriminator has no separate cross-event slot. |
+| Length and count | Keep each active prefix from exit until its declaring owner closes. This conservative choice covers child return and exit checks. A proved earlier release could shorten it. |
+| Shared octet | For coexisting fields hold a mask from the earlier entry to the later exit. For mixed or fixed pairs reserve across the owner. Merge only by full owner occurrence and local carrier in this estimate. Verify actual origin equivalence before physical reuse. |
+
+Use half-open intervals, freeing before allocating at the same event. Merge the uses of one fact key into its earliest start and latest end. Use full occurrence paths for field facts, separate keys for pending checks, decisions and masks. Ignore zero duration. A combined field slot assumes it can represent every required distinction. A missing producer cannot be inferred absent in production without independent boundary evidence.
+
+- **H · facts.** Count simultaneous intervals above. A declaration-order sweep creates 50,194 merged intervals over all independent probes, including 20,557 masks. The largest simultaneous count is 13. A zero in 79 probes means no modeled cross-event fact, not zero CallState.
+- **J · local release.** For each active root [OPTIONAL_IE](schema-fields-v8.csv) add one pending display slot at each active field entry in its subtree including itself, two for a list with one item. Release these slots at that IE's field exit. This assumes the entry can then be safely folded into private output. Take the peak jointly with H.
+- **U · root release.** Keep the same display slots until root close. This stresses unresolved ordering or policy. Neither schedule prices arbitrary text copies, repeated multiplicity, an unbounded delegate or hidden prefixes. Do not add the separate maxima of H and the pending queue.
+
+#### Checks and witnesses
+
+Reverse only the root OPTIONAL_IE positions among themselves. Keep each subtree intact and all other positions fixed. Use this as an order perturbation with the same §6.15 baseline, without claiming legal wire order. H changes in 562 probes (42 higher, 520 lower), J in 570 and U in 711. RegistrationRequest probe 0 moves from 7 / 82 / 346 to 8 / 87 / 346. For each order and set, sort by start and assign the first reusable slot. All 2 × 2,448 × 3 = 14,688 counts agree with event sweeps. This checks packing on the constructed intervals only. It cannot detect missing readers.
+
+Across the declaration-order probes the 772 non-direction operand paths produce 29,257 modeled reads in visited owners, with unselected-arm decision markers included. Of these, 528 have a later source. Grouping by waiting consumer leaves 522 pending checks in 522 probes. A short wait may still need the earlier operand, a retained input slice or its decision summary. The slot price assumes those fit or are already accounted for.
+
+- **RegistrationAccept · 0.** Of 229 merged intervals, 13 first overlap at event 630 inside `sor_transparent_container`. Four condition facts (`clglsi`, `time_ind`, `laii`, `lvii`), three lengths and six masks are live. The largest IE holds 215 display records. J is 224, below 13 + 215. With 772 optional records U reaches 773, below 13 + 772.
+- **EcsAddress · 0.** Two later reads share one pending `information_indicators` check [50,89) up to `ecs_supported_plmns_information_list` exit. The pending `additional_context_parameters_type` in PduSessionModificationRequest probe 0 lasts [216,219). The need for an independent parse boundary survives both short and long waits.
+- **AuthenticationRequest · 0.** Parent carrier 4 [9,18) and `ng_ksi` carrier 1 [11,14) cost two keys. Local carrier numbers alone cannot establish physical identity. Test split origins and shared visibility before coalescing.
+
+#### Incremental dump cost
+
+Set F = 16q bytes over B₀ from §6.15. For example, four 32-bit words could hold a tagged key, instance, payload or reference and undo index if all fit. Referents, overflow storage and unpriced readers need separate accounting. Charge every slot outside C and 3S here to expose sensitivity. In a concrete layout subtract any proven overlap once. Keep the entire private output. H prices facts alone assuming all other deferral fits. J and U are alternative total q values, never supplements to H. These prices do not transfer to JSON or trees.
+
+| Declaration order · probe 0 | H / J / U | A bytes | B₀ bytes | B(J) bytes | B(U) bytes |
+|---|---:|---:|---:|---:|---:|
+| AuthenticationRequest | 2 / 2 / 6 | 5960 | 5648 | 5680 | 5744 |
+| RegistrationRequest | 7 / 82 / 346 | 32476 | 19456 | 20768 | 24992 |
+| RegistrationAccept | 13 / 224 / 773 | 54040 | 28512 | 32096 | 40880 |
+| ConfigurationUpdateCommand | 7 / 38 / 468 | 40048 | 19424 | 20032 | 26912 |
+| SecurityModeReject | 0 / 0 / 0 | 5104 | 5136 | 5136 | 5136 |
+| PduSessionModificationRequest | 7 / 22 / 157 | 15860 | 11040 | 11392 | 13552 |
+| PduSessionEstablishmentAccept | 9 / 44 / 168 | 21596 | 12384 | 13088 | 15072 |
+
+**Reservation.** Exact q is hindsight. For each root take the maximum for each schedule over that root's probes and both orders. Apply that same amount to every probe of the root as Jmax or Umax. These are sampled envelopes. Unseen multiplicities, orders, recovery, diagnostics, width decisions or delegates may exceed them. Keep the fixed and 256-byte doubling models of §6.15. Each cell counts lower / equal / higher B peak relative to A over 2,448 probes.
+
+| q | Fixed | Both grow |
+|---|---:|---:|
+| H | 2,073 / 59 / 316 | 1,066 / 10 / 1,372 |
+| J | 1,183 / 55 / 1,210 | 963 / 51 / 1,434 |
+| U | 1,140 / 7 / 1,301 | 923 / 3 / 1,522 |
+| Jmax | 1,145 / 9 / 1,294 | 925 / 7 / 1,516 |
+| Umax | 1,101 / 13 / 1,334 | 896 / 7 / 1,545 |
+
+At 32 bytes per Jmax slot only 977 fixed or 897 growing cases improve. For RegistrationAccept probe 0 the 16-byte Jmax price saves 40.6% at fixed capacity. Its sparse S has A = 6,880, B₀ = 7,168, B(J = 1) = 7,184 and B(Jmax = 224) = 10,752. SecurityModeReject loses even with zero slots. Never select by an observed size after discarding facts.
+
+**Allocation and work.** For 58 independent message probes 0, Jmax totals 1,327 slots and Umax 3,692. At 16 bytes each, co-reserving scratch gives the following totals. Separate nonempty scratch adds 45 requests to either B column. These are cumulative requests, not simultaneous bytes.
+
+| Requests / bytes | A | B(Jmax) | B(Umax) |
+|---|---:|---:|---:|
+| Fixed | 741 / 487,144 | 174 / 193,776 | 174 / 231,616 |
+| Both grow | 868 / 693,160 | 301 / 399,792 | 301 / 437,632 |
+
+These probes still start 1,078 fact intervals and, for J or U, 3,353 pending display records. Releasing earlier may reuse capacity without removing a single write. Measure actual writes, repeated updates, copying, late discard and latency separately. A cheaper allocation profile does not establish throughput.
+
+**Screening result.** At 16 bytes per Jmax slot, 13 of 58 message roots improve strictly across all their probes with fixed output. Only IdentityRequest, Notification and SecurityModeCommand also do so with growth. Each has just 3 probes. Minimum growth margins are 128, 128 and 660 bytes. Switching only those roots for probe 0 would lower 741 fixed requests to 719 and 487,144 bytes to 481,064. Test these small margins before adding complexity. No production route is authorized.
+
+<details>
+<summary>Root envelopes and minimum fixed / growing savings in bytes (58 messages, then 6 extra roots)</summary>
+
+| Root | Probes | Hmax | Jmax | Umax | min A − B(Jmax) | min growing A − B(Jmax) |
+|---|---:|---:|---:|---:|---:|---:|
+| AuthenticationFailure | 3 | 0 | 2 | 2 | -64 | -200 |
+| AuthenticationReject | 3 | 0 | 2 | 2 | 0 | -128 |
+| AuthenticationRequest | 3 | 2 | 2 | 6 | 96 | -196 |
+| AuthenticationResponse | 3 | 0 | 2 | 4 | 0 | -176 |
+| AuthenticationResult | 3 | 2 | 6 | 8 | 32 | -260 |
+| ConfigurationUpdateCommand | 34 | 7 | 38 | 473 | -864 | -992 |
+| ConfigurationUpdateComplete | 3 | 0 | 0 | 0 | 64 | -64 |
+| ControlPlaneServiceRequest | 5 | 8 | 28 | 119 | -480 | -960 |
+| DeregistrationAcceptUeOriginating | 3 | 0 | 0 | 0 | 64 | -64 |
+| DeregistrationAcceptUeTerminated | 3 | 0 | 0 | 0 | 64 | -64 |
+| DeregistrationRequestUeOriginating | 30 | 3 | 3 | 4 | -44 | -44 |
+| DeregistrationRequestUeTerminated | 5 | 9 | 40 | 113 | -672 | -1152 |
+| DlNasTransport | 3 | 7 | 8 | 17 | -160 | -640 |
+| FiveGmmStatus | 3 | 0 | 0 | 0 | -32 | -96 |
+| FiveGsmStatus | 3 | 0 | 0 | 0 | -32 | -96 |
+| IdentityRequest | 3 | 2 | 2 | 2 | 160 | 128 |
+| IdentityResponse | 30 | 3 | 3 | 3 | -36 | -76 |
+| NetworkSliceSpecificAuthenticationCommand | 3 | 0 | 0 | 0 | 0 | -168 |
+| NetworkSliceSpecificAuthenticationComplete | 3 | 0 | 0 | 0 | 0 | -168 |
+| NetworkSliceSpecificAuthenticationResult | 3 | 0 | 0 | 0 | 0 | -168 |
+| Notification | 3 | 2 | 2 | 2 | 160 | 128 |
+| NotificationResponse | 3 | 1 | 18 | 18 | -256 | -384 |
+| PduSessionAuthenticationCommand | 130 | 4 | 24 | 24 | -400 | -1012 |
+| PduSessionAuthenticationComplete | 130 | 4 | 24 | 24 | -400 | -1012 |
+| PduSessionAuthenticationResult | 130 | 4 | 24 | 26 | -576 | -1020 |
+| PduSessionEstablishmentAccept | 130 | 13 | 44 | 178 | -704 | -960 |
+| PduSessionEstablishmentReject | 130 | 8 | 28 | 49 | -704 | -768 |
+| PduSessionEstablishmentRequest | 130 | 4 | 24 | 99 | -608 | -704 |
+| PduSessionModificationCommand | 130 | 12 | 42 | 199 | -992 | -1120 |
+| PduSessionModificationCommandReject | 130 | 4 | 24 | 24 | -640 | -1032 |
+| PduSessionModificationComplete | 130 | 4 | 24 | 26 | -576 | -1020 |
+| PduSessionModificationReject | 130 | 7 | 27 | 33 | -688 | -752 |
+| PduSessionModificationRequest | 130 | 12 | 42 | 191 | -992 | -1120 |
+| PduSessionReleaseCommand | 130 | 7 | 27 | 45 | -688 | -752 |
+| PduSessionReleaseComplete | 130 | 4 | 24 | 26 | -576 | -1028 |
+| PduSessionReleaseReject | 130 | 4 | 24 | 24 | -640 | -1032 |
+| PduSessionReleaseRequest | 130 | 4 | 24 | 26 | -576 | -1028 |
+| RegistrationAccept | 34 | 13 | 224 | 778 | -3872 | -4288 |
+| RegistrationComplete | 8 | 13 | 224 | 224 | -3968 | -4096 |
+| RegistrationReject | 6 | 10 | 41 | 127 | -912 | -976 |
+| RegistrationRequest | 34 | 8 | 87 | 351 | -1456 | -1776 |
+| RelayAuthenticationRequest | 3 | 0 | 0 | 0 | 128 | -172 |
+| RelayAuthenticationResponse | 3 | 0 | 0 | 0 | 128 | -172 |
+| RelayKeyAccept | 3 | 0 | 2 | 2 | 64 | -148 |
+| RelayKeyReject | 3 | 0 | 2 | 2 | -64 | -200 |
+| RelayKeyRequest | 58 | 5 | 5 | 5 | -144 | -528 |
+| RemoteUeReport | 8 | 10 | 30 | 54 | -608 | -736 |
+| RemoteUeReportResponse | 3 | 0 | 0 | 0 | 64 | -64 |
+| SecurityModeCommand | 3 | 4 | 8 | 21 | 704 | 660 |
+| SecurityModeComplete | 30 | 3 | 28 | 57 | -480 | -608 |
+| SecurityModeReject | 3 | 0 | 0 | 0 | -32 | -96 |
+| SecurityProtected5gsNasMessage | 3 | 0 | 0 | 0 | 48 | -16 |
+| ServiceAccept | 5 | 2 | 18 | 78 | -416 | -544 |
+| ServiceLevelAuthenticationCommand | 34 | 2 | 2 | 2 | -192 | -512 |
+| ServiceLevelAuthenticationComplete | 34 | 2 | 2 | 2 | -192 | -512 |
+| ServiceReject | 5 | 9 | 40 | 111 | -896 | -960 |
+| ServiceRequest | 30 | 3 | 21 | 76 | -272 | -340 |
+| UlNasTransport | 3 | 7 | 11 | 35 | -208 | -688 |
+| EcsAddress | 6 | 5 | 5 | 5 | -128 | -288 |
+| IntraN1ModeNasTransparentContainer | 3 | 2 | 2 | 2 | -64 | -96 |
+| N1ModeToS1ModeNasTransparentContainer | 3 | 0 | 0 | 0 | 160 | -64 |
+| S1ModeToN1ModeNasTransparentContainer | 3 | 2 | 2 | 2 | -32 | -96 |
+| TimeDuration | 3 | 0 | 0 | 0 | 176 | -48 |
+| UeParametersUpdateTransparentContainer | 12 | 4 | 4 | 4 | -208 | -384 |
+
+</details>
+
 ## 7. Completion criteria
 
 This mapping is complete when:
