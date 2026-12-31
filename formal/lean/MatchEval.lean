@@ -83,7 +83,7 @@ theorem counted (m : Model V) (t : Threshold) (a : Checked) :
     have h := first_paths (m.predicate a) a.parameter.cap xs []
     simp only [List.take_nil,List.nil_append] at h
     simp only [Except.bind,h]
-    cases allHits (m.predicate a) xs <;> simp [Except.bind,result]
+    cases allHits (m.predicate a) xs <;> simp [result]
 
 def execute (m : Model V) : Formula → Check Bool
   | .ordinary t r => m.ordinary t r

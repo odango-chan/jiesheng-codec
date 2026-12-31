@@ -93,31 +93,44 @@ theorem gathered (last : Unit → Program V) (cs : List Column) (v : V) (xs : Li
         · cases xs with
           | nil => simp [gather,trace,costs,h]
           | cons e xs =>
-            simp only [gather,trace,if_pos h,Prod.mk.injEq,List.cons.injEq,
-              List.forall_mem_cons,List.flatMap_cons,costs,List.singleton_append]
+            let event : Tick := ⟨i,⟨i.pos.getD 0,zero,zero,fee⟩⟩
+            let row : Column := ⟨w,.require i (some n) fee⟩
+            have hd : Ready row := by
+              change ∃ j, some n = some j ∧ j < 2^w
+              exact ⟨n,rfl,h⟩
+            simp only [gather,trace,if_pos h]
             constructor
-            · rintro ⟨⟨rfl,eq⟩,out⟩
+            · intro yes
+              obtain ⟨front,out⟩ := Prod.mk.inj yes
+              obtain ⟨he,eq⟩ := List.cons.inj front
               obtain ⟨ok,ys,lastOk,join⟩ := (ih xs).mp (Prod.ext eq out)
-              exact ⟨⟨⟨n,rfl,h⟩,ok⟩,ys,lastOk,rfl,join⟩
-            · rintro ⟨⟨_,ok⟩,ys,lastOk,rfl,join⟩
-              have hit := (ih xs).mpr ⟨ok,ys,lastOk,join⟩
-              exact ⟨⟨rfl,congrArg Prod.fst hit⟩,congrArg Prod.snd hit⟩
+              refine ⟨List.forall_mem_cons.mpr ⟨hd,ok⟩,ys,lastOk,?_⟩
+              rw [List.flatMap_cons,List.append_assoc]
+              change e :: xs = event :: (cs.flatMap costs ++ ys)
+              rw [← he,join]
+            · rintro ⟨ready,ys,lastOk,join⟩
+              rw [List.flatMap_cons,List.append_assoc] at join
+              change e :: xs = event :: (cs.flatMap costs ++ ys) at join
+              obtain ⟨he,eq⟩ := List.cons.inj join
+              have got := (ih xs).mpr ⟨(List.forall_mem_cons.mp ready).2,ys,lastOk,eq⟩
+              rw [got,he]
         · simp [gather,h,trace,Ready]
 
 def Requested (cs : List Column) (x : Shape) (r : Request) :=
   match x with
   | .malformed => False
-  | .value a => r = .data a
-  | .empty i => ∃ k, retained cs = some k ∧ r = .unit i k
+  | .value a => r = Inverse.Request.data a
+  | .empty i => ∃ k, retained cs = some k ∧ r = Inverse.Request.unit i k
 
 theorem exact_request (cs : List Column) (x : Shape) (r : Request) (xs : List Tick) :
     trace (prepare cs x) = (xs,.ok r) ↔
       (∀ c ∈ cs, Ready c) ∧ Requested cs x r ∧ xs = cs.flatMap costs := by
   cases x with
   | malformed => simp [prepare,Requested,trace]
-  | value a => simp [prepare,gathered,Requested,shape,trace,eq_comm]
+  | value a => rw [prepare,gathered]; simp [Requested,shape,trace,eq_comm]
   | empty i =>
-    cases h : retained cs <;> simp [prepare,gathered,Requested,shape,h,trace,eq_comm]
+    rw [prepare,gathered]
+    cases h : retained cs <;> simp [Requested,shape,h,trace,eq_comm]
 
 theorem absent (cs : List Column) (i : Site) (a : Demand) (w : Nat) (v : Unit → Program V)
     (lim : Vector) (b : Book) (go : scan lim b a order = none) :

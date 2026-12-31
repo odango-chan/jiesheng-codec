@@ -48,7 +48,7 @@ theorem row (r : Table X) (lim : Vector) (b c : Book) (p : Nat) (t : State)
         (∀ d, Prefixes.required b costs d ≤ lim d) ∧ Prefixes.finish b costs = c := by
   rw [common,lookup,row_projection,Funding.result_iff,Dispatch.actual_rows]
   simp only [EffectiveRow,← ObjectRows.indexed,← ObjectRows.missing]
-  cases first t.key r.ordinary <;> cases r.fallback <;> simp [and_comm,and_left_comm,and_assoc]
+  cases first t.key r.ordinary <;> cases r.fallback <;> simp [and_comm,and_assoc]
 
 theorem selected (r : Table X) (lim : Vector) (b c : Book) (bs : Octets.Bytes)
     (cap : Nat) (s t : State) (ps : List Part) (e : Entry X) :

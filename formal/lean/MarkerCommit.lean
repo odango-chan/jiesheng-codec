@@ -69,7 +69,7 @@ def close (lim : Vector) (p : ProbeLoop.Plan) : Action := fun s =>
 theorem once (lim : Vector) (p : ProbeLoop.Plan) (s : Cursor) :
     close lim p s = put lim p p.marker s := by
   cases h : p.parent <;> simp [close,transfer,h] <;>
-    cases put lim p p.marker s <;> simp [Sequences.bind,Sequences.prepend]
+    cases got : put lim p p.marker s <;> simp [Sequences.bind,Sequences.prepend,got]
 
 def after (lim : Vector) (p : ProbeLoop.Plan) (xs : List Bits) (start : Nat) :
     Action := fun s => bind (windows lim p xs start s) (close lim p)
