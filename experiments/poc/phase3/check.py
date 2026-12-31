@@ -263,6 +263,10 @@ def verify_new(files, rules, opt):
                   "security_header_octet", "message_type", "message_id")]
         assert [x.bit_width for x in prefix] == [8] * 4
         assert [(x.value_min, x.value_max) for x in prefix] == [(126, 126), (0, 0), (code, code), (0, 255)]
+        short = [("ue_capability", 16), ("os_type", 24)] if code == 225 else [("network_capability", 16)]
+        for name, tag in short:
+            x = fields[owner+"."+name]
+            assert (x.iei, x.format, x.length_indicator) == (tag, opt.NAS_IE_FORMAT_TLV, 1)
         ap = fields[owner + ".ap_container"]
         assert (ap.iei, ap.format, ap.length_indicator) == (
             0x71, opt.NAS_IE_FORMAT_TLV_E, opt.NAS_LENGTH_INDICATOR_TWO_OCTETS)
@@ -292,6 +296,8 @@ def verify_new(files, rules, opt):
         return spans if start == size else None
 
     for key, arm in selector.items():
+        assert project(10, [(key, 6)]) == [(arm, 10, 10)]
+        assert project(21, [(key, 6), (key, 7)]) == [(arm, 10, 10), (arm, 20, 21)]
         assert project(11, [(key, 7)]) == [(arm, 10, 11)]
         assert project(9, [(key, 5)]) is None
         assert project(10, [(key, 7)]) is None
@@ -301,7 +307,7 @@ def verify_new(files, rules, opt):
     assert project(23, [(256, 7), (512, 8)]) == [("intent", 10, 11), ("dialog", 21, 23)]
     assert project(22, [(256, 7), (512, 8)]) is None
     assert project(11, [(257, 7)]) is None  # outside this witness
-    print("v6 AP structural projections: 4 arms, exact end, short, tail, sibling, capacity")
+    print("v6 AP structural projections: 4 arms, empty payload and successor, exact end, short, tail, sibling, capacity")
     print("v6 NewNAS", len(fields), "fields", len(uses), "guard targets", len(seen), "rules")
 
 
