@@ -6,7 +6,7 @@
 
 - Working branch: `impl/rust-engine-overnight-20261231`; Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66), target `dev`.
 - Incremental base: #64 candidate `1dd5e8d4a7a327f9f699b82cb2aeab8ce3aeaf73` (not merged; original #64 branch untouched). Batch 01a baseline `2cc21151ca1c4a61e782c46a3de3f6b679d165e1`; frozen design `eb844ace93828a60fc0056adf5e7bd30dcb2baea`; Language V1 `324353811ead75630206fa61f230cd9049f1f6ea`.
-- Code HEAD at this handover: `3d87070`; the records and this handover commit separately.
+- Code HEAD at this handover: `7558067`; the records and this handover commit separately.
 - No merge, release, tag, permission change, Python delivery or modification of `main`, `dev`, #56, #64 or frozen design.
 
 ## 2. Actual completion
@@ -20,7 +20,7 @@
 | 02 | implemented reader + typed options candidate; full SourceContract interpretation partly in 03 | `bf0cc4a`, `e66319b`, `c05666c`, `14f36d6`, `5f4d64c` |
 | 03 | partial: SourceContract and a C1/C2/C7/C9/C3 subset plan | `9bde2a3`, `97cbc9e`, `0a69a24` |
 | 04 | partial: real descriptor Load → Decode/Encode and adversarial cases below | `2744882`, `2d22a59`, `d8d91ca`, `61de6a2`, `b9da199`, `e3c8acf`, `56d7b5d`, `c03d06d`, `0e0fc16`, `e8ea72c`, `40de10a`, `75a7ad0`, `6ee6cb6`, `714f3ab` |
-| 05 | partial: C4 inline/table/prefix/masked/priority/complement/framed-SKIP/VALUE-row-frame choice, C5 directional Boolean guards and table EMPTY/receive-only/SKIP subsets, C2 local EQ/OR/AND/NOT and AT_MOST_ONE exit checks, C6 COUNT-prefixed and marker-terminated repeated scalars; typed oneof option resolution | `06e9a01`, `9269bab`, `0fd0dec`, `3f6f704`, `9620ecb`, `e858ec5`, `6cd6339`, `98ed14b`, `5414729`, `15b77f7`, `b796ad4`, `4ce0429`, `823796b`, `c887985`, `7c19e23`, `3800c4b`, `3d87070` |
+| 05 | partial: C4 inline/table/prefix/masked/priority/complement/framed-SKIP/VALUE-row-frame choice, C5 directional Boolean guards and table EMPTY/receive-only/SKIP subsets, C2 local EQ/OR/AND/NOT and AT_MOST_ONE exit checks, C6 COUNT-prefixed, marker-terminated and final-field END-terminated repeated scalars; typed oneof option resolution | `06e9a01`, `9269bab`, `0fd0dec`, `3f6f704`, `9620ecb`, `e858ec5`, `6cd6339`, `98ed14b`, `5414729`, `15b77f7`, `b796ad4`, `4ce0429`, `823796b`, `c887985`, `7c19e23`, `3800c4b`, `3d87070`, `7558067` |
 | 06 | not started | — |
 
 The implementation is a deliberately narrow, explainable baseline. Unsupported source forms are rejected at Load instead of being represented by placeholders.
@@ -56,11 +56,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code HEAD `3d87070`: 121 tests in debug and 121 in release.
+- Local Rust 1.101.0 on code HEAD `7558067`: 123 tests in debug and 123 in release.
   - `budget` 10, `call` 12, `descriptor` 71, `error` 7, `records` 13, `value` 8.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code CI at `3d87070`: [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53038976271) · [Documentation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53038976198) · [Layered schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/53038976216) — all succeeded.
+- Latest code CI at `7558067`: [Rust](https://github.com/odango-chan/jiesheng-codec/actions/runs/53039766503) · [Documentation](https://github.com/odango-chan/jiesheng-codec/actions/runs/53039766495) · [Layered schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/53039766488) — all succeeded.
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -75,6 +75,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - C1 fixed bit strings: FIXED=3 decodes A0 as Bits length 3/one octet in 6 steps and round-trips; low-padding A1 fails at bit 0 after 5 decode or 4 encode paid steps. Length 2 and plain Bytes encode fail at bit 0 after 4 steps; range, non-bytes, fixed 0 and mixed string kinds reject at Load.
 - C1 enum mappings: Color UNKNOWN=0/RED=1 code5/GREEN=2 code7 with a 4-bit field plus 4-bit tail decodes `5A` as RED+tailA in 14 steps and `7A` as GREEN; unmapped `6A` fails at bit 0 after 8 paid steps. Encode `5A` round-trips in 14 and unknown PB number 99 fails at bit 0 after 4. Missing policy/mapping, duplicate codes, out-of-width codes and missing BITS reject at Load.
 - C1 scalar domains: exact 5, unsigned max 7, signed [-2,2], boolean true and a 7-bit tail decode `05 07 FE FF` in 41 steps and round-trip. Exact 6, limited 8, signed 3 and boolean false fail on decode at bits 0/8/16/24 with 12/21/30/32 paid steps and on encode at paid steps 4/13/22/31 before writes. Out-of-width bounds, inverted ranges, mixed types and multiple constraints reject at Load.
+- 05 C6 END list: 8-bit END list MAX3 decodes 11 22 33 in 32 steps/3 instances and empty in 5; a fourth byte fails InvalidCount at bit24 after 31/3; encode mirrors 32/5 and rejects 4 items at bit0 after 4. END=false, missing MAX_PHYSICAL and non-final END reject Load.
 - 05 C6 MARKER list: marker width16/valueFFFF over 8-bit items decodes 11 22 FF FF in 87 steps with 2 instances, empty FF FF in 37, and rejects nonmarker at max with InvalidCount at bit24 after 95/3; encode rejects early marker windows at bits0/8 after20/36.
 - 05 C6 COUNT list: 8-bit count prefix/MAX4 over 8-bit unsigned elements decodes `02 11 22 33` in 40 steps with 2 repeat instances and empty `00 33` in 22 with 0; count 05 fails as InvalidCount at bit 0 after 12, truncated `02 11` fails at bit 16, encode emits in 40/22 steps and rejects five items at bit 0 after 4. Dynamic result-buffer allocation is still uncharged in cumulative/peak accounting.
 - 05 VALUE row frame: 16-bit arm with PREFIX_BITS8 decodes `01 02 12 34` in 42 steps and encodes in 43; prefix length 1 fails as InvalidLength at bit 8 after 24. Non-byte-aligned arm or unrepresentable prefix length rejects at Load.
