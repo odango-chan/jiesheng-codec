@@ -7,7 +7,7 @@
 **Status:** design baseline, pending review  
 **Date:** 2026-12-31
 
-[One call](#runtime-flow) · [Value Model](#value-model) · [Formatted Output and three protocol examples](#formatted-output)
+[One call](#runtime-flow) · [Value Model](#value-model) · [Physical representation](#value-storage) · [Formatted Output and three protocol examples](#formatted-output)
 
 ## 1. Role and lifecycle
 
@@ -365,3 +365,46 @@ The PFCP and NGAP cases below use the 2026-12-29 example dumps only as presentat
 | NGAP · initialUEMessage | Preserve the `initiatingMessage` CHOICE, first-octet masks `000-----` and `---00000`, procedureCode at 1, criticality at 2, then the open value and ordered protocolIEs with id, criticality and value. In this dump NAS-PDU has a length at 17 and payload `[18,63)`. When an authorized nested result exists, its local bit 0 maps to root bit 144. Otherwise retain opaque octets. | Assigning the entire first octet to CHOICE, interpreting alignment bits as a field or assuming every NAS-PDU has a decoded subtree. |
 
 [Verification plan](../../verification/formal/formal-verification.md#output-proof) · Open for review under #9, #43 and #13 are the exact public result shape, exposure policy, allocation ceilings and serialization version. No implementation or format freeze.
+
+<a id="value-storage"></a>
+## 18. Physical representation of X · design review
+
+**PROPOSED · #9 / #43.** Which representation should survive successful Decode and support a later, independent Encode? Compare the same [logical distinctions](#value-model), including caller choices. The [NAS audit](../../validation/nas/nas-schema-mapping.md#value-cost) supplies the shapes. The [verification plan](../../verification/formal/formal-verification.md#storage-proof) supplies the rejection criteria. No Rust layout, dependency or API is frozen.
+
+### 18.1 What changes with the representation?
+
+The plan owns immutable metadata, including the source use behind each inlined field. Each call owns its effective instances. Assign a local slot to an active field or selected arm. Omit absent slots. Empty containers retain a slot when their presence matters. The counts below describe an immutable snapshot with no discarded attempts. A transaction also needs temporary space until commit or rollback.
+
+For one root let M count message instances including empty ones, N those with at least one occupied field, F occupied fields including list containers, L nonempty lists and E their total elements. U = F + E. An element that is itself a message contributes one element and one message. Its fields are counted within that message. A selected arm occupies one field. No extra oneof wrapper is charged. Use eight-byte alignment, 64-bit pointers and exact capacity in this first comparison. Count the root header in bytes and keep it inline in the result. Allocation counts below cover structural heap blocks only.
+
+| Candidate | Explicit price assumption | Live bytes | Blocks |
+|---|---|---:|---:|
+| A · dynamic PB | A descriptor handle and field vector cost 32 per message. A sparse ordered entry costs 8 for key and flags plus 24 for value. Box each child. List cells cost 24. | 32M + 32F + 24E | M − 1 + N + L |
+| B · typed Value Tree | One 24-byte node contains an 8-byte identity and tag plus a 16-byte payload or owned slice. Children sit in the parent slice. Each occupied record or list has its own child block. | 24(1 + U) | N + L |
+| C · indexed arena | Reserve 64 for root, owner handles and table state. A 16-byte cell has a 32-bit plan-local key, 32-bit next sibling and 64-bit immediate or two checked 32-bit operands. A container carries first child and count. | 64 + 16U | 1 if U > 0, else 0 |
+
+These are three specified designs. No size is attributed to a particular library. A pooled dynamic representation or a tree with smaller tags requires repricing. A dynamic implementation that needs an additional presence map must also pay for it. For all three add distinct backing bytes for variable payloads and any extra metadata, retained input, R, optional Detail, staging, conversion buffers and allocator costs. Charge shared allocations once for their whole retained capacity. Exact sizing assumes known counts. A prepass, if required, must be costed and justified independently.
+
+### 18.2 Access, construction and failure
+
+| Operation | A | B | C |
+|---|---|---|---|
+| Find one field among w occupied fields | Binary search by bound PB key plus descriptor resolution | Binary search by local slot | Up to w sibling probes without an index |
+| List item i, zero based | Direct | Direct | At most i + 1 cell visits from head |
+| Ordered traversal | Match PB keys to uses | Walk typed slices | Follow checked indices once |
+
+Store A and B in the plan's lookup order, with a separate plan binding for declaration order. Do not infer wire order from PB tags. For C, use a single forward traversal for lists. Restarting at the head for each of 32 elements costs 528 visits instead of 32. At depth h, sum the per-level lookup costs. The plan may cache a field binding but cannot cache another call's element index. A dense side directory costs at least four bytes per indexed position under the C price. Count holes and parent offsets separately.
+
+**C invariant.** Bind a cell to one result owner and its plan revision. Reserve a null link and check indices, lengths, offsets and products before narrowing. Store variable bytes by bounded ranges into one owned byte region or charge an additional segment table. Check count, reachability, acyclicity and branch membership. A staged child is invisible until committed. Preserve the prior tail, link, count and storage marks for each edited parent. Restore them on rollback before releasing the suffix. Do not reuse a handle across rollback. Capacity can remain live, and paid work and peaks persist. Out-of-order insertion, sorting and any final compaction require their own work and temporary bounds.
+
+If a required case exceeds narrow indices, provide a proved wider path or exclude that configuration at admission and reopen coverage. Never convert index exhaustion into an ignored IE. For doubling growth from capacity c to 2c, a moving allocation can retain 3c cells during the copy. The bound must include this interval and failed attempts. Admission cannot silently shrink a promised input domain to make the representation fit.
+
+### 18.3 Preservation and conversion
+
+**Presence.** A must establish that its reflection path preserves every promised distinction before reading defaults. B and C encode membership by slot and choice by stable arm identity. All three must retain a present empty list independently from absence where required. No internal representation can recover information lost on entry through an implicit PB scalar or bare repeated field. An incapable binding requires a compatible explicit carrier or rejection under §16. Keep assertions H independent from receive evidence R.
+
+**Python PB.** For a direct bridge visit each occupied field and list item once. Bind descriptor and class identities before conversion. A may reuse dynamic field metadata. B and C use plan-bound PB handles. None aliases a generated Python object. Preserve empty selected children, typed zeroes and list order. Import checks submitted keys, case, presence, bounds and assertions before using a stable value for measurement and emission. Export constructs the object privately and publishes it only on success. Charge actual object allocation, buffer copies and binding crossings separately. A PB serialization bridge adds a write and parse of an intermediate PB payload, potentially another sizing pass and a second live object. Verify representability before that path. It cannot carry K, R or Detail implicitly.
+
+**Formatted output.** Use a common read-only visitor. A resolves dynamic fields, B traverses slices and C walks links. Stream value JSON and tree projections without constructing another value tree. A wire view joins committed occurrence evidence to logical paths once. An ignored item has no X slot. If declaration order differs from capture order, account for a join index or a bounded sort. Charge emitted UTF-8 bytes and masking independently. Never reconstruct physical coordinates by serializing PB.
+
+**Decision for review.** Carry C forward for sequential Decode, rendering and PB export. Keep B as the comparison for small records and random access. Keep A for dynamic integration and as a potential primary store only if it passes the same presence and cost checks. Use one logical contract. Do not introduce automatic layout switching or require PB materialization on every call. Final selection depends on measured peaks, access patterns, adapter costs and the open proof obligations.

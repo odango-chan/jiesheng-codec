@@ -608,6 +608,58 @@ Following the [presence rules][ps-pres], pair an empty PB fragment with an expli
 [ps-ed]: https://protobuf.dev/editions/features/#field_presence
 [ps-py]: https://protobuf.dev/reference/python/python-generated/
 
+<a id="value-cost"></a>
+### 6.3 How much space does one value need? · #44 static audit
+
+**Scope.** Compare [three physical representations](../../design/generic-codec/rust-runtime.md#value-storage) on identical declaration shapes from [NAS 2.4.0 / v8](../../../examples/README.md), source `73b5a7c`, #44 `4788004b`. Use [per-root data](value-storage-v8.csv) to reproduce the comparisons. These synthetic occupancies exercise storage. Conditions, recovery, derived-field elimination and procedure legality are deliberately not used to pick live fields. They are neither observed traffic nor a size bound for actual messages.
+
+**Reconciliation.** Matched all 1,930 declarations across the seven application files to the [#28 field ledger][ps-fields] by owner, field number, name, type, label and real oneof group. The separate rule registry supplies no value roots. The [type ledger](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/profileplan-types.csv) has 58 messages, 177 IE and 226 auxiliary definitions. Following all arms and one symbolic element per repeated field reproduced each root's expanded counts. The messages reach 435 definitions. The six extra IE roots bring coverage to 461. The combined 1,839 message-type visits and 5,955 field paths include storage. Keep the decoder-only container at #100 and eight auxiliary fields outside the wire projection. Its storage and retained evidence still cost memory when used. The 459 wire types account for 1,921 declarations and 5,946 expanded field paths. The scalar projection in §6.2 counts a different object.
+
+**Sharing boundary.** Reuse the [#28 size table](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/profileplan-size.csv) and [residual-rule study](https://github.com/odango-chan/jiesheng-codec/blob/76a9f9b9bbd022b528088ba7f5369ac64c55f6f9/docs/validation/nas/nas-schema-mapping.md#residual-nas). The 1,730-head plan with 415 inline candidates costs 478,316 bytes under the original atom assumptions. Substituting the expression-preserving rule payload gives 478,316 − 139,280 + 63,800 = **402,836 bytes**. Treat these as alternative shared baselines. Neither is a measured RC1 plan. The three ABBA bindings can share a body. Its instances cannot share mutable values. The 55 structural visits to PlmnIdentity do not reserve 55 values for every call.
+
+**Revision boundary.** [The #39 generator check](https://github.com/odango-chan/jiesheng-codec/blob/7e5af24bc3e9c0ab457dfcb4c84959e4ff2df6de/experiments/poc/nas-rc1/build.py) retains message descriptor equality after clearing corresponding options. This study reuses declaration shapes only. It does not rebuild #39 on #44. Revised length, direction or recovery rules can change live counts and R even with unchanged field shapes. Revalidate by revision.
+
+#### Occupancy and reproducibility
+
+- `S` keeps plain fields, takes the first declared arm and omits optional and repeated fields recursively. `0` includes optional fields, one item per repeated field and the first arm. `L` uses the last arm instead. Always exclude the nine storage fields. Empty messages still count. Use declaration order, not numeric tag order.
+- To visit all 154 members of 35 groups, assign each root the largest product of group arities along any one field path, starting at 1. Run numeric probes j from zero to that product minus one. At a group of arity k take arm `j mod k` and pass the integer quotient to that child. Other edges keep j. Siblings start from their parent's unchanged index. Each path has enough residues to exercise its arms. The union of 2,320 numeric probes covers all 5,946 wire paths. This is path coverage, not a Cartesian product of sibling choices. Add S and L for 64 roots to obtain 2,448 rows. Probe 0 is already included.
+- The CSV uses M, N, F, E, L and U from Runtime §18. Z counts leaves and Y the bytes/string subset. W is maximum occupied record width and H the maximum message-edge depth. `bytes` and `alloc` assume exact capacity. For `grow`, every nonempty vector starts at one and doubles. For occupancy n > 0 its capacity is the least power of two ≥ n and requests are 1 + ceil(log₂ n). Both are zero for empty vectors. CS and CE sum record and list capacities, req sums their requests. Substitute CS and CE for F and E in A and B. A adds M − 1 boxes to req. C grows one vector of U cells. `min8` changes its initial capacity to eight. Count requests including reallocations, independent of whether storage moves.
+
+#### Equal-weight comparison across 58 messages
+
+Each cell shows **structural bytes / allocation requests** summed over one call per root. The shared plan and external variable-length payloads are excluded. The six supplemental roots are separate. Totals are not a process peak.
+
+| Probe / 探针 | U | A · PB | B · Tree | C · Arena |
+|---|---:|---:|---:|---:|
+| S | 463 | 18,880 / 190 | 12,504 / 121 | 11,120 / 58 |
+| 0 | 3,956 | 158,320 / 2,326 | 96,336 / 1,323 | 67,008 / 58 |
+| L | 3,413 | 136,584 / 1,996 | 83,304 / 1,140 | 58,320 / 58 |
+| S · grow | 463 | 23,008 / 403 | 15,600 / 334 | 13,184 / 233 |
+| 0 · grow | 3,956 | 188,464 / 3,706 | 118,944 / 2,703 | 87,936 / 353 |
+| L · grow | 3,413 | 161,576 / 3,125 | 102,048 / 2,269 | 80,256 / 344 |
+| 0 · extra 6 | 63 | 2,584 / 37 | 1,656 / 24 | 1,392 / 6 |
+
+At probe 0, count M = 1,061, N = 1,045, F = 3,678 and E = L = 278. C reduces structural bytes by 57.7% versus A and 30.4% versus B at exact capacity. Exact C beats B iff U > 5. With doubling, C beats B at 44 roots, ties at eight and loses at six. In S the split becomes 36 / 0 / 22. Starting C at eight changes probe 0 from 87,936 / 353 to 88,192 / 183. This is a workload trade-off. The numeric sweep overweights roots with many choices and must not supply traffic weights.
+
+**Cross-check.** The first pass expanded field-ledger paths top down. A second pass used the original declarations and aggregated subtrees by type and probe index, deriving capacities and request counts by iterative doubling. All numeric columns agreed across 2,448 rows. Both passes assume the same physical prices. They validate structure and arithmetic only.
+
+#### Where the ranking changes
+
+- **DeregistrationAcceptUeOriginating · 0.** Four fields give 160 / 120 / 128 bytes for A / B / C. All need one exact block. The arena header outweighs the cell savings. **RegistrationReject · 0** needs 130 cells. Rounding to 256 makes C cost 4,160 bytes versus 4,104 for growing B.
+- **RegistrationAccept · 0.** The all-arm inventory has 326 type visits and 1,060 fields. Selecting first arms gives 223 messages, 715 fields, 67 list items, width 68 and depth 11. A / B / C require 31,624 / 18,792 / 12,576 structural bytes and 512 / 290 / 1 blocks. With 16 such snapshots and one 402,836-byte plan the subtotals are 908,820 / 703,508 / 604,052 bytes. This omits, among other things, 50 variable-length leaf payloads per snapshot. Root lookup may inspect 68 C cells versus at most seven binary-search probes in sorted A or B.
+- **Index sensitivity.** At probe 0 an added four bytes per occupied C cell increases the total to 82,832 bytes. Eight bytes gives 98,656, exceeding B. A parallel table of four-byte indices avoids assuming that a 20-byte record retains eight-byte alignment. Include directory holes if indexing by declared position.
+- **List stress outside the table.** In [ListOfPlmnsToBeUsedInDisasterCondition](../../../examples/NAS/schema/nas_5gmm_ies.proto) take 32 three-octet PLMNs with six scalar digits each. M = N = 33, F = 193, E = 32 and L = 1. For 96 wire value bytes the structural prices are 8,000 / 5,424 / 3,664 bytes and 66 / 34 / 1 blocks. Wire size cannot size the result store.
+
+**Effect of shared costs.** If each of the 58 roots at probe 0 also retains 1 KiB of identical payload, C still saves 29,328 structural bytes versus B, now 18.8% of B including payload. If C alone must copy more than 29,328 additional bytes, the aggregate ordering reverses. Compare under the same input retention policy.
+
+#### Presence, formatted output and Python costs
+
+The original 1,930 declarations partition into 994 ordinary implicit scalars, 109 ordinary message fields, 579 optional fields, 94 repeated fields and 154 real oneof members. This includes the nine storage declarations. The 367-removal experiment in §6.1 left 645 implicit scalars including seven retained-only scalars. Its 638 editable candidates and the 14 further derivation candidates do not authorize any deletion here. Recheck the 98 implicit and 11 checked derived carriers in the joint edition. A compact slot cannot repair a PB input collision.
+
+Probe 0 entails 3,956 non-root visits in a single value traversal. For direct PB export this decomposes into 2,675 leaf assignments, 725 singular child descents, 278 list openings and 278 element additions. Check 16 empty message instances for explicit presence. Copy or pin the actual byte lengths of the 297 variable leaves. An import scanning declared positions can cost more than an occupied walk. In S, RegistrationAccept inspects 73 declared fields across its two messages for ten occupied fields. These counts do not predict Python calls, copies or time.
+
+For a display sensitivity case assume 24 bytes per occurrence and 16 per span, excluding backing bytes. With one of each per occupied position, RegistrationAccept adds 31,280 bytes to any layout. This exceeds its exact C structure. Sharing field names through the plan does not eliminate observation cost. Real selectors, split fields, ignored items and masking change these counts. Value-only output requires no such table. Formatting still costs traversal plus the emitted bytes and any sorting or join workspace.
+
 ## 7. Completion criteria
 
 This mapping is complete when:

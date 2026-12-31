@@ -385,6 +385,17 @@ Check message and field identity, missing versus explicit zero, empty bytes or m
 
 X carries effective values, K the endpoint and R required wire evidence and diagnostics. A human-readable view may show an ignored duplicate even when re-encoding X omits it. Display does not establish byte-for-byte replay.
 
+<a id="storage-proof"></a>
+### What must survive a change of storage? · #44
+
+**[Ledger](traceability/TRACEABILITY.md#storage-cases) · Proposed, open for A, B and C.** Fix one admitted schema, plan revision, entry, direction, cost policy and visibility contract. Use the [storage designs](../../design/generic-codec/rust-runtime.md#value-storage) and [NAS structural probes](../../validation/nas/nas-schema-mapping.md#value-cost). Let a layout's abstraction map read a well-formed store as a logical value, ignoring addresses, capacity and the order of internal allocations. Retain every promised distinction, including the selected empty arm. Allocation order is unobservable only to the extent permitted by the budget and diagnostic contracts.
+
+1. **Representability.** Exhibit a valid store for every supported X. A store cannot denote two distinguishable values. Cover every accepted object and promised rejection separately at the PB boundary. A setter that loses an explicit zero refutes the adapter even if the Rust store is injective. Check absence versus empty, duplicate values with different parents and the 638 scalar pairs under their actual guards. No storage estimate licenses an implicit default.
+2. **Construction and traversal.** Induct on the committed prefix at each frame. Relate plan-local keys and physical ordinals to their correct source and logical path. Match append, selected child return, ignored occurrence, nested unwind and publication. Show that visiting the abstract result enumerates each effective member once in the requested order. Reallocation, compaction and index creation must preserve that map. Reject a stale link that still points in bounds after a rollback and reuse. Preserve K, R, first failure, paid work and optional detail separately. On Encode compare the actual input and assertions with the independent send policy, including fresh values.
+3. **Feasibility.** Prove bounds for live capacity, old and replacement blocks during moves, transient construction, rollback, payload owners and simultaneous Python objects. Check the largest encodable index, the reserved sentinel and one more element. Cut the budget immediately before and at each growth, copy and publication. Prove termination and isolation for concurrent results sharing one plan. Compare the same logical charges and first denied site. Different physical allocation counts are expected. Failure to realize a required configuration reopens the target guarantee.
+
+**Future evidence.** After separate implementation authorization, bind each candidate to a build, descriptor, allocator and platform. Replay the same legal, malformed and recovering inputs. Separate cold Load, value-only Decode, retained views, sequential and random lookup, rendering, both PB directions and Encode. Measure capacities, allocation and reallocation counts, peak live bytes, copied bytes, crossing counts and latency distributions. Include one and multiple live results, with capture off, enabled and exhausted. Compare both successes and failures before ranking speed. Static probe totals establish none of these runtime claims.
+
 <a id="output-proof"></a>
 ### Can a detailed dump change the result? · #9 / #43
 

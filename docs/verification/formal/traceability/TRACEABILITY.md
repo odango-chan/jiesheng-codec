@@ -2,6 +2,17 @@
 
 **PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../../design/schema/semantic-contracts.md#constructor-lift) · [合同](../../../design/schema/semantic-contracts.zh-CN.md#constructor-lift)
 
+<a id="storage-cases"></a>
+## Physical values · 结构值物理表示 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Runtime](../../../design/generic-codec/rust-runtime.md#value-storage) · [运行时](../../../design/generic-codec/rust-runtime.zh-CN.md#value-storage) · [NAS](../../../validation/nas/nas-schema-mapping.md#value-cost) · [核算](../../../validation/nas/nas-schema-mapping.zh-CN.md#value-cost) · [Proof](../formal-verification.md#storage-proof) · [待证性质](../formal-verification.zh-CN.md#storage-proof)
+
+- A4-COMMON-007 · A4-NAS-008 / A4-NAS-009 / A4-NAS-010 · A5-COMMON-004 · A8-COMMON-001 — Preserve declared choices and errors across admission, storage and both PB directions. Recheck explicit zero, empty selection and colliding implicit getters. / 准入、存储及 PB 双向映射均须保留声明中的选择和错误。复核显式零、选中空分支与隐式读取碰撞。
+- A6-COMMON-009 · A7-COMMON-003 / A7-COMMON-005 / A7-COMMON-009 — Shared type, distinct occurrences. Relate commit, unwind, relocation and traversal. Mutate an in-bounds reused index. / 类型共享，实例独立。关联提交、回退、搬迁及遍历，构造界内索引复用反例。
+- A7-COMMON-004 / A7-COMMON-010 / A7-COMMON-011 · A8-COMMON-002 / A8-COMMON-005 — Prove each target's combined peak, narrow-index feasibility, lifetime and projection. Challenge simultaneous copies and observer exhaustion. / 逐目标证明合计峰值、窄索引可兑现性、生命期和投影。检查副本并存及展示额度耗尽。
+
+The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural accounting only. No Rust, allocator or wheel evidence. / 2,448 行仅核对结构计量。尚无 Rust、分配器或 wheel 证据。
+
 <a id="output-cases"></a>
 ## Runtime views · 运行时视图 · #9 / #43
 
