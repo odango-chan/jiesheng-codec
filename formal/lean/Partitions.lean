@@ -64,7 +64,7 @@ theorem measured (xs : List Bits) :
     (xs.map List.length).sum = xs.flatten.length := by
   induction xs with
   | nil => rfl
-  | cons x xs ih => simp [ih]
+  | cons x xs ih => rw [List.map_cons,List.sum_cons,ih,List.flatten_cons,List.length_append]
 
 /- All occurrence-specific choices share w. The caller supplies the
    physical target and certified minimum. Reconstruct each predecessor

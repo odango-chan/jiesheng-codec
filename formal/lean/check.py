@@ -6,8 +6,13 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead"]
-REQUIRED = {"Lookahead.peek_exact", "Lookahead.owner_handoff", "Lookahead.suffix_independent", "Lookahead.lookahead_controls",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip"]
+REQUIRED = {"RoundTrip.value_cycle", "RoundTrip.wire_cycle", "RoundTrip.product_ok", "RoundTrip.canonical", "RoundTrip.wire_counterexample",
+            "Pairs.pairing", "Pairs.first_bad", "Pairs.ordered_controls",
+            "Project.no_child", "Project.decode_present", "Project.child_unwind",
+            "Matches.scan_exact", "Matches.merge_count", "Matches.first_excess", "Matches.physical_gaps",
+            "Scalars.coverage", "Scalars.admitted", "Scalars.send_spec", "Scalars.read_spec", "Scalars.controls",
+            "Lookahead.peek_exact", "Lookahead.owner_handoff", "Lookahead.suffix_independent", "Lookahead.lookahead_controls",
             "Partitions.partition", "Partitions.measured", "Partitions.attainable",
             "Root.enabled", "Root.local_rule", "Root.root_safe",
             "ScalarOrder.inverse", "ScalarOrder.put_spec", "ScalarOrder.get_spec", "ScalarOrder.controls",

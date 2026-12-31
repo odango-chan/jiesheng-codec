@@ -77,20 +77,20 @@ theorem local_rule (c : Config V Q D E) (h : entry c) :
   · intro p b a
     change Rule c (.next p b) at a
     cases a with
-    | @step saved s f fs u xs ok =>
+    | @step saved s f fs u _ ok =>
       obtain ⟨hs,all⟩ := h
       obtain ⟨hf,rest⟩ := List.forall_mem_cons.mp all
-      obtain ⟨lo,hi,hcap⟩ := hf s u xs hs ok
+      obtain ⟨lo,hi,hcap⟩ := hf s u p hs ok
       refine ⟨⟨hi,rest⟩,⟨rfl,lo,hcap,f,rfl,ok⟩,?_⟩
       rintro t ⟨last,reason⟩ suffix
       cases reason with
-      | none => exact ⟨u,xs,t,ok,suffix,rfl⟩
+      | none => exact ⟨u,p,t,ok,suffix,rfl⟩
       | some d =>
         change post ⟨saved,u,fs⟩ t (last,some d) at suffix
         simp only [post] at suffix
         obtain ⟨undo,before,g,after,v,ys,zs,rfl,path,bad,join⟩ := suffix
-        exact ⟨undo,f::before,g,after,v,xs++ys,zs,rfl,
-          ⟨u,xs,ys,ok,path,rfl⟩,bad,by rw [join,List.append_assoc]⟩
+        exact ⟨undo,f::before,g,after,v,p++ys,zs,rfl,
+          ⟨u,p,ys,ok,path,rfl⟩,bad,by rw [join,List.append_assoc]⟩
 
 theorem root_safe (s : State V Q) (fs : List (Step V Q D E)) (inside : s.pos ≤ s.cap)
     (bounded : ∀ f ∈ fs, Bounded f) :
