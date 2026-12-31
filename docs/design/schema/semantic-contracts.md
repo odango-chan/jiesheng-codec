@@ -557,6 +557,14 @@ Let `Agree(X,H)` require the successful rows at all bound paths. Define `Adapter
 
 Decode independently checks actual incoming fields and bounds. Preserve the received observations required by DecSpec, including an active zero. Explicit conversion to writable content clears readback observations and starts with no assertions. A checked object submitted directly keeps its explicit assertions. Received lengths and physical counts can differ from a new send after editing, normalization or receive recovery. Never overwrite the received evidence.
 
+<a id="measure-span"></a>
+
+**A-F2 · Field measurement.** For every active MEASURE_BITS or MEASURE_OCTETS binding, Load must establish a unique target occurrence with both endpoints available in that scope. Let s be its entry before its own prefixes and t its successful return cursor to the sibling continuation. On receive assert `n = (t − s) / u`, with observed carrier n and u equal to 1 or 8 respectively. Check subtraction and require exact division. Count actual consumption owned by this field, including its prefixes and charged, consumed IgnoreSuffix, Skip and FinishTail spans. Exclude parent prefixes, borrowed views and parent-owned markers. Never reconstruct this span from the effective projection or retransmission.
+
+At the first slot return where both carrier and target have succeeded, finish ready assertions in carrier declaration order before accessing a successor or committing the scope. If the carrier comes later, retain the completed span until it returns. Child checks, tail handling and charges precede the assertion. On failure do not run it. Precharge one comparison under §7 at that return point. Denial gives ResourceExhausted. Inexact division or mismatch gives InvalidLength at carrier start. Roll back on failure without refunding paid costs. On send independently use bits actually emitted by the chosen representation, verify assertions and check emission. Presence rules in §4.4.1 still apply.
+
+For example after carrier 03 the field 02 07 FF owns a length, one effective octet and a permitted ignored suffix. Receive returns from bit 8 to bit 32, retaining 03 and discarded interval [24,32). Changing the carrier to 02 rejects on receive. Converting to writable input without the stale assertion emits 02 01 07. Explicitly asserting 03 again rejects on send.
+
 <a id="child-return"></a>
 #### 4.4.2 Nested field return and ownership · PROPOSED
 
