@@ -4249,9 +4249,7 @@ fn lower_repeated_scalar(
         (Some(prefix_bits), None, None, None, None, None) if (1..=64).contains(&prefix_bits) => {
             RepeatTermination::CountPrefix { prefix_bits }
         }
-        (None, Some(count), None, None, None, None) if count > 0 => {
-            RepeatTermination::FixedCount { count }
-        }
+        (None, Some(count), None, None, None, None) => RepeatTermination::FixedCount { count },
         (None, None, Some(name), None, None, None) => {
             let Some(reference) = scalar_fields.get(&name) else {
                 return Err(plan_error(

@@ -5573,8 +5573,11 @@ fn c6_fixed_count_rejects_bad_shapes_and_conflicting_max_at_load() {
         .unwrap();
     let cases = [
         (
-            base.replace("COUNT.FIXED = 2", "COUNT.FIXED = 0"),
-            Code::UnsupportedRequiredConstruct,
+            base.replace(
+                "(codec.SEQUENCE_OF).COUNT.FIXED = 2",
+                "(codec.SEQUENCE_OF) = { COUNT: { FIXED: 0 } SIZE: { FIXED: 1 } }",
+            ),
+            Code::ContradictoryOption,
         ),
         (
             base.replace(
@@ -6646,4 +6649,50 @@ fn c5_cross_width_guard_compares_unsigned_fields_after_promotion() {
     let encoded = encode_plan(&plan, &absent, limits).unwrap();
     assert_eq!(encoded.bytes, vec![0x42, 0x42]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 28);
+}
+
+fn fixed_zero_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package prz0;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prz0.ZeroCase" };
+message ZeroCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF).COUNT.FIXED = 0];
+}
+"#
+}
+
+#[test]
+fn c6_fixed_zero_count_is_an_explicit_empty_repeated_value() {
+    let (bytes, plan) = authoring_plan(fixed_zero_scalar_source());
+    let message = plan.contract.message("prz0.ZeroCase").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(0));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: Vec::new()
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 5);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 0);
+
+    let mut input = EncodeInput::new();
+    input.insert(values, Value::repeated(values, Vec::new()));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert!(encoded.bytes.is_empty());
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 5);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 0);
+
+    let error = encode_plan(&plan, &EncodeInput::new(), limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(0)));
 }
