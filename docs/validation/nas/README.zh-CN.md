@@ -2,7 +2,7 @@
 
 **状态：** 已有映射基线 · 条款级复核和完整符合性验证仍未完成。
 
-[第三阶段增量核对](nas-schema-mapping.zh-CN.md#phase3-delta) · [A4 使用位置与反例](nas-schema-mapping.zh-CN.md#a4-delta) · 三项差异仍待裁决。
+[第三阶段增量核对](nas-schema-mapping.zh-CN.md#phase3-delta) · [A4 使用位置与反例](nas-schema-mapping.zh-CN.md#a4-delta) · [三项整改与反向覆盖](nas-schema-mapping.zh-CN.md#a4-repair) · [委托边界](delegated-structure-inventory.zh-CN.md#a4-handoff)
 
 ## 权威文档
 

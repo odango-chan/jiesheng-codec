@@ -147,6 +147,7 @@ def endpoint_delta():
             assert f.discriminator_source_message == "ca.protocol.nas.v1.FiveGsMobileIdentity"
             op = condition("SuciIdentity", arm, scope).operand
             assert op.operator == v8.NAS_CONDITION_OPERATOR_IN and op.field.field == "supi_format"
+            assert op.field.message == f.discriminator_source_message
             accepted[arm] = set(op.integer_values) | {enums["SupiFormat"][v] for v in op.enum_values}
         for octet in range(256):
             if octet & 7 != 1:
@@ -285,6 +286,9 @@ def qos():
             return n == c.constant
         return n >= c.min_count
 
+    selectors = [condition("QosRule", name) for name in ("packet_filters", "packet_filter_identifiers")]
+    for op in range(1, 7):
+        assert [evaluate(expr, op, 0, False) for expr in selectors] == [op in (1, 3, 4), op == 5]
     legal = {1: {2}, 2: {0}, **{k: {0, 1, 2} for k in range(3, 7)}}
     totals = 0
     for op in range(8):
@@ -318,6 +322,8 @@ def qos():
         i = start
         def fail(code, bit, observed):
             return code, bit, observed, ()
+        if not 0 <= start < end <= len(data):
+            return fail("STOP", 8*start, min(start, len(data)))
         while i < end:
             if end-i < 3:
                 return fail("HEADER", 8*i, end)
@@ -389,6 +395,7 @@ def qos():
         pos = 4+len(prefix)
         start = pos + a.length_indicator
         end = start + int.from_bytes(view[pos:start], "big")
+        assert project(view[:end-1], start, end, 64)[0] == "STOP"
         code, bit, last, rows = project(view, start, end, 64)
         assert not rows and code == q["code"] and view[end] == 0x7B
         if prefix:
@@ -644,7 +651,14 @@ def reverse():
                    if x["origin_kind"] == "message_field" and x["rule_id"] in required}
     pairs = {(r, p) for r in required for p in required[r]}
     observed = {(r, p) for r in found for p in found[r]}
-    assert pairs == observed == prior_pairs, (observed ^ pairs, prior_pairs ^ pairs)
+    def differences(actual):
+        return pairs - actual, actual - pairs
+
+    assert differences(observed) == differences(prior_pairs) == (set(), set()), (
+        differences(observed), differences(prior_pairs))
+    required_site = (delta.SD, "RegistrationAccept.extended_rejected_nssai")
+    unrelated = (delta.SD, "AuthenticationRequest.abba")
+    assert differences((observed - {required_site}) | {unrelated}) == ({required_site}, {unrelated})
     assert len(pairs) == 36
     print("A4 reverse: 30 table sites / 36 structural pairs. Two known prefix conflicts retained.")
     print("TV: 8 conflicting IDs at 10 sites. 6 x 256 byte and 4 x 16 nibble candidate cuts.")
