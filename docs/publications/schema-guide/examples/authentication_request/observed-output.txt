@@ -1,0 +1,8 @@
+[Authentication Request contract derivation; opinionated teaching helper]
+base:       7e 00 56 03 02 00 00
+base len:   7
+with RAND:  7e 00 56 03 02 00 00 21 | 00 11 22 33 44 55 66 77 88 99 aa bb cc dd ee ff
+with len:   24
+rejected ABBA length 1: ABBA value length 1 outside 2..255 (M, LV)
+rejected RAND length 15: RAND value length 15 outside fixed 16 octets (O, TV 0x21)
+rejected ngKSI identifier 8: ngKSI identifier is 3 bits: expected 0..7

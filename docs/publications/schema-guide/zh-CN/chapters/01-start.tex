@@ -1,0 +1,142 @@
+\section{从一条消息表开始}\label{ch:start}
+
+NAS 规范首先给出的是表行：哪个八位组装字段、字段是必选还是可选、它和其他八位组是什么关系。结绳 Schema 要把这些行变成能被加载、取值和检查的声明，但不把 Protobuf 自己的序列化规则当成 NAS 线缆编码。本章只用一条消息走完这三件事：读表，写入口，得到字节。
+
+\subsection{表里的事实}
+
+主线是 3GPP TS 24.501 V19.6.2 第 8.2.1 节的 \emph{Authentication Request}，表 8.2.1.1.1，方向为 network to UE。当前仓库把它写为 \texttt{ca.protocol.nas.v1.}\allowbreak\texttt{AuthenticationRequest}，消息类型码 86（十六进制 \texttt{0x56}），扩展协议鉴别符 126（\texttt{0x7E}）。表 \ref{tab:auth-rows} 是当前 Schema 中的十个字段；协议出现列来自 NAS 表，格式列来自 NAS 选项，Protobuf 成员号与 NAS IEI 无关。
+
+\begin{tablebox}{Authentication Request 的当前 Schema 行与协议事实}{auth-rows}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}c L{35mm} c L{18mm} Y@{}}
+\hline
+PB 号 & 字段 & 出现 & 格式 & 使用位置上的事实 \\
+\hline
+1 & \codebreak{extended_protocol_discriminator} & M & V & 第 1 个八位组，\texttt{0x7E}。\\
+\hline
+2 & \codebreak{security_header_type} & M & V，4 bit & 第 2 个八位组的低半字节；高半字节是备用位。\\
+\hline
+3 & \codebreak{spare_half_octet} & M & V，4 bit & 第 2 个八位组的高半字节，编码为零。\\
+\hline
+4 & \codebreak{message_type} & M & V & 第 3 个八位组，\texttt{0x56}。\\
+\hline
+5 & \codebreak{ng_ksi} & M & V，4 bit & 第 4 个八位组的低半字节；类型是复用的 \texttt{NasKeySetIdentifier}。\\
+\hline
+6 & \codebreak{spare_half_octet_2} & M & V，4 bit & 第 4 个八位组的高半字节，编码为零。\\
+\hline
+7 & \codebreak{abba} & M & LV & 长度加值，无 IEI。当前值为两个八位组。\\
+\hline
+8 & \codebreak{authentication_parameter_rand} & O & TV，IEI \texttt{0x21} & 有类型和 16 个值八位组，没有长度。\\
+\hline
+9 & \codebreak{authentication_parameter_autn} & O & TLV，IEI \texttt{0x20} & 有类型、长度和 16 个值八位组。\\
+\hline
+10 & \codebreak{eap_message} & O & TLV-E，IEI \texttt{0x78} & 两八位组长度；本使用位置的值上限是 1500。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+先记住一个区别：\emph{M/C/O} 回答“协议在这个使用位置是否要求、允许或按条件允许这个 IE”，\emph{Protobuf 的显式存在性}回答“生成类能否单独观察一个字面值与未赋值”。两者不是同一列。
+
+第 \ref{ch:presence} 章会逐项拆开它们；本章只需要知道，不能因为当前 Edition 2023 文件的缺省存在性是 EXPLICIT，就删掉这里的协议 O，也不能因为协议写 O 就以为必须手工写字段级 Presence 标注。
+
+\subsection{入口、导入与生成}
+
+入口文件不重复定义消息。它固定版本、根和文件闭包（\codebreak{examples/NAS/entry/AuthenticationRequest.proto}）。
+
+\begin{GuideCodeBox}{当前入口文件}
+\lstinputlisting[style=guidecode]{shared/code/auth-entry.proto}
+\end{GuideCodeBox}
+
+三行 \texttt{import public} 让入口可以看见 5GMM 消息、5GSM 结构和规则注册表；\codebreak{core/options.proto} 提供 \texttt{codec.PROFILE}。\texttt{ROOT} 固定到 \codebreak{.ca.protocol.nas.v1.AuthenticationRequest}，\texttt{VERSION:"RC1"} 保留语言和产物标识，\texttt{RESTRICTED:true} 表示限定范围，不表示所有分支都可以执行。
+
+从入口出发的实际闭包是 12 个本地文件，再加 \codebreak{google/protobuf/descriptor.proto}：
+\begin{itemize}
+\item 入口与选项：\codebreak{entry/AuthenticationRequest.proto}、\codebreak{core/options.proto}、\codebreak{nas_rc1.proto}、\codebreak{nas_format.proto}；
+\item 5GMM 与公共类型：\codebreak{nas_5gmm.proto}、\codebreak{nas_5gmm_common.proto}、\codebreak{nas_5gmm_ies.proto}、\codebreak{nas_common_ies.proto}；
+\item 5GSM 与规则：\codebreak{nas_5gsm.proto}、\codebreak{nas_5gsm_common.proto}、\codebreak{nas_5gsm_ies.proto}、\codebreak{nas_rules.proto}。
+\end{itemize}
+它们全部来自同一固定快照。
+
+不要把 NAS 和 NEWNAS 放在同一个生成过程里：两个包的名称可能相同，描述符池不接受两套定义。
+
+当前消息定义如下（\codebreak{examples/NAS/nas_5gmm.proto} 第 31--54 行）。Protobuf 字段号 8 属于 RAND，在 NAS 线上对应的 IEI 是 \texttt{0x21}；字段号 7 属于 ABBA，线上没有 IEI，因为它在本消息中是必选的 LV。字段号是成员身份，不是线上标签。
+
+\begin{GuideCodeBox}{当前消息声明}
+\lstinputlisting[style=guidecode]{shared/code/auth-message.proto}
+\end{GuideCodeBox}
+
+在仓库根目录生成一个入口描述符的基本命令是：
+
+\begin{GuideCodeBox}{生成一个入口描述符}
+\begin{lstlisting}[style=guidecode]
+protoc -Iexamples/NAS --include_imports \
+  --descriptor_set_out=AuthenticationRequest.pb \
+  entry/AuthenticationRequest.proto
+\end{lstlisting}
+\end{GuideCodeBox}
+
+当前项目用 protoc 37.1 做 Editions 载体研究；\texttt{grpcio-tools 1.86.1} 自带 protoc 35.1，作为兼容路径生成 Python。两条路径生成的描述符和类要在各自的环境里解释，不能把一条路径的“能生成”写成另一条路径已经验收。本章的入口文件只是描述符输入；Python 类的完整生成和检查放在第 \ref{ch:python} 章。
+
+\subsection{先固定一个结构值}
+
+要让后面的推导可核对，必须先选一个具体值。这个例子令 ngKSI 的标识为 3、TSC 为 false；ABBA 取两个不透明零八位组；RAND 取 16 个便于肉眼比对的八位组；AUTN 和 EAP 不出现。ABBA 的“零”只是值体的两个字节，不是对安全特性语义的断言。
+
+\begin{GuideCodeBox}{主例的结构值}
+\lstinputlisting[style=guidecode]{shared/code/auth-value.txt}
+\end{GuideCodeBox}
+
+这里的字段顺序是序列化前的逻辑顺序，不等同于线上顺序。线上顺序来自消息表中的使用位置、布局和格式。特别是：
+
+\begin{itemize}
+\item 前 4 个八位组是消息头。第 1 个八位组的 EPD 是 \texttt{7E}，第 2 个八位组由安全头类型（低半字节）和备用位（高半字节）共享，第 3 个八位组是消息类型 \texttt{56}，第 4 个八位组由 ngKSI（低半字节）和备用位（高半字节）共享。
+\item ngKSI 的值是一个字节内的 4 bit 复用视图：\texttt{(tsc << 3) | identifier}。本值为 \texttt{(0 << 3) | 3 = 0x03}，高半字节备用位为零。
+\item ABBA 在消息中的出现是 M，格式为 LV。没有 IEI；\texttt{02} 是值的长，\texttt{00 00} 是值。长度只数值八位组，不数自己。
+\item RAND 的出现是 O，格式为 TV，IEI 为 \texttt{21}。如果出现，线上是 \texttt{21} 加 16 个值八位组，中间没有长度；如果不出现，不消耗任何字节。
+\end{itemize}
+
+\subsection{从值到字节}
+
+把上述规则依次写出来，得到两个候选报文。下面的字节偏移从 \texttt{EPD} 起算，从 0 开始；八位组编号则常说“第 1 个八位组”。
+
+\begin{GuideCodeBox}{不带 RAND 的 7 字节报文}
+\begin{lstlisting}[style=guidecode]
+7E 00 56 03 02 00 00
+^  ^  ^  ^  ^  ^-- ABBA V
+|  |  |  |  +----- ABBA L = 2
+|  |  |  +-------- ngKSI = 0x03, spare high nibble = 0
+|  |  +----------- message type = 0x56
+|  +-------------- security header low nibble = 0, spare high nibble = 0
++----------------- EPD = 0x7E
+\end{lstlisting}
+\end{GuideCodeBox}
+
+加上 RAND 后，在第 7 个偏移处写 \texttt{21}，随后是 16 个值字节，总计 24 字节：
+
+\begin{GuideCodeBox}{带 RAND 的 24 字节报文}
+\begin{lstlisting}[style=guidecode]
+7E 00 56 03 02 00 00 21
+00 11 22 33 44 55 66 77
+88 99 AA BB CC DD EE FF
+\end{lstlisting}
+\end{GuideCodeBox}
+
+\guidefigure{\FigAuthStack}{同一条 Authentication Request：规范表、当前 Schema、结构值与线上字节}{auth-stack}
+\guidefigure{\FigAuthWire}{当前主例的 24 个字节及可选 RAND 的边界；偏移 0 为 EPD}{auth-wire}
+
+为了把推导变成可重复的检查，本书带了一个只覆盖这条消息的教学助手 \texttt{examples/authentication\_request/derive\_wire.py}。它不是结绳 Codec，也不是生产编码器；它只实现本例中用到的消息头、ngKSI、ABBA LV 和可选 RAND TV，并检查本使用位置的长度域。
+
+\begin{GuideCodeBox}{教学助手的关键函数}
+\lstinputlisting[style=guidecode]{shared/code/derive-core.py}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{运行结果}
+\lstinputlisting[style=guidecode]{shared/code/auth-wire-output.txt}
+\end{GuideCodeBox}
+
+最后三行是负例：ABBA 值长为 1、RAND 值长为 15、ngKSI 标识为 8，教学助手在写字节前拒绝它们。它们说明“格式和值域在进入字节之前就有限制”。实际 Codec 的错误对象、阶段归属和首错顺序由第 \ref{ch:errors} 章解释；这里不要把这些 \texttt{ContractError} 当成产品错误码。
+
+历史审计中有一个同值的 7 字节见证 \texttt{7E 00 56 03 02 00 00}。本书把它当作交叉检查，而不是统计或示例的唯一来源：上面的表行、声明和可运行检查都在当前固定分支上重新核对。RAND、AUTN 和 EAP 的使用条件则是过程层的适用性，基础结构检查不能替代它们。
+
+\subsection{本阶段的自查}
+
+合上本章之前，应当能回答四个问题。第一，为什么字段号 8 不是 RAND 的线上 IEI？第二，为什么 ABBA 用 LV 而 RAND 用 TV？第三，不带 RAND 时为什么是 7 字节而不是 24 字节？第四，哪些结果只是合同推演，哪些结果又是生成类观察？如果不能完整回答，先回到表 \ref{tab:auth-rows} 和 \ref{fig:auth-wire}，再进入声明、格式和类型的细节。

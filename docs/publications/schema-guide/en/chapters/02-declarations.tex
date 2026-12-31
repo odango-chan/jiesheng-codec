@@ -1,0 +1,110 @@
+\section{From declarations to structure}\label{ch:declarations}
+
+Jiesheng has no separate syntax detached from Protobuf. Authors still write Protobuf declarations; legality is determined by the current Protobuf version, the import closure and custom options. Jiesheng adds the contract for how those declarations are \emph{loaded, constrained and interpreted as wire actions}. The Language V1 contract is frozen at \texttt{32435381}, while the current NAS examples use the Edition 2023 carrier after \#54. Syntax version, language contract and the artifact's \texttt{RC1} identifier are three different things.
+
+\subsection{Contract and carrier}
+
+Language V1 fixes eight value or representation domains: \texttt{BOOLEAN}, \texttt{INTEGER}, \texttt{ENUMERATED}, \texttt{BIT STRING}, \texttt{OCTET STRING}, \texttt{SEQUENCE}, \texttt{SEQUENCE OF} and \texttt{CHOICE}. They appear in the generic \texttt{codec} options, CoreSyntax IR and semantic contracts. The current NAS examples mainly use the \texttt{ca.protocol.nas} vocabulary: \texttt{M/C/O}, \texttt{COMPONENT}, \texttt{IE}, \texttt{STRUCTURE} and the \texttt{nascodec.v1} rule registry. Both vocabularies serve the frozen contract, but a concrete file must say which one it uses. Similar option names are not the same rule.
+
+The public lifecycle is only \textbf{Load}, \textbf{Decode} and \textbf{Encode}. Load takes a descriptor set with typed options and rule metadata, returns one immutable ProfilePlan on success, or a staged Load error. There is no public Parse or Validate phase added for teaching. Calling \texttt{HasField} on a generated Python object is Protobuf object behaviour, not a Jiesheng public API.
+
+\begin{GuideNote}{Four layers that are easy to merge}
+\begin{itemize}
+\item Protobuf syntax: can protoc compile the message, fields, enum, \texttt{oneof} and \texttt{repeated}?
+\item Structural declaration: which message owns a field, how types are reused, and how value domains and layouts are written.
+\item Load admission: do profile, imports, bindings, units, defaults and limits describe one unique contract?
+\item Wire layout: does this use site write a tag and length, where does it stop, and what error does it raise?
+\end{itemize}
+Passing the first layer proves none of the next three. Bytes from the fourth are not Protobuf serialization bytes.
+\end{GuideNote}
+
+\subsection{Reusable types hold the value body}
+
+The \texttt{Abba} value body is one opaque byte string. Its minimum and maximum value lengths, the 255-octet upper bound and the delegation to 3GPP TS 33.501 live on the type. No LV or TLV is written there; that belongs to the use site. The RAND type similarly describes only its fixed value and the external delegation boundary.
+
+\begin{GuideCodeBox}{ABBA type: value body and delegation boundary}
+\lstinputlisting[style=guidecode]{shared/code/auth-abba.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{RAND and AUTN: fixed 16-octet values}
+\lstinputlisting[style=guidecode]{shared/code/auth-rand-autn.proto}
+\end{GuideCodeBox}
+
+Neither type can decide on its own how the wire begins. \texttt{Abba} is mandatory LV in Authentication Request and optional TLV in Authentication Result and Security Mode Command. \texttt{RAND} is O with TV and IEI \texttt{0x21} at this message. The same type value denotes the same opaque bytes; the use site decides how the outer frame identifies it. Chapter~\ref{ch:tlv} compares the three ABBA sites.
+
+\subsection{Non-octet fields are still PB numbers plus bit views}
+
+\texttt{NasKeySetIdentifier} is an IE whose value is one octet, but in Protobuf it is a message with two components: a three-bit identifier and a one-bit TSC. There is no invented \texttt{BitN} keyword. The declaration uses \texttt{uint32} and \texttt{bool} as storage hosts, then \texttt{bit\_octet}, \texttt{bit\_msb} and \texttt{bit\_width} to locate each field inside that one value octet.
+
+\begin{GuideCodeBox}{Two components inside one value octet}
+\lstinputlisting[style=guidecode]{shared/code/ngksi.proto}
+\end{GuideCodeBox}
+
+In Authentication Request, the outer \texttt{ng\_ksi} field places the four-bit reusable value in the low nibble of octet 4; the high nibble is left to \texttt{spare\_half\_octet\_2}. The wire octet is therefore \texttt{(spare << 4) | (tsc << 3) | identifier}; the main case takes \texttt{03}. This number is not Protobuf's varint encoding.
+
+Three rules follow for bit fields. First, a field's bit width is generally not its Protobuf host width; do not infer four wire octets from \texttt{uint32}. Second, fields sharing one octet must have disjoint bit ownership, and spare bits need explicit fields or regions. Third, bit positions and endpoints come from the available contract; a comment is not a machine-readable contract.
+
+\subsection{Enums, products, choices and lists}
+
+Table~\ref{tab:type-forms} puts ASN.1 names, legal writing in the current NAS Schema and the main trap side by side. It does not say every row has only one form: generic Language V1 also has \texttt{BITS}, \texttt{BIT\_STRING}, \texttt{SEQUENCE\_OF} and related options. It lists the forms a beginner most often meets in the \emph{current NAS examples}.
+
+\begin{tablebox}{Concept names, current writing and traps}{type-forms}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{20mm} L{47mm} Y@{}}
+\hline
+Concept & Current NAS form & What to watch \\
+\hline
+Scalar & \texttt{uint32}, \texttt{bool}, \texttt{bytes} plus value bounds, bit view or \texttt{(M)/(O)/(C)} format & Protobuf varint is only host serialization; wire width, signedness and order come from the layout.\\
+\hline
+Enum & A normal \texttt{enum} with numeric constants, e.g. \texttt{FiveGsMobileIdentityType} below & A PB number is not an automatic NAS acceptance policy. Preserving a dummy, rejecting an unknown code or mapping it elsewhere must be stated by a rule. Current NAS files usually state open-receive behaviour in comments and rules.\\
+\hline
+BitN / bit region & Numeric or \texttt{bool} fields with \texttt{bit\_octet} / \texttt{bit\_msb} / \texttt{bit\_width}; byte strings with a length rule & Width is not host width. Do not lose or double-write the surrounding bits.\\
+\hline
+SEQUENCE & A \texttt{message} whose fields follow the layout; one real \texttt{oneof} is one slot & Source order, field number and wire order are different relations. Empty products, exit checks and trailers need their own owners.\\
+\hline
+CHOICE & A real \texttt{oneof} plus a sibling selector, or a wire selector in the rule table & A bare \texttt{oneof} is usually insufficient; say which key selects which arm and which arm is the empty choice.\\
+\hline
+SEQUENCE OF & \texttt{repeated} plus repetition, element layout, and count or termination; e.g. \texttt{Nssai.snssai\_values} & A list needs a unique stop and boundary. A repeated container has no PB “absent vs empty” presence; a conditional list may need an outer flag or empty arm.\\
+\hline
+Reuse & A \texttt{message} or \texttt{enum} referenced by several fields; each occurrence adds format, tag and condition & The type owns the shared value and internal structure; “LV or TLV here” does not replicate with the type.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+\begin{GuideCodeBox}{A real enum: three-bit identity type}
+\lstinputlisting[style=guidecode]{shared/code/mobile-identity-enum.proto}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{A real oneof: \texttt{type\_of\_identity} selects the identity variant}
+\lstinputlisting[style=guidecode]{shared/code/mobile-identity-oneof.proto}
+\end{GuideCodeBox}
+
+What matters here is not that there are seven arms. Each arm carries \texttt{(C)} with the \emph{same} sibling selector, \texttt{discriminator\_source\_field: "type\_of\_identity"}. The first value octet has already read the three-bit \texttt{type\_of\_identity}; the later variant must match it. A message field that is merely a Protobuf \texttt{oneof} says only that at most one arm may be set. It does not tell a NAS decoder why that arm is legal.
+
+\begin{GuideCodeBox}{A real list: NSSAI values stop at container end}
+\lstinputlisting[style=guidecode]{shared/code/nssai.proto}
+\end{GuideCodeBox}
+
+This list has no separate count field: each \texttt{SnssaiValue} carries its own one-octet length and the outer IE container end supplies the stop condition. \texttt{value\_min\_octets: 2} and \texttt{value\_max\_octets: 144} bound the value region. Differences such as a maximum of eight or sixteen values come from the carrying message rule and cannot be inferred from the broader type bound. Chapter~\ref{ch:composition} examines another kind of list: in QoS Rules, a count for the outer list is bound at two wrapper calls, not decided by an element type alone.
+
+\subsection{Field number, declaration order and wire position}
+
+The current files explicitly say that field numbers are a stable ABI namespace independent of NAS IEIs. In \texttt{AuthenticationRequest}, \texttt{authentication\_parameter\_rand} has Protobuf field number 8, wire type octet \texttt{0x21}, and value starting at octet offset 8; the tag is at offset 7. Three different facts. \texttt{Abba} has Protobuf field number 7 and no NAS IEI at this site because it is mandatory LV.
+
+Declaration order is not a wire order that stands alone. In Authentication Request, declarations happen to follow the message table. For messages with optional IEs or lists, the use sites, conditions and occurrence-order rules must be read together. A larger field number neither means “later on the wire” nor means “must be set”. Write the type and value first, then bind the order, conditions and format at the use site.
+
+\subsection{A material choice: where does the outer frame live?}
+
+The conclusion is simple: \textbf{the value body and internal structure belong to the type; outer format, tag, presence and conditions belong to the use site.} The choice deserves an explanation because at least three alternatives compile in protoc.
+
+\begin{enumerate}
+\item \textbf{Copy a type and its frame per site.} A beginner may copy \texttt{Abba} for every LV/TLV site and put the length or tag in each copy. One site is easy to read, but one value grows into several definitions; a constraint change causes drift, and the sites no longer share a value template.
+\item \textbf{Put the frame on the shared type.} \texttt{Abba} could be declared always LV or always TLV. As soon as one type occurs at multiple sites, at least one site is wrong. Even if every current site happens to use the same frame, a future site turns the hidden assumption into an implicit constraint.
+\item \textbf{Share the value body and bind at the use site.} The current NAS Schema takes this route: the type keeps \texttt{value}, bounds and delegation rules; the occurrence carries \texttt{(M)/(O)/(C)}, \texttt{format}, IEI, value width and rule references. ABBA's three sites share one value template while LV and TLV remain distinct. The cost is that the author has to follow one import and one field option to see the site.
+\end{enumerate}
+
+The same choice exists for lists. Putting a \texttt{count} on the element type gives an element the wrong count when a wrapper reuses it. QoS Rules bind COUNT at the two rule-wrapper calls; the element keeps only its layout and value constraints. The current choice agrees with the frozen contract and is the one this guide recommends for NAS authors. Even for a type that presently has one forever-fixed site, split value body, use site and external delegation before deciding; never hide a site's facts as implicit knowledge.
+
+\subsection{From a type to a use site}
+
+Return to the main case. The \texttt{AuthenticationRequest} field list uses three different layers: \texttt{ng\_ksi} places the one-octet \texttt{NasKeySetIdentifier} value in the low nibble of octet 4; \texttt{abba} places the two-octet \texttt{Abba} value in an LV; \texttt{authentication\_parameter\_rand} places the 16-octet RAND value in a TV. The next chapter examines those outer frames and why “the type is ABBA” cannot by itself answer “is there a tag on the wire?”.

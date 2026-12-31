@@ -1,0 +1,82 @@
+\section{可复现构建与示例}\label{app:build}
+
+本附录记录构建入口、工具和输出。正文的阅读不依赖这些命令；需要重放、核对或修改本书时，先从这里开始。
+
+\subsection{从干净目录构建两版}
+
+在仓库根目录，使用含 XeLaTeX 的 TeX Live 和 Python 3.14 环境：
+
+\begin{GuideCodeBox}{静态检查和正式构建}
+\begin{lstlisting}[style=guidecode]
+python docs/publications/schema-guide/scripts/sync_code.py --check
+python docs/publications/schema-guide/scripts/build.py --lang all --keep-build
+\end{lstlisting}
+\end{GuideCodeBox}
+
+\texttt{build.py} 为每种语言建立独立的 \texttt{build/<language>/} 目录，复制 v1.5 主题、共享图表和该语言的章节；它校验字体，然后编译三遍（或调用 Tectonic 自动重跑），检查 LaTeX 日志中的缺字、未定义引用和重复标签，最后把可检索 PDF 写到 \texttt{out/}。命令不使用 shell escape。构建不会修改冻结语言、Schema 或产品源代码。
+
+\subsection{工具与字体}
+
+\begin{tablebox}{本篇记录的构建与观察环境}{build-env}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{39mm} Y@{}}
+\hline
+项目 & 版本 / 说明 \\
+\hline
+生成本地 PDF / CI PDF & 本地迭代使用 Tectonic 0.15.0；CI 使用 Ubuntu 24.04 上的 XeLaTeX（TeX Live 2024 或更新）。正式工件由 CI 构建。\\
+\hline
+LaTeX 主题 & 仓库 LaTeX v1.5，固定提交 \texttt{ca37b3e7852258c8ec4e16432fc5b0bbcca28a77}；17 个字体文件按 \codebreak{fonts/MANIFEST.md} 的 SHA-256 校验。\\
+\hline
+Python 生成类 & CPython 3.14.7（本地） / 3.14.11（CI）；protobuf 7.37.1；\texttt{grpcio-tools} 1.86.1，内置 protoc 35.1。\\
+\hline
+Editions 主路径 & protoc 37.1，项目 \codebreak{requirements.txt} 固定 grpcio-tools / protobuf 版本。\\
+\hline
+版式和图形 & TikZ（矢量图）、tcolorbox、listings、booktabs 式手动画线；PDF 工具有 Poppler / PyMuPDF。\\
+\hline
+总览 & 中文 16:9 单页；\texttt{python-pptx} 1.0.2 生成可编辑 PPTX，LibreOffice（CI）转换为矢量 PDF。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+字体来源固定：Source Han Serif/Sans CN 取自 Adobe 两个固定提交，Source Sans/Serif、STIX、Latin Modern 随 v1.5 字体清单保存。构建时只从清单列出的 URL 下载缺失的四个 Source Han 子集，并校验 SHA-256；缺字体或校验失败应使构建失败。
+
+\subsection{复现示例与观察}
+
+\begin{GuideCodeBox}{示例检查入口}
+\begin{lstlisting}[style=guidecode]
+PYTHON=python sh docs/publications/schema-guide/examples/generate_nas_python.sh /tmp/nas_py
+PYTHONPATH=/tmp/nas_py python docs/publications/schema-guide/examples/authentication_request/assign_value.py
+python docs/publications/schema-guide/examples/presence/run_presence_probe.py
+python docs/publications/schema-guide/examples/authentication_request/derive_wire.py
+python docs/publications/schema-guide/examples/qos_rules/check_rule_shapes.py
+\end{lstlisting}
+\end{GuideCodeBox}
+
+前两条使用生成类和 PB 对象；第三条在临时目录重新生成类并观察存在性；后两条是只覆盖相应教学片段的合同助手，不是生产 Codec。每条命令的预期输出都在对应目录的 \codebreak{observed-output.txt} 或 \codebreak{assign-output.txt} 中；CI 运行后与提交的输出逐字比较。
+
+\subsection{CI 与工件}
+
+工作流 \codebreak{.github/workflows/schema-guide.yml} 在推送和 Draft PR 上运行，执行：固定 Python 和依赖；校验代码清单；运行生成类与合同助手检查；下载固定字体；构建中英文 PDF；生成 16:9 PPTX 并用 LibreOffice 转换 PDF；检查 PDF 可检索、字体嵌入、书签和总览页面尺寸；上传构建工件。CI 的实际运行编号、状态和工件链接在本版 README 与 PR 中记录；本附录不预写一个尚未发生的运行结果。
+
+\begin{tablebox}{本版交付物}{deliverables}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{69mm} Y@{}}
+\hline
+工件 & 内容 \\
+\hline
+\codebreak{jiesheng-schema-guide.zh-CN.pdf} & 中文独立成册 PDF；含正文、图、代码、附录和参考文献。\\
+\hline
+\codebreak{jiesheng-schema-guide.en.pdf} & 英文独立成册 PDF；与中文版同样的案例、图、表号和结论。\\
+\hline
+\codebreak{jiesheng-schema-guide.overview.pptx} & 一页 16:9 中文技术总览；形状和文本可编辑，含讲者备注。\\
+\hline
+\codebreak{jiesheng-schema-guide.overview.pdf} & 由同一 PPTX 转换的矢量 PDF。\\
+\hline
+\codebreak{schema-guide-sources.tar.gz} & 中英文源码、共享图源、示例、构建脚本、来源表和说明，供无仓库环境阅读。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+\subsection{限制}
+
+本地 Tectonic 和 CI XeLaTeX 使用同一 TeX 源码与字体，但排版程序不同，PDF 的换行和字体子集不必逐字节相同；正式工件以 CI 的 \codebreak{out/} 为准。CI 可以证明构建可重放、PDF 可检索和页面存在，不能证明 NAS 广泛符合性、生产 Runtime、真实对端互通或外部人类评审。

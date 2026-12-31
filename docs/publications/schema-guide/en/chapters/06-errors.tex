@@ -1,0 +1,110 @@
+\section{Encode, Decode and who owns the error}\label{ch:errors}
+
+“This field is wrong” is not an error owner. The failure may not be at runtime at all: protoc rejects syntax, Load rejects an option or dependency, Encode rejects a structured value, Decode rejects received bytes, a delegate rejects an external value, and a procedure layer rejects an action not allowed in the current state. Mixing these stages turns a fixable authoring mistake into “the protocol is unsupported”, or turns an Unsupported restricted cut into an ordinary syntax error.
+
+\subsection{Three public operations}
+
+\begin{tablebox}{Inputs and outputs of Load, Decode and Encode}{lifecycle}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{18mm} L{46mm} Y@{}}
+\hline
+Operation & Input & Output / non-goal \\
+\hline
+Load & Descriptor set, typed options and rule metadata; no separate Profile selector & On success, one immutable ProfilePlan; on failure, a typed Load error. No half-built plan is published.\\
+\hline
+Decode & Immutable plan, bounded wire input, resource budget; no caller procedure Context & A structured value plus contractually observable consumption; failure publishes no partial value and commits no cursor.\\
+\hline
+Encode & Immutable plan, structured value, resource budget; no caller procedure Context & Wire bytes or a staged error. It writes only authorized regions, keeps lengths and counts consistent, and publishes no partial bytes on failure.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+Load is the sole loading entry. Internally it may parse descriptors, validate SourceContract, lower to CoreSyntax IR and instantiate ProfilePlan, but those are not extra public Parse or Validate APIs. Encode and Decode are independent directions: Encode checks the structured value against send contracts; Decode checks received bytes against receive contracts. An input succeeding in one direction does not prove the same bytes succeed in the other.
+
+A resource budget is part of the contract. Every action requests budget before reading, writing or allocating; refusal is ResourceExhausted and can terminate before touching data. An already-determined first input error must not be hidden by a later unaffordable action; reciprocally, a refused charge must not be replaced by a protocol error discovered later. “Earlier” follows the admitted execution schedule and dependencies, not implementation convenience.
+
+\subsection{Which layer owns an error}
+
+\begin{tablebox}{Error ownership from Schema to procedure}{error-ownership}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{21mm} L{46mm} Y@{}}
+\hline
+Stage / owner & Minimal example & Who handles it and how to fix it \\
+\hline
+protoc & Missing semicolon, unknown field, missing import, wrong option or extension & Fix the source or import closure. There is no NAS message yet.\\
+\hline
+Load & Contradictory options, missing required binding, unknown semantically relevant option, Full meets a restricted required construct, required dependency cannot resolve & Return a Load error. Exclusions must be exposed at Load. Fix Schema, rule or Profile; do not guess after a packet arrives.\\
+\hline
+Encode & Missing M value, illegal C value, explicit 0 violating a fixed/selector rule, count disagrees with list, derived value cannot be measured, create lacks P+Q & Input or input-contract failure. Reject before writing; publish no partial bytes. Fix caller value or call logic.\\
+\hline
+Decode & Truncated bytes, illegal length, count disagrees with selected list, trailer behind, unexpected extra bytes, unknown selector & Message/structure failure. Report the first locatable event and unwind to call entry; do not lend a successor field to this field.\\
+\hline
+Unsupported & A declared restricted cut: unknown packet-filter component, restricted PFPI branch, unadmitted required construct & Report Unsupported at the selected cut. It is not an optional-field absence and cannot become “arbitrary tail”.\\
+\hline
+Delegate / external domain & Meaning of delegated content, external version or external procedure constraint & The named version owner handles it. Schema may only delimit and retain raw bytes; it cannot claim to validate the external domain.\\
+\hline
+Procedure / upper layer & Whether 5G AKA is running, whether a QoS operation is authorized, whether an identity is allowed, AMF/UE state & Procedure or protocol-conformance logic. Base structural Encode/Decode must not borrow a caller Context to answer it.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+A message type can be a restricted required branch in one message and an ordinary value in another field. Ownership depends on the entry, use site, direction and rule, not just a type name. The current 58 NAS entries, messages and rules share one registry closure; the same repeated type can have different necessity, format and conditions in different messages. That belongs to message mapping and rule binding.
+
+\subsection{First error and failure atomicity}
+
+When a Decode or Encode fails, the contract requires:
+
+\begin{itemize}
+\item A stage, error class, source or node identity, path and—when defined—absolute bit position. A position describes the failing event, not a committed cursor.
+\item The first terminating event in the admitted order. Dependency, arithmetic, length/count domain, containment, budget and value checks occur in that order; a later defect cannot cover the first error.
+\item No partial result: Decode returns no half value, Encode returns no half message, Load publishes no half plan. Staged bytes, cursors, indices, facts and ownership masks must be restorable to call entry.
+\item Only a recovery explicitly authorized by a rule may resume from a verified outer boundary. An unknown packet-filter component, a rejected required construct and budget exhaustion are not such optional skips.
+\end{itemize}
+
+These are Language V1 requirements, not measurements of a product in this book. The current Python generated classes observe PB objects only; they do not execute Load, Encode or Decode first-error and rollback.
+
+\subsection{Three concrete failures}
+
+\paragraph{ABBA value length 1.}
+In Authentication Request, ABBA is M LV with a type value length of 2--255 octets. If an input supplies one octet after the length byte, the receiver should find the value below its minimum at the ABBA LV length domain. It must not treat the missing tail as “ABBA absent” (ABBA is M), nor borrow an octet from a successor. On send, constructing a length-1 value should fail the value-domain check before writing. The \texttt{ContractError} printed by \codebreak{derive_wire.py} is a hint from that teaching helper, not a product error object.
+
+\paragraph{RAND with only a truncated prefix.}
+RAND is O TV with no length. If input has \texttt{21} followed by only 15 value octets, the receiver must report truncation at the missing sixteenth value octet. It cannot discard RAND because it is O and turn the missing tail into “not present”. Only the absence of \texttt{21} from the start is an absent optional IE. Whether the value should be present in the procedure is a 5G AKA question; structurally, “tag present but value incomplete” and “tag absent” are different.
+
+\paragraph{The same zero under different operations.}
+For the QoS rule count, operation 4 (modify and replace all filters) allows zero list items; operation 3 (modify and add filters) requires 1--15. The same count 0 is legal under operation 4 and an Encode input error under operation 3 (a count/list failure on Decode). The reason is not that “zero is false”; the operation code selected a different list rule. A check such as \texttt{count > 0} or “list must be nonempty” alone gives the wrong answer.
+
+\subsection{RAND and procedure conditions: structurally optional is not procedurally unnecessary}
+
+In the current Schema, RAND occurs as O with TV. The 5G AKA condition in TS 24.501 clause 8.2.1.2 is semantic applicability metadata owned by the procedure layer. Base structural execution does not read external procedure Context and does not compile that condition into a send-side wire guard requiring RAND. Therefore:
+
+\begin{itemize}
+\item Structurally, an Authentication Request without RAND can be a valid structure. Whether it is legal in a particular real procedure or version is an upper-layer conformance decision.
+\item Structurally, an Authentication Request with a complete 16-octet RAND is not rejected because “the procedure Condition is not in the input”. The structural layer retains the optional value; the upper layer decides whether it should have appeared.
+\item This is neither “all O fields ignore procedure” nor “the procedure may rewrite structural bytes”. It separates two responsibilities. The limited \#7/\#39 acceptance covers structure and delegate boundaries, not procedure conformance.
+\end{itemize}
+
+\subsection{What the author and the caller each do}
+
+\begin{tablebox}{From observed failure back to responsibility}{error-fix}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{43mm} L{54mm} Y@{}}
+\hline
+Observed failure & Check first & Fix \\
+\hline
+protoc fails & Imports, spelling, semicolons, whether the option extension exists & Fix the declaration or imports; do not change Schema semantics first.\\
+\hline
+Load returns a contradiction or unknown required option & Option family, units, value-domain intersection, fully qualified names, rule binding & Remove the contradiction or add a unique binding. If it is a real dependency gap, stop at pending and hand it to the owner.\\
+\hline
+Encode returns an input error & Caller value, C condition, count/list agreement, fixed value, allowed source of a derived value & Fix caller value or logic; do not classify it as packet truncation.\\
+\hline
+Decode returns truncation/length/count error & Current parent end, length prefix, list count, trailer location, any crossing into a sibling & Fix the sender or report by the receive rule; never skip silently.\\
+\hline
+Unsupported & Whether a restricted branch/cut was entered and a rule requires an explicit cut & Handle within the restricted scope. Expanding the scope needs rule and owner review.\\
+\hline
+Procedure-layer failure & Current procedure, direction, authorization, external payload, AMF/UE state & Handle in that procedure; base structure does not replace it.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+Pinning this table near a debugger entry is more useful than memorizing error names: each observed failure maps to a layer that can be changed. Chapter~\ref{ch:workflow} uses the same table again in the end-to-end checklist.

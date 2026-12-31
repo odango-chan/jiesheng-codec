@@ -1,0 +1,20 @@
+    id: "R-5GMM-MOBILE-IDENTITY-OCTET1-BITS"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "3GPP TS 24.501 V19.6.2 clause 9.11.3.4, table 9.11.3.4.1"
+    summary: "Bits 4 to 8 of value octet 1 of the 5GS mobile identity depend on the type of identity in bits 1 to 3: bits 8 to 4 are 11110 for 5G-GUTI and 5G-S-TMSI; identity digit 1 and the odd/even indication are present for IMEI and IMEISV; the SUPI format and two spare zero bits are present for SUCI; the MAURI bit and four spare zero bits are present for the MAC address; five spare zero bits are present for no identity and for EUI-64. Each binding gives the presence condition of one type-dependent field."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    condition {
+      context_description: "Presence of the type-dependent bits 4 to 8 of value octet 1 by type of identity."
+      bindings {
+        field { message: "ca.protocol.nas.v1.FiveGsMobileIdentity" field: "guti_or_stmsi_fixed_bits" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            operator: NAS_CONDITION_OPERATOR_IN
+            field { field: "type_of_identity" }
+            enum_values: "FIVE_GS_MOBILE_IDENTITY_TYPE_5G_GUTI"
+            enum_values: "FIVE_GS_MOBILE_IDENTITY_TYPE_5G_S_TMSI"
+          }
+        }
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL

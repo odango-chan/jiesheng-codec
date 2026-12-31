@@ -1,0 +1,50 @@
+\newcommand{\FigPresenceDecision}{%
+\begin{tikzpicture}[x=1mm,y=1mm,
+    q/.style={draw=jscangdai,line width=.7pt,fill=jsyuebai,rounded corners=0pt,
+      text width=75mm,inner xsep=2.3mm,inner ysep=1.8mm,align=left,
+      font=\sffamily\scriptsize,text=jsmose},
+    a/.style={draw=jsqinghui,line width=.5pt,fill=white,
+      text width=51mm,inner xsep=2mm,inner ysep=1.7mm,align=left,
+      font=\sffamily\scriptsize,text=jsmose},
+    k/.style={draw=jszheshi,line width=.65pt,fill=white,
+      text width=47mm,inner xsep=2mm,inner ysep=1.7mm,align=left,
+      font=\sffamily\scriptsize,text=jsmose}]
+  \node[q,anchor=north west] (start) at (0,0) {\textbf{\JSL{一个字段，一个使用位置}{One field, one use site}}};
+  \node[q,anchor=north west] (q1) at ([yshift=-5mm]start.south west) {
+    \textbf{1. \JSL{协议在这个使用位置怎样要求它？}{What does the protocol require at this site?}}\\
+    \JSL{先读表中的 M/C/O，不先看 Protobuf。}{Read M/C/O from the table, not Protobuf first.}
+  };
+  \node[k,anchor=north west] (mco) at ([xshift=4mm]q1.north east) {
+    \textbf{M}: \JSL{必须出现}{must appear}\\
+    \textbf{C}: \JSL{按条件}{condition}\\
+    \textbf{O}: \JSL{可省略}{may be omitted}
+  };
+  \node[q,anchor=north west] (q2) at ([yshift=-5mm]q1.south west) {
+    \textbf{2. \JSL{省略与显式 false / 0 / 空字节，会改变观察吗？}{Does omitted differ from explicit false / 0 / empty bytes?}}\\
+    \JSL{选支、合法性、长度、输出、首个错误，任一不同就要保留。}{Selection, validity, length, output or first error — any difference must survive.}
+  };
+  \node[a,anchor=north west] (diff) at ([xshift=4mm]q2.north east) {
+    \textbf{\JSL{有差别}{Difference exists}} $\Rightarrow$ \JSL{保留显式存在性}{keep explicit presence}.\\
+    \textbf{\JSL{无差别}{No difference}} $\Rightarrow$ \JSL{才可在合同允许时隐式}{IMPLICIT only if the contract allows it}.
+  };
+  \node[q,anchor=north west] (q3) at ([yshift=-5mm]q2.south west) {
+    \textbf{3. \JSL{当前文件与字段的实际设置，已经保留这个差别吗？}{Does the effective file/field setting preserve it?}}\\
+    \JSL{Edition 2023 默认 EXPLICIT；文件改 IMPLICIT 时，需要时写字段级 EXPLICIT。}{Edition 2023 defaults to EXPLICIT; if the file is IMPLICIT, add field-level EXPLICIT when needed.}
+  };
+  \node[a,anchor=north west] (fix) at ([xshift=4mm]q3.north east) {
+    \JSL{裸声明即可}{bare declaration sufficient}\\
+    \JSL{或}{or}\\
+    \texttt{[features.field\_presence = EXPLICIT]}
+  };
+  \draw[garr] (start.south) -- (start.south |- q1.north);
+  \draw[garr] (q1.south) -- (q1.south |- q2.north);
+  \draw[garr] (q2.south) -- (q2.south |- q3.north);
+  \node[draw=jszheshi,line width=.6pt,fill=white,text width=136mm,align=left,
+      font=\sffamily\scriptsize,inner sep=2.5mm,anchor=north west
+      ] (lane) at ([yshift=-5mm]q3.south west) {
+    \textbf{\JSL{两个独立决定}{Two separate decisions}}\quad
+    \textbf{\JSL{作者}{author}}: \JSL{这条声明要不要写存在性标注？}{does this declaration need a presence annotation?}\quad
+    \textbf{\JSL{调用方}{caller}}: \JSL{本次发送必须满足这个 M/C 字段和输入合同吗？}{must this send satisfy this M/C field and input contract?}
+  };
+\end{tikzpicture}%
+}

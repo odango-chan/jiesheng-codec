@@ -1,0 +1,104 @@
+\section{用 Python 生成类编写结构值}\label{ch:python}
+
+生成类首先是一个\emph{结构编辑器}：你能在编辑器里看到类型、字段和嵌套 message，给结构值赋值，查询 PB 对象自己的存在性。它不是结绳 Runtime。对同一个值，生成类可以告诉你“RAND 这个成员设置了没有”；它不会告诉你“当前过程是否应该发送 RAND”，也不会自动把 NAS 的长度、计数、尾部或错误顺序替你执行。
+
+\subsection{生成前先固定环境}
+
+当前兼容路径使用 \texttt{grpcio-tools 1.86.1}（内含 protoc 35.1）、protobuf 7.37.1 和 CPython 3.14.7。当前项目的 Editions 主路径使用 protoc 37.1。两个路径都在固定版本上做过生成，但本书的 Python 生成类观察只声明兼容路径的环境；不要把书中的类行为当作生产读者已验收或跨平台 wheel 已交付。
+
+可复现脚本是 \codebreak{examples/generate_nas_python.sh}。在已安装依赖的环境执行：
+
+\begin{GuideCodeBox}{生成全部 NAS Python 模块和类型存根}
+\lstinputlisting[style=guidecode]{shared/code/generate-python.sh}
+\end{GuideCodeBox}
+
+该脚本把 69 个 \texttt{.proto} 文件编译到同一个临时输出目录，得到 69 个 \texttt{*\_pb2.py} 和 69 个 \texttt{*\_pb2.pyi}。根目录模块包括 \texttt{nas\_5gmm\_pb2}、\texttt{nas\_5gmm\_ies\_pb2} 等；入口和 core 会落在对应子目录。把输出目录加入 \texttt{PYTHONPATH}，在全新的 Python 进程中导入；不要与旧的生成目录或其他 Schema 代次混用。Python 的模块缓存会让相同名称的生成文件遮蔽彼此，尤其不能在 NAS 与 NEWNAS 之间复用同一个进程。
+
+\subsection{赋值：先把结构值写对}
+
+\codebreak{examples/authentication_request/assign_value.py} 用生成类写出主例的结构值，并检查本次对象的三个关键成员确实存在。
+
+\begin{GuideCodeBox}{用生成类赋值并检查成员存在性}
+\lstinputlisting[style=guidecode]{shared/code/assign-value.py}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{赋值观察（PB 字节，不是 NAS 报文）}
+\lstinputlisting[style=guidecode]{shared/code/assign-output.txt}
+\end{GuideCodeBox}
+
+以下几点直接对应第 \ref{ch:presence} 章：
+
+\begin{itemize}
+\item 给 \texttt{ng\_ksi} 的子字段赋值会让子消息成员被设置；\texttt{HasField} 报告 true。
+\item 在子消息中给 ABBA 的值赋两个零八位组、给 RAND 的值赋 16 字节，父成员因此存在；RAND 是否满足 16 字节、ABBA 是否满足 2--255，要由合同检查，生成类不会代替。
+\item \codebreak{extended_protocol_discriminator}、\codebreak{security_header_type}、\codebreak{spare_half_octet} 这样的头部字段在当前 Schema 中带 \codebreak{features.field_presence = IMPLICIT}。给零值不会在 PB 字节里留下“显式零”，这是它们作为消息头/备用位被处理的设计，不是丢失调用方的业务数据。
+\item 输出中的 36 个 PB 字节是 Protobuf 的 tag/value 序列化，不是第 1 章的 24 个 NAS 线上字节。把 \texttt{SerializeToString()} 的结果发送到 NAS 连接是错误用法。
+\end{itemize}
+
+\subsection{检查：HasField 能做什么，不能做什么}
+
+\begin{tablebox}{生成类可用的观察手段}{python-checks}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{27mm} L{49mm} Y@{}}
+\hline
+需求 & 生成类观察 & 边界 \\
+\hline
+单值成员是否设置 & \texttt{HasField("name")}（有效 presence 时） & 对隐式字段抛 ValueError；不能代替协议 M/C/O 检查。\\
+\hline
+oneof 选中哪一支 & \texttt{WhichOneof("group")}；空子消息也可作为选中臂 & 选中空臂不是“没有选”；组内成员不能单独有 presence 覆盖。\\
+\hline
+显式 false / 0 是否保留 & \texttt{HasField} 为 true；getter 仍是 false/0；\texttt{SerializeToString()} 含该成员 & 仅说明 PB 对象；不等于 NAS 规则通过。\\
+\hline
+清除一个成员 & \texttt{ClearField("name")}，或清除整个消息 & 清除后 getter 返回默认；不能把清除当作协议层“未出现”证明。\\
+\hline
+repeated / map & 读列表长度、遍历或调用 \texttt{add()} & 没有 \texttt{HasField}；缺失和空列表在 PB 中可能相同。\\
+\hline
+往返 & \codebreak{FromString(obj.SerializeToString())} & 这是 PB 序列化的往返，不是 NAS Decode/Encode 往返。\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+因此，一个典型错误是：
+
+\begin{GuideCodeBox}{不要用 getter 替 HasField 判断}
+\begin{lstlisting}[style=guidecode]
+if req.authentication_parameter_rand.value:
+    ...  # 值为空字节时同样为假；不能区分“未设置”与“设置了空值”
+\end{lstlisting}
+\end{GuideCodeBox}
+
+应先用 \texttt{HasField("authentication\_parameter\_rand")} 判断成员是否存在，再检查它的 \texttt{value} 长度。更一般地，若对象是 implicit 标量，连 \texttt{HasField} 也不可用；这正是第 \ref{ch:presence} 章要按字段判断载体原因，而不能给每个标量机械补 \texttt{optional} 的原因。对于 repeated 容器，先问“当前合同是否真的需要区分缺失和活动空列表”；需要时在 Schema 里加外层消息或标志，在 Python 中检查这个外层的 \texttt{HasField}，而不是对列表调用它。
+
+\subsection{IDE 跳转：类型存根怎样用}
+
+脚本同时传 \codebreak{--pyi_out}，所以生成目录里有 \codebreak{nas_5gmm_pb2.pyi} 和 \codebreak{nas_5gmm_ies_pb2.pyi}。在编辑器或类型检查器里把输出目录加入本项目搜索路径，例如设置 \texttt{PYTHONPATH} 或编辑器对应的 extraPaths，然后：
+
+\begin{itemize}
+\item 从生成模块的导入处跳到 \texttt{AuthenticationRequest} 类定义；
+\item 在 ngKSI 或 RAND 的嵌套成员赋值处查看类型和字段；
+\item 在生成的 \texttt{.pyi} 中搜索 \texttt{HasField}、\texttt{WhichOneof}、\texttt{ClearField} 和具体 message 类型。
+\end{itemize}
+
+类型存根解决的是“编辑器和类型检查器知道有哪些类、属性和签名”，不是 NAS 合同。一个 \texttt{value: bytes} 的提示不会告诉编辑器“这里必须为 16 字节”，一个 \texttt{bool} 提示也不会说明“它在 NAS 上被解释为一个共享位的指示位”。把生成存根用于导航，把规则表用于协议。跨平台 wheel、桌面 IDE 的完整跳转和 pyright 等工具的产品交付不在本版的验收范围内；\#54 只记录了有限环境下的类型检查。
+
+\subsection{调试时把 PB 和 NAS 放在两个视图}
+
+\begin{enumerate}
+\item 先用生成类确认结构值：成员是否设置、子消息是否为空、oneof 选了哪支、显式 false/0 是否保留。
+\item 再按第 \ref{ch:start} 和 \ref{ch:tlv} 章的合同写出 NAS 字节；不要复用 \texttt{SerializeToString()} 的输出。
+\item 对每个非平凡例子保留两组预期：PB 观察（如 \texttt{08 00}、\texttt{HasField=true}）和 NAS 观察（如 ABBA \texttt{02 00 00}、RAND 17 字节或字段错误）。把两组写成同一个测试的不同断言，避免“测试通过了”却只测了 PB。
+\item 若要查生产错误，使用真实 Load/Encode/Decode 的阶段和错误类；生成类的 ValueError 只属于 PB 对象。当前版本没有可运行的生产 Runtime 供本书调用，因此本书不伪造这些错误对象。
+\end{enumerate}
+
+\subsection{可复现入口}
+
+在已激活环境、仓库根目录执行下列两条命令，分别重现存在性观察和主例赋值：
+
+\begin{GuideCodeBox}{Python 例子的来源}
+\begin{lstlisting}[style=guidecode]
+python docs/publications/schema-guide/examples/presence/run_presence_probe.py
+python docs/publications/schema-guide/examples/authentication_request/assign_value.py
+\end{lstlisting}
+\end{GuideCodeBox}
+
+第二条命令要求生成目录已在 \texttt{PYTHONPATH}；仓库构建流程会先执行 \codebreak{generate_nas_python.sh}。本版仓库中的 \codebreak{observed-output.txt}、\codebreak{assign-output.txt} 和 \codebreak{observed-output.txt}（QoS 壳体）是这些检查的固定输出。它们可以在干净环境中重放，但不替代协议符合性、生产 Runtime 或真实对端验证。

@@ -1,0 +1,31 @@
+\newcommand{\FigAbbaSites}{%
+\begin{tikzpicture}[x=1mm,y=1mm,
+    l/.style={gmini,minimum width=7.4mm,minimum height=7.4mm},
+    v/.style={gmini,minimum width=7.4mm,minimum height=7.4mm,fill=jssuzhi},
+    t/.style={gmini,minimum width=7.4mm,minimum height=7.4mm,fill=jsyuebai}]
+  \node[anchor=west,font=\sffamily\small\bfseries,text=jscangdai] at (0,21)
+    {\JSL{同一个类型，三个使用位置}{One type, three use sites}};
+  \node[anchor=west,font=\sffamily\scriptsize,text=jssmoke] at (0,17)
+    {\texttt{Abba.value} = \texttt{00 00} in every row};
+
+  % Row 1: LV, no tag.
+  \node[anchor=west,font=\sffamily\scriptsize,text=jsmose] at (0,11)
+    {\texttt{AuthenticationRequest} · tag 7 · M · LV};
+  \node[t] (a1) at (101,11) {02}; \node[v] (a2) at (109,11) {00}; \node[v] (a3) at (117,11) {00};
+
+  % Row 2: TLV with IEI.
+  \node[anchor=west,font=\sffamily\scriptsize,text=jsmose] at (0,3)
+    {\texttt{AuthenticationResult} · tag 8 · O · TLV};
+  \node[t] (b1) at (93,3) {38}; \node[l] (b2) at (101,3) {02};
+  \node[v] (b3) at (109,3) {00}; \node[v] (b4) at (117,3) {00};
+
+  % Row 3: TLV with IEI.
+  \node[anchor=west,font=\sffamily\scriptsize,text=jsmose] at (0,-5)
+    {\texttt{SecurityModeCommand} · tag 13 · O · TLV};
+  \node[t] (c1) at (93,-5) {38}; \node[l] (c2) at (101,-5) {02};
+  \node[v] (c3) at (109,-5) {00}; \node[v] (c4) at (117,-5) {00};
+
+  \node[anchor=west,font=\sffamily\scriptsize,text=jssmoke,text width=136mm] at (0,-13)
+    {\JSL{类型只定义值体。T、L 和 1 个还是 2 个长度字节由使用位置的格式决定；不要把一个位置的外框复制到另一个位置。}{The type defines the body. The use site decides T, L and one- vs two-octet length; do not copy a frame from one site to another.}};
+\end{tikzpicture}%
+}

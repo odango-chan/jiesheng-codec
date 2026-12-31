@@ -1,0 +1,82 @@
+\section{Reproducible builds and examples}\label{app:build}
+
+This appendix records the build entry points, tools and outputs. Reading the main text does not require these commands; start here to replay, check or modify the edition.
+
+\subsection{Build both editions from a clean directory}
+
+From repository root, with a TeX Live containing XeLaTeX and a Python 3.14 environment:
+
+\begin{GuideCodeBox}{Static checks and the formal build}
+\begin{lstlisting}[style=guidecode]
+python docs/publications/schema-guide/scripts/sync_code.py --check
+python docs/publications/schema-guide/scripts/build.py --lang all --keep-build
+\end{lstlisting}
+\end{GuideCodeBox}
+
+\texttt{build.py} creates a separate \texttt{build/<language>/} directory for each language, copies the v1.5 theme, shared figures and that language's chapters, verifies fonts, compiles three passes (or lets Tectonic rerun), checks the LaTeX log for missing glyphs, undefined references and duplicate labels, and writes a searchable PDF to \texttt{out/}. It does not use shell escape and does not modify the frozen language, Schema or product source.
+
+\subsection{Tools and fonts}
+
+\begin{tablebox}{Build and observation environment recorded for this edition}{build-env}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{39mm} Y@{}}
+\hline
+Item & Version / note \\
+\hline
+Local PDF / CI PDF & Local iteration uses Tectonic 0.15.0; CI uses XeTeX (TeX Live 2024 or newer) on Ubuntu 24.04. CI produces the formal artifacts.\\
+\hline
+LaTeX theme & Repository LaTeX v1.5 at \texttt{ca37b3e7852258c8ec4e16432fc5b0bbcca28a77}; 17 font files are checked against \codebreak{fonts/MANIFEST.md} SHA-256.\\
+\hline
+Python generated classes & CPython 3.14.7 local / 3.14.11 CI; protobuf 7.37.1; \texttt{grpcio-tools} 1.86.1 with embedded protoc 35.1.\\
+\hline
+Editions main path & protoc 37.1, with the project \codebreak{requirements.txt} pinning grpcio-tools / protobuf.\\
+\hline
+\LaTeX\ layout and figures & TikZ (vector), tcolorbox, listings, manual tables; Poppler / PyMuPDF for PDF checks.\\
+\hline
+Overview & Chinese 16:9 single page; \texttt{python-pptx} 1.0.2 creates the editable PPTX, LibreOffice (CI) converts it to vector PDF.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+Font origins are fixed: Source Han Serif/Sans CN come from two pinned Adobe commits; Source Sans/Serif, STIX and Latin Modern ship with the v1.5 manifest. The build downloads only the four missing Source Han subsets from manifest URLs and checks SHA-256; a missing font or checksum mismatch fails the build.
+
+\subsection{Replay examples and observations}
+
+\begin{GuideCodeBox}{Example check entry points}
+\begin{lstlisting}[style=guidecode]
+PYTHON=python sh docs/publications/schema-guide/examples/generate_nas_python.sh /tmp/nas_py
+PYTHONPATH=/tmp/nas_py python docs/publications/schema-guide/examples/authentication_request/assign_value.py
+python docs/publications/schema-guide/examples/presence/run_presence_probe.py
+python docs/publications/schema-guide/examples/authentication_request/derive_wire.py
+python docs/publications/schema-guide/examples/qos_rules/check_rule_shapes.py
+\end{lstlisting}
+\end{GuideCodeBox}
+
+The first two use generated classes and PB objects. The third regenerates classes in a temporary directory and observes presence. The last two are contract helpers for the described teaching slices, not the production Codec. Expected output for each command is in the corresponding \codebreak{observed-output.txt} or \codebreak{assign-output.txt}; CI compares it byte for byte with the committed output.
+
+\subsection{CI and artifacts}
+
+Workflow \codebreak{.github/workflows/schema-guide.yml} runs on push and Draft PR. It pins Python and dependencies, checks the code manifest, runs generated-class and helper checks, downloads pinned fonts, builds the Chinese and English PDFs, creates the 16:9 PPTX and converts it with LibreOffice to PDF, checks searchable text, embedded fonts, bookmarks and overview page size, and uploads artifacts. The actual run number, status and artifact links are recorded in this edition's README and PR; this appendix does not pre-write a run that has not happened.
+
+\begin{tablebox}{Deliverables of this edition}{deliverables}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{69mm} Y@{}}
+\hline
+Artifact & Content \\
+\hline
+\codebreak{jiesheng-schema-guide.zh-CN.pdf} & Standalone Chinese PDF with main text, figures, code, appendices and references.\\
+\hline
+\codebreak{jiesheng-schema-guide.en.pdf} & Standalone English PDF with the same cases, figures, numbers and conclusions.\\
+\hline
+\codebreak{jiesheng-schema-guide.overview.pptx} & One 16:9 Chinese technical overview; editable shapes and text, with speaker notes.\\
+\hline
+\codebreak{jiesheng-schema-guide.overview.pdf} & Vector PDF converted from that same PPTX.\\
+\hline
+\codebreak{schema-guide-sources.tar.gz} & Chinese and English sources, shared figure sources, examples, build scripts, source map and README for reading without the repository.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+\subsection{Limits}
+
+Local Tectonic and CI XeTeX use the same TeX sources and fonts, but different layout programs; line breaks and font subsets need not be byte-identical. Formal artifacts follow CI \codebreak{out/}. CI can show a replayable build, searchable PDF and present pages; it cannot prove broad NAS conformance, a production runtime, a real peer or external human review.

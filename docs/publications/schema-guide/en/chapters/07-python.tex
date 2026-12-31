@@ -1,0 +1,104 @@
+\section{Authoring values with generated Python classes}\label{ch:python}
+
+Generated classes are first a \emph{structure editor}: an editor can see types, fields and nested messages; the caller can assign a value; the PB object reports its own presence. A generated class is not a Jiesheng runtime. For the same value, it can say whether the RAND member was set. It cannot say whether the current procedure should send RAND, and it will not derive or execute NAS lengths, counts, trailers or first-error order.
+
+\subsection{Pin the environment before generating}
+
+The current compatibility path uses \texttt{grpcio-tools 1.86.1} (embedded protoc 35.1), protobuf 7.37.1 and CPython 3.14.7. The project's main Editions path uses protoc 37.1. Both paths have generated on pinned versions, but the Python object observations in this book claim only the compatibility environment. Do not turn them into a production-reader acceptance or a cross-platform wheel delivery.
+
+The reproducible helper is \codebreak{examples/generate_nas_python.sh}. In the environment with dependencies installed, run:
+
+\begin{GuideCodeBox}{Generate all NAS Python modules and type stubs}
+\lstinputlisting[style=guidecode]{shared/code/generate-python.sh}
+\end{GuideCodeBox}
+
+This compiles all 69 \texttt{.proto} files into one temporary output directory, producing 69 \codebreak{*_pb2.py} files and 69 \codebreak{*_pb2.pyi} stubs. Root modules include \codebreak{nas_5gmm_pb2}, \codebreak{nas_5gmm_ies_pb2} and others; entry and core files land in subdirectories. Add the output directory to \texttt{PYTHONPATH} and import in a fresh Python process. Do not mix output directories, old modules or another Schema generation. Python's module cache can shadow generated modules with the same names; in particular, never reuse the process between NAS and NEWNAS.
+
+\subsection{Assignment: make the structured value right first}
+
+\codebreak{examples/authentication_request/assign_value.py} writes the main structured value with generated classes and checks that the three key members are present in this object.
+
+\begin{GuideCodeBox}{Assign and check members with generated classes}
+\lstinputlisting[style=guidecode]{shared/code/assign-value.py}
+\end{GuideCodeBox}
+
+\begin{GuideCodeBox}{Assignment observations (PB bytes, not NAS wire)}
+\lstinputlisting[style=guidecode]{shared/code/assign-output.txt}
+\end{GuideCodeBox}
+
+The details map directly to Chapter~\ref{ch:presence}:
+
+\begin{itemize}
+\item Assigning a child field of \texttt{ng\_ksi} sets the child member; \texttt{HasField} reports true.
+\item Assigning two zero octets inside the ABBA child and a 16-octet value inside the RAND child makes the parent members exist. Whether RAND has 16 octets or ABBA has 2--255 is a contract check; the generated class does not replace it.
+\item Header fields such as \codebreak{extended_protocol_discriminator}, \codebreak{security_header_type} and \codebreak{spare_half_octet} carry \codebreak{features.field_presence = IMPLICIT} in the current Schema. Assigning zero leaves no explicit zero in PB bytes. That is intentional because they are message headers or spare slots, not lost caller business data.
+\item The 36 PB bytes in the output are Protobuf tag/value serialization, not the 24 NAS wire bytes of Chapter~\ref{ch:start}. Sending \texttt{SerializeToString()} on a NAS connection is wrong.
+\end{itemize}
+
+\subsection{Checks: what HasField can and cannot do}
+
+\begin{tablebox}{Observation tools on generated classes}{python-checks}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{27mm} L{49mm} Y@{}}
+\hline
+Need & Generated-class observation & Boundary \\
+\hline
+Is a singular member set? & \texttt{HasField("name")} when effective presence allows it & Raises ValueError for an implicit field; it does not replace protocol M/C/O checks.\\
+\hline
+Which oneof arm is selected? & \texttt{WhichOneof("group")}; an empty child arm can be selected & A selected empty arm is not “no selection”; arms do not take separate presence overrides.\\
+\hline
+Are explicit false/0 retained? & \texttt{HasField} true; getter still false/0; \texttt{SerializeToString()} contains the member & This is PB only; NAS rules have not run.\\
+\hline
+Clear a member & \texttt{ClearField("name")} or clear the message & After clearing, the getter returns the default; clearing is not proof that the protocol made the field absent.\\
+\hline
+repeated / map & Read the list length, iterate or call \texttt{add()} & No \texttt{HasField}; absent and empty may look the same in PB.\\
+\hline
+Round trip & \codebreak{FromString(obj.SerializeToString())} & This is a PB serialization round trip, not NAS Decode/Encode.\\
+\hline
+\end{tabularx}
+\end{tablebox}
+
+So a typical mistake is:
+
+\begin{GuideCodeBox}{Do not replace HasField with the getter}
+\begin{lstlisting}[style=guidecode]
+if req.authentication_parameter_rand.value:
+    ...  # also false for empty bytes; cannot distinguish unset from set-empty
+\end{lstlisting}
+\end{GuideCodeBox}
+
+First use \texttt{HasField("authentication\_parameter\_rand")} to see whether the member exists, then check its \texttt{value} length. More generally, for an implicit scalar even \texttt{HasField} is unavailable; that is why Chapter~\ref{ch:presence} decides by field and carrier rather than mechanically adding \texttt{optional} to every scalar. For a repeated container, first ask whether the contract really needs to distinguish absent from active-empty. If it does, add an outer message or flag in the Schema and check that outer \texttt{HasField} in Python, not the list itself.
+
+\subsection{IDE navigation: using the generated stubs}
+
+The script also passes \codebreak{--pyi_out}, so the output directory contains \codebreak{nas_5gmm_pb2.pyi} and \codebreak{nas_5gmm_ies_pb2.pyi}. Point an editor or type checker at the output directory, for example through \texttt{PYTHONPATH} or the editor's extraPaths, then:
+
+\begin{itemize}
+\item jump to the \texttt{AuthenticationRequest} class definition from the generated import;
+\item inspect the nested types and fields at the ngKSI or RAND assignment;
+\item search the generated \texttt{.pyi} for \texttt{HasField}, \texttt{WhichOneof}, \texttt{ClearField} and concrete message types.
+\end{itemize}
+
+A type stub tells an editor or type checker which classes, attributes and signatures exist. It is not a NAS contract. A \texttt{value: bytes} hint does not tell the editor “this must be 16 octets”; a \texttt{bool} hint does not say “this is the indicator bit for a shared NAS octet”. Use generated stubs for navigation and the rule table for protocol. Cross-platform wheels, full desktop-IDE navigation and a delivered pyright experience are outside this edition's claims; \#54 records a typed check in a limited environment only.
+
+\subsection{Keep PB and NAS as two debugging views}
+
+\begin{enumerate}
+\item Use generated classes to establish the structured value: which members are set, which children are empty, which oneof arm was selected, whether an explicit false/0 survived.
+\item Then write the NAS bytes from the rules in Chapters~\ref{ch:start} and \ref{ch:tlv}. Do not reuse \texttt{SerializeToString()}.
+\item For every non-trivial example keep two expectations: the PB observation (for example \texttt{08 00}, \texttt{HasField=true}) and the NAS observation (ABBA \texttt{02 00 00}, 17-byte RAND, or a field failure). Put them in separate assertions of the same test so that “the test passed” cannot mean only “PB passed”.
+\item For production failures use the real Load/Encode/Decode stage and error class. A generated PB ValueError belongs to the PB object. No production runtime is available to this edition, so this book does not fabricate those error objects.
+\end{enumerate}
+
+\subsection{Reproducible entry points}
+
+In an activated environment at repository root, the two commands below reproduce the presence observations and the main assignment:
+
+\begin{GuideCodeBox}{Sources of the Python examples}
+\begin{lstlisting}[style=guidecode]
+python docs/publications/schema-guide/examples/presence/run_presence_probe.py
+python docs/publications/schema-guide/examples/authentication_request/assign_value.py
+\end{lstlisting}
+\end{GuideCodeBox}
+
+The second command needs the generated directory on \texttt{PYTHONPATH}; the repository build runs \codebreak{generate_nas_python.sh} first. The repository files \codebreak{observed-output.txt}, \codebreak{assign-output.txt} and \codebreak{observed-output.txt} (QoS shell) are the fixed outputs of these checks. They can be replayed in a clean environment, but they do not replace protocol conformance, a production runtime or a real peer.

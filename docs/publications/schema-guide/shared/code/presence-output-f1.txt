@@ -1,0 +1,5 @@
+F1 Edition 2023 default EXPLICIT: HasField=true; value=false; PB=0800
+F1 Edition 2023 file IMPLICIT: HasField=ValueError(no presence); value=false; PB=<empty>
+F1 Edition 2023 field EXPLICIT override: HasField=true; value=false; PB=0800
+F1 proto3 bare scalar: HasField=ValueError(no presence); value=false; PB=<empty>
+F1 proto3 optional scalar: HasField=true; value=false; PB=1000

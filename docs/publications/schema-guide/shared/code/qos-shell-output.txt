@@ -1,0 +1,12 @@
+[QoS rule shell check; teaching helper, not a Codec run]
+op1 create, zero full filters: value=01 00 03 20 01 01 (length=3)
+op2 delete: value=01 00 01 40 (length=1)
+op3 add, zero full filters: REJECT (add: count is 1..15)
+op4 replace-all, zero full filters: value=01 00 03 80 01 01 (length=3)
+op5 delete-filters, zero ids: REJECT (delete-filters: count is 1..15)
+op6 modify-without-modifying, no trailer: value=01 00 01 c0 (length=1)
+--- candidate rule value bytes; outer LV-E/TLV-E still applies ---
+op4 example: 01 00 03 80 01 01  (replace-all, zero filters, P+Q)
+op6 example: 01 00 01 c0        (modify-without-modifying, no trailer)
+create positive: 01 00 03 20 01 01  (zero filters, precedence 1, QFI 1)
+delete positive: 01 00 01 40        (length counts the operation octet only)

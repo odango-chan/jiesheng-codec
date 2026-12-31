@@ -1,0 +1,16 @@
+message ExtendedVlanPcpDeiComponent {
+  option (STRUCTURE) = {
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 2
+      value: 0
+      spec_ref: "TS 24.501 figures 9.11.4.13.7/9.11.4.13.8"
+      notes: "bits 8..7 are spare and coded as zero"
+    }
+  };
+  bool pcp_present = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 1}];
+  uint32 pcp = 2 [(C) = {bit_octet: 1 bit_msb: 4 bit_width: 3}];
+  bool dei_present = 3 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 1}];
+  bool dei = 4 [(C) = {bit_octet: 1 bit_msb: 1 bit_width: 1}];
+}

@@ -1,0 +1,7 @@
+edition = "2023";
+package guide.presence;
+
+// Publication fixture only. This file inherits Edition 2023's EXPLICIT default.
+message ExplicitDefault {
+  bool flag = 1;
+}

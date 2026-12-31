@@ -1,0 +1,15 @@
+// NasKeySetIdentifier: TS 24.501 clause 9.11.3.32 (NAS key set identifier)
+// ==========================================================================
+message NasKeySetIdentifier {
+  option (IE) = {
+    name: "NAS key set identifier"
+    clause: "9.11.3.32"
+    table: "9.11.3.32.1"
+    value_min_octets: 1
+    value_max_octets: 1
+  };
+  uint32 nas_key_set_identifier = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+  bool tsc = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 1}];
+
+  reserved 3 to 22;
+}

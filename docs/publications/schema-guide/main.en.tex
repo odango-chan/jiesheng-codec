@@ -1,0 +1,40 @@
+\documentclass[fontset=none]{ctexart}
+\usepackage[en]{jiesheng40}
+\input{shared/styles/guide.tex}
+\input{shared/figures/auth-stack.tex}
+\input{shared/figures/auth-wire.tex}
+\input{shared/figures/abba-sites.tex}
+\input{shared/figures/qos-rule.tex}
+\input{shared/figures/presence-decision.tex}
+
+\JSsetup{Jiesheng Schema Language and Authoring Guide}{From a NAS message table to Schema, structured values and wire bytes}{First edition · 2026-12-31}
+\renewcommand{\refname}{References}
+
+\begin{document}
+\color{jsmose}
+\JScover{English edition}{31 December 2026}
+\input{en/front.tex}
+\JScontents
+\JSgroup{Main text}
+\JSmain
+\input{en/chapters/01-start.tex}
+\input{en/chapters/02-declarations.tex}
+\input{en/chapters/03-tlv.tex}
+\input{en/chapters/04-composition.tex}
+\input{en/chapters/05-presence.tex}
+\input{en/chapters/06-errors.tex}
+\input{en/chapters/07-python.tex}
+\input{en/chapters/08-workflow.tex}
+\clearpage
+\appendix
+\JSgroup{Appendices and references}
+\input{en/chapters/90-reference.tex}
+\input{en/chapters/91-sources.tex}
+\input{en/chapters/92-build.tex}
+\input{en/chapters/93-exercises.tex}
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\input{shared/references.tex}
+\label{JSlast}
+\end{document}

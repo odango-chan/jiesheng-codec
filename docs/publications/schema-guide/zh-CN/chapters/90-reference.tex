@@ -1,0 +1,112 @@
+\section{语法速查}\label{app:reference}
+
+本附录是查找入口，不是新的规范。每条规则都回到正文的某一节；当速查与声明或规则文本冲突时，以固定版本的声明、规则和负责人的裁决为准。当前 NAS 示例使用 \texttt{(M)/(O)/(C)/(COMPONENT)}、\texttt{format} 和 \texttt{nascodec.v1} 规则；通用 Language V1 的 \texttt{codec.*} 选项用于描述冻结语言本身，二者不要混在同一字段上。
+
+\subsection{按写作任务查找}
+
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}L{18mm} L{58mm} L{54mm}@{}}
+\caption{按写作任务查找}\label{tab:quick-task}\\
+\hline
+任务 & 当前 NAS 中怎样写 & 注意与正文 \\
+\hline
+\endfirsthead
+\hline
+任务 & 当前 NAS 中怎样写 & 注意与正文 \\
+\hline
+\endhead
+\hline
+\endfoot
+消息入口 & 新建 \codebreak{entry/<Message>.proto}，写 \texttt{edition = "2023";}、包、\texttt{core/options.proto} 和消息/规则文件的导入，最后写 \texttt{option (codec.PROFILE) = \{VERSION:"RC1" ROOT:".<fully.qualified.Root>" RESTRICTED:true\};} & 入口不重定义消息。每个入口一个根；不要混用 NEWNAS。第 \ref{ch:start} 节。\\
+\hline
+标量或位字段 & 用 \texttt{uint32}/\texttt{uint64}/\texttt{bool}/\texttt{bytes} 等作宿主；在 \texttt{(COMPONENT)} 中用 \texttt{bit\_octet}、\texttt{bit\_msb}、\texttt{bit\_width} 指明位视图，或用 \texttt{value\_min}/\texttt{value\_max} 加值域 & 宿主宽度不等于线缆宽度；\texttt{bit\_msb} 的具体含义以协议库和已核对案例为准；剩余位要显式归属。第 \ref{ch:declarations} 节。\\
+\hline
+枚举 & 写 Protobuf \texttt{enum} 和数值常量；字段用 \texttt{(C)}、\texttt{(COMPONENT)} 等绑定位视图/选择器。按合同说明未知码是保留、拒收还是映射 & PB 数值不等于自动的协议策略；不要为所有枚举臆造同一个默认。第 \ref{ch:declarations} 节。\\
+\hline
+可复用信息元素 & 写 \texttt{message} + \texttt{option (IE)}；值体字段放在类型内，外部委托用 \texttt{delegation\_rule\_id} & 类型只写值体的界；T/L/V、tag、M/C/O 在使用位置写。第 \ref{ch:declarations}、\ref{ch:tlv} 节。\\
+\hline
+SEQUENCE & 用 \texttt{message} 的字段顺序和布局规则表达乘积；真实 \texttt{oneof} 只占一个顺序位置 & 不复用字段号当线上顺序；结束检查、尾部和空乘积要有边界。第 \ref{ch:declarations} 节。\\
+\hline
+CHOICE & 用真实 \texttt{oneof}，并在每个臂用 \texttt{(C)} 的 \texttt{discriminator\_source\_kind} / \texttt{discriminator\_source\_field} 绑定选择器；或由规则表的 wire 选择器分派 & 只写 \texttt{oneof} 通常不够；空选择要有独立选择臂或键。第 \ref{ch:declarations} 节。\\
+\hline
+SEQUENCE OF & 用 \texttt{repeated} + \texttt{repetition} + \texttt{element\_layout\_rule\_id} + \texttt{count\_source\_field} 或终止规则；必要时用 \texttt{(SEND)} 给出长度/项数界 & 列表要有唯一停车和父边界；把 COUNT 绑在能看见使用位置的包装点，不绑在可复用元素类型上。第 \ref{ch:composition} 节。\\
+\hline
+T/L/V & 在使用位置写 \texttt{format: V/T/TV/LV/TLV/LV\_E/TLV\_E}，必要时写 \texttt{iei} 与值宽 & L 数值体；TLV 先 T 后 L；LV-E/TLV-E 用两字节网络序。第 \ref{ch:tlv} 节。\\
+\hline
+条件 & 用 \texttt{(C)} 加 discriminator，或在规则表中用可执行 predicate 绑定；发送附加限制用 \texttt{(SEND)} & 语义适用性（SEMANTIC\_ONLY）不是线别守卫；基础 Codec 不接收过程 Context。第 \ref{ch:composition}、\ref{ch:errors} 节。\\
+\hline
+派生长度/计数 & 在值字段上写 \texttt{value\_source: "derived"} 与 \texttt{length\_derivation\_rule\_id} / \texttt{count\_rule\_id}，在规则中写测量或派生来源 & 是否接受调用方断言由 Checked/OutputOnly 决定；显式 0 要检查。第 \ref{ch:composition}、\ref{ch:errors} 节。\\
+\hline
+尾部与移位 & 对可移动字段写 \texttt{encoding\_order}、\texttt{variable\_position: true}、\texttt{placement\_rule\_id} & 尾部位置依赖前面的列表；先测量再写；创建/删除/修改的尾部规则不同。第 \ref{ch:composition} 节。\\
+\hline
+外部委托 & 用 \texttt{bytes} 值 + \texttt{delegation\_rule\_id}；在规则中写规格版本、边界和值域归属 & 保留原始字节；已知边界只证明定界，不证明外部值合法。第 \ref{ch:errors} 节。\\
+\hline
+存在性 & 按第 \ref{ch:presence} 节三问；Edition 2023 缺省 EXPLICIT，必要时字段级覆盖；消息/oneof 不补 \texttt{optional}；repeated 用外层或标志 & 协议 M/C/O、PB presence、调用方义务是三个不同问题。第 \ref{ch:presence} 节。\\
+\hline
+\end{longtable}
+\endgroup
+
+\subsection{按关键词查找}
+
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}L{34mm} L{103mm}@{}}
+\caption{按关键词查找}\label{tab:quick-keyword}\\
+\hline
+关键词 & 含义 / 最先看的位置 \\
+\hline
+\endfirsthead
+\hline
+关键词 & 含义 / 最先看的位置 \\
+\hline
+\endhead
+\hline
+\endfoot
+\texttt{PROFILE} & 文件级唯一入口配置：版本、根或分派、范围。第 \ref{ch:start} 节。\\
+\texttt{MODULE}, \texttt{MESSAGE}, \texttt{IE}, \texttt{STRUCTURE} & 模块、消息、IE 类型和本地布局的选项族；不是同一个层次。第 \ref{ch:start}、\ref{ch:declarations} 节。\\
+\texttt{(M)}, \texttt{(O)}, \texttt{(C)}, \texttt{(COMPONENT)} & NAS 出现分类或组件；M/C/O 的格式与 C 的选择器要一起读。第 \ref{ch:declarations}、\ref{ch:composition} 节。\\
+\texttt{format}, \texttt{iei}, \texttt{value\_bits} & 使用位置的格式、IEI 和位宽。第 \ref{ch:tlv} 节。\\
+\texttt{bit\_octet}, \texttt{bit\_msb}, \texttt{bit\_width} & 同一八位组内的位归属。第 \ref{ch:declarations} 节。\\
+\codebreak{value_min}, \codebreak{value_max}, \codebreak{value_min_octets}, \codebreak{value_max_octets} & 值域和下界；可来自类型或本位置，必须取交集。第 \ref{ch:declarations}、\ref{ch:composition} 节。\\
+\codebreak{repetition}, \codebreak{count_source_field}, \codebreak{termination} & 列表的重复、计数来源和终止。第 \ref{ch:composition} 节。\\
+\codebreak{discriminator_source_kind}, \codebreak{discriminator_source_field} & 选择器的来源与绑定字段。第 \ref{ch:declarations}、\ref{ch:composition} 节。\\
+\texttt{value\_source: "derived"} & 派生值（长度、计数、计算）；不要当普通调用方输入。第 \ref{ch:composition}、\ref{ch:errors} 节。\\
+\codebreak{placement_rule_id}, \codebreak{variable_position} & 可移位尾部的位置由前面的内容决定。第 \ref{ch:composition} 节。\\
+\codebreak{delegation_rule_id} & 外部值域或手递；自有边界与外部合法性分开。第 \ref{ch:declarations}、\ref{ch:errors} 节。\\
+\texttt{(SEND)} & 发送侧附加条件；不代替接收侧结构条件。第 \ref{ch:composition}、\ref{ch:errors} 节。\\
+SEMANTIC\_ONLY & 过程适用性元数据；基础结构执行不评估。第 \ref{ch:errors} 节。\\
+EXPLICIT / IMPLICIT & PB 存在性：缺省和字段级覆盖；和第 \ref{ch:presence} 节的三问一起用。\\
+\texttt{HasField}, \texttt{WhichOneof}, \texttt{ClearField} & 生成类观察工具；仅 PB 对象，不是 Load/Encode/Decode。第 \ref{ch:python} 节。\\
+\end{longtable}
+\endgroup
+
+\subsection{Presence 的一条决策路径}
+
+本节重复第 \ref{ch:presence} 的决策路径，便于写作时直接查。不是所有标量都该写 \texttt{optional}，也不是所有 \texttt{false} 都表示“未设置”。
+
+\begin{enumerate}
+\item \textbf{先看协议。} 这个使用位置是 M、C 还是 O？C 条件是否由已读字段或外部过程决定？
+\item \textbf{再问观察差异。} 省略与显式 \texttt{false}/\texttt{0}/空字节/空子消息，是否会改变选支、合法性、长度、输出或首个错误？
+\item \textbf{看当前设置。} Edition 2023 文件默认 EXPLICIT。若文件改成 IMPLICIT，而观察差异必须保留，则给该字段写 \texttt{[features.field\_presence = EXPLICIT]}。若选择有意 IMPLICIT，只有在合同允许合并时才成立。
+\item \textbf{最后单列调用方。} 需要时，调用方是否必须赋值？这由 M/C、方向和输入合同决定，不由“源码有没有写 optional”决定。
+\end{enumerate}
+
+\begin{tablebox}{Presence 的常见判定结果}{quick-presence}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{48mm} L{39mm} Y@{}}
+\hline
+情况 & 源码与观察 & 调用方 / 修正 \\
+\hline
+Edition 2023 普通标量，区分 false 与缺失 & 裸声明即可；\texttt{HasField} 可查；显式 false 的 PB 为 \texttt{0800} & 无需重复 EXPLICIT；M/C 仍需赋值。\\
+\hline
+文件改为 IMPLICIT，又要区分 & 写字段级 EXPLICIT；否则 \texttt{HasField} 抛 ValueError，缺失与 false 合并 & 仅加注释或 \texttt{optional} 不够；加对字段覆盖。\\
+\hline
+有意的 IMPLICIT & 不补 EXPLICIT；getter 返回默认，无法恢复已丢弃的赋值 & 只在合同允许合并时；不要把 false 当“未断言”。\\
+\hline
+单个 message / oneof & 用 \texttt{HasField("child")} / \texttt{WhichOneof("group")}；不补 optional & 选中空消息/空臂不等于内容或条件合法。\\
+\hline
+repeated / map & 裸容器没有 HasField；缺失与空列表可能同形 & 需要活动空列表就用外层消息/标志，不调 HasField。\\
+\hline
+派生值 & 先判 Checked/OutputOnly；需要时保留显式存在性 & 显式 0 必须检查；只读值不让调用方回写。\\
+\hline
+\end{tabularx}
+\end{tablebox}

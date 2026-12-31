@@ -1,0 +1,9 @@
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [features.field_presence = IMPLICIT, (M) = {format: V bit_octet: 2 bit_msb: 4 bit_width: 4 wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V bit_octet: 2 bit_msb: 8 bit_width: 4 wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  FiveGsRegistrationType five_gs_registration_type = 5 [(M) = {format: V bit_octet: 4 bit_msb: 4 bit_width: 4}];
+  NasKeySetIdentifier ng_ksi = 6 [(M) = {format: V bit_octet: 4 bit_msb: 8 bit_width: 4}];
+  FiveGsMobileIdentity five_gs_mobile_identity = 7 [(M) = {format: LV_E value_min_octets: 4}];
+  NasKeySetIdentifier non_current_native_nas_key_set_identifier = 13 [(O) = {iei: 0x0C format: TV value_bits: 4}];
+  FiveGmmCapability five_gmm_capability = 14 [(O) = {iei: 0x10 format: TLV}];

@@ -1,0 +1,49 @@
+\newcommand{\FigAuthWire}{%
+\begin{tikzpicture}[x=1mm,y=1mm,
+    cell/.style={draw=jscangdai,line width=.4pt,minimum width=5.05mm,minimum height=7.2mm,
+      inner sep=0pt,font=\ttfamily\scriptsize,anchor=center,text=jscangdai},
+    rcell/.style={cell,dashed,draw=jssmoke,text=jssmoke}]
+  \foreach \i/\b in {
+      0/7E,1/00,2/56,3/03,4/02,5/00,6/00,7/21,
+      8/00,9/11,10/22,11/33,12/44,13/55,14/66,15/77,
+      16/88,17/99,18/AA,19/BB,20/CC,21/DD,22/EE,23/FF}{
+    \ifnum\i<4
+      \node[cell,fill=jsyuebai] (b\i) at (\i*5.25,0) {\b};
+    \else\ifnum\i<7
+      \node[cell,fill=jssuzhi] (b\i) at (\i*5.25,0) {\b};
+    \else
+      \node[rcell,fill=white] (b\i) at (\i*5.25,0) {\b};
+    \fi\fi
+    \node[font=\ttfamily\tiny,text=jssmoke,above=0.5mm of b\i] {\i};
+  }
+  % Two levels of grouping under the octets.
+  \draw[decorate,decoration={brace,amplitude=2.2pt,mirror},draw=jscangdai,line width=.45pt]
+    ([yshift=-1.0mm]b0.south west) -- ([yshift=-1.0mm]b3.south east)
+    node[midway,below=2.1pt,gtag]{\JSL{消息头（按字节）}{message header (octets)}};
+  \draw[decorate,decoration={brace,amplitude=2.2pt,mirror},draw=jscangdai,line width=.45pt]
+    ([yshift=-1.0mm]b4.south west) -- ([yshift=-1.0mm]b6.south east)
+    node[midway,below=2.1pt,gtag]{ABBA: M, LV};
+  \draw[decorate,decoration={brace,amplitude=2.2pt,mirror},draw=jssmoke,line width=.45pt,dashed]
+    ([yshift=-1.0mm]b7.south west) -- ([yshift=-1.0mm]b23.south east)
+    node[midway,below=2.1pt,gtag,text=jssmoke]{RAND: O, TV ({\rmfamily optional})};
+  % Nested grouping: L and V inside LV; T and V inside TV.
+  \draw[decorate,decoration={brace,amplitude=1.9pt,mirror},draw=jssmoke,line width=.4pt]
+    ([yshift=-8.5mm]b4.south west) -- ([yshift=-8.5mm]b4.south east)
+    node[midway,below=1.9pt,gmut]{L};
+  \draw[decorate,decoration={brace,amplitude=1.9pt,mirror},draw=jssmoke,line width=.4pt]
+    ([yshift=-8.5mm]b5.south west) -- ([yshift=-8.5mm]b6.south east)
+    node[midway,below=1.9pt,gmut]{V};
+  \draw[decorate,decoration={brace,amplitude=1.9pt,mirror},draw=jssmoke,line width=.4pt]
+    ([yshift=-8.5mm]b7.south west) -- ([yshift=-8.5mm]b7.south east)
+    node[midway,below=1.9pt,gmut]{T};
+  \draw[decorate,decoration={brace,amplitude=1.9pt,mirror},draw=jssmoke,line width=.4pt]
+    ([yshift=-8.5mm]b8.south west) -- ([yshift=-8.5mm]b23.south east)
+    node[midway,below=1.9pt,gmut]{V};
+  \node[anchor=north west,font=\sffamily\scriptsize,text=jsmose] at (0,-20)
+    {\JSL{偏移从首字节 EPD 起算。}{Offsets start at the EPD octet.}
+     \quad\texttt{byte 1 = 00} \quad\texttt{byte 3 = (tsc<<3)\,|\,ngKSI = 03}.};
+  \node[anchor=north west,font=\sffamily\scriptsize,text=jssmoke] at (0,-25)
+    {\JSL{省略 RAND 时，报文只有 7 字节：}{Without RAND the message is 7 octets:}
+     \quad\texttt{7E 00 56 03 02 00 00}.};
+\end{tikzpicture}%
+}

@@ -1,0 +1,41 @@
+\JSfront{本版说明}{about}
+
+这本指南写给已经熟悉 3GPP NAS 消息表、但第一次编写结绳 Schema 的协议工程师。它不要求读者先读完语言设计史：读完正文和附录，应当能够从一条 NAS 消息表出发，写出可检查的消息入口和复用类型，构造结构值，解释线上字节，并在出错时判断问题属于 Protoc 语法、Load 准入、Encode 输入、Decode 报文，还是外部过程。
+
+主线是一条完整消息：\texttt{AuthenticationRequest}。我们从 TS 24.501 V19.6.2 的表 8.2.1.1.1 取结构，写出当前仓库的声明，选一个具体值，算出 7 字节和带 RAND 的 24 字节报文。ABBA 的三个使用位置用来区分类型与使用位置；QoS Rules 用来解释选择、计数、长度、尾部和父边界。存在性专题单独成为第 \ref{ch:presence} 章。
+
+\begin{GuideNote}{先读证据标签}
+\begin{itemize}
+\item \textbf{已接受合同}：由 Language V1 冻结版本、\#7/\#39 限定范围或明确标注的已合入实现试验给出。它不自动等于生产 Runtime 已实现。
+\item \textbf{生成类实测}：在指定 Python、protobuf、\texttt{grpcio-tools} 环境中运行生成类得到的输出。它只说明该对象和该环境的行为。
+\item \textbf{合同推演}：把已接受的声明和编码规则套到具体值上得到的字节、长度或错误。它不声称某个生产 Codec 已执行过该输入。
+\item \textbf{未运行}：本书没有可使用的运行时、跨平台 wheel、独立协议对端或证明，因此不把这一项写成已验收。
+\end{itemize}
+\end{GuideNote}
+
+本版使用的固定输入如下。完整记录、命令和待决边界在 \texttt{baseline.md}、附录 B 和附录 C 中。
+
+\par\smallskip
+\noindent\begin{tabularx}{\linewidth}{@{}L{35mm}Y@{}}
+\hline
+工作分支的基点与当前 \texttt{dev} & \texttt{7a735abf5101b7697dfbc9a0894f085fdfcf49d1}；该提交合入 \#54。\\
+\hline
+Language V1 冻结 & \texttt{324353811ead75630206fa61f230cd9049f1f6ea}；保留 RC1 标识，不修改冻结合同。\\
+\hline
+\#7/\#39 限定验收 & \texttt{a3561bf5e01bfa77fcb71779a4722d547c0aeb0c}；只接受受限 NAS 结构映射和委托交接边界。\\
+\hline
+\#54 最终候选 & \texttt{d81f0d287369b4aff1db3630acdd64aa3c27ec20}；隔离验证运行 \href{https://github.com/odango-chan/jiesheng-codec/actions/runs/52944723762}{52944723762} 成功。\\
+\hline
+当前 Schema 基线 & \texttt{examples/NAS/}：58 个入口、11 个共享文件；Schema 2.4.0，TS 24.501 V19.6.2，Registry v8。\\
+\hline
+未接受的层 & 生产 Descriptor Reader、跨平台工具链、生产 Codec Runtime、完整协议符合性、真实互通和 IDE 产品交付。\\
+\hline
+\end{tabularx}
+\par\medskip
+
+\textbf{本版的三条阅读路线。}\par
+只想写出第一条消息：读第 \ref{ch:start}、\ref{ch:declarations} 和 \ref{ch:python} 章。关心 bit 与长度：从第 \ref{ch:tlv} 和 \ref{ch:composition} 章开始，再回到主例。最容易被“没写和写 0”绊住：先读第 \ref{ch:presence} 章；它使用的 Python 对照可以单独运行。
+
+\textbf{本版不回答什么。} 它不是全量 NAS 逐字段对照，不是语言设计史，也不是形式化证明报告。PFCP 和 NGAP 只在第 \ref{ch:workflow} 章末尾说明扩展边界。\#44 仍是未接受的候选，不能用来把这里的教学说明升级成 Runtime 合同。
+
+\textbf{交付状态。} 这是一份提交 Owner 评审的双语出版稿，不是发布版。书中的示例文件、源代码、构建记录和检查结果随工作分支提交；Draft PR 不合并、不发布，也不关闭 Issue \#40。

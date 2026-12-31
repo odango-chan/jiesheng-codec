@@ -1,0 +1,112 @@
+\section{Syntax quick reference}\label{app:reference}
+
+This appendix is a lookup entry, not another specification. Each rule points back to a main-text section. If the quick reference conflicts with a declaration or rule text, the pinned declaration, rule and owner ruling govern. The current NAS examples use \texttt{(M)/(O)/(C)/(COMPONENT)}, \texttt{format} and the \texttt{nascodec.v1} rules. The generic Language V1 \texttt{codec.*} options describe the frozen language itself; do not mix the two option families on one field.
+
+\subsection{Find by authoring task}
+
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}L{18mm} L{58mm} L{54mm}@{}}
+\caption{Find by authoring task}\label{tab:quick-task}\\
+\hline
+Task & How to write in current NAS & Watch / main section \\
+\hline
+\endfirsthead
+\hline
+Task & How to write in current NAS & Watch / main section \\
+\hline
+\endhead
+\hline
+\endfoot
+Message entry & Add \codebreak{entry/<Message>.proto} with \texttt{edition = "2023";}, package, imports of \texttt{core/options.proto} and message/rule files, and \texttt{option (codec.PROFILE) = \{VERSION:"RC1" ROOT:".<fully.qualified.Root>" RESTRICTED:true\};} & An entry does not redefine the message. One root per entry; do not mix NEWNAS. Section~\ref{ch:start}.\\
+\hline
+Scalar or bit field & Use \texttt{uint32}/\texttt{uint64}/\texttt{bool}/\texttt{bytes} as host; locate the bit view with \texttt{bit\_octet}, \texttt{bit\_msb}, \texttt{bit\_width} inside \texttt{(COMPONENT)}, or use \texttt{value\_min}/\texttt{value\_max} & Host width is not wire width. Read the exact bit position convention from the protocol library and checked cases. Give every remaining bit an owner. Section~\ref{ch:declarations}.\\
+\hline
+Enum & Write a Protobuf \texttt{enum} with numeric constants; fields bind a bit view/selector with \texttt{(C)} or \texttt{(COMPONENT)}. State whether unknown codes are reserved, rejected or mapped & A PB number is not an automatic protocol policy; do not invent one default for all enums. Section~\ref{ch:declarations}.\\
+\hline
+Reusable IE & Write a \texttt{message} plus \texttt{option (IE)}; keep value fields in the type and use \texttt{delegation\_rule\_id} for external handoff & The type contains value-body bounds only. T/L/V, tag and M/C/O belong at the use site. Sections~\ref{ch:declarations} and \ref{ch:tlv}.\\
+\hline
+SEQUENCE & Use message field order and layout rules for the product; a real \texttt{oneof} occupies one ordered slot & Do not turn field numbers into wire order. Empty products, exit checks and trailers need boundaries. Section~\ref{ch:declarations}.\\
+\hline
+CHOICE & Use a real \texttt{oneof}; bind the selector with \texttt{(C)} \texttt{discriminator\_source\_kind} / \texttt{discriminator\_source\_field}; or use a wire selector in a rule table & A bare \texttt{oneof} is usually insufficient. An empty choice needs an independent arm or key. Section~\ref{ch:declarations}.\\
+\hline
+SEQUENCE OF & Use \texttt{repeated} + \texttt{repetition} + \texttt{element\_layout\_rule\_id} + \texttt{count\_source\_field} or a termination rule; add \texttt{(SEND)} item bounds when needed & A list needs one stop and parent boundary. Bind COUNT at the wrapper that sees the use site, not on a reusable element type. Section~\ref{ch:composition}.\\
+\hline
+T/L/V & At the use site write \texttt{format: V/T/TV/LV/TLV/LV\_E/TLV\_E}, with \texttt{iei} and value bounds when needed & L counts the value body. TLV is T then L. LV-E/TLV-E use two-octet network order. Section~\ref{ch:tlv}.\\
+\hline
+Condition & Use \texttt{(C)} with a discriminator, or an executable predicate in the rule table; use \texttt{(SEND)} for a send-side extra condition & Semantic applicability (SEMANTIC\_ONLY) is not a wire guard. Base Codec accepts no procedure Context. Sections~\ref{ch:composition} and \ref{ch:errors}.\\
+\hline
+Derived length/count & On the value field write \texttt{value\_source: "derived"} and \texttt{length\_derivation\_rule\_id} / \texttt{count\_rule\_id}; state measurement or derivation in the rule & Checked/OutputOnly decides whether caller assertion is accepted. Explicit 0 must be checked. Sections~\ref{ch:composition} and \ref{ch:errors}.\\
+\hline
+Trailer and movement & On movable fields write \texttt{encoding\_order}, \texttt{variable\_position: true}, \texttt{placement\_rule\_id} & Trailer position depends on the preceding list. Measure before writing. Create, delete and modify have different trailer rules. Section~\ref{ch:composition}.\\
+\hline
+External delegation & Use a \texttt{bytes} value + \texttt{delegation\_rule\_id}; state specification version, boundary and value-domain ownership in the rule & Preserve raw bytes. A known boundary proves delimiting, not external validity. Section~\ref{ch:errors}.\\
+\hline
+Presence & Follow the three questions of Chapter~\ref{ch:presence}. Edition 2023 defaults to EXPLICIT; add a field override when needed; no \texttt{optional} for message/oneof; use an outer message or flag for repeated & Protocol M/C/O, PB presence and caller duty are three different questions. Chapter~\ref{ch:presence}.\\
+\hline
+\end{longtable}
+\endgroup
+
+\subsection{Find by keyword}
+
+\begingroup\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}L{34mm} L{103mm}@{}}
+\caption{Find by keyword}\label{tab:quick-keyword}\\
+\hline
+Keyword & Meaning / first place to read \\
+\hline
+\endfirsthead
+\hline
+Keyword & Meaning / first place to read \\
+\hline
+\endhead
+\hline
+\endfoot
+\texttt{PROFILE} & File-level root configuration: version, root or dispatch, scope. Section~\ref{ch:start}.\\
+\texttt{MODULE}, \texttt{MESSAGE}, \texttt{IE}, \texttt{STRUCTURE} & Different option families for module, message, IE type and local layout. Sections~\ref{ch:start} and \ref{ch:declarations}.\\
+\texttt{(M)}, \texttt{(O)}, \texttt{(C)}, \texttt{(COMPONENT)} & NAS occurrence class or component; read M/C/O together with format and C selector. Sections~\ref{ch:declarations} and \ref{ch:composition}.\\
+\texttt{format}, \texttt{iei}, \texttt{value\_bits} & Use-site format, IEI and bit width. Section~\ref{ch:tlv}.\\
+\texttt{bit\_octet}, \texttt{bit\_msb}, \texttt{bit\_width} & Bit ownership inside one octet. Section~\ref{ch:declarations}.\\
+\codebreak{value_min}, \codebreak{value_max}, \codebreak{value_min_octets}, \codebreak{value_max_octets} & Bounds from a type or a use site; intersect them. Sections~\ref{ch:declarations} and \ref{ch:composition}.\\
+\codebreak{repetition}, \codebreak{count_source_field}, \codebreak{termination} & List repetition, count source and termination. Section~\ref{ch:composition}.\\
+\codebreak{discriminator_source_kind}, \codebreak{discriminator_source_field} & Selector origin and binding field. Sections~\ref{ch:declarations} and \ref{ch:composition}.\\
+\texttt{value\_source: "derived"} & Derived length, count or computed value; not ordinary caller input. Sections~\ref{ch:composition} and \ref{ch:errors}.\\
+\codebreak{placement_rule_id}, \codebreak{variable_position} & A movable trailer's position depends on preceding content. Section~\ref{ch:composition}.\\
+\codebreak{delegation_rule_id} & External value-domain handoff; own boundary and external validity are separate. Sections~\ref{ch:declarations} and \ref{ch:errors}.\\
+\texttt{(SEND)} & Additional send-side condition; it does not replace a receive-side structural condition. Sections~\ref{ch:composition} and \ref{ch:errors}.\\
+SEMANTIC\_ONLY & Procedure applicability metadata; base structural execution does not evaluate it. Section~\ref{ch:errors}.\\
+EXPLICIT / IMPLICIT & PB presence: default and field-level override; use with the three questions of Chapter~\ref{ch:presence}.\\
+\texttt{HasField}, \texttt{WhichOneof}, \texttt{ClearField} & Generated-class observation tools; PB objects only, not Load/Encode/Decode. Chapter~\ref{ch:python}.\\
+\end{longtable}
+\endgroup
+
+\subsection{One presence decision path}
+
+This repeats the path in Chapter~\ref{ch:presence} for writing-time lookup. Not every scalar needs \texttt{optional}, and not every \texttt{false} means “not set”.
+
+\begin{enumerate}
+\item \textbf{Protocol first.} Is this site M, C or O? Does the C condition depend on an earlier field or an external procedure state?
+\item \textbf{Observable difference next.} Does omitted vs. explicit \texttt{false}/\texttt{0}/empty bytes/empty child change selection, validity, length, output or first error?
+\item \textbf{Current setting next.} Edition 2023 files default to EXPLICIT. If a file is IMPLICIT and the difference matters, add \texttt{[features.field\_presence = EXPLICIT]} to the field. Intentional IMPLICIT is allowed only when the contract permits merging.
+\item \textbf{Caller separately.} Must the caller assign a value when needed? M/C, direction and the input contract decide; whether the source says \texttt{optional} does not.
+\end{enumerate}
+
+\begin{tablebox}{Common presence outcomes}{quick-presence}
+\JStable\footnotesize
+\begin{tabularx}{\linewidth}{@{}L{48mm} L{39mm} Y@{}}
+\hline
+Situation & Source and observation & Caller / fix \\
+\hline
+Edition 2023 scalar, distinguish false from absent & Bare declaration is enough; \texttt{HasField} works; explicit false is PB \texttt{0800} & No repeated EXPLICIT; M/C still requires a value where applicable.\\
+\hline
+File changed to IMPLICIT, distinction matters & Add field-level EXPLICIT; otherwise \texttt{HasField} raises ValueError and absent/false merge & A comment or \texttt{optional} alone is insufficient; add the right override.\\
+\hline
+Intentional IMPLICIT & Do not add EXPLICIT; getter returns default and a discarded assignment cannot be recovered & Only when the contract permits merging; do not read false as “not asserted”.\\
+\hline
+Single message / oneof & Use \texttt{HasField("child")} / \texttt{WhichOneof("group")}; no optional on arms & A selected empty message or arm is not valid content or a true condition.\\
+\hline
+repeated / map & Bare container has no HasField; absent and empty may look the same & Use an outer message or flag when active-empty matters; do not call HasField.\\
+\hline
+Derived value & Decide Checked/OutputOnly; keep explicit presence where needed & Check an explicit 0; do not let a caller write a read-only value back.\\
+\hline
+\end{tabularx}
+\end{tablebox}

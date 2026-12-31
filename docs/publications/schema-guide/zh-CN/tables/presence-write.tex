@@ -1,0 +1,65 @@
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.16}
+\begin{longtable}{@{}L{4mm} L{35mm} L{67mm} L{24mm}@{}}
+\caption{什么时候写：字段种类、有效语法、最简声明与能否区分}\label{tab:presence-write-a}\\
+\hline
+\# & 字段种类 & 语法 / 继承值 & 能区分缺失与默认？ \\
+\hline
+\endfirsthead
+\hline
+\# & 字段种类 & 语法 / 继承值 & 能区分缺失与默认？ \\
+\hline
+\endhead
+\hline
+\endfoot
+1 & proto3 单值标量、枚举、string、bytes & proto3；裸标量为隐式。最简可区分声明：\texttt{optional bool flag = 1;}（或同类 optional） & 只有写 \texttt{optional} 才能区分。\\
+\hline
+2 & Edition 2023 单值标量，继承 EXPLICIT & Edition 2023；文件缺省 EXPLICIT。最简声明：\texttt{bool pcp\_present = 1;} & 是；显式 false 可观察。\\
+\hline
+3 & Edition 2023 单值标量，文件改为 IMPLICIT & 文件：\texttt{option features.field\_presence}\newline\texttt{= IMPLICIT;} 最简保留：\texttt{bool flag = 1}\newline\texttt{[features.field\_presence = EXPLICIT];} & 默认否；字段级覆盖后是。\\
+\hline
+4 & 有意选择 IMPLICIT & Edition 2023；字段写 \texttt{features.field\_presence = IMPLICIT}。最简声明：\texttt{bool flag = 1}\newline\texttt{[features.field\_presence = IMPLICIT];} & 否，按设计合并。\\
+\hline
+5 & 单个 message / 真实 oneof & 消息成员天然有存在性；oneof 用选中臂表示。示例：\texttt{Msg child = 1;} 或 \texttt{oneof x \{ A a = 1; B b = 2; \}} & 是；用 \texttt{HasField} / \texttt{WhichOneof}。\\
+\hline
+6 & repeated / map & 裸容器没有存在性。若需要，用外层消息或标志：\texttt{optional List list = 1;} & 裸容器否；加包装后是。\\
+\hline
+7 & 派生值（长度、计数、计算值） & \texttt{value\_source: "derived"}；Checked 或 OutputOnly。OutputOnly 可省调用方输入；Checked 在需区分显式 0 时保留存在性。 & 取决于合同；Checked 通常需要。\\
+\hline
+\end{longtable}
+\endgroup
+
+\begingroup
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.16}
+\begin{longtable}{@{}L{4mm} L{34mm} L{49mm} L{43mm}@{}}
+\caption{怎么观察、谁来赋值：Python 观察与调用方义务}\label{tab:presence-write-b}\\
+\hline
+\# & 字段种类 & Python 观察 & 调用方义务与修正 \\
+\hline
+\endfirsthead
+\hline
+\# & 字段种类 & Python 观察 & 调用方义务与修正 \\
+\hline
+\endhead
+\hline
+\endfoot
+1 & proto3 标量 / 枚举 / string / bytes & 裸标量 \texttt{HasField} 抛 ValueError；\texttt{optional} 可查；显式 false 的 PB 为 \texttt{0800} & 合同要求区分缺失和默认值时写 optional；否则裸字段会合并二者。仍须满足协议 M/C/O。\\
+\hline
+2 & Edition 2023，继承 EXPLICIT & \texttt{HasField} 可查；显式 false 保留 \texttt{0800}；缺失不写字节 & 无需为存在性补 optional 或重复 EXPLICIT；协议 M/C/O 仍由调用方/过程满足。\\
+\hline
+3 & Edition 2023，文件 IMPLICIT & 裸声明 \texttt{HasField} 抛 ValueError；字段级 EXPLICIT 恢复可观察性 & 需要区分时加字段级 EXPLICIT；只写注释或 \texttt{optional} 不够。\\
+\hline
+4 & 有意 IMPLICIT & getter 返回默认 false；\texttt{HasField} 抛 ValueError；缺失和显式 false 都可能为空字节 & 只有合同允许值时才能用；不能把 bool false 一律解释为“未断言”。\\
+\hline
+5 & 单个 message / 真实 oneof & \texttt{HasField("child")}；\texttt{WhichOneof("group")}；空子消息/空臂仍可选中 & 不要给分支补 optional 或标量覆盖；空子消息/空臂不等于 NAS 内容或条件合法。\\
+\hline
+6 & repeated / map & 对裸 repeated 调 \texttt{HasField} 抛 ValueError；缺失和空列表都是空字节、空序列 & 若“活动但空”与“未激活”必须区分，用外层消息/标志；不要对容器调用 HasField。\\
+\hline
+7 & 派生值 & 查询显式字段；比较显式 0 与推导值；OutputOnly 不接受调用方输入 & 先决定是否接受调用方断言，再决定 Presence；显式 0 必须检查；不要让调用方回写只读值。\\
+\hline
+\end{longtable}
+\endgroup

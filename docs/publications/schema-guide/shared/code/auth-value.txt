@@ -1,0 +1,11 @@
+AuthenticationRequest {
+  extended_protocol_discriminator = 126        # 0x7E, 5GMM
+  security_header_type = 0                     # plain 5GS NAS message
+  spare_half_octet = 0
+  message_type = 86                            # 0x56, Authentication Request
+  ng_ksi = {nas_key_set_identifier: 3, tsc: false}
+  spare_half_octet_2 = 0
+  abba = {value: 00 00}                        # two opaque octets, delegated domain
+  authentication_parameter_rand = {value: 00 11 22 33 44 55 66 77 88 99 AA BB CC DD EE FF}
+  # authentication_parameter_autn and eap_message are absent
+}

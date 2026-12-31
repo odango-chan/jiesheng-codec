@@ -1,0 +1,11 @@
+syntax = "proto3";
+package guide.presence;
+
+// Comparison fixture only. The NAS examples in this guide use Edition 2023.
+message Proto3Bare {
+  bool flag = 1;
+}
+
+message Proto3Optional {
+  optional bool flag = 2;
+}

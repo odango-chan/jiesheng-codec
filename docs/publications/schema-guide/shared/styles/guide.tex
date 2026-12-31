@@ -1,0 +1,87 @@
+% Publication-local helpers. The visual system remains Jiesheng LaTeX v1.5.
+\usepackage{array}
+\usetikzlibrary{arrows.meta,calc,decorations.pathreplacing,fit,positioning,shapes.geometric,patterns}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\setlength{\emergencystretch}{3em}
+\lstdefinestyle{guidecode}{%
+  basicstyle=\ttfamily\scriptsize,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,
+  breaklines=true,breakatwhitespace=false,
+  aboveskip=0pt,belowskip=0pt,
+  keywordstyle=\bfseries\color{jscangdai},
+  commentstyle=\itshape\color{jssmoke},
+  stringstyle=\color{jschenzhe},
+  emphstyle=\color{jshaiqing}%
+}
+\setlist{topsep=3pt,parsep=1pt,itemsep=1.5pt,leftmargin=1.5em}
+\renewcommand{\arraystretch}{1.18}
+
+\newcommand{\guidefigure}[3]{%
+  \par\addvspace{10pt plus 2pt minus 2pt}%
+  \noindent\begin{minipage}{\linewidth}\centering
+    #1\par\vspace{4pt}
+    \captionof{figure}{#2}\label{fig:#3}
+  \end{minipage}\par\addvspace{9pt plus 2pt minus 2pt}%
+}
+
+\newenvironment{tablebox}[2]{%
+  \par\addvspace{9pt plus 2pt minus 2pt}%
+  \noindent\begin{minipage}{\linewidth}\centering
+    \captionof{table}{#1}\label{tab:#2}\par\vspace{2pt}%
+}{%
+  \end{minipage}\par\addvspace{8pt plus 2pt minus 2pt}%
+}
+
+\newtcolorbox{GuideCodeBox}[1]{%
+  enhanced,breakable,sharp corners,boxrule=.5pt,
+  colframe=jsqinghui,colback=jssuzhi,colbacktitle=jssuzhi,
+  coltitle=jscangdai,coltext=jsmose,
+  title={#1},fonttitle=\footnotesize\sffamily\bfseries,
+  fontupper=\small\ttfamily,
+  boxsep=0pt,left=8pt,right=8pt,top=6pt,bottom=6pt,
+  before skip=8pt,after skip=7pt,pad at break*=6pt
+}
+
+\newtcolorbox{GuideNote}[1]{%
+  enhanced,breakable,sharp corners,boxrule=.5pt,
+  colframe=jsqinghui,colback=jssuzhi,
+  coltitle=jscangdai,coltext=jsmose,
+  title={#1},fonttitle=\small\sffamily\bfseries,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,
+  before skip=8pt,after skip=7pt,pad at break*=6pt
+}
+
+\newcommand{\statuslab}[1]{\textsf{\bfseries\color{jschenzhe}#1}}
+\newcommand{\git}[2]{\href{https://github.com/odango-chan/jiesheng-codec/blob/#1/#2}{\texttt{#2}}}
+\newcommand{\gitsha}[2]{\href{https://github.com/odango-chan/jiesheng-codec/blob/#1/#2}{\texttt{#2}}}
+\newcommand{\src}[2]{\href{https://github.com/odango-chan/jiesheng-codec/blob/#1/#2}{\textcolor{jshaiqing}{\texttt{#2}}}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\codebreak}[1]{\nolinkurl{#1}}
+\newcommand{\pb}[1]{\texttt{\small #1}}
+\newcommand{\tabref}[1]{表~\ref{tab:#1}}
+\newcommand{\figref}[1]{图~\ref{fig:#1}}
+\newcommand{\chapref}[1]{第~\ref{#1}~章}
+\newcommand{\secref}[1]{第~\ref{#1}~节}
+
+\tikzset{
+  gcard/.style={draw=jscangdai,line width=.7pt,rounded corners=0pt,fill=jssuzhi,
+    text=jsmose,align=left,inner xsep=3mm,inner ysep=2.2mm,
+    font=\sffamily\small},
+  gmini/.style={draw=jsqinghui,line width=.5pt,fill=white,
+    text=jsmose,align=center,inner xsep=1.4mm,inner ysep=1mm,
+    font=\ttfamily\scriptsize},
+  gtag/.style={font=\sffamily\scriptsize\bfseries,text=jscangdai,inner sep=0pt},
+  gmut/.style={font=\sffamily\scriptsize,text=jssmoke,inner sep=0pt},
+  garr/.style={-{Stealth[length=2.2mm]},draw=jssmoke,line width=.75pt},
+  garrd/.style={-{Stealth[length=2.2mm]},draw=jssmoke,line width=.6pt,dashed},
+  gbracket/.style={draw=jschenzhe,line width=.65pt},
+  gsuccess/.style={draw=jssonglv,line width=.8pt,fill=white,text=jssonglv,
+    align=center,rounded corners=0pt,inner sep=1.4mm,font=\sffamily\scriptsize},
+  gfail/.style={draw=jszhusha,line width=.8pt,fill=white,text=jszhusha,
+    align=center,rounded corners=0pt,inner sep=1.4mm,font=\sffamily\scriptsize},
+  gopt/.style={draw=jssmoke,line width=.55pt,dashed,fill=white,
+    align=center,font=\sffamily\scriptsize,text=jssmoke,inner sep=1.4mm}
+}

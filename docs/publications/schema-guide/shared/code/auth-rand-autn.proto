@@ -1,0 +1,32 @@
+// AuthenticationParameterAutn: TS 24.501 clause 9.11.3.15 (Authentication parameter AUTN)
+// ==========================================================================
+message AuthenticationParameterAutn {
+  option (IE) = {
+    name: "Authentication parameter AUTN"
+    clause: "9.11.3.15"
+    table: "9.11.3.15.1"
+    value_min_octets: 16
+    value_max_octets: 16
+    definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.1.1"
+    notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.1.1; only the NAS framing is modelled here."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-AUTHENTICATION_PARAMETER_AUTN"}];
+  reserved 2 to 20;
+}
+
+// ==========================================================================
+// AuthenticationParameterRand: TS 24.501 clause 9.11.3.16 (Authentication parameter RAND)
+// ==========================================================================
+message AuthenticationParameterRand {
+  option (IE) = {
+    name: "Authentication parameter RAND"
+    clause: "9.11.3.16"
+    table: "9.11.3.16.1"
+    value_min_octets: 16
+    value_max_octets: 16
+    definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.1"
+    notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.1; only the NAS framing is modelled here."
+  };
+  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-AUTHENTICATION_PARAMETER_RAND"}];
+  reserved 2 to 20;
+}

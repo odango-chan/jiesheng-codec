@@ -1,0 +1,41 @@
+    id: "R-COUNT-QOSRULE-PACKET-FILTERS"
+    kind: NAS_RULE_KIND_COUNT
+    spec_ref: "3GPP TS 24.501 V19.6.2 clause 9.11.4.13, table 9.11.4.13.1"
+    summary: "Count bounds the chosen filter list before placement. Add and delete filters require 1..15."
+    count {
+      count_field {
+        message: "ca.protocol.nas.v1.QosRule"
+        field: "number_of_packet_filters"
+      }
+      list_field {
+        message: "ca.protocol.nas.v1.PacketFilterList"
+        field: "packet_filters"
+      }
+      default_source: NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+      discriminator_field {
+        message: "ca.protocol.nas.v1.QosRule"
+        field: "rule_operation_code"
+      }
+      cases {
+        when_enum_value: "QOS_RULE_OPERATION_CODE_DELETE_EXISTING_QOS_RULE"
+        source: NAS_COUNT_SOURCE_CONSTANT
+      }
+      cases {
+        when_enum_value: "QOS_RULE_OPERATION_CODE_MODIFY_EXISTING_QOS_RULE_WITHOUT_MODIFYING_PACKET_FILTERS"
+        source: NAS_COUNT_SOURCE_CONSTANT
+      }
+      cases {
+        when_enum_value: "QOS_RULE_OPERATION_CODE_MODIFY_EXISTING_QOS_RULE_AND_DELETE_PACKET_FILTERS"
+        source: NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+        list_field {
+          message: "ca.protocol.nas.v1.PacketFilterIdentifiers"
+          field: "identifiers"
+        }
+        min_count: 1
+      }
+      cases {
+        when_enum_value: "QOS_RULE_OPERATION_CODE_MODIFY_EXISTING_QOS_RULE_AND_ADD_PACKET_FILTERS"
+        source: NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+        min_count: 1
+      }
+      max_count: 15
