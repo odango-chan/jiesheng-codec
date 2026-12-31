@@ -56,7 +56,7 @@ The [2,448 rows](../../profiles/nas/value-storage-v8.csv) check structural accou
 
 - A6-COMMON-004 / A6-COMMON-006 / A7-COMMON-005 — Move the first charge without changing totals. Deny a child reservation, fail settlement or recover after reread. Check first failure, peaks and cleanup. / 保持总量但移动首次扣费。拒付子预留、结算失败或重读后恢复。检查首错、峰值与清理。
 - A7-COMMON-004 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Overlap two plan generations and live exports. Compare exact physical fit with one byte short. Charge aliases once and moving blocks twice during overlap. / 两版计划与未释放导出共存。比较刚好满足与少一字节。别名计一次，搬移重叠时新旧块各计一次。
-- A8-COMMON-002 / A8-COMMON-005 — Retain a view after one-shot rendering, fail PB export and mutate a later send object. Verify promised release, visibility and input stability on each target. / 一次性渲染后仍持有视图，令 PB 导出失败并修改后续发送对象。逐平台核验释放承诺、可见性与输入稳定性。
+- A8-COMMON-002 / A8-COMMON-005 — In the deferred one-shot study retain a view after rendering, fail PB export and mutate a later send object. Verify promised release, visibility and input stability on each target. / 一次性渲染后仍持有视图，令 PB 导出失败并修改后续发送对象。逐平台核验释放承诺、可见性与输入稳定性。
 
 <a id="dump-release-cases"></a>
 ## Dump retirement · 逐位转储记录释放 · #43 / #44
@@ -169,6 +169,15 @@ Static fixture checks only. Runtime, installed-package and two-run proofs remain
 - **A6-COMMON-001 through 009.** Join each source ID, incoming edge and operation to its IR use, emitted action or justified elimination. Drop the use identity at a shared call, double-charge C5 or charge a removed C7. Compare source provenance and first refusal even when final bytes agree.
 - **A7-COMMON-001 through 011.** Compare the two independent packet directions, R1–R3, C8 scope restoration and the C9/C10 extent controls. Retain per-call marks on concurrent generations. For #31 attach exact crate, symbol, build, target, assumptions, method and observed trace to the applicable claim once available. Proposed operation names carry no source-refinement evidence.
 - **A8-COMMON-001 through 005.** Use the [public cases](#public-api-cases) and [format cases](#format-cases) on each supported installation. Test the [initial view scope](../../runtime/rust-runtime.md#view-scope) separately from the deferred single-document alternative. Detect a stale permission, an unrequested version substitution and any forced change of snapshot type.
+
+**#57 review delta · PROPOSED / TO PROVE.** These [execution controls](../formal-verification.md#refinement-controls) and [projection controls](../formal-verification.md#projection-controls) refine existing obligations. No evidence grade changes.
+
+| Existing claims | Distinguishing control |
+|---|---|
+| A5-COMMON-004 · A6-COMMON-008 · A7-COMMON-008 | Separate unresolvable entry ambiguity at Load from missing required input before inverse lookup. |
+| A3-COMMON-003 · A6-COMMON-004 · A6-COMMON-009 · A7-COMMON-003 | Change the frame origin on the same edge. Split an atomic group without changing successful bytes. Compare acquisition and refusal. |
+| A3-COMMON-010 · A7-COMMON-005 · A7-COMMON-010 · A7-COMMON-011 | Distinguish denial, verified and unverifiable delegate failures, and later ancestor rollback. Price logical work and live owners separately. |
+| A7-COMMON-009 · A8-COMMON-002 · A8-COMMON-005 | Check all five views in each capture state. Export failure must preserve the second dump. Revoke before handing off a private error or a no-text result. |
 
 <a id="freeze-cases"></a>
 ## Architecture review · 总体架构评审 · #44
