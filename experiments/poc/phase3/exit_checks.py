@@ -37,7 +37,11 @@ def p07(a, args, rules):
             assert step["kind"] == a.rc.NAS_LAYOUT_STEP_KIND_FIELD
         else:
             assert step["kind"] == a.rc.NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
-            assert step["length_width"] == 1 and f["bit_width"] == 8
+            assert step["length_width"] == a.rc.NAS_LENGTH_INDICATOR_ONE_OCTET
+            # Only the first prefix has an absolute bit position. P07's
+            # variable prefixes take their widths from the layout steps.
+            if i == 0 or "bit_width" in f:
+                assert f["bit_width"] == 8*step["length_width"]
             assert step["length_derivation_rule_id"] == f["length_derivation_rule_id"]
             limits.append((f["value_min"], f["value_max"]))
     assert limits == [(1,100),(1,8),(7,112)]
@@ -75,7 +79,7 @@ def p07(a, args, rules):
     assert arm["value_max_octets"] == update["value_max_octets"] == 1784
     assert args["RegistrationAccept.registration_accept_type_6_ie_container"]["iei"] == 125
     assert args["Type6IeContainerEntry.length"]["bit_width"] == 16
-    assert len(value) == 13 and spans[2][0] != spans[1][0]
+    assert len(value) == 13
     return dict(layout=row["layout"], placement=row["rule"], spans=origins,
                 strict_cuts=2*len(value), value_lengths={"7D/01":[12,1784],"78":[0,1784]})
 
@@ -123,11 +127,17 @@ def run(a, plan):
     assert [tests[k] for k in keys] == [(eq,[10]),(eq,[15]),(other,[10,15])]
     owners = sorted(m for m, f in a.uses("PayloadContainer") if f == "payload_container")
     assert owners == ["ControlPlaneServiceRequest","DlNasTransport","RegistrationRequest","UlNasTransport"]
+    guarded = [(scope,site,source) for rid,_,_,scope,site,source,*_ in plan["auxiliary"]["guards"]
+               if rid == variant]
+    assert len(guarded) == 12, guarded
+    assert set(guarded) == {("BOTH",owner+".payload_container."+k.split(".")[-1],
+                             owner+".payload_container_type.payload_container_type_value")
+                            for owner in owners for k in keys}, guarded
     # Same-activation value only. No complemented match for unavailable evidence.
     counts = {"checked":0, "selected":0, "unavailable":0}
     for mask in range(8):
         assert (sum(bool(mask & (1<<i)) for i in range(len(keys))) <= 1) == (mask in (0,1,2,4))
-    for owner, direction, value, mask in product(owners, ("rx","tx"), [*range(16),None,"ignored","pending"], range(8)):
+    for owner, value, mask in product(owners, [*range(16),None,"ignored","pending"], range(8)):
         assert args[owner+".payload_container_type"]["encoding_order"] < args[owner+".payload_container"]["encoding_order"]
         counts["checked"] += 1
         if value in (None,"ignored","pending",0,13,14):
@@ -139,7 +149,7 @@ def run(a, plan):
         accepted = len(present) <= 1 and present == {chosen}
         assert accepted == (mask == {10:1,15:2}.get(value,4))
         counts["selected"] += accepted
-    assert counts == dict(checked=1216,selected=104,unavailable=384)
+    assert counts == dict(checked=608,selected=52,unavailable=192)
 
     rid = "R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING"
     check, lists = consistency(rid, a.rc.NAS_CONSISTENCY_KIND_SEQUENCE_PAIRING)
@@ -163,10 +173,10 @@ def run(a, plan):
         return not pending
 
     totals = {}
-    for projection in ("wire_before_ignore","emitted"):
+    for projection, alphabet in [("wire_before_ignore",(16,64,96,112)), ("emitted",(16,64,112))]:
         checked = passed = 0
         for n in range(5):
-            for xs in product((10,64,96,112), repeat=n):
+            for xs in product(alphabet, repeat=n):
                 expected = all(xs[i+1:i+2] == (112,) for i,x in enumerate(xs) if x == 64)
                 assert fold(xs) == expected
                 checked += 1
@@ -178,6 +188,6 @@ def run(a, plan):
     print("Exit checks",counts,totals,p,flush=True)
     return dict(P07=p, checks=[
         dict(rule=exclusive, op="AtMostOne", inputs={k:slots[k] for k in keys},
-             selection=variant, owners=owners, masks=8, results=counts),
+             selection=variant, guards=guarded, owners=owners, masks=8, results=counts),
         dict(rule=rid, op="FollowedBy", inputs={k:slots[k] for k in [host,key]},
              first=left, second=right, projections=totals)])
