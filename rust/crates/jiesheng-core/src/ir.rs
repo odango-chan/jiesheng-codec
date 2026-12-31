@@ -125,8 +125,14 @@ pub struct TableChoiceArm {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TableSelector {
+    Field(PrimitiveSpec),
+    Constant { value: u64, width: u64 },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TableChoiceSpec {
-    pub selectors: Vec<PrimitiveSpec>,
+    pub selectors: Vec<TableSelector>,
     pub selector_name: String,
     pub prefix_bits: Option<u64>,
     pub rows: Vec<TableChoiceArm>,

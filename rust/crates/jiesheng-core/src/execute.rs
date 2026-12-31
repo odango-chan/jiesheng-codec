@@ -15,6 +15,7 @@ use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
     BoolExpr, CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr,
     PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint, SequenceTail,
+    TableSelector,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
@@ -499,40 +500,59 @@ fn encode_check_operand(operand: &CheckOperand, values: &BTreeMap<FieldId, Value
     }
 }
 
-fn decode_table_selector(selectors: &[crate::ir::PrimitiveSpec], fields: &FieldMap) -> Option<u64> {
+fn table_selector_steps(selectors: &[TableSelector]) -> u64 {
+    selectors
+        .iter()
+        .filter(|selector| matches!(selector, TableSelector::Field(_)))
+        .count() as u64
+}
+
+fn decode_table_selector(selectors: &[TableSelector], fields: &FieldMap) -> Option<u64> {
     let mut selector = 0u64;
-    for spec in selectors {
-        let value = match fields.get(spec.field) {
-            Some(Presence::Present(Value::UInt { width, value }))
-                if u64::from(*width) == spec.width =>
-            {
-                *value
+    for column in selectors {
+        let (value, width) = match column {
+            TableSelector::Field(spec) => {
+                let value = match fields.get(spec.field) {
+                    Some(Presence::Present(Value::UInt { width, value }))
+                        if u64::from(*width) == spec.width =>
+                    {
+                        *value
+                    }
+                    _ => return None,
+                };
+                (value, spec.width)
             }
-            _ => return None,
+            TableSelector::Constant { value, width } => (*value, *width),
         };
-        selector = if spec.width == 64 {
+        selector = if width == 64 {
             value
         } else {
-            (selector << spec.width) | value
+            (selector << width) | value
         };
     }
     Some(selector)
 }
 
 fn encode_table_selector(
-    selectors: &[crate::ir::PrimitiveSpec],
+    selectors: &[TableSelector],
     values: &BTreeMap<FieldId, Value>,
 ) -> Option<u64> {
     let mut selector = 0u64;
-    for spec in selectors {
-        let value = match values.get(&spec.field) {
-            Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => *value,
-            _ => return None,
+    for column in selectors {
+        let (value, width) = match column {
+            TableSelector::Field(spec) => {
+                let value = match values.get(&spec.field) {
+                    Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => *value,
+                    _ => return None,
+                };
+                (value, spec.width)
+            }
+            TableSelector::Constant { value, width } => (*value, *width),
         };
-        selector = if spec.width == 64 {
+        selector = if width == 64 {
             value
         } else {
-            (selector << spec.width) | value
+            (selector << width) | value
         };
     }
     Some(selector)
@@ -1396,12 +1416,7 @@ fn decode_node<'p, 'root>(
                     }
                 }
             } else {
-                let selector_steps = match u64::try_from(spec.selectors.len()) {
-                    Ok(steps) => steps,
-                    Err(_) => {
-                        return Err(fail(call, &site, Code::ArithmeticOverflow, Some(start)));
-                    }
-                };
+                let selector_steps = table_selector_steps(&spec.selectors);
                 if let Err(diagnostic) = call.charge_steps(site, selector_steps) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
@@ -3006,17 +3021,7 @@ fn encode_node<'p, 'root>(
                 }
                 row.case
             } else {
-                let selector_steps = match u64::try_from(spec.selectors.len()) {
-                    Ok(steps) => steps,
-                    Err(_) => {
-                        return Err(fail(
-                            call,
-                            &site,
-                            Code::ArithmeticOverflow,
-                            Some(BitOffset(start)),
-                        ));
-                    }
-                };
+                let selector_steps = table_selector_steps(&spec.selectors);
                 if let Err(diagnostic) = call.charge_steps(site, selector_steps) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));

@@ -16,6 +16,7 @@ use crate::ir::{
     ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec,
     OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatTermination,
     RepeatedScalarSpec, ScalarConstraint, SequenceTail, TableChoiceArm, TableChoiceSpec,
+    TableSelector,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -2480,15 +2481,28 @@ fn parse_profile_table(
     Ok(())
 }
 
-fn parse_key_reference(value: &DecodedValue) -> Option<String> {
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum KeySelector {
+    Ref(String),
+    Constant(u64),
+}
+
+fn parse_key_selector(value: &DecodedValue) -> Option<KeySelector> {
     let DecodedValue::Message { fields, .. } = value else {
         return None;
     };
-    if fields.len() != 1 || fields[0].name != "REF" {
+    if fields.len() != 1 {
         return None;
     }
-    match &fields[0].value {
-        DecodedValue::String(reference) => Some(reference.clone()),
+    match fields[0].name.as_str() {
+        "REF" => match &fields[0].value {
+            DecodedValue::String(reference) => Some(KeySelector::Ref(reference.clone())),
+            _ => None,
+        },
+        "U" => match fields[0].value {
+            DecodedValue::Uint64(value) => Some(KeySelector::Constant(value)),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -2581,7 +2595,7 @@ fn lower_table_choice(
     tables: &BTreeMap<String, TableSpec>,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     table_name: &str,
-    key_references: &[String],
+    key_selectors: &[KeySelector],
     prefix_bits: Option<u64>,
 ) -> Result<CheckedNode, DescriptorError> {
     let Some(table) = tables.get(table_name) else {
@@ -2594,7 +2608,7 @@ fn lower_table_choice(
         ));
     };
     let (selectors, selector_name, prefix_bits) = if let Some(prefix) = prefix_bits {
-        if !key_references.is_empty()
+        if !key_selectors.is_empty()
             || prefix == 0
             || prefix > 64
             || prefix != table.width
@@ -2619,7 +2633,7 @@ fn lower_table_choice(
             Some(prefix),
         )
     } else {
-        if key_references.len() != table.columns.len() {
+        if key_selectors.len() != table.columns.len() {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2628,32 +2642,54 @@ fn lower_table_choice(
                 format!("{}.CHOICE.KEY", oneof.name),
             ));
         }
-        let mut selectors = Vec::with_capacity(key_references.len());
-        for (reference, column) in key_references.iter().zip(&table.columns) {
-            let Some(selector) = scalar_fields.get(reference) else {
-                return Err(plan_error(
-                    artifact,
-                    budget,
-                    Phase::Lower,
-                    Code::UnsupportedRequiredConstruct,
-                    format!("{}.CHOICE.KEY", oneof.name),
-                ));
-            };
-            if selector.primitive != PrimitiveType::Unsigned || selector.width != *column {
-                return Err(plan_error(
-                    artifact,
-                    budget,
-                    Phase::Lower,
-                    Code::UnsupportedRequiredConstruct,
-                    format!("{}.CHOICE.KEY", oneof.name),
-                ));
+        let mut selectors = Vec::with_capacity(key_selectors.len());
+        for (selector, column) in key_selectors.iter().zip(&table.columns) {
+            match selector {
+                KeySelector::Ref(reference) => {
+                    let Some(spec) = scalar_fields.get(reference) else {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.CHOICE.KEY", oneof.name),
+                        ));
+                    };
+                    if spec.primitive != PrimitiveType::Unsigned || spec.width != *column {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.CHOICE.KEY", oneof.name),
+                        ));
+                    }
+                    selectors.push(TableSelector::Field(spec.clone()));
+                }
+                KeySelector::Constant(value) => {
+                    if *column < 64 && *value >= (1u64 << *column) {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.CHOICE.KEY", oneof.name),
+                        ));
+                    }
+                    selectors.push(TableSelector::Constant {
+                        value: *value,
+                        width: *column,
+                    });
+                }
             }
-            selectors.push(selector.clone());
         }
         let selector_name = selectors
-            .first()
-            .map(|selector| selector.name.clone())
-            .unwrap_or_default();
+            .iter()
+            .find_map(|selector| match selector {
+                TableSelector::Field(spec) => Some(spec.name.clone()),
+                TableSelector::Constant { .. } => None,
+            })
+            .unwrap_or_else(|| format!("{}.{}", contract_message.full_name, oneof.name));
         (selectors, selector_name, None)
     };
     let mut arm_specs: BTreeMap<u32, PrimitiveSpec> = BTreeMap::new();
@@ -2792,7 +2828,7 @@ fn lower_inline_choice(
     let mut bit_offset = 0u64;
     let mut saw_choice = false;
     let mut table_name = None;
-    let mut key_references: Vec<String> = Vec::new();
+    let mut key_selectors: Vec<KeySelector> = Vec::new();
     let mut table_prefix_bits = None;
     let mut inline_selector = false;
     for option in &oneof.options.decoded {
@@ -2886,7 +2922,7 @@ fn lower_inline_choice(
                     }
                 },
                 "KEY" => {
-                    let Some(reference) = parse_key_reference(&field.value) else {
+                    let Some(selector) = parse_key_selector(&field.value) else {
                         return Err(plan_error(
                             artifact,
                             budget,
@@ -2895,7 +2931,7 @@ fn lower_inline_choice(
                             format!("{}.CHOICE.KEY", oneof.name),
                         ));
                     };
-                    key_references.push(reference);
+                    key_selectors.push(selector);
                 }
                 other => {
                     return Err(plan_error(
@@ -2919,7 +2955,7 @@ fn lower_inline_choice(
                 oneof.name.clone(),
             ));
         }
-        if !key_references.is_empty() && table_prefix_bits.is_some() {
+        if !key_selectors.is_empty() && table_prefix_bits.is_some() {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2938,11 +2974,11 @@ fn lower_inline_choice(
             tables,
             scalar_fields,
             &table_name,
-            &key_references,
+            &key_selectors,
             table_prefix_bits,
         );
     }
-    if !key_references.is_empty() || table_prefix_bits.is_some() {
+    if !key_selectors.is_empty() || table_prefix_bits.is_some() {
         return Err(plan_error(
             artifact,
             budget,

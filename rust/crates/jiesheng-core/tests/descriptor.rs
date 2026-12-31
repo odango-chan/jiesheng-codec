@@ -7376,3 +7376,101 @@ fn c3_prefixed_octet_size_range_defaults_missing_bounds() {
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
+
+fn constant_key_table_source() -> &'static str {
+    r#"syntax = "proto3";
+package pck;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pck.ConstKey"
+  SET: {
+    NAME: "constkey" WIDTH: 4 WIDTH: 4
+    ROW: { ID: "a" KEY: 1 KEY: 2 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 1 KEY: 3 MEMBER: 3 }
+  }
+};
+message ConstKey {
+  option (codec.SEQUENCE) = true;
+  uint32 x = 1 [(codec.BITS) = 4];
+  oneof body {
+    option (codec.CHOICE) = {
+      TABLE: "constkey" KEY: { U: 1 } KEY: { REF: "x" }
+    };
+    uint32 a = 2 [(codec.BITS) = 4];
+    uint32 b = 3 [(codec.BITS) = 4];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_constant_key_columns_join_ref_columns_without_wire_or_step_charge() {
+    let (bytes, plan) = authoring_plan(constant_key_table_source());
+    let message = plan.contract.message("pck.ConstKey").unwrap();
+    let (x, a, b) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x2A], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(x),
+        Some(&Presence::Present(Value::uint(4, 2).unwrap()))
+    );
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::uint(4, 0xA).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let decoded = decode_plan(&plan, &[0x3A], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::uint(4, 0xA).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 18);
+
+    let error = decode_plan(&plan, &[0x5A], limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    assert_eq!(error.bit, Some(BitOffset(4)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 12);
+
+    let mut first = EncodeInput::new();
+    first.insert(x, Value::uint(4, 2).unwrap());
+    first.insert(a, Value::uint(4, 0xA).unwrap());
+    let encoded = encode_plan(&plan, &first, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x2A]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 18);
+
+    let mut second = EncodeInput::new();
+    second.insert(x, Value::uint(4, 3).unwrap());
+    second.insert(b, Value::uint(4, 0xA).unwrap());
+    let encoded = encode_plan(&plan, &second, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x3A]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 19);
+}
+
+#[test]
+fn c4_constant_key_column_must_fit_its_declared_width() {
+    let source = constant_key_table_source().replace("KEY: { U: 1 }", "KEY: { U: 16 }");
+    let bytes = compile_authoring(&source);
+    let mut store = PlanStore::default();
+    let error = store
+        .load(
+            "bad.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
