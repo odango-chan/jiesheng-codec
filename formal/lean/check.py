@@ -1,4 +1,5 @@
 """Build in a fresh directory. Audit every explicit theorem, including helpers."""
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import re
@@ -6,8 +7,10 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation", "Conditional", "Derivation", "Downward", "Exits", "Transaction", "Dynamic", "Ranges", "Anchors"]
-REQUIRED = {"Anchors.reset", "Anchors.ordered_preservation", "Anchors.same_masks", "Anchors.low_crossing", "Anchors.packing_controls",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation", "Conditional", "Derivation", "Downward", "Exits", "Transaction", "Dynamic", "Ranges", "Anchors", "Metered", "Associations"]
+REQUIRED = {"Associations.factoring", "Associations.common_exact", "Associations.recovery_exact", "Associations.all_predicates", "Associations.association_controls",
+            "Metered.bounded", "Metered.exact_report", "Metered.cap_valid", "Metered.no_refund", "Metered.settles", "Metered.authorized",
+            "Anchors.reset", "Anchors.ordered_preservation", "Anchors.same_masks", "Anchors.low_crossing", "Anchors.packing_controls",
             "Ranges.exact_row", "Ranges.build_exact", "Ranges.budget_exact", "Ranges.unique_key", "Ranges.range_controls",
             "Dynamic.granted", "Dynamic.refused", "Dynamic.exact_frame", "Dynamic.counted_bound", "Dynamic.frame_bound",
             "Transaction.empty_controls", "Transaction.exact_root", "Transaction.abort", "Transaction.compose", "Transaction.safe",
@@ -157,7 +160,7 @@ def check():
     names = []
     with tempfile.TemporaryDirectory() as temp:
         env = dict(os.environ, LEAN_PATH=temp)
-        failures = []
+        imports = {}
         for module in MODULES:
             path = ROOT / (module + ".lean")
             source = path.read_text(encoding="utf-8")
@@ -169,10 +172,32 @@ def check():
             if not found or len(found) != len(re.findall(r"\btheorem\b", source)):
                 raise SystemExit("Use one named theorem per declaration in " + module)
             names.extend(ns + "." + name for name in found)
-            build = subprocess.run(["lean", "-DwarningAsError=true", "-o", str(Path(temp) / (module + ".olean")), path.name],
-                           cwd=ROOT, env=env)
-            if build.returncode:
-                failures.append(module)
+            imports[module] = re.findall(r"^import (\w+)", source, re.M)
+
+        def build(module):
+            for dependency in imports[module]:
+                if dependency in MODULES:
+                    jobs[dependency].result()
+            return subprocess.run(
+                ["lean", "-DwarningAsError=true", "-o", str(Path(temp) / (module + ".olean")),
+                 module + ".lean"], cwd=ROOT, env=env,
+                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+        # Every import must precede its importer. Each job builds once
+        # into the fresh private directory, including after a failed
+        # dependency, so the audit never consumes stale build products.
+        jobs = {}
+        failures = []
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for module in MODULES:
+                if any(dep in MODULES and dep not in jobs for dep in imports[module]):
+                    raise SystemExit("Module order error at " + module)
+                jobs[module] = pool.submit(build, module)
+            for module, job in jobs.items():
+                result = job.result()
+                print(result.stdout, end="", flush=True)
+                if result.returncode:
+                    failures.append(module)
         if failures:
             raise SystemExit(f"Failed Lean modules: {failures}")
         if REQUIRED - set(names) or len(set(names)) != len(names):

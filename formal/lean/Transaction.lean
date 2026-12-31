@@ -30,6 +30,7 @@ theorem preserve (s : Book) (e : Prefixes.Event) :
     Keeps s (Prefixes.release s e) ∧ Keeps s (Prefixes.next s e) := by
   constructor <;> intro d <;> cases h : peak d <;>
     simp [Prefixes.release,Prefixes.next,commit,h]
+  exact Nat.le_max_left _ _
 
 def Sound (f : Op V D E) : Prop :=
   Bounded f ∧ ∀ s, Keeps s.book (spent (f s))
@@ -50,6 +51,7 @@ theorem compose (fs : List (Op V D E)) (ok : ∀ f ∈ fs, Sound f) :
       rw [k] at h
       apply chain (b := u.book) h
       have t := ih rest u
+      change Keeps u.book (spent (prepend xs (run fs u)))
       cases a : run fs u <;> rw [a] at t <;> exact t
 
 /- Exact span is fixed by the supplied bytes on receive and by the
@@ -87,13 +89,15 @@ theorem exact_root (body : List (Op V D E)) (fault : Nat → D)
   constructor
   · rintro ⟨u,as',bs,h,k,rfl⟩
     by_cases a : u.pos = u.cap ∧ u.pos % 8 = 0
-    · simp [run,gate,a,bind,prepend] at k
-      obtain ⟨rfl,rfl⟩ := k
+    · rw [run,gate,if_pos a] at k
+      change @Result.ok V Book D E u [] = Result.ok t bs at k
+      obtain ⟨rfl,rfl⟩ := Result.ok.inj k
       rw [List.append_nil]
       exact ⟨(run_ok_iff _ _ _ _).mp h,a⟩
-    · simp [run,gate,a,bind] at k
+    · rw [run,gate,if_neg a] at k
+      contradiction
   · rintro ⟨h,a⟩
-    exact ⟨t,xs,[],(run_ok_iff _ _ _ _).mpr h,by simp [run,gate,a,bind,prepend],
+    exact ⟨t,xs,[],(run_ok_iff _ _ _ _).mpr h,by rw [run,gate,if_pos a]; rfl,
       (List.append_nil xs).symm⟩
 
 theorem safe (body : List (Op V D E)) (fault : Nat → D)
