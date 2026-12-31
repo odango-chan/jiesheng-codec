@@ -278,6 +278,8 @@ Use [Wire coordinates](wire-primitives-design.md). Every piece lists absolute ha
 3. **Isolation.** Precharge each optional action. On a denied charge or recoverable allocation failure, stop capture, discard `Detail`, release optional storage and report `limited` separately on success. Core checks, charges, peaks, recovery and first error stay unchanged. Bound combined physical storage separately, including allocator overhead. If isolation cannot be guaranteed, disable capture before running the core. Never borrow from core reserves.
 4. **Render after commit.** Check snapshot identity. Apply visibility before serializing any labels, derived summaries, raw bytes or diagnostics. Unknown visibility defaults to hidden. Mask overlapping parent and child views, including the hex column. Limit traversal, depth and UTF-8 output bytes. On overflow return `limited` with no partial document. A mismatched snapshot or failed renderer yields a view error only. The committed result stays usable.
 
+For a [single preselected view](#single-view), private preparation can move earlier only under the separate equivalence obligation. The reusable result still follows step 4.
+
 **View selection.** Value JSON and value trees walk X without capture. Detailed JSON and trees join effective items to physical occurrences by logical path and list authorized ignored occurrences separately. A bit dump additionally needs actual bit pieces. Distinguish `complete`, `unavailable`, `limited` and a view error for the requested projection. Redaction is a visibility decision per item. Judge completeness against the approved view. A dump requested from values alone must report unavailable detail rather than silently substitute a value tree.
 
 ### 17.3 Reading the AuthenticationRequest example
@@ -606,6 +608,8 @@ The view specifies a kind and optionally a version. An omitted version selects t
 
 An off result cannot promise a future dump. Apply the evidence and status rules above without replay. If sampling for diagnostics, select calls before Decode when wire evidence will be needed. A formatting refusal cannot revoke a successful Decode. The [paired NAS estimates](../../validation/nas/nas-schema-mapping.md#capture-cost) separate work from API naming. Compare dispatch strategies with the same evidence request, including no formatting, before specializing further. Measure native execution, Python delivery and rendering separately.
 
+The [single-document comparison](#single-view) changes what a caller requests. It does not duplicate the decoder.
+
 ### 25.4 Limits, ownership and failure
 
 **Limits.** Omitted limits select finite published defaults for the operation and revision. Reject negative, unknown or above-ceiling requests at the boundary. Zero is a real limit. Decode options separate core, input staging and optional capture allowances. Export and rendering have their own limits. No transfer from a protected core reservation. A valid small core limit reaches the [ordered precharge](../schema/semantic-contracts.md#charge-contract). Retain the actual failing dimension and stage. Capacity refusal before the core is not a simulated core charge.
@@ -625,6 +629,41 @@ An off result cannot promise a future dump. Apply the evidence and status rules 
 | `ViewError` | Invalid view/version, inconsistent evidence or rendering fault | No document. Neither normal unavailability nor an exhausted view allowance raises this exception. |
 
 A successfully published snapshot survives subsequent projection failures. Bind a protected failure path before entering mutable work. Do not promise recovery from host termination or an exhausted interpreter incapable of delivering an exception. #13 still needs pinned backends, target limits and installed evidence. Confirm deployment policy against the [format decision](#format-decision). Check these against the [verification plan](../../verification/formal/formal-verification.md#public-api-proof).
+
+<a id="single-view"></a>
+
+### 25.5 One document without a reusable value · #43 / #44
+
+**PROPOSED.** Keep §25.1 unchanged. Its caller can inspect X, export a PB and request several views later. A caller who chooses one document before Decode can give up those rights. Compare two physical realizations of that narrower request. They must agree on the logical decode, including everything needed to establish X, even if no complete X allocation survives or is ever built. This is still one execution of Decode.
+
+| | A · snapshot then format | B · prepare the view during Decode |
+|---|---|---|
+| Work | Build X and required R. Collect only the evidence requested by the view. After success traverse the snapshot and render. | Keep live facts and bounded deferred records. Render settled fragments into private storage. Finish and publish after root success. |
+| Advantage | Handles arbitrary legal order, late decisions, retries on a retained snapshot and multiple consumers. Failed decodes do no rendering. | Can omit value storage, optional event rows and a second traversal. No PB needed on either path. |
+| Risk | Retained values and evidence may overlap the complete output. | Output overlaps input, CallState and unresolved decisions. A late fault can discard nearly a whole document. |
+
+**Request boundary.** For review, `codec.decode_view(message_bytes, view, limits=None)` denotes a typed facade for a single projection. It selects the exact kind, version, disclosure and evidence requirements up front. It does not accept a second capture selector. It returns a proposed `DecodedView` carrying K, required R, capture status and one ViewResult, with no X handle, PB export, later formatting or implicit re-decode. The request requires the same authority for K and R as Decode. A restricted logging consumer needs its own approved projection. The name and public exposure remain open. A can serve this facade without exposing its temporary snapshot. Ordinary Decode never returns a reduced result.
+
+#### When may a value be discarded?
+
+At Load, trace every use through the ordered plan, including alternatives, recovery edges and parent exits. For each reachable occurrence record its last possible reader and the scopes that can undo it. Keep typed facts for selectors, presence, declared order, lengths, counts, sibling checks, retained indices, delegation and diagnostics. Retain the raw owner or a bounded copy for pending slices. A parent check, a later duplicate or a policy dependency may extend the lifetime to the root. A value's final use is the last of its core, rollback, disclosure and presentation uses. Text cannot stand in for an unresolved typed fact.
+
+Use B only for a plan, view and policy whose unresolved set, rollback storage, ordering and output growth have verified bounds. Choose the route before consuming input, independent of secrets. Prefer A when the proof, isolation or benefit is missing. Do not optimistically discard data and switch back by decoding again. Facts needed by the core use protected capacity, even if the view is cancelled. No new Schema directive, protocol branch or change to [semantic contracts](../schema/semantic-contracts.md#charge-contract) follows.
+
+| View | Earliest safe action inside B | Reason to defer or choose A |
+|---|---|---|
+| value_tree / value_json | Append a settled child in declared order. Keep ancestor and separator state. | An earlier absent child, final item count, selected empty branch or replacement may only be determined at close. Order on the wire is insufficient. |
+| detail_tree / detail_json | Stage committed pieces under stable owners. | Parent summaries can precede children. JSON needs separate value, wire and event sequences. Price all segments plus final assembly. Prefer A until bounded. |
+| dump | Append in final physical order after byte visibility, ancestry, role, labels and column width are known. | Hold a shared octet until every contributing bit is classified. Resolve gaps, continued scopes, noncontiguous pieces, local origins and the largest public row start per block. Input length alone cannot determine width. |
+
+#### Commit and failure order
+
+1. Check the request before execution. Run the same guards, cursor advances, delegates and ordered logical charges as A, including logical value costs. The renderer receives facts only. It never reads the cursor, executes rules or calls Python. Private preparation is a proposed exception to the timing of §17.2 step 4 for this request only. Authorization precedes formatting. Publication always follows root commit.
+2. At each reversible scope checkpoint text length, pending records, path, indentation, separators, visibility and earlier edits. Restore all on recovery. Truncation alone cannot undo a patch to an earlier row. Preserve paid work and high-water marks. Reattach only authorized recovery observations. Defer output whose later suppression could change disclosure or a public limit result.
+3. Isolate optional work. A speculative fragment cannot consume the final document allowance irreversibly. Count only the final authorized UTF-8 document against that limit. Bound temporary work separately. A late core failure wins over any pending rendering outcome. Discard all private output. No prefixes to a file, socket, iterator, logger or callback.
+4. On success reproduce §25.3 capture and view status, including limited and unavailable, and §25.4 errors. Finish disclosure, check exact size, then deliver atomically. An optional failure cannot change K, R or the core fault. If the physical optimization can change a contracted status or first refusal at equal budgets, it is ineligible for that configuration. Releasing X never authorizes more core work.
+
+**Review decision.** Retain A as reference. First qualify ordered dumps with bounded pending facts. Keep A for repeat use and as the default for value and detail documents pending target evidence. [NAS comparison](../../validation/nas/nas-schema-mapping.md#single-view-cost) · [Proof plan](../../verification/formal/formal-verification.md#single-view-proof).
 
 <a id="format-contract"></a>
 

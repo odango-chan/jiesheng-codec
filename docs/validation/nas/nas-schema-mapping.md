@@ -1006,6 +1006,62 @@ For 58 independent message roots at probe 0 the respective totals are 362 / 625 
 
 These projections exclude shared G, interpreter delivery and any PB. The document buffer remains the §6.8 stress assumption. No actual dump size, value-only rendering time or throughput is inferred. Compare identical output demands when testing dispatch overhead. The figures support avoiding unnecessary capture. They do not establish a second public entry is faster.
 
+<a id="single-view-cost"></a>
+
+### 6.15 Is it cheaper to prepare a single document while decoding? · #44
+
+**Paired capacity study.** Compare [A and B](../../design/generic-codec/rust-runtime.md#single-view) for the same single document. No PB, second decode, reusable result or external stream. A builds the normal result privately. B holds only required facts and private output. The two must deliver the same observations. [Qualification](../../verification/formal/formal-verification.md#single-view-proof) remains open. Use §6.3's NAS 2.4.0 v8 inventory of 461 definitions and 1,930 declarations. The 1,921 wire declarations expand to 5,946 paths. This is a storage study of the original shapes, without extending #7 admission.
+
+Join [lifetime](runtime-lifetime-v8.csv), [detail](detail-storage-v8.csv), [builder](value-builder-v8.csv), [values](value-storage-v8.csv) and [payload](value-payload-probes-v8.csv) by `(scope,root,probe)`. Each table contributes 2,448 unique matching rows. There are 2,418 probes for 58 message roots and 30 for 6 extra roots. The probes weight branch-rich structures heavily. Use probe 0 separately to count each message root once. Never interpret counts as traffic frequencies, passing executions or proven fast paths.
+
+#### Fixed output capacity · bytes
+
+Use §6.8 inputs. I = 4,096, C = call_B = 384 + 96d, S = 16(d + 1), N = occ, P = pieces. Reserve one output of W = 32P bytes for dump. Use an independent V = 32N for a value-only document. Both are stress prices. They predict neither escaped JSON size nor actual dump length. The 592-byte §6.11 example is a separate input. Keep the 128-byte inline allowance for result state and mandatory observations on both paths. No extra diagnostic rows here. Exclude the shared plan, allocator overhead and final Python conversion equally.
+
+| Route | Native peak | Heap requests | Cumulative requested bytes |
+|---|---|---|---|
+| A · dump | max(decode_peak, decode_ret + S + 4P + W) | decode_req + 2 | decode_alloc + S + 4P + W |
+| A · value | max(core_peak, core_ret + S + V) | core_req + 2 | core_alloc + S + V |
+| B · dump | I + C + 128 + 3S + W + F | 3 | C − 384 + 3S + W + F |
+| B · value | I + C + 128 + 3S + V + F | 3 | C − 384 + 3S + V + F |
+
+B reserves one frame block, one combined scratch block and one output. Its 3S prices 16 bytes of rendering state and 32 bytes of checkpoints per level including the root allowance. F is any extra live fact, pending run, edit log or ordering storage outside those blocks' base sizes. In this sensitivity test it is reserved with scratch. A separate F block adds a request when nonempty. F = 0 assumes all residual needs fit, emission order is final and no complete secondary table is needed. F = 16N or 32N tests one extra record per occurrence. None is a safety bound. The probe sizes are known to the analyst. A live decoder cannot assume them in advance.
+
+| Dump · probe 0 | A | B, F = 0 | B, F = 16N | A − B at F = 0 | Requests A / B |
+|---|---:|---:|---:|---:|---:|
+| SecurityModeReject | 5,104 | 5,136 | 5,248 | −32 | 6 / 3 |
+| AuthenticationRequest | 5,960 | 5,648 | 5,920 | 312 | 13 / 3 |
+| RegistrationRequest | 32,476 | 19,456 | 25,440 | 13,020 | 23 / 3 |
+| RegistrationAccept | 54,040 | 28,512 | 41,040 | 25,528 | 26 / 3 |
+
+B saves peak memory exactly when F is below the difference in that row. For RegistrationAccept, 4,096 + 1,824 + 128 + 768 + 21,696 = 28,512. Keeping 783 extra 32-byte records raises it to 53,568. Only 472 bytes remain before parity. For AuthenticationRequest, 17 such records already make B larger. SecurityModeReject loses even with F = 0.
+
+| Scenario | B lower / equal / higher across 2,448 | Same comparison on 58 roots · probe 0 |
+|---|---:|---:|
+| Dump, F = 0 | 2,273 / 77 / 98 | 50 / 5 / 3 |
+| Dump, F = 16N | 1,063 / 0 / 1,385 | 27 / 0 / 31 |
+| Dump, F = 32N | 570 / 2 / 1,876 | 13 / 0 / 45 |
+| Dump, both grow, F = 0 | 1,184 / 0 / 1,264 | 32 / 0 / 26 |
+| Value, A releases I, F = 0 | 33 / 0 / 2,415 | 1 / 0 / 57 |
+| Value, A also retains I, F = 0 | 520 / 0 / 1,928 | 8 / 0 / 50 |
+
+**Why the reversal?** A can render values after releasing C and, if no dependency remains, I. For the retained variant add I only to A's render term. RegistrationRequest yields 16,576 or 20,672 versus B's 17,632. In a synchronous Python call with a live caller buffer the retained variant matters. Neither value path needs Detail. Detailed JSON and trees can require several pending sections. Do not reuse the dump savings for them.
+
+#### Growth and performance
+
+Let both dump buffers start at 256 bytes and double until capacity L covers W. During the final move replace W in the peak formula with L plus L/2 if growth occurred, otherwise L. Replace the single output request with 1 + log₂(L/256) requests totaling 2L − 256 bytes. This assumes old and new buffers coexist and all other stated storage is live. RegistrationAccept now peaks at 81,496 versus 55,968 with 33 versus 10 requests. Comparing growing B with fixed A instead gives 55,968 versus 54,040. A smaller model can lose to a better reservation schedule.
+
+| 58 roots · independent runs at probe 0 | Requests A / B | Cumulative bytes A / B |
+|---|---:|---:|
+| Dump, fixed, F = 0 | 741 / 174 | 487,144 / 172,544 |
+| Dump, fixed, F = 16N | 741 / 174 | 487,144 / 236,768 |
+| Dump, both grow, F = 0 | 868 / 301 | 693,160 / 378,560 |
+| Value, fixed, F = 0 | 478 / 174 | 255,104 / 179,328 |
+
+The 58 runs contain 3,962 packed value words, 2,985 priced payload bytes and 4,014 + 3,802 − 2,662 = 5,154 packed evidence rows. B can remove some writes and rereads. It still parses the same fields and formats the same authorized bytes. Checkpointing, branch checks, field buffering, coverage and discarded rendering on late failure can dominate. In the growth scenario the old capacities sum to 156,416 bytes per route across the runs. This is copy exposure if every full old buffer moves, not an observed copy count. No throughput or latency follows from fewer requests.
+
+**Eligibility is separate.** Group the 669 [message sites](schema-fields-v8.csv) by the first component of field_path. The 365 OPTIONAL_IE sites touch 39 roots. At probe 0, all 39 show a lower fixed dump peak at F = 0, only 24 at F = 16N and 28 under doubling at F = 0. The 35 four-bit identifiers and 30 message sites marked EXECUTABLE each touch 12 roots, with possible overlap. These are review flags. They say nothing about all nested uses or whether a given input reaches the site. Reuse §6.5's late `CipheringDataSet` decision, §6.11's shared byte and recovery, and the [#8 handoff](https://github.com/odango-chan/jiesheng-codec/pull/45) on ordered probes and charged rollback. Require last-reader evidence per use before enabling B.
+
 ## 7. Completion criteria
 
 This mapping is complete when:

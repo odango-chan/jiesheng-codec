@@ -7,3 +7,5 @@
 - [Python and Rust binding, generated types and SKILL Python](repository-architecture.md#python-rust-binding)
 
 - [Descriptor selection, Schema delivery and PB transfer](repository-architecture.md#descriptor-review)
+
+- [View-only binding proposal](../generic-codec/rust-runtime.md#single-view)

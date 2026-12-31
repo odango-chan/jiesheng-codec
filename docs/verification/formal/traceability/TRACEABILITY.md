@@ -58,6 +58,20 @@ The [2,448 rows](../../../validation/nas/value-storage-v8.csv) check structural 
 - A7-COMMON-004 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Overlap two plan generations and live exports. Compare exact physical fit with one byte short. Charge aliases once and moving blocks twice during overlap. / 两版计划与未释放导出共存。比较刚好满足与少一字节。别名计一次，搬移重叠时新旧块各计一次。
 - A8-COMMON-002 / A8-COMMON-005 — Retain a view after one-shot rendering, fail PB export and mutate a later send object. Verify promised release, visibility and input stability on each target. / 一次性渲染后仍持有视图，令 PB 导出失败并修改后续发送对象。逐平台核验释放承诺、可见性与输入稳定性。
 
+<a id="single-view-cases"></a>
+## Single document · 单份文档 · #43 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Request](../../../design/generic-codec/rust-runtime.md#single-view) · [请求](../../../design/generic-codec/rust-runtime.zh-CN.md#single-view) · [Plan](../formal-verification.md#single-view-proof) · [方案](../formal-verification.zh-CN.md#single-view-proof) · [NAS](../../../validation/nas/nas-schema-mapping.md#single-view-cost) · [计量](../../../validation/nas/nas-schema-mapping.zh-CN.md#single-view-cost)
+
+| Existing obligations / 既有义务 | Required evidence / 所需证据 |
+|---|---|
+| A5-COMMON-004 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 | Last reader, authorized order, eligibility and fallback before consumption. / 末个读者、获准顺序、优化资格和消费前的基准路径选择。 |
+| A7-COMMON-001 · A7-COMMON-003 · A7-COMMON-005 · A7-COMMON-006 | Simulate logical X, preserve charges and undo pending output at every recovery. / 模拟逻辑 X，保持计费，每处恢复撤销待交付内容。 |
+| A7-COMMON-004 · A7-COMMON-010 · A7-COMMON-011 | Bound deferred facts, output growth, cleanup and simultaneous owners per target. / 逐目标界定待决事实、输出增长、清理与共存所有者。 |
+| A8-COMMON-002 · A8-COMMON-004 · A8-COMMON-005 | Compare projected results, status and disclosure including late failure and no published prefix. / 对照投影结果、状态和披露，覆盖末尾失败且无前缀发布。 |
+
+Capacity comparisons only. No execution, timing or root eligibility claim. / 仅容量对照，未验证执行、耗时或根准入。
+
 <a id="format-cases"></a>
 ## Formatted Output · 格式化输出定稿评审 · #43 / #44
 
