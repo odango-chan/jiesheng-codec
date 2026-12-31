@@ -42,8 +42,7 @@ def build(which, out):
     assert set(inputs) == pins.keys()
     for name in inputs:
         data = ((base if name == OPTIONS else src) / name).read_bytes()
-        assert digest(data) == pins[name] if len(pins[name]) == 64 else subprocess.check_output(\
-            ["git", "hash-object", "--stdin"], input=data).decode().strip() == pins[name], name
+        assert digest(data) == pins[name], name
         print("source", which, name, digest(data))
     args = ["protoc", "-I" + str(base), "-I" + str(src),
             "-I" + str(Path(grpc_tools.__file__).parent / "_proto"),
@@ -308,6 +307,8 @@ def verify_new(files, rules, opt):
 
 def run(which, out):
     blob = build(which, out)
+    if which == "NEWNAS":
+        assert digest(blob) == "29131f6a117f0821343d1287800e99e201964328c32f39e29bc46edb75d0985a"
     opt = preservation(blob, out)
     files = {f.name: f for f in pb.FileDescriptorSet.FromString(blob).file}
     reg = files["nas_rules.proto"].options.Extensions[opt.nas_file]
