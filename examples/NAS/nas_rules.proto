@@ -9,7 +9,7 @@
 // Rule ids and structured payloads are authoritative; summaries and notes are
 // documentation only and must never be parsed to derive an encoding rule.
 
-syntax = "proto3";
+edition = "2023";
 
 package ca.protocol.nas.v1;
 

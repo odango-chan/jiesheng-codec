@@ -1,4 +1,4 @@
-syntax = "proto3";
+edition = "2023";
 package ca.protocol.nas.v1;
 import "core/options.proto";
 import public "nas_5gmm.proto";

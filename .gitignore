@@ -2,3 +2,6 @@
 /experiments/poc/rust/target/
 /experiments/poc/fixtures/*.descriptor.pb
 /results/
+/.venv/
+/.nox/
+__pycache__/

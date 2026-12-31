@@ -1,4 +1,4 @@
-syntax = "proto3";
+edition = "2023";
 package nascodec.v1;
 enum NasIeFormat {
   NAS_IE_FORMAT_UNSPECIFIED = 0;

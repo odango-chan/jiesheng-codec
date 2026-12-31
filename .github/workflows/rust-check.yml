@@ -1,0 +1,46 @@
+name: Rust foundation
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: python:3.14.11-bookworm@sha256:e49d39abd1c4bea92dcd5ef3fc2d7af4428bddae392507ab0e9fcca47dbe50d4
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Record candidate and inputs
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "head=$PR_HEAD base=$PR_BASE candidate=$GITHUB_SHA"
+          git cat-file -p HEAD | sed -n '/^$/q; /^tree /p; /^parent /p'
+          uname -a
+          cat /etc/os-release
+          lscpu
+          sha256sum Cargo.* *.toml uv.lock noxfile.py tools/rust_ci.sh tests/vectors/SHA256SUMS "$GITHUB_WORKSPACE/.github/workflows/rust-check.yml"
+          cat tests/vectors/SHA256SUMS
+      - name: Verify locked tools and run the Rust session
+        run: bash tools/rust_ci.sh
+      - name: Check for drift
+        run: |
+          changes=$(git status --porcelain --untracked-files=all)
+          printf '%s\n' "$changes"
+          test -z "$changes"

@@ -40,3 +40,15 @@ These manuscripts retain their original status and arguments. Compare them with 
 - [verification/formal/README.zh-CN.md](verification/formal/README.zh-CN.md)
 - [verification/formal/formal-verification.zh-CN.md](verification/formal/formal-verification.zh-CN.md)
 - [verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md](verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md)
+
+## Draft #44 at c3403f21e6af73b58e01c4658f28d7b6fda24fda
+
+- [design/generic-codec/README.zh-CN.md](reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/README.zh-CN.md)
+- [design/generic-codec/architecture.zh-CN.md](reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/architecture.zh-CN.md)
+- [design/generic-codec/rust-runtime.zh-CN.md](reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md)
+- [design/repository/README.zh-CN.md](reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/repository/README.zh-CN.md)
+- [design/repository/repository-architecture.zh-CN.md](reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/repository/repository-architecture.zh-CN.md)
+- [design/schema/language-implementation-proof.zh-CN.md](reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/schema/language-implementation-proof.zh-CN.md)
+- [validation/nas/nas-schema-mapping.zh-CN.md](reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md)
+- [verification/formal/README.zh-CN.md](reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/README.zh-CN.md)
+- [verification/formal/formal-verification.zh-CN.md](reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md)
