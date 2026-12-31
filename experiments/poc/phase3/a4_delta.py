@@ -377,7 +377,10 @@ def qos():
         observed = cut("0100014001000461200101", budget)
         assert observed[0] == "BUDGET" and not observed[3]
 
-    q, = [row for row in prior("p-q-adjudication.csv") if row["id"] == "tail~U-0-1-50"]
+    # b45817f3 docs/validation/nas/p-q-adjudication.csv, tail~U-0-1-50.
+    # Keep only this control. CI must not require the retired audit tree.
+    q = dict(wire="2e0101c97a0005010002c150", code="COUNT_CONTRADICTION",
+             bit=84, evidence_end=11, resume=12, action="OMIT")
     data = bytes.fromhex(q["wire"]) + bytes.fromhex("7B000180")
     for m, f in roots:
         a = fact(m, f)
@@ -400,6 +403,168 @@ def qos():
     print("QoS: all 128 count and 64 presence projections, 14 legal. 32 receive widths checked.")
 
 
+# Independent Release 19 table rows. Table suffix .1.1 is implicit.
+# Owner, field, table, direction, type, IEI, format, min/max value octets.
+# TV-1 uses one storage octet, with only the low four bits for the value.
+SITES = """
+AuthenticationRequest abba 8.2.1 D Abba - LV 2 255
+AuthenticationResult abba 8.2.3 D Abba 38 TLV 2 255
+SecurityModeCommand abba 8.2.25 D Abba 38 TLV 2 255
+AuthenticationRequest authentication_parameter_rand 8.2.1 D AuthenticationParameterRand 21 TV 16 16
+ConfigurationUpdateCommand local_time_zone 8.2.19 D TimeZone 46 TV 1 1
+ConfigurationUpdateCommand universal_time_and_local_time_zone 8.2.19 D TimeZoneAndTime 47 TV 7 7
+ControlPlaneServiceRequest release_assistance_indication 8.2.30 U ReleaseAssistanceIndication F TV 1 1
+UlNasTransport release_assistance_indication 8.2.10 U ReleaseAssistanceIndication F TV 1 1
+PduSessionEstablishmentAccept rq_timer_value 8.3.2 D GprsTimer 56 TV 1 1
+PduSessionModificationCommand rq_timer_value 8.3.9 D GprsTimer 56 TV 1 1
+RegistrationAccept non_3gpp_nw_policies 8.2.7 D Non3gppNwProvidedPolicies D TV 1 1
+SecurityModeCommand imeisv_request 8.2.25 D ImeisvRequest E TV 1 1
+SecurityModeCommand selected_eps_nas_security_algorithms 8.2.25 D EpsNasSecurityAlgorithms 57 TV 1 1
+ConfigurationUpdateCommand extended_rejected_nssai 8.2.19 D ExtendedRejectedNssai 68 TLV 3 88
+DeregistrationRequestUeTerminated extended_rejected_nssai 8.2.14 D ExtendedRejectedNssai 68 TLV 3 88
+RegistrationAccept extended_rejected_nssai 8.2.7 D ExtendedRejectedNssai 68 TLV 3 88
+RegistrationReject extended_rejected_nssai 8.2.9 D ExtendedRejectedNssai 68 TLV 3 88
+PduSessionEstablishmentAccept authorized_qos_rules 8.3.2 D RequestedQosRules - LV_E 4 65536
+PduSessionModificationCommand authorized_qos_rules 8.3.9 D RequestedQosRules 7A TLV_E 4 65535
+PduSessionModificationRequest requested_qos_rules 8.3.7 U RequestedQosRules 7A TLV_E 4 65535
+ConfigurationUpdateCommand five_g_guti 8.2.19 D FiveGsMobileIdentity 77 TLV_E 11 11
+RegistrationAccept five_g_guti 8.2.7 D FiveGsMobileIdentity 77 TLV_E 11 11
+RegistrationRequest additional_guti 8.2.6 U FiveGsMobileIdentity 77 TLV_E 11 11
+RegistrationRequest five_gs_mobile_identity 8.2.6 U FiveGsMobileIdentity - LV_E 4 65535
+DeregistrationRequestUeOriginating five_gs_mobile_identity 8.2.12 U FiveGsMobileIdentity - LV_E 4 65535
+IdentityResponse mobile_identity 8.2.22 U FiveGsMobileIdentity - LV_E 1 65535
+ServiceRequest five_g_s_tmsi 8.2.16 U FiveGsMobileIdentity - LV_E 7 7
+SecurityModeComplete imeisv 8.2.26 U FiveGsMobileIdentity 77 TLV_E 9 9
+SecurityModeComplete non_imeisv_pei 8.2.26 U FiveGsMobileIdentity 78 TLV_E 4 65535
+RelayKeyRequest relay_key_request_parameters 8.2.34 U RelayKeyRequestParameters - LV 21 65536
+"""
+
+
+def delegated():
+    rows = prior("delegated-structure-registry-v8.csv")
+    expected = {(r["message"], r["field"]): r["rule_id"] for r in rows}
+    assert len(expected) == len(rows) == 123 and len(set(expected.values())) == 115
+    actual = {}
+    for path in trace:
+        owner, name = path.split(".")[-2:]
+        rid = fact(owner, name).delegation_rule_id
+        if rid:
+            actual[owner, name] = rid
+    assert actual == expected, actual.items() ^ expected.items()
+    for row in rows:
+        r = rules[row["rule_id"]]
+        assert r.readiness == getattr(rc, "NAS_RULE_READINESS_" + row["readiness"])
+        assert r.delegated.boundary_known == (row["boundary_known"] == "true")
+        assert (r.delegated.specification, r.delegated.clause) == (
+            row["delegated_specification"], row["delegated_clause"]), r.id
+    assert sum(row["readiness"] == "INCOMPLETE" for row in rows) == 2
+    print("Delegation: 123 references, 115 IDs retained, 2 incomplete. No delegated value validation.")
+
+
+def tv(a, kind):
+    rule = rules[fact(kind, "value").delegation_rule_id]
+    assert rule.delegated.boundary == rc.NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED
+    assert not a.length_indicator
+    nibble = a.iei_width_bits == 4
+    size = 1 if nibble else 1+a.value_min_octets
+    assert a.value_min_octets == a.value_max_octets
+
+    def take(buf, limit):
+        if size > limit or limit > len(buf) or buf[0] >> (4 if nibble else 0) != a.iei:
+            return None
+        return (bytes([buf[0] & 15]) if nibble else buf[1:size]), size
+
+    def put(value):
+        if len(value) != a.value_min_octets or (nibble and value[0] > 15):
+            return None
+        if nibble:
+            return bytes([(a.iei << 4) | value[0]])
+        return bytes([a.iei]) + value
+
+    for first in range(256):
+        value = bytes([first]) + bytes(range(1, a.value_min_octets))
+        raw = put(value)
+        if nibble and first > 15:
+            assert raw is None
+            continue
+        assert raw == (bytes([a.iei*16+first]) if nibble else bytes([a.iei])+value)
+        assert take(raw + b"\xff", size+1) == (value, size)
+        assert take(raw + b"\xff", size-1) is None
+        assert take(bytes([raw[0] ^ 128])+raw[1:], size) is None
+
+
+def reverse():
+    import profile_delta as delta
+    from collections import defaultdict
+    by_type, required = defaultdict(set), defaultdict(set)
+    targets = {"FiveGsMobileIdentity": [delta.SUCI], "RelayKeyRequestParameters": [delta.SUCI],
+               "ExtendedRejectedNssai": [delta.SD], "RequestedQosRules": [delta.COUNT, delta.PRE, delta.QFI]}
+    conflicts, tv_types = set(), set()
+    rows = SITES.strip().splitlines()
+    for line in rows:
+        m, f, table, direction, kind, tag, form, lo, hi = line.split()
+        by_type[kind].add((m, f))
+        a = fact(m, f)
+        meta = messages[m].options.Extensions[rc.MESSAGE]
+        assert meta.table == table+".1.1" and meta.direction == {"D":"network to UE", "U":"UE to network"}[direction], m
+        assert a.presence == (1 if tag == "-" else 2) and a.repetition == 1, line
+        assert a.format == getattr(v8, "NAS_IE_FORMAT_"+form)
+        assert (a.iei if a.HasField("iei") else None) == (None if tag == "-" else int(tag, 16))
+        assert a.iei_width_bits == (0 if tag == "-" else 4*len(tag))
+        assert a.length_indicator == (0 if form == "TV" else 2 if form.endswith("_E") else 1)
+        assert (a.value_min_octets, a.value_max_octets) == (int(lo), int(hi)), line
+        if a.length_indicator and int(hi) >= 256**a.length_indicator:
+            conflicts.add(m+"."+f)
+        if form == "TV":
+            tv(a, kind)
+            tv_types.add(kind)
+        ids = targets.get(kind) or [fact(kind, "value").delegation_rule_id]
+        for rid in ids:
+            assert rid in rules
+            required[rid].add(m+"."+f)
+    assert conflicts == {"RelayKeyRequest.relay_key_request_parameters",
+                         "PduSessionEstablishmentAccept.authorized_qos_rules"}
+    assert len(tv_types) == 8 and sum(map(len, by_type.values())) == len(rows) == 30
+    assert all(uses(t) == sites for t, sites in by_type.items())
+
+    # Recompute structural reach from compiled field types. Do not infer that
+    # every path survives a use-site selector or a particular direction.
+    children, refs = defaultdict(set), defaultdict(set)
+    for path in trace:
+        m, f = path.split(".")[-2:]
+        d, a = field(m, f), fact(m, f)
+        if d.type == d.TYPE_MESSAGE:
+            children[m].add(d.type_name.split(".")[-1])
+        refs[m].update((a.condition_rule_id, a.count_rule_id, a.delegation_rule_id))
+
+    def reachable(t):
+        todo, visited, result = [t], set(), set()
+        while todo:
+            t = todo.pop()
+            if t not in visited:
+                visited.add(t)
+                todo.extend(children[t])
+                result.update(refs[t])
+        return result & required.keys()
+
+    found = defaultdict(set)
+    for m in messages.values():
+        if m.options.HasExtension(rc.MESSAGE):
+            for d in m.field:
+                for rid in reachable(d.type_name.split(".")[-1]):
+                    found[rid].add(m.name+"."+d.name)
+    prior_pairs = {(x["rule_id"], x["origin"]) for x in prior("schema-paths-v8.csv")
+                   if x["origin_kind"] == "message_field" and x["rule_id"] in required}
+    pairs = {(r, p) for r in required for p in required[r]}
+    observed = {(r, p) for r in found for p in found[r]}
+    assert pairs == observed == prior_pairs, (observed ^ pairs, prior_pairs ^ pairs)
+    assert len(pairs) == 36
+    print("A4 reverse: 30 table sites / 36 structural pairs. Two known prefix conflicts retained.")
+    print("TV: 8 conflicting IDs at 10 sites. 6 x 256 byte and 4 x 16 nibble candidate cuts.")
+
+
+delegated()
+reverse()
 abba()
 endpoint_delta()
 ce18()

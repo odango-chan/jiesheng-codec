@@ -9,7 +9,6 @@ on:
       - 'docs/validation/newnas/**'
       - 'docs/validation/nas/schema-*-v8.csv'
       - 'docs/validation/nas/delegated-structure-*'
-      - 'docs/validation/nas/p-q-adjudication.csv'
       - 'docs/validation/nas/README*.md'
       - 'experiments/poc/nas-rc1/**'
       - 'docs/design/schema/**'
