@@ -9,17 +9,18 @@ This is not a language tutorial. A tutorial asks how to write a message. This st
 
 \subsection{Working baseline and scope}
 Four layers of the baseline cannot replace one another.\begin{enumerate}[leftmargin=2em,itemsep=1pt]
-\item \textbf{Language semantics.} Language V1 is frozen at \texttt{32435381\allowbreak ead75630\allowbreak 206fa61f\allowbreak 230cd904\allowbreak 9f1f6ea} by \issue{10}{\#10 A}. It covers declarations, eight value domains and constraints, encoding rules, CoreSyntax, semantic contracts and the abstract source-to-IR compilation relation. A freeze is not an implementation permit; the Engineering Design V1 freeze likewise does not authorize production implementation.
+\item \textbf{Language semantics.} Language V1 is frozen at \texttt{32435381\allowbreak ead75630\allowbreak 206fa61f\allowbreak 230cd904\allowbreak 9f1f6ea} by \issue{10}{\#10 A}. It covers declarations, eight value domains and constraints, encoding rules, CoreSyntax, semantic contracts and the abstract source-to-IR compilation relation. A freeze is not an implementation permit; the Engineering Design V1 freeze likewise does not authorize production implementation by itself. Later implementation authorization and batch status are recorded separately under \issue{59}{\#59}.
 \item \textbf{The NAS instance.} The primary object is the pinned 5GS NAS 2.4.0 snapshot (TS 24.501 V19.6.2, Registry v8). \issue{7}{\#7} and \issue{39}{\#39} accepted restricted structural mapping, delegated handoff and representative plan witnesses. This is not a full NAS runtime and proves neither service procedures nor interoperability with a peer.
 \item \textbf{Cross-protocol boundary.} PFCP uses only the four restricted declarations in \issue{8}{\#8}; NGAP uses only the architecture feasibility assessment in \issue{46}{\#46}. Complete PFCP and NGAP integration belongs to \issue{47}{\#47} and \issue{48}{\#48}.
 \item \textbf{Engineering design and carrier decisions.} \issue{10}{\#10 B} and \pull{58}{PR \#58} froze Engineering Design V1 at \texttt{eb844ace}. \pull{44}{PR \#44} is merged (merge commit \texttt{23363551}); \issue{53}{\#53} is closed with native Edition 2023 as GO for the isolated NAS example and as preferred engineering target, while production migration remains on hold. Neither changes Language V1 semantics.
+\item \textbf{Implementation status.} \issue{59}{\#59} records separate Owner implementation authorization: batches 00 and 01a are accepted, 01b is in progress and 01c--08 are not started. A7/A8 remain DEFERRED and nothing is released. Implementation is neither design freeze nor proof.
 \end{enumerate}
 
 \par\addvspace{8pt}\begingroup\small\JStable
 \begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
 \JSth{Accepted scope used here}&Restricted structure and bounded entry for NAS/NEWNAS; 58 NAS messages, 177 IE definitions, 1,930 declaration fields\\
 \JSth{Not evidence}&\#44 estimates treated as measurements, \#54 treated as production-migration approval, any unaccepted candidate Schema or unfinished proof\\
-\JSth{Boundaries not to expand}&Complete PFCP, complete NGAP/PER, an actual codec runtime and production authorization
+\JSth{Boundaries not to expand}&Complete PFCP, complete NGAP/PER, a complete runtime and release; this edition grants no implementation or release authorization
 \end{tabularx}\endgroup\par\addvspace{8pt}
 
 \subsection{Form of the argument}

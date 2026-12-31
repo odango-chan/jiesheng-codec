@@ -11,7 +11,7 @@ Protocol fields can be read from a table. To become an executable and composable
 
 Every choice follows the same order: problem and domain, candidate mechanisms, a step-by-step trace on one instance, the smallest counterexample, intermediate calculations and observations, the final decision, the domain boundary, and open risks with reopening conditions. The argument is not that the final notation is shorter. It is about which observable fact the final construction preserves, and at which semantic step a competing candidate fails.
 
-Language V1 is frozen at \texttt{32435381} (\issue{10}{\#10 A}); Engineering Design V1 is frozen at \texttt{eb844ace} (\issue{10}{\#10 B}, \pull{58}{PR \#58}). Neither freeze authorizes production implementation. Six Lean Phase 1 obligations have started. At the snapshot used here, A3-COMMON-002 and A3-COMMON-003 have passed independent review, so the first phase stands at 2/6; the other four remain incomplete, and this edition makes no claim that all six are proved. \issue{53}{\#53} is closed: native Edition 2023 received GO for the isolated NAS example and as the preferred engineering target, with production migration still on hold; \pull{54}{PR \#54} is the example evaluation and does not change Language V1 semantics. Complete PFCP and NGAP integration remain under \issue{47}{\#47} and \issue{48}{\#48}.
+Language V1 is frozen at \texttt{32435381} (\issue{10}{\#10 A}); Engineering Design V1 is frozen at \texttt{eb844ace} (\issue{10}{\#10 B}, \pull{58}{PR \#58}). Neither freeze itself authorizes production implementation. Subsequent Owner authorization under \issue{59}{\#59} recorded batches 00 and 01a as accepted, batch 01b in progress and 01c--08 not started; A7/A8 remain deferred, with no release or tag. Six Lean Phase 1 obligations have started. At the snapshot used here, A3-COMMON-002 and A3-COMMON-003 have passed independent review, so the first phase stands at 2/6; the other four remain incomplete, and this edition makes no claim that all six are proved. \issue{53}{\#53} is closed: native Edition 2023 received GO for the isolated NAS example and as the preferred engineering target, with production migration still on hold; \pull{54}{PR \#54} is the example evaluation and does not change Language V1 semantics. Complete PFCP and NGAP integration remain under \issue{47}{\#47} and \issue{48}{\#48}.
 
 \medskip
 \hd{Keywords}\quad Schema language, generic codec, 5GS NAS, byte ownership, selector, presence, formal-verification boundary
@@ -25,6 +25,7 @@ Language V1 is frozen at \texttt{32435381} (\issue{10}{\#10 A}); Engineering Des
 \JSth{Primary instance}&5GS NAS Schema 2.4.0, TS 24.501 V19.6.2, Registry v8; \#7/\#39 accepted scope\\
 \JSth{Cross-protocol}&\#8 limited PFCP reuse; \#46 NGAP architecture assessment\\
 \JSth{Carrier decision}&\#53 closed: GO C for the isolated example and as preferred engineering target; production migration on hold; no language-semantic change\\
+\JSth{Implementation}&\#59: 00/01a accepted, 01b in progress; 01c--08 not started; A7/A8 deferred; no release\\
 \JSth{Publication-tree baseline}&\texttt{eb844ace93828a60fc0056adf5e7bd30dcb2baea} (dev, 31 December 2026)\\
 \end{tabularx}\endgroup\par\addvspace{8pt}
 \topic{Reading this edition}

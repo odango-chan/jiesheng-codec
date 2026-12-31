@@ -11,7 +11,7 @@
 
 每项取舍按同一顺序展开：问题与适用域、候选机制、同一实例的逐步推演、最小反例、中间计算与观察、最终取舍、适用边界，以及未决风险与重新开启条件。论证的核心不是“最后的写法更短”，而是最终构造如何保住一个可观察事实，并让另一个候选在明确的语义步骤上失败。
 
-Language V1 已在提交 \texttt{32435381} 冻结（\issue{10}{\#10 A}），Engineering Design V1 在提交 \texttt{eb844ace} 冻结（\issue{10}{\#10 B}、\pull{58}{PR \#58}）；两者都不授权生产实现。六项 Lean 第一阶段义务已经启动；截至本文采用的快照，A3-COMMON-002 与 A3-COMMON-003 经过独立复审，第一阶段为 2/6，其余 4 项仍未完成，本文不主张六项完整证明。\issue{53}{\#53} 已关闭：原生 Edition 2023 获 GO，用于隔离 NAS 示例并作为优先工程目标，生产迁移暂不放行；\pull{54}{PR \#54} 是该示例评估，不改变 Language V1 语义。完整 PFCP 与 NGAP 接入分别属于 \issue{47}{\#47} 与 \issue{48}{\#48}。
+Language V1 已在提交 \texttt{32435381} 冻结（\issue{10}{\#10 A}），Engineering Design V1 在提交 \texttt{eb844ace} 冻结（\issue{10}{\#10 B}、\pull{58}{PR \#58}）；两者本身都不授权生产实现；随后 \#59 由 Owner 单独授权实施：批次 00 与 01a 已验收，01b 实施中，01c--08 未启动，A7/A8 仍推迟，未发布，也未打标签。六项 Lean 第一阶段义务已经启动；截至本文采用的快照，A3-COMMON-002 与 A3-COMMON-003 经过独立复审，第一阶段为 2/6，其余 4 项仍未完成，本文不主张六项完整证明。\issue{53}{\#53} 已关闭：原生 Edition 2023 获 GO，用于隔离 NAS 示例并作为优先工程目标，生产迁移暂不放行；\pull{54}{PR \#54} 是该示例评估，不改变 Language V1 语义。完整 PFCP 与 NGAP 接入分别属于 \issue{47}{\#47} 与 \issue{48}{\#48}。
 
 \medskip
 \noindent\textcolor{jscangdai}{\bfseries 关键词}\quad Schema 语言、通用编解码器、5GS NAS、字节所有权、选择器、存在性、形式化验证边界
@@ -25,6 +25,7 @@ Language V1 已在提交 \texttt{32435381} 冻结（\issue{10}{\#10 A}），Engi
 \JSth{主实例}&5GS NAS Schema 2.4.0，TS 24.501 V19.6.2，Registry v8；\#7/\#39 限定验收\\
 \JSth{跨协议边界}&PFCP \#8 限定复用；NGAP \#46 架构评估\\
 \JSth{载体裁决}&\#53 已关闭：GO C，隔离示例并作为优先工程目标；生产迁移暂不放行；不是语言语义变化\\
+\JSth{实施状态}&\#59：00/01a 已验收，01b 实施中；01c--08 未启动；A7/A8 仍推迟；未发布\\
 \JSth{出版树基线}&\texttt{eb844ace93828a60fc0056adf5e7bd30dcb2baea}（dev，2026-12-31）\\
 \end{tabularx}\endgroup\par\addvspace{8pt}
 \subsection*{阅读说明}

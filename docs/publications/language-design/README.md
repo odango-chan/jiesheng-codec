@@ -21,11 +21,14 @@ The edition is built from the following pinned baseline:
 | NGAP | [#46](https://github.com/odango-chan/jiesheng-codec/issues/46), merge `1107c7156a2a2b02943c612337d67cb62aedc148`; architecture feasibility only |
 | Carrier decision | [#53](https://github.com/odango-chan/jiesheng-codec/issues/53) closed: GO C (native Edition 2023) for the isolated NAS example and as preferred engineering target; production migration on hold. [PR #54](https://github.com/odango-chan/jiesheng-codec/pull/54) merged at `7a735ab` is the example evaluation. |
 | Runtime design | [PR #44](https://github.com/odango-chan/jiesheng-codec/pull/44) merged at `23363551`; included in the Engineering Design V1 freeze, with A7/A8 and installed-artifact evidence still open |
+| Implementation | [#59](https://github.com/odango-chan/jiesheng-codec/issues/59) at dev `2cc21151`: batches 00 and 01a accepted, 01b in progress, 01c–08 not started; A7/A8 deferred, no release |
 | Lean Phase 1 | [#55](https://github.com/odango-chan/jiesheng-codec/issues/55) / [PR #56](https://github.com/odango-chan/jiesheng-codec/pull/56), Draft; last fully audited progress snapshot `00108462`; 178 modules, 1,486 named results; Phase 1 is 2/6 reviewed and 4/6 incomplete |
+
+*The design/publication baseline is `eb844ace`; `dev` has since advanced to `2cc21151` with the reviewed Rust foundation and vector gate (#59/#62). Those implementation commits do not change the Language V1 or Engineering Design V1 freeze points. The edition reports the implementation status; its technical arguments and links remain pinned to `eb844ace` and earlier accepted commits.*
 
 Do not merge these layers into a single “complete” claim. In particular:
 
-- A frozen language contract or a frozen engineering design is not production implementation or product release. The in-tree engineering register may still retain pre-acceptance wording such as “Batch B open”; the Owner decision on #10 (A and B accepted) supersedes that wording.
+- A frozen language contract or a frozen engineering design is not production implementation or product release. The in-tree engineering register may still retain pre-acceptance wording such as “Batch B open”; the Owner decision on #10 (A and B accepted) supersedes that wording. Implementation is separately tracked under #59: 00/01a accepted, 01b in progress, 01c–08 not started, A7/A8 deferred, nothing released.
 - #54 changes the PB carrier representation in an isolated example; #53 makes C the GO for that example and a preferred engineering target, while production migration stays on hold. Neither changes Language V1 semantics.
 - #44 is merged and included in the Engineering Design V1 freeze; its estimates are design commitments, not measurements of installed products.
 - Lean results are local named theorems. Phase 1 is 2/6 reviewed (A3-COMMON-002 and A3-COMMON-003) and 4/6 incomplete; named results do not close the remaining parent obligations.
@@ -126,5 +129,6 @@ Independent review is not yet a human Owner review. The current records and limi
 - #53’s GO C covers the isolated example and a preferred engineering target; production migration remains on hold.
 - Lean Phase 1 is 2/6 reviewed and 4/6 incomplete; local named results do not prove the remaining parent obligations or the six as a complete set.
 - The overview is one page by design. A full presentation is planned, not delivered in this round.
+- Implementation under #59 has begun (00/01a accepted, 01b in progress) after separate Owner authorization; this edition reports implementation state but does not claim A7/A8 closure, a complete codec or release.
 - The GitHub Actions clean-environment PDF build is pending: the workflow source is prepared, but the session token lacks `workflow` scope to install it. This is an unresolved delivery item, not a completed run.
 - The LaTeX brand template does not exist on the original `dev` baseline; it is added from the pinned commits together with the publication edition. Any later integration review should check that this is the intended shared-template location.

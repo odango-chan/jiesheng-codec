@@ -10,7 +10,7 @@
 |---|---|---|
 | Clean rebuild | `TECTONIC=$HOME/.local/bin/tectonic bash build.sh all` | Exit 0; three PDFs produced |
 | Searchable PDF text | `python3 tools/validate_edition.py` | passed; key terms in both editions and overview |
-| Page counts | PyMuPDF / pypdf | Chinese 45 pages, English 50 pages, overview 1 page |
+| Page counts | PyMuPDF / pypdf | Chinese 46 pages, English 51 pages, overview 1 page |
 | Overview page box | PyMuPDF | 453.54 × 255.12 pt, ratio 1.7777 (16:9) |
 | Outline/bookmarks | PyMuPDF `get_toc` | 20 entries in each book (cover, abstract, contents, 14 chapters, 3 appendices) |
 | Embedded fonts | PyMuPDF font list | Chinese book 11 fonts, English book 10, overview 6; all subset/embedded |
@@ -19,7 +19,7 @@
 | Table structure | source review + PDF render | Chapter 14 summary, Appendix A decision index, Appendix C glossary; no unresolved `??` labels |
 | Source links | script over all `\ghsrc` path/commit pairs | 25 unique pairs checked against Git objects; 0 invalid |
 | PDF layout | PyMuPDF rendering and visual inspection | cover, TOC, all figure pages, representative decision cards, appendix tables, overview inspected; no page-box clipping observed after fixes |
-| PPTX structure | `python-pptx` 1.0.2 via bundled runtime | one slide; 23 native shapes; no picture shapes; 683 characters of notes after the final regeneration check |
+| PPTX structure | `python-pptx` 1.0.2 via bundled runtime | one slide; 23 native shapes; no picture shapes; 719 characters of notes after the final regeneration check |
 | Documentation links | `python3 tools/check_docs.py` at repository root | passed: 3,668 local destinations; 127 table blobs, 55 section blobs, 54 worksheet blobs; edition routes |
 | Overview content | rendered page and extracted text | four panels, title/subtitle, conclusion band and evidence line present; no clipping |
 

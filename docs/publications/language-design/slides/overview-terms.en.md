@@ -17,7 +17,7 @@
 | 显式零 | Explicit zero | `Present(0)` / present payload, distinct from `Absent` |
 | 语义专用条件 | Semantic-only condition | Retained protocol-applicability metadata, not Codec Context |
 | 共享跨度 | Shared span | One advancing owner; read-only views may overlap |
-| 工程冻结 | Engineering-design freeze | #10 B at `eb844ace`; #44 merged at `23363551`; production implementation not authorized |
+| 工程冻结 | Engineering-design freeze | #10 B at `eb844ace`; #44 merged at `23363551`; implementation separately authorized under #59: 00/01a accepted, 01b in progress, A7/A8 deferred |
 | 第一阶段义务 | Phase 1 obligations | Six A2/A3 obligations; 2/6 reviewed and 4/6 incomplete in the cited snapshot |
 
 ## Figure and claim correspondence

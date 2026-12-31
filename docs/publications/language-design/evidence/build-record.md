@@ -10,10 +10,10 @@
 - **Python:** font verification with CPython 3.9.6; PPTX built with the bundled CPython 3.12 runtime, `python-pptx` 1.0.2.
 - **Brand sources:** `docs/templates/latex-brand/v1.5` from commit `ca37b3e7852258c8ec4e16432fc5b0bbcca28a77`; `docs/templates/ppt-brand/v0.9` from commit `94f053d1a6b6909e30dd362fc9f92ac35fff4088`.
 - **Outputs:**
-  - `build/main.zh-CN.pdf` — 45 pages; 20 outline entries; embedded subset fonts; searchable key terms.
-  - `build/main.en.pdf` — 50 pages; 20 outline entries; embedded subset fonts; searchable key terms.
+  - `build/main.zh-CN.pdf` — 46 pages; 20 outline entries; embedded subset fonts; searchable key terms.
+  - `build/main.en.pdf` — 51 pages; 20 outline entries; embedded subset fonts; searchable key terms.
   - `build/overview.zh-CN.pdf` — 1 page; 453.54 × 255.12 pt (16:9); vector; embedded subset fonts.
-  - `slides/overview.zh-CN.pptx` — 1 slide; 23 native shapes; 683 characters of speaker notes; no bitmap pictures.
+  - `slides/overview.zh-CN.pptx` — 1 slide; 23 native shapes; 719 characters of speaker notes; no bitmap pictures.
 - **Validation:** `python3 tools/validate_edition.py` passed all four artifact checks. `python3 tools/check_docs.py` at repository root passed on the updated tree (3,668 local destinations; edition routes and Git object checks). All `ghsrc` paths were checked against the pinned commits (25 unique pairs, 0 invalid).
 - **Layout check:** rendered pages with PyMuPDF 1.26.5 (system Python) and visually inspected cover, TOC, representative decision cards, all six figure pages, appendix tables and the one-page overview. The overview was iterated until all four panels and footer fit inside the 160×90 mm page. The current status-aware build was re-rendered after the dev `eb844ace` refresh.
 
@@ -31,7 +31,7 @@ The prepared workflow source is [`ci/language-design-edition.yml`](../ci/languag
 
 - **Workflow run:** none for the language-design build.
 - **Prepared artifact name:** `language-design-edition`.
-- **Final local artifact SHA-256:** `main.zh-CN.pdf` ad4b2ed2a685608d5b3e70815c89a85b78c92ea250b5b12ef2dd38bcfbd1c50e; `main.en.pdf` ddcf6da59467f5942182da00d274a1182d235c1fbef78aae4892d4255932949d; `overview.zh-CN.pdf` c11118930854d7ae4a1c0bc1bd98deabf1d1ddbe4c761b0014833a3236700c04; `overview.zh-CN.pptx` 318ec0f963f330b322abfd3da7e8b856c6b5a71fbf9502ddd6267d1c579929dc (matches `dist/`).
+- **Final local artifact SHA-256:** `main.zh-CN.pdf` 6b1f0b6ca05112ab51762cc9f646aad393f98c243270ec188046885cee471c92; `main.en.pdf` 36333936872e787916b4bab83a96c1150c247e05a09e2011e4f2abfa1d567d69; `overview.zh-CN.pdf` 5a80a81830fc2edb00a099b611c87ec5499510a8c83d8771f7aba28909abbba3; `overview.zh-CN.pptx` dfb017f7c94e1096eb9d886895e48812b779846090ed39233c877399ade324ae (matches `dist/`).
 - **What was verified instead:** the local build above and `python3 tools/check_docs.py` at repository root. The repository’s existing **Documentation integrity** workflow passed in a clean GitHub Actions environment for Draft PR #63 at head `12b1a1d`: [run 52992692463](https://github.com/odango-chan/jiesheng-codec/actions/runs/52992692463). It verified 3,758 local destinations and the edition/Git-object checks; it did **not** build the LaTeX PDFs.
 
 ## 3. Reproduce

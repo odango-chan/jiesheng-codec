@@ -9,17 +9,18 @@
 
 \subsection{工作基线与范围}
 技术基线分为四层，不能相互替代。\begin{enumerate}[leftmargin=2em,itemsep=1pt]
-\item \textbf{语言语义。}Language V1 在提交 \texttt{32435381\allowbreak ead75630\allowbreak 206fa61f\allowbreak 230cd904\allowbreak 9f1f6ea} 由 \issue{10}{\#10 A} 冻结，覆盖声明、八种值域与约束、编码规则、CoreSyntax、语义合同和源到 IR 的抽象编译关系。冻结不等于工程实施许可；B 批次同样不授权生产实现。
+\item \textbf{语言语义。}Language V1 在提交 \texttt{32435381\allowbreak ead75630\allowbreak 206fa61f\allowbreak 230cd904\allowbreak 9f1f6ea} 由 \issue{10}{\#10 A} 冻结，覆盖声明、八种值域与约束、编码规则、CoreSyntax、语义合同和源到 IR 的抽象编译关系。冻结不等于工程实施许可；B 批次本身也不授权生产实现，后续实施授权与批次状态由 \issue{59}{\#59} 单独记录。
 \item \textbf{NAS 实例。}主要推导对象是固定的 5GS NAS 2.4.0 快照（TS 24.501 V19.6.2，Registry v8）。\issue{7}{\#7} 与 \issue{39}{\#39} 接受了受限结构映射、委托交接和代表性计划见证。它不是完整 NAS 运行时，也不证明服务过程或真实对端互通。
 \item \textbf{跨协议边界。}PFCP 只使用 \issue{8}{\#8} 中四个受限声明的复用验证；NGAP 只使用 \issue{46}{\#46} 的架构可行性评估。完整 PFCP 与 NGAP 接入分别属于 \issue{47}{\#47}、\issue{48}{\#48}。
-\item \textbf{工程设计与载体已决。}\issue{10}{\#10 B} 与 \pull{58}{PR \#58} 在 \texttt{eb844ace} 冻结 Engineering Design V1。\pull{44}{PR \#44} 已合入（合并提交 \texttt{23363551}）；\issue{53}{\#53} 已关闭并裁定原生 Edition 2023 为隔离 NAS 示例及优先工程目标，生产迁移暂不放行。两者都不改变 Language V1 语义。
+\item \textbf{工程设计与载体已决。}\issue{10}{\#10 B} 与 \pull{58}{PR \#58} 在 \texttt{eb844ace} 冻结 Engineering Design V1。\pull{44}{PR \#44} 已合入（合并提交 \texttt{23363551}）；\issue{53}{\#53} 已关闭并裁定原生 Edition 2023 为隔离 NAS 示例及优先工程目标，生产迁移暂不放行。它们都不改变 Language V1 语义。
+\item \textbf{实施状态。}\issue{59}{\#59} 记录 Owner 单独的实施授权：批次 00 与 01a 已验收，01b 实施中，01c--08 未启动；A7/A8 仍为 DEFERRED，尚未发布。实施不等于设计冻结或证明完成。
 \end{enumerate}
 
 \par\addvspace{8pt}\begingroup\small\JStable
 \begin{tabularx}{\dimexpr\linewidth-20pt\relax}{P{30mm}Y}
 \JSth{采用的支持域}&NAS/NEWNAS 的受限结构与有界入口；58 个 NAS 消息、177 个 IE 定义、1,930 个声明字段\\
 \JSth{不作为证据}&\#44 的估算被当作实测、\#54 被当作生产迁移许可、任何未经接受的候选 Schema 或未完成的证明\\
-\JSth{不得扩张的范围}&完整 PFCP、完整 NGAP/PER、实际编解码运行时、生产实现授权
+\JSth{不得扩张的范围}&完整 PFCP、完整 NGAP/PER、完整运行时与发布；本论文不授予实施或发布授权
 \end{tabularx}\endgroup\par\addvspace{8pt}
 
 \subsection{论证格式}
