@@ -84,7 +84,7 @@ theorem fills_iff (pool : List Parts) (cap : Nat) (xs : Group) :
     Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true]
   constructor
   · rintro ⟨⟨_,_,_,mem⟩,ok,positive⟩
-    exact ⟨mem,ok,rfl,positive⟩
+    exact ⟨mem,ok,True.intro,positive⟩
   · rintro ⟨mem,ok,_,positive⟩
     have cnt := Counted.minimum_sum (xs.map extent) 1 (by
       intro w hw

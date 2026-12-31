@@ -402,6 +402,8 @@ PE-P6 input accounting for the keyed repeat family uses [InputBudget](../../../.
 
 **A2-COMMON-004 and A3-COMMON-015 (PARTIAL).** [RolesV8](../../../../formal/lean/RolesV8.lean) checks competing raw field roles before deriving prefix and size information. [WireShapes](../../../../formal/lean/WireShapes.lean) generates actual fields, count carriers, shared observations and nested regions in a closed family. Exhaustion requires physical progress. The checked list wrapper reader is named readWrapper to distinguish it from a prohibited proof command. No audit rule changed.
 
+**A2-COMMON-004 and A3-COMMON-011/012/014/015 (PARTIAL).** [V8Rows](../../../../formal/lean/V8Rows.lean) checks the joint row, position and direction. [V8Calls](../../../../formal/lean/V8Calls.lean) ties extent erasure to the intrinsic source. [ActualSizes](../../../../formal/lean/ActualSizes.lean) places complete partitions on one buffer, reads the actual keys and carriers and removes the tested interval throughout the syntax. [ResidualWork](../../../../formal/lean/ResidualWork.lean) executes deferred prerequisites, routing and bounded repetition with a strictly decreasing list of ranks and relates actual checkpoints to charged plans, including refusal. [Completions](../../../../formal/lean/Completions.lean) characterizes early decisions by invariance on each reachable observation class, with an executable finite check for row visits and targets. A use must still prove reachability and binding of its supplied observations.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

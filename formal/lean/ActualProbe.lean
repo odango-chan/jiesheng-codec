@@ -83,7 +83,12 @@ theorem actual_bytes (h : Reached o lim wire p cap history b s x) :
     split
     · rename_i hw
       simp only [make,show TypedBody.width r.test = 0 from hw]
-      simp [Coverage.fresh,SliceStep.fresh,SliceStep.touched]
+      have empty : ∀ ys : List Nat, ys.filter (fun _ => false) = [] := by
+        intro ys
+        induction ys with
+        | nil => rfl
+        | cons _ _ ih => exact ih
+      simp [Coverage.fresh,SliceStep.fresh,SliceStep.touched,empty]
     · rfl
 
 theorem no_alias (h : Reached o lim wire p cap history b s x)
@@ -96,7 +101,7 @@ theorem no_alias (h : Reached o lim wire p cap history b s x)
   | none =>
     by_cases room : Occurrences.rank f history ≤ o.policy.limit f
     · simp [mandatory,known,room] at selected
-      exact ⟨selected.symm,(Receivers.known _ _ _ _ _ mandatory known).mp
+      exact ⟨selected.symm,(Receivers.known o.policy p f x.header history mandatory known).mp
         (by simp [classify,mandatory,known,room])⟩
     · cases excess : o.policy.excess f with
       | none => simp [mandatory,known,room,excess] at selected

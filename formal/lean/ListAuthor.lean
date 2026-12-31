@@ -126,27 +126,29 @@ theorem projected (names : Naming) (p : Policy) :
     values xs 9 = p.logical.toList.map (nameTerm names) := by
   have stopOnly : select (fun n => decide (2 ≤ n ∧ n ≤ 4)) (render names p) =
       [signal names p.mode] := by
-    simp [render,append,select_block,select_signal (fun n => decide (2 ≤ n ∧ n ≤ 4))
+    simp only [render,append,select_block,select_signal (fun n => decide (2 ≤ n ∧ n ≤ 4))
       names p.mode rfl rfl]
+    simp
   have first : select (fun n => decide (n = 1)) (render names p) =
       block 1 (sizeTerms p.size) := by
-    simp [render,append,select_block,select_signal (fun n => decide (n = 1)) names p.mode rfl rfl]
+    simp only [render,append,select_block,select_signal (fun n => decide (n = 1)) names p.mode rfl rfl]
+    simp
   refine ⟨stopOnly,first,?_,?_,?_,?_,?_⟩
   · change (select (fun n => decide (n = 5)) (render names p)).map Prod.snd = _
-    simp [render,append,select_block,select_signal (fun n => decide (n = 5)) names p.mode rfl rfl,
-      block_values]
+    simp only [render,append,select_block,select_signal (fun n => decide (n = 5)) names p.mode rfl rfl]
+    simp [block_values]
   · change (select (fun n => decide (n = 6)) (render names p)).map Prod.snd = _
-    simp [render,append,select_block,select_signal (fun n => decide (n = 6)) names p.mode rfl rfl,
-      block_values]
+    simp only [render,append,select_block,select_signal (fun n => decide (n = 6)) names p.mode rfl rfl]
+    simp [block_values]
   · change (select (fun n => decide (n = 7)) (render names p)).map Prod.snd = _
-    simp [render,append,select_block,select_signal (fun n => decide (n = 7)) names p.mode rfl rfl,
-      block_values]
+    simp only [render,append,select_block,select_signal (fun n => decide (n = 7)) names p.mode rfl rfl]
+    simp [block_values]
   · change (select (fun n => decide (n = 8)) (render names p)).map Prod.snd = _
-    simp [render,append,select_block,select_signal (fun n => decide (n = 8)) names p.mode rfl rfl,
-      block_values]
+    simp only [render,append,select_block,select_signal (fun n => decide (n = 8)) names p.mode rfl rfl]
+    simp [block_values]
   · change (select (fun n => decide (n = 9)) (render names p)).map Prod.snd = _
-    simp [render,append,select_block,select_signal (fun n => decide (n = 9)) names p.mode rfl rfl,
-      block_values]
+    simp only [render,append,select_block,select_signal (fun n => decide (n = 9)) names p.mode rfl rfl]
+    simp [block_values]
 
 def logicalOK (a : Operands.Site) (ns : Naming) (p : Policy) :=
   ∀ x, p.logical = some x → unsigned a (ns x.1) = some x

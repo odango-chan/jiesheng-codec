@@ -38,7 +38,12 @@ theorem denied (p : Program A) (k : A → Program B) (lim : Vector)
     rw [run] at no
     rw [bind,run]
     cases test : scan lim (Prefixes.release b e.cost) e.cost.demand order with
-    | some => rw [test] at no; exact no
+    | some kdim =>
+      rw [test] at no
+      change (Prefixes.release b e.cost,Exit.refused (V := B) (D := Dispatch.Stop) e.whereAt kdim) = (c,Exit.refused i d)
+      obtain ⟨eq,r⟩ := Prod.mk.inj no
+      obtain ⟨rfl,rfl⟩ := Exit.refused.inj r
+      rw [eq]
     | none => rw [test] at no; exact ih () _ no
 
 structure SiteTable (X : Type) where

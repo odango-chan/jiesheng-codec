@@ -72,8 +72,11 @@ def tagOK (iei : Option Nat) (w : Nat) :=
   | none => decide (w = 0)
   | some k => decide (0 < w ∧ k < 2^w)
 
+def implied (bits : Option Nat) (f : Form) (h : Hints) :=
+  if f = .v then h.valueBits <|> bits else h.valueBits
+
 def derive (bits : Option Nat) (f : Form) (h : Hints) :=
-  let width := if f = .v then h.valueBits <|> bits else h.valueBits
+  let width := implied bits f h
   let g := geometry width f
   if decide (f ≠ .v ∨ bits = none ∨ h.valueBits = none ∨ bits = h.valueBits) &&
       agrees h.kind g.kind && agrees h.tagBits g.tagBits &&
@@ -115,8 +118,15 @@ theorem exact_set (whole : Range) (unit : Derivation.UnitOf) (p : Parameters) (c
   dsimp only
   split
   · rename_i ok
-    simp only [Option.some.injEq,exists_eq_left,contains]
-    exact ⟨fun h => ⟨ok.1,by omega⟩,fun _ => by omega⟩
+    constructor
+    · rintro ⟨r,hr,hrn⟩
+      cases hr
+      simp only [contains] at hrn ⊢
+      exact ⟨ok.1,by omega⟩
+    · intro h
+      refine ⟨_,rfl,?_⟩
+      simp only [contains] at h ⊢
+      omega
   · rename_i bad
     constructor
     · rintro ⟨_,h,_⟩

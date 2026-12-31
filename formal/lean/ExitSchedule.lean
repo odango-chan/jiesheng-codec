@@ -130,7 +130,6 @@ theorem rejected (lim : Vector) (pre post : List C2Gate.Rule) (r : C2Gate.Rule)
     (.error d)).mpr ⟨paidEq,rfl,err⟩
   refine ⟨by simpa only [agenda,List.map_append,List.map_cons] using cost,run,?_⟩
   change Located.run lim s.book (lower (C2Gate.plan s (.checks (pre ++ r :: post)))) = _ at run
-  dsimp only
   rw [C2Gate.step,run]
   rfl
 

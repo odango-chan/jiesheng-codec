@@ -116,7 +116,8 @@ theorem bypass (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : Path)
     execute lim s (dispatch site i p h () (.skip f rule reason)) =
       settle lim s ((d path).evidence i x) x := by
   dsimp only
-  rw [dispatch,skip,if_pos pos,record,evidence_at] <;> rfl
+  rw [dispatch,skip,if_pos pos,record,evidence_at]
+  simp only [execute,settle] <;> split <;> rfl
 
 theorem recovered (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : Path)
     (lim : Vector) (s t : Ledger) (i p f rule : Nat) (h : Header)
@@ -141,7 +142,8 @@ theorem recovered (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : Path
   dsimp only
   refine ⟨?_,exactPay⟩
   unfold site at step
-  rw [step,record,evidence_at] <;> rfl
+  rw [step,record,evidence_at]
+  simp only [execute,settle] <;> split <;> rfl
 
 theorem receipt_event (site : Local) (i p q : Nat) (xs : List Entry)
     (r : Receipt Value Unit) (tr : Transition site i p q ⟨xs,()⟩ r) :

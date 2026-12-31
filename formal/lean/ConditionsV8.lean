@@ -1,4 +1,5 @@
 import Associations
+import Codebooks
 
 namespace ConditionsV8
 open Expansion
@@ -118,7 +119,7 @@ theorem directional {g : Registry} {t : Target} {id : Option Nat} {p : Pair}
     · exact tx
   have sides : r ∈ applicable (rowsAt g t) send ↔
       r ∈ g.rows ∧ r.target = t ∧ includes send r.direction = true := by
-    simp [applicable,rowsAt,and_assoc]
+    simp [applicable,rowsAt,and_comm]
   rw [← sides,eq]
   cases select send p <;> simp [eq_comm]
 
