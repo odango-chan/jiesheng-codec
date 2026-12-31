@@ -4647,9 +4647,25 @@ fn lower_repeated_scalar(
             ));
         }
     };
-    let max_physical = match termination {
-        RepeatTermination::FixedCount { count } => match max_physical {
-            Some(max) if max < count => {
+    let inferred_max = match termination {
+        RepeatTermination::CountPrefix { prefix_bits } => Some(if prefix_bits == 64 {
+            u64::MAX
+        } else {
+            (1u64 << prefix_bits) - 1
+        }),
+        RepeatTermination::FixedCount { count } => Some(count),
+        RepeatTermination::FieldRef { width, .. } => Some(if width == 64 {
+            u64::MAX
+        } else {
+            (1u64 << width) - 1
+        }),
+        RepeatTermination::Marker { .. } | RepeatTermination::End => None,
+    };
+    let max_physical = match (inferred_max, max_physical) {
+        (Some(inferred), Some(explicit)) => {
+            if let RepeatTermination::FixedCount { count } = termination
+                && explicit < count
+            {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -4658,18 +4674,19 @@ fn lower_repeated_scalar(
                     contract_field.full_name.clone(),
                 ));
             }
-            Some(max) => max,
-            None => count,
-        },
-        _ => max_physical.ok_or_else(|| {
-            plan_error(
+            explicit.min(inferred)
+        }
+        (Some(inferred), None) => inferred,
+        (None, Some(explicit)) => explicit,
+        (None, None) => {
+            return Err(plan_error(
                 artifact,
                 budget,
                 Phase::Lower,
                 Code::UnsupportedRequiredConstruct,
                 contract_field.full_name.clone(),
-            )
-        })?,
+            ));
+        }
     };
     if let (RepeatTermination::FixedCount { count }, Some((min, max))) = (termination, size)
         && (count < min || count > max)
@@ -4683,6 +4700,28 @@ fn lower_repeated_scalar(
         ));
     }
     if width == 0 || width > 64 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let body_bound = max_physical.checked_mul(width);
+    let node_bound = match termination {
+        RepeatTermination::CountPrefix { prefix_bits } => {
+            body_bound.and_then(|body| body.checked_add(prefix_bits))
+        }
+        RepeatTermination::FixedCount { .. } | RepeatTermination::FieldRef { .. } => body_bound,
+        RepeatTermination::Marker {
+            width_bits,
+            parent: false,
+            ..
+        } => body_bound.and_then(|body| body.checked_add(width_bits)),
+        RepeatTermination::Marker { parent: true, .. } | RepeatTermination::End => body_bound,
+    };
+    if node_bound.is_none() {
         return Err(plan_error(
             artifact,
             budget,

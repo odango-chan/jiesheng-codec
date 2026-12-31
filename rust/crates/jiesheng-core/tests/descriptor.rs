@@ -4993,7 +4993,7 @@ fn c6_repeated_scalar_rejects_unsupported_forms_at_load() {
     let base = repeated_scalar_source();
     let cases = [
         (
-            base.replace(" COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4", " COUNT: { PREFIX_BITS: 8 }"),
+            base.replace(" COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4", " COUNT: { PREFIX_BITS: 64 }"),
             Code::UnsupportedRequiredConstruct,
         ),
         (
@@ -5758,10 +5758,6 @@ fn c6_field_ref_count_rejects_unavailable_and_non_unsigned_references_at_load() 
     let cases = [
         (
             base.replace("FIELD_REF: \"count\"", "FIELD_REF: \"tail\""),
-            Code::UnsupportedRequiredConstruct,
-        ),
-        (
-            base.replace(" MAX_PHYSICAL: 4", ""),
             Code::UnsupportedRequiredConstruct,
         ),
         (
@@ -7830,4 +7826,111 @@ fn unsupported_rows_still_reject_member_or_frame_and_deny_is_unsupported_at_load
             .unwrap_err();
         assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     }
+}
+
+#[test]
+fn c6_prefix_count_without_max_physical_uses_count_domain_bound() {
+    let source = repeated_scalar_source().replace(" MAX_PHYSICAL: 4", "");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("prs.RepeatCase").unwrap();
+    let (values, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x05, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(56));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(
+            values,
+            vec![0x11, 0x22, 0x33, 0x44, 0x55]
+                .into_iter()
+                .map(|value| Value::uint(8, value).unwrap())
+                .collect()
+        )))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::uint(8, 0x66).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 67);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 5);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![0x11, 0x22, 0x33, 0x44, 0x55]
+                .into_iter()
+                .map(|value| Value::uint(8, value).unwrap())
+                .collect(),
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x66).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(
+        encoded.bytes,
+        vec![0x05, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66]
+    );
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 67);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 5);
+}
+
+#[test]
+fn c6_field_ref_without_max_physical_uses_referenced_scalar_bound() {
+    let source = referenced_count_scalar_source().replace(" MAX_PHYSICAL: 4", "");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("prr.RefCase").unwrap();
+    let (count_field, values, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x05, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(56));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(count_field),
+        Some(&Presence::Present(Value::uint(8, 5).unwrap()))
+    );
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(
+            values,
+            vec![0x11, 0x22, 0x33, 0x44, 0x55]
+                .into_iter()
+                .map(|value| Value::uint(8, value).unwrap())
+                .collect()
+        )))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 68);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 5);
+
+    let mut input = EncodeInput::new();
+    input.insert(count_field, Value::uint(8, 5).unwrap());
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![0x11, 0x22, 0x33, 0x44, 0x55]
+                .into_iter()
+                .map(|value| Value::uint(8, value).unwrap())
+                .collect(),
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x66).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(
+        encoded.bytes,
+        vec![0x05, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66]
+    );
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 68);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 5);
 }
