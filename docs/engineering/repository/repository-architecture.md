@@ -93,9 +93,9 @@ The public API should expose the Codec lifecycle and stable typed inputs/results
 
 Working proposal: use **Maturin + PyO3** for a mixed Python/Rust package. Configure the project root `pyproject.toml` with `python-source = "python"` and the extension module name `jiesheng_codec._native`. The binding crate is selected through the Maturin manifest path.
 
-Build platform wheels in CI for the supported OS/architecture matrix. Initial candidates are Linux x86_64/aarch64, Windows x86_64, and macOS arm64/x86_64. The exact matrix and manylinux baseline must be confirmed against the supported deployment environments.
+Build platform wheels for the [first delivery matrix](#target-b1) subject to separate approval and qualification.
 
-Evaluate PyO3's stable ABI (`abi3`) to reduce the number of Python-version-specific wheels. Do not enable it until the minimum supported Python version and the required C/Python APIs are fixed. A provisional Python support floor of 3.10 may be evaluated, not treated as frozen.
+The earlier Python 3.10 floor and abi3 strategy remain alternatives for a wider interpreter range. Use version-specific builds for the first matrix.
 
 The release gate must install built wheels in clean environments and run public-API smoke tests. Source-tree tests alone do not prove that the wheel contains the extension and package metadata correctly.
 
@@ -148,7 +148,7 @@ The runtime-facing Descriptor contract is:
 
 **Proposed V1 boundary, no implementation authorization.** The [public operations](../runtime/rust-runtime.md#public-api) and [value bridge](../language/semantic-contracts.md#value-bridge) define outcomes. This section owns the transport of requests and results through the private extension. Use the current [assurance layers](../verification/formal-verification.md#assurance-layers). The earlier #13 reference to A5 for Python is historical. A5 establishes admission, A6 plan correspondence, A7 native execution and A8 the actual installed Python boundary. No obligation is retired.
 
-The first proposed target is a GIL-enabled CPython main interpreter and a compatible PyO3 build. The portable contract excludes free-threaded builds, subinterpreters, interpreter finalization, process transfer and Python callbacks during native execution until separately qualified. Select compatible build tags and reject unsupported combinations before admitting calls. This is a scoped delivery proposal. Python versions, the Protobuf backend, ABI and wheel matrix require separate recorded choices under #14 and #15.
+The first proposed target is a GIL-enabled CPython main interpreter and a compatible PyO3 build. The portable contract excludes free-threaded builds, subinterpreters, interpreter finalization, process transfer and Python callbacks during native execution until separately qualified. Select compatible build tags and reject unsupported combinations before admitting calls. This is a scoped delivery proposal. See the [initial configuration](#target-b1) under #14 and #15.
 
 #### 4.4.1 Public types and generated messages
 
@@ -245,9 +245,21 @@ Adopt the [public hierarchy](../runtime/rust-runtime.md#public-api) under `Codec
 | Invalid version, inconsistent evidence or denied projection | `ViewError`. Normal limited or unavailable returns a status without text. |
 | Post-commit conversion or delivery failure | `BindingError` if reportable. Publish no partial object. Preserve earlier snapshots. |
 
-Interpreter interrupts and unrecoverable allocation failures are outside codec fault selection. Preserve any deliverable interpreter failure after cleanup. A Rust refactor must preserve public imports, type relationships, binding behavior, ownership, status and structured fault observations for each supported build. Independently version [formats](../runtime/rust-runtime.md#format-decision). Before acceptance pin compiler, generator, runtime backend, interpreter, ABI, platform and caps. Require [installed evidence](../verification/formal-verification.md#binding-proof).
+Interpreter interrupts and unrecoverable allocation failures are outside codec fault selection. Preserve any deliverable interpreter failure after cleanup. A Rust refactor must preserve public imports, type relationships, binding behavior, ownership, status and structured fault observations for each supported build. Independently version [formats](../runtime/rust-runtime.md#format-decision). Review the [pinned proposal](#target-b1) before acceptance. Require [installed evidence](../verification/formal-verification.md#binding-proof).
 
 External constraints, without version endorsement · [Python PB](https://protobuf.dev/reference/python/python-generated/) · [Presence](https://protobuf.dev/programming-guides/field_presence/) · [Typing](https://typing.python.org/en/latest/spec/distributing.html) · [memoryview](https://docs.python.org/3/library/stdtypes.html#memoryview.toreadonly) · [PyO3](https://docs.rs/pyo3/latest/pyo3/marker/struct.Python.html) · [CPython](https://docs.python.org/3/c-api/threads.html)
+
+<a id="preflight-order"></a>
+#### 4.4.6 Which error reaches Python first? · B-F5
+
+**PROPOSED · binding revision 1.** For each §4.4.1 boundary use these phases in order. Stop at the first failure. A failed preflight performs zero core calls and publishes nothing. Retain the original snapshot or generation.
+
+1. Validate call structure and carrier kind in signature order, including option shapes. Report ArgumentError. Reject malformed names first, then unexpected keys in Unicode scalar order. Never invoke a user comparison to break a tie.
+2. Validate limits before identity or content. Reject unknown names first in the same lexical order. Visit known domains in [table order](../runtime/rust-runtime.md#capacity-one), then dimensions left to right. At each field check integer type excluding Boolean, nonnegativity and ceiling in order. Report ArgumentError, including for a bad limit paired with a foreign class.
+3. Check generation, operation, entry and binding identity in that order when available. A foreign class or stale incompatible typed value gives BindingError. For format resolve the requested version and check authority under [view handoff](#view-handoff) before reading evidence. A required source binding is checked during Load admission and fails as LoadError. Never inspect the wire to select an entry here.
+4. Admit staging and freeze inputs in argument order, following descriptor order, selected arm and increasing index. At each step check stable access, capacity, then transfer. Report BindingError on failure. Leave protocol decisions to the core. Apply the final authorization check to all admitted view outcomes.
+
+For `to_pb` an object outside the generated-class carrier shape fails phase 1. A genuine same-name class from another revision with a negative limit fails phase 2. Repairing the limit alone reaches phase 3. See [error projection](../runtime/rust-runtime.md#error-one).
 
 <a id="descriptor-review"></a>
 
@@ -310,8 +322,35 @@ For the direct route, repeated values preserve indices and duplicates. Visit onl
 #### 4.5.5 Distribution decisions and deadlines
 
 - **PROPOSED · #14.** Keep §3.2 and the package names in §1. Start with version-specific GIL-enabled CPython wheels and a private PyO3 extension. Prefer wheels for supported consumers. A source build cannot substitute for a missing target. Five candidate platform pairs and m interpreter minors imply 5m builds versus 5 under one qualified [abi3](https://pyo3.rs/main/building-and-distribution.html) baseline, assuming one wheel per pair. Both need all 5m installation checks. No ABI promise for the private module.
-- **DEFERRED · #14 packaging owner before #10 engineering review.** Pin the Python floor, backend and generator range, PyO3, Maturin, features and dependency lock. Qualify abi3 against the required buffer, lifetime, error and detach operations. Decide the [manylinux](https://www.maturin.rs/distribution.html) floor and linked libraries, Windows build and runtime dependencies, deployment targets on both macOS architectures, and whether a reproducible source distribution is required. Treat unlisted combinations as unsupported. A successful POC interpreter is not a support policy.
+- **PROPOSED · #14 and #13 before batch B acceptance.** Review [the qualification matrix](#target-b1) with #15. It replaces the deferred target list in this proposal. No deployment or release is approved.
 - **PROPOSED · #15 evidence before release.** Bind each wheel digest and public version to reviewed source, locked dependencies, build flags, ABI, platform and compatible contract revisions. Version Schema artifacts separately. Reject mismatches before publication. Require clean installation outside the checkout and [cross-layer evidence](../verification/formal-verification.md#descriptor-proof). Any incompatible public change requires explicit versioning and migration review.
+
+<a id="target-b1"></a>
+#### 4.5.6 Engineering target for batch B · B-F3
+
+**PROPOSED · delivery revision 1.** This is the configuration to qualify under #13–#15. Approval and installed evidence are outstanding. It specializes §§3.2 and 4.4 for the first delivery. Use one minor to keep the first matrix at five builds and five native installation jobs. With one minor, abi3 saves no builds. Revisit only after a second minor is requested and all buffer, lifetime, exception and detach operations work under its limited API.
+
+- Use release GIL CPython 3.14, main interpreter only, with 3.14.11 as the initial qualification patch. Declare the minor range >=3.14,<3.15 and allow only reviewed patch/build identities in the target record, initially 3.14.11. Unknown builds fail the compatibility check before calls. Each new patch needs its own native checks. Use cp314-cp314 for the private module on each row. Exclude free threading, debug builds, abi3 for this extension, source fallback, published sdist and other combinations.
+- Pin protoc 37.1 with its descriptor definitions and paired Python and pyi generators. Pin [protobuf 7.37.1](https://pypi.org/project/protobuf/7.37.1/#files) with the native upb backend for generated classes. Verify the actual backend before class admission. Reject pure Python substitution. The dependency has its own wheel tags. The regeneration comparator in §4.5.2 confers no compatibility.
+- Select Rust 1.101.0, [PyO3 0.28.3](https://pyo3.rs/v0.28.3/building-and-distribution.html) with default features off and macros on, and [Maturin 1.12.6](https://pypi.org/project/maturin/1.12.6/) for a release cdylib. Use Maturin's extension build environment only for packaging. Audit the resolved feature graph for unexpected auto-initialization or ABI changes. Pin the compiler in rust-toolchain.toml, exact dependencies in the workspace manifest with Cargo.lock and locked builds, build backend in pyproject.toml and hashed Python resolutions in uv.lock. Record build image digest, SDK, linker, target, flags and generator digests under [artifact governance](directory-ownership.md). No lock or build is claimed here.
+
+| Wheel platform | Build and supported system contract | Native check |
+|---|---|---|
+| manylinux_2_28_x86_64 | x86_64 GNU/Linux, glibc 2.28 floor, matching manylinux build image | auditwheel inspection and clean install at the floor |
+| manylinux_2_28_aarch64 | aarch64 GNU/Linux, same glibc floor and image family | Same checks on native arm64 |
+| win_amd64 | Windows 11 x64, MSVC v143, UCRT and x64 VC 14 runtime, matching python314.dll | Inspect DLL imports and test outside the developer shell |
+| macosx_13_0_arm64 | Native Apple Silicon, deployment target macOS 13.0, matching SDK or newer | Check minimum OS and linked libraries on arm64 |
+| macosx_13_0_x86_64 | Native Intel, same macOS 13.0 floor | Repeat on Intel without translation |
+
+Use the same Linux baseline on both architectures to avoid two libc policies. Keep separate macOS binaries to test the actual instruction set. Allow only platform policy libraries on Linux, OS libraries and frameworks on macOS, and the specified runtime plus OS libraries on Windows. No host toolchain, separate libprotobuf or private library search path at runtime. Require native testing at the declared minimum. A missing runner or unavailable dependency blocks that row and any release claiming the matrix. No silent reduction of the five targets.
+
+**Reader and binding.** Select D for the initial Edition 2023 path subject to §4.5.2 qualification. No fallback pool. Resolve only catalogued features against the pinned defaults and allowed overrides. Use the [reviewed NAS scopes](../profiles/nas/nas-schema-mapping.md#editions-presence) at the [integrated revision](https://github.com/odango-chan/jiesheng-codec/commit/cdd23751524b75023ee24598cbe43eba37538880) for qualification, one root closure at a time. Retain the existing operation masks, restrictions and structural handoffs. The [required call set](../runtime/rust-runtime.md#capacity-one) binds all 58 roots to the scoped qualification commitment without claiming full NAS support. Keep proto3 comparison, NEWNAS, PFCP and NGAP outside this delivery matrix. Admit matching generated and native typed inputs where the entry supports them. Require public PB classes for advertised PB operations. Reject unknown instance fields and unclassified extensions on import as BindingError. Reject the binding at Load if the backend cannot enforce this without a serialization bridge.
+
+Bind §4.5.2 to [cost revision 1](../runtime/rust-runtime.md#cost-one). Per closure cap files at 512, import depth at 64, nested message depth at 64, reference edges and option occurrences at 1,048,576 each. Count original occurrences before merging, including unselected dependencies. Lengths must fit their containing slice. Enforce these structural ceilings during indexing before recursion or insertion. Exceeding a structural ceiling rejects the artifact as UnsupportedRequiredConstruct at its first offending path. A malformed envelope is InvalidSource. Apply the ordinary ordered resource cuts independently. Distinguish a prior generation loss from a detectable reader rejection. Require the [independent catalog checks](../verification/formal-verification.md#descriptor-proof) before enabling D.
+
+**Distribution acceptance.** For each row join the wheel digest and tags to the reviewed A7 commit, locks, features, build recipe, runtime patch, backend, entry manifest and policy revisions. Link each manifest to the exact ordered source/import closure, registry, catalog, roles, generated classes and paired stubs in §4.5.3. Use the [same limits and capabilities](../runtime/rust-runtime.md#capacity-one) on all rows. Archive the installed inventory and test results with that row. A mismatched artifact blocks promotion.
+
+For #15 the proposed local and CI qualification sequence per row is `maturin build --release --locked --interpreter python` with that row's deployment settings, tag and dependency inspection, then `python -m pip install --no-index --only-binary=:all: --require-hashes --find-links wheelhouse -r target.txt` with a generated per-row hash manifest in a clean environment. From outside the checkout run `python -I -m pytest --import-mode=importlib installed_checks` on the staged public tests. Require imports, stubs, backend identity, values, first faults, owner release, retained snapshots and policy rejection. Invoke on binding, build, artifact or policy changes and before release. Fail closed on any missing check. These are future acceptance commands. No production scaffolding is present.
 
 ## 5. Test and benchmark layout
 
@@ -371,8 +410,8 @@ The default PR gate should run the relevant deterministic checks without running
 
 ## 9. Decisions still requiring review
 
-1. Minimum Python version and supported OS/architecture matrix.
-2. Maturin/PyO3 packaging details and whether `abi3` is suitable.
+1. Approve or revise the [first delivery matrix](#target-b1) and its exclusions.
+2. Reconsider abi3 only under the expansion condition in that matrix.
 3. Rust Protobuf/Descriptor implementation and unknown-option preservation guarantees.
 4. Independent review of the [Python boundary](#python-rust-binding), supported backend matrix and measured target limits.
 5. Whether one Rust core crate remains sufficient after the first production vertical slice.
