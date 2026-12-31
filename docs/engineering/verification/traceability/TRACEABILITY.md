@@ -179,6 +179,17 @@ Static fixture checks only. Runtime, installed-package and two-run proofs remain
 | A3-COMMON-010 · A7-COMMON-005 · A7-COMMON-010 · A7-COMMON-011 | Distinguish denial, verified and unverifiable delegate failures, and later ancestor rollback. Price logical work and live owners separately. |
 | A7-COMMON-009 · A8-COMMON-002 · A8-COMMON-005 | Check all five views in each capture state. Export failure must preserve the second dump. Revoke before handing off a private error or a no-text result. |
 
+<a id="batch-b-cases"></a>
+**#10 B review · PROPOSED / TO PROVE.** Apply the [targeted controls](../formal-verification.md#batch-b-controls) under the exact approved revisions. Finding labels index review work only. Keep original dependencies and evidence grades.
+
+| Finding | Existing primary obligations | Failure to detect |
+|---|---|---|
+| B-F1 | A6-COMMON-004 · A7-COMMON-005 · A7-COMMON-008 | A batched scan changes the paid prefix or emission repeats an inverse |
+| B-F2 | A4-COMMON-010 · A7-COMMON-010 · A7-COMMON-011 · A8-COMMON-002 | An uncovered required call, retained owner omitted or private status released |
+| B-F3 | A5-COMMON-002 · A5-COMMON-004 · A8-COMMON-001 · A8-COMMON-003 · A8-COMMON-004 | Trial reader or different wheel substituted for claimed installation |
+| B-F4 and B-F5 | A6-COMMON-004 · A7-COMMON-005 · A8-COMMON-002 · A8-COMMON-005 | Ambiguous class, phase, code or offset, or a second core call |
+| B-F6 | A7-COMMON-003 · A7-COMMON-009 · A8-COMMON-002 | Observable delegate effect escapes before successful delivery |
+
 <a id="freeze-cases"></a>
 ## Architecture review · 总体架构评审 · #44
 

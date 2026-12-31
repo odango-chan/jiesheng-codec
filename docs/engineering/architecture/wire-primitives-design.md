@@ -390,6 +390,8 @@ Do not clone the entire accumulated output buffer for every child. For a public 
 
 Load errors concern invalid static layout/profile metadata. Runtime errors concern actual values, input truncation, or supplied output capacity. Do not defer a statically knowable overlap or invalid width until a packet is being processed.
 
+The names above are local diagnostics. For batch B use the [stable projection](../runtime/rust-runtime.md#error-one) to select the semantic class, public code and location. Invalid metadata differs from a valid feature outside the target.
+
 ## 14. Concrete NAS descriptor mapping checkpoint
 
 The source-to-runtime mapping for this slice is:
