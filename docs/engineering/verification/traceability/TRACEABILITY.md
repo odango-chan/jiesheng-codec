@@ -392,6 +392,8 @@ PE-P6 input accounting for the keyed repeat family uses [InputBudget](../../../.
 | IR-P4 | `Verdict.sequence`, `Verdict.decline`, `Aggregate.late`, `Witnesses.witness_order` | Late errors survive saturation. Prove the owner supplies the completed projection. |
 | CL-P3 | `Verdict.trace`, `Aggregate.dependency`, `Aggregate.threshold`, `PairRules.at_most` | Comparison visits and second witness. A scope must establish tail precedence and recovery identity. |
 
+**A2-COMMON-003 and A3-COMMON-005/016/017 (PARTIAL).** [CallPaths](../../../../formal/lean/CallPaths.lean) and Rebound require both directions on every call in the verified closure. [UseControls](../../../../formal/lean/UseControls.lean) separates repeated callers and denies borrowing a missing ancestor through an alternative route. Activation evidence and event ranks still require their own validation. [Supply](../../../../formal/lean/Supply.lean) checks ordered supplied key evidence. [OneChoice](../../../../formal/lean/OneChoice.lean) filters the finite structural inverse, pays once, and checks the representative forward at the selector entry. The semantic validity of declared alias classes is a Load obligation. [MatchEval](../../../../formal/lean/MatchEval.lean) and [MatchMerge](../../../../formal/lean/MatchMerge.lean) link guarded predicate execution, paid witnesses and committed groups. Full use-specific composition remains under review.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

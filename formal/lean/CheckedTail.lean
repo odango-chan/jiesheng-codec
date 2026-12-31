@@ -184,6 +184,15 @@ def application (limit : Nat) (bs : Bytes) :=
   | .result (.ok x) => some (view x)
   | _ => none
 
+/- A second, independent call, with no receive-side record or leftover
+   bytes in the requested value. Keeping the observed assertion is an
+   explicit caller decision. -/
+def resend (bs : Bytes) (keep : Bool) :=
+  match (run 37 bs).2 with
+  | .result (.ok x) =>
+    emit (x.history 1).value (if keep then some (x.history 0).value else none)
+  | _ => none
+
 theorem fixture :
     let wire := [3#8,2#8,7#8,255#8]
     let ok := run 37 wire
@@ -193,7 +202,8 @@ theorem fixture :
     (run 37 [3#8,2#8,7#8]).2 = .result (.error (.inner (.overrun 16))) ∧
     (run 36 wire).2 = .refused 32 .steps ∧ (run 35 wire).2 = .refused 24 .steps ∧
     (run 35 wire).1.current .input = 3 ∧
-    emit 7 none = some ([2#8,1#8,7#8],24) ∧ emit 7 (some 3) = none :=
-  ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+    resend wire false = some ([2#8,1#8,7#8],24) ∧ resend wire true = none ∧
+    resend [2#8,2#8,7#8,255#8] false = none :=
+  ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 end CheckedTail

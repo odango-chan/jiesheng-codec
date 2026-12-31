@@ -68,8 +68,8 @@ def close (lim : Vector) (p : ProbeLoop.Plan) : Action := fun s =>
 
 theorem once (lim : Vector) (p : ProbeLoop.Plan) (s : Cursor) :
     close lim p s = put lim p p.marker s := by
-  cases h : p.parent <;> simp [close,transfer,h,bind] <;>
-    cases put lim p p.marker s <;> simp [prepend]
+  cases h : p.parent <;> simp [close,transfer,h] <;>
+    cases put lim p p.marker s <;> simp [Sequences.bind,Sequences.prepend]
 
 def after (lim : Vector) (p : ProbeLoop.Plan) (xs : List Bits) (start : Nat) :
     Action := fun s => bind (windows lim p xs start s) (close lim p)
@@ -168,8 +168,8 @@ theorem committed (lim : Vector) (p : ProbeLoop.Plan) (maximum : Nat) (xs : List
       rw [List.length_append]; omega
     dsimp only
     refine ⟨count,positive,hit,pos,cap,?_,?_,fit.1,?_,?_⟩
-    · exact fit.2.1.trans (Nat.le_of_eq cap)
-    · exact fit.2.2.trans (Nat.le_of_eq (congrArg (· * 8) len))
+    · exact Nat.le_trans fit.2.1 (Nat.le_of_eq cap)
+    · exact Nat.le_trans fit.2.2 (Nat.le_of_eq (congrArg (· * 8) len))
     · exact same.trans inst
     · change BitSlice.stream (BitSlice.copy u.staged.data u.pos p.marker) =
         (BitSlice.stream s.staged.data).take s.pos ++

@@ -71,12 +71,18 @@ theorem tail_result (lim : Vector) (dir : Coverage.Direction) (owner : Located.S
       Accepts lim dir (.gate (.exactEnd owner)) u v ys ↔
         u.pos = u.cap ∧ v = u ∧ ys = [] := by
     change step lim (.exactEnd owner) u = .ok v ys ↔ _
-    by_cases e : u.pos = u.cap <;>
-      simp [step,plan,e,Verdict.lower,Located.run,report,eq_comm]
+    by_cases e : u.pos = u.cap
+    · have h : step lim (.exactEnd owner) u = .ok u [] := by
+        rw [step,plan,if_pos e] <;> rfl
+      rw [h]
+      simp [e,eq_comm]
+    · simp [step,plan,e,Verdict.lower,Located.run,report]
   cases tail with
   | giveBack =>
     change step lim .free s = .ok t xs ↔ _
-    simp [step,plan,Verdict.lower,Located.run,report,eq_comm]
+    have h : step lim .free s = .ok s [] := rfl
+    rw [h]
+    simp [eq_comm]
   | exactEnd => exact exactEq s t xs
   | explicitChild c =>
     rw [finish,split_pair]
@@ -93,10 +99,10 @@ theorem exits (lim : Vector) (dir : Coverage.Direction) (rs : List Rule)
     t.pos = s.pos ∧ t.cap = s.cap ∧ t.staged = s.staged ∧ xs = [] ∧
     (∀ r ∈ rs, Verdict.result (r (facts s)) = .ok ()) ∧
     t.book.current .steps = s.book.current .steps +
-      (Verdict.sites (Verdict.ordered (rs.map fun r => r (facts s)))).length := by
+      (Verdict.sites (Verdict.ordered (rs.map fun (r : Rule) => r (facts s)))).length := by
   obtain ⟨pos,cap,value,log,cost⟩ := stationary lim (.checks rs) s t xs ok
   have yes := (pass lim (.checks rs) s t xs).mp ok
-  have tests := (Verdict.all_pass (rs.map fun r => r (facts s))).mp yes.2.1
+  have tests := (Verdict.all_pass (rs.map fun (r : Rule) => r (facts s))).mp yes.2.1
   exact ⟨pos,cap,value,log,fun r h => tests _ (List.mem_map.mpr ⟨r,h,rfl⟩),cost⟩
 
 theorem schedule (lim : Vector) (dir : Coverage.Direction) (i : Located.Site)

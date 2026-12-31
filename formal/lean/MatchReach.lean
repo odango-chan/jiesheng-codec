@@ -28,6 +28,7 @@ theorem unique (p q : Downward.Path) (eq : encode p = encode q) : p = q := by
     | nil => cases i <;> contradiction
     | cons a qs =>
       obtain ⟨g,j⟩ := a
+      have aux := ih qs
       cases i <;> cases j <;> simp [encode] at eq ⊢ <;> grind
 
 def location (site : Site) (p : Downward.Path) : Site :=

@@ -47,15 +47,8 @@ theorem row (r : Table X) (lim : Vector) (b c : Book) (p : Nat) (t : State)
       EffectiveRow r.ordinary r.fallback t.key e ∧
         (∀ d, Prefixes.required b costs d ≤ lim d) ∧ Prefixes.finish b costs = c := by
   rw [common,lookup,row_projection,Funding.result_iff,Dispatch.actual_rows]
-  have hit : (match first t.key r.ordinary <|> r.fallback with
-      | none => Except.error Dispatch.Stop.unknown
-      | some x => Except.ok x) = .ok e ↔ EffectiveRow r.ordinary r.fallback t.key e := by
-    unfold EffectiveRow
-    rw [← ObjectRows.indexed,← ObjectRows.missing]
-    cases first t.key r.ordinary <;> cases r.fallback <;> simp
-  dsimp only
-  rw [hit]
-  exact ⟨fun h => ⟨h.2.2,h.1,h.2.1⟩,fun h => ⟨h.2.1,h.2.2,h.1⟩⟩
+  simp only [EffectiveRow,← ObjectRows.indexed,← ObjectRows.missing]
+  cases first t.key r.ordinary <;> cases r.fallback <;> simp [and_comm,and_left_comm,and_assoc]
 
 theorem selected (r : Table X) (lim : Vector) (b c : Book) (bs : Octets.Bytes)
     (cap : Nat) (s t : State) (ps : List Part) (e : Entry X) :
@@ -69,19 +62,19 @@ theorem selected (r : Table X) (lim : Vector) (b c : Book) (bs : Octets.Bytes)
     | mk m out =>
       rw [h] at ok
       cases out with
-      | refused => contradiction
+      | refused => simp [choose] at ok
       | done v =>
         cases v with
-        | error => contradiction
+        | error => simp [choose] at ok
         | ok u =>
           rw [choose] at ok
           split at ok
-          · contradiction
-          · contradiction
+          · simp at ok
+          · simp at ok
           · rename_i z y hy
             obtain ⟨rfl,eq⟩ := Prod.mk.inj ok
             obtain ⟨rfl,rfl⟩ := Ticket.mk.inj (Except.ok.inj (Exit.done.inj eq))
-            exact ⟨m,by first | rfl | exact h,hy⟩
+            exact ⟨m,rfl,hy⟩
   · rintro ⟨m,hd,tl⟩
     rw [hd,choose,tl]
 
