@@ -127,10 +127,10 @@ theorem exact_request (cs : List Column) (x : Shape) (r : Request) (xs : List Ti
       (∀ c ∈ cs, Ready c) ∧ Requested cs x r ∧ xs = cs.flatMap costs := by
   cases x with
   | malformed => simp [prepare,Requested,trace]
-  | value a => rw [prepare,gathered]; simp [Requested,shape,trace,eq_comm]
+  | value a => rw [prepare,gathered]; simp [Requested,shape,trace,eq_comm,and_assoc]
   | empty i =>
     rw [prepare,gathered]
-    cases h : retained cs <;> simp [Requested,shape,h,trace,eq_comm]
+    cases h : retained cs <;> simp [Requested,shape,h,trace,eq_comm,and_assoc]
 
 theorem absent (cs : List Column) (i : Site) (a : Demand) (w : Nat) (v : Unit → Program V)
     (lim : Vector) (b : Book) (go : scan lim b a order = none) :

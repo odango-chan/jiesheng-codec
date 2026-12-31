@@ -33,7 +33,7 @@ theorem permitted (v : Visits wire path i p cap xs) :
     simp only [safe,Bool.and_eq_true,decide_eq_true_eq] at bounds
     have start := bounds.1.1.1
     have progress := bounds.1.1.2.1
-    have bound := bounds.1.1.2.2
+    have bound := bounds.1.1.2.2.1
     intro y hy
     rcases List.mem_cons.mp hy with eq|mem
     · subst y

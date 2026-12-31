@@ -396,6 +396,8 @@ PE-P6 input accounting for the keyed repeat family uses [InputBudget](../../../.
 
 **A2-COMMON-002 and A3-COMMON-005/006/017 (PARTIAL).** [FreshHosts](../../../../formal/lean/FreshHosts.lean) constructs fresh names, owners and legal tags in a given host. [PaidEmission](../../../../formal/lean/PaidEmission.lean) charges physical bit writes on a measured plan and checks actual bytes and surrounding frame. [ExitSchedule](../../../../formal/lean/ExitSchedule.lean) compiles ordered admitted tests for the active direction into stationary checks after the tail. [ExitOwners](../../../../formal/lean/ExitOwners.lean) connects original paths, per-owner witnesses and scoped local recovery. The proof assumes admitted rule bindings and does not establish protocol-specific assertions.
 
+**A2-COMMON-002 and A3-COMMON-008/009/011/012 (PARTIAL).** [ListAuthor](../../../../formal/lean/ListAuthor.lean) prints list policy combinations and [ArmLists](../../../../formal/lean/ArmLists.lean) recovers an active empty list from a fresh message arm. Typed naming, admissible PB ranges and available tags are explicit. [ActualProbe](../../../../formal/lean/ActualProbe.lean) obtains the field and previous values from the classified, paid prefix of an inspection and derives its input demand. Pending.crossing reports the first excluded bit, giving input truncation priority on a tie. RepeatCoverage.program uses the covered family: each skipped span atomically charges all previously unseen physical octets with the disposition record. The earlier nonreading recovery calculation concerns only the record overhead. Composition across all pending inspections and independent review remain open.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

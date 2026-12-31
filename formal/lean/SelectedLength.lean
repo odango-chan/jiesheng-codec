@@ -81,7 +81,7 @@ theorem paid (t : Ticket X) (bs : Octets.Bytes) (cap : Nat) (g : Grammar)
   cases bound : space g bs cap t.state.pos with
   | false =>
     have no : Envelope.read (descriptor g) t.state.pos cap bs ≠ some w :=
-      fun h => by have := legal w h; contradiction
+      fun h => by have yes := legal w h; rw [bound] at yes; contradiction
     simp [prefixRead,bound,run,no]
   | true =>
     rw [prefixRead,if_pos bound,run,clear,← grant]

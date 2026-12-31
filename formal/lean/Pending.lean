@@ -1,6 +1,7 @@
 import Located
 import TypedBody
 import Diagnosis
+import CheckedWire
 
 namespace Pending
 open Budget Located Diagnosis
@@ -41,7 +42,7 @@ def atRecord (x : Probe) (rule : Nat) : Tick :=
     ⟨x.header.stop,zero,zero,x.recordFee⟩⟩
 
 def safe (wire : TypedBody.Bits) (x : Probe) : Bool :=
-  decide (x.start ≤ x.header.body ∧ x.start < x.header.stop ∧ x.header.stop ≤ x.limit) &&
+  decide (x.start ≤ x.header.body ∧ x.start < x.header.stop ∧ x.header.stop ≤ x.limit ∧ x.header.stop ≤ CheckedWire.maximum) &&
     x.header.mandatory.isNone && TypedBody.safe (ctx x wire) x.pos x.row
 
 def permit (wire : TypedBody.Bits) (x : Probe) :=
@@ -61,8 +62,20 @@ def fees (wire : TypedBody.Bits) (x : Probe) :=
     | some id => [atRecord x id])
 
 inductive Error where
-  | stopped (whereAt : Site)
+  | invalid (whereAt : Site)
+  | stopped (whereAt : Site) (cause : Access.Fault)
   | protocol (winner : Fault)
+
+def failure (wire : TypedBody.Bits) (x : Probe) : Error :=
+  let cap := min x.limit x.header.stop
+  let loc := fun p => {(atProbe x).whereAt with pos := some p}
+  if CheckedWire.maximum < x.pos + TypedBody.width x.row.test then
+    .stopped (loc x.pos) (.overflow x.pos)
+  else if cap < x.pos + TypedBody.width x.row.test ∨ cap < x.header.stop ∨
+      wire.length < x.header.stop then
+    if wire.length ≤ cap then .stopped (loc wire.length) (.truncated wire.length)
+    else .stopped (loc cap) (.region cap)
+  else .invalid (atProbe x).whereAt
 
 abbrev Task := Plan Unit Error
 
@@ -74,7 +87,7 @@ def inspect (wire : TypedBody.Bits) : List Probe → Fault → Task
       match permit wire x with
       | none => inspect wire xs (best f (candidate x))
       | some r => .action (atRecord x r) fun _ => inspect wire xs f
-    else .done (.error (.stopped (atProbe x).whereAt))
+    else .done (.error (failure wire x))
 
 theorem bounded (wire : TypedBody.Bits) (x : Probe) (ok : safe wire x = true) :
     x.header.body ≤ x.pos ∧ x.pos ≤ x.header.stop ∧
@@ -142,5 +155,25 @@ theorem resume (wire : TypedBody.Bits) (x : Probe) (r : Nat)
   simp only [inspect,if_pos ok,bad,rule,Bool.false_eq_true,if_false,run,Prefixes.next,a,b,probe]
   have eq : (atRecord x r).cost.demand = x.recordFee := rfl
   rw [eq,paid]
+
+theorem crossing (wire : TypedBody.Bits) (x : Probe) (xs : List Probe)
+    (lim : Vector) (b : Book) (f : Fault)
+    (inside : x.header.stop ≤ x.limit)
+    (finite : x.pos + TypedBody.width x.row.test ≤ CheckedWire.maximum)
+    (cross : x.header.stop < x.pos + TypedBody.width x.row.test) :
+    let p := min x.header.stop wire.length
+    let i := {(atProbe x).whereAt with pos := some p}
+    run lim b (inspect wire (x :: xs) f) =
+      (b,.done (.error (.stopped i (if wire.length ≤ x.header.stop then
+        .truncated wire.length else .region x.header.stop)))) := by
+  have no : safe wire x ≠ true := by
+    intro h
+    have := (bounded wire x h).2.2.2.2.2
+    omega
+  rw [inspect,if_neg no,run]
+  by_cases cut : wire.length ≤ x.header.stop
+  · simp [failure,Nat.not_lt.mpr finite,Nat.min_eq_right inside,cross,cut,Nat.min_eq_right cut]
+  · have h : x.header.stop ≤ wire.length := by omega
+    simp [failure,Nat.not_lt.mpr finite,Nat.min_eq_right inside,cross,cut,Nat.min_eq_left h]
 
 end Pending

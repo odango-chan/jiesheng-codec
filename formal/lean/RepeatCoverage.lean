@@ -6,8 +6,9 @@ open Budget Coverage NestedItems Receivers InputBudget
 
 /- PE-P6, NI-P10/13/18. The producer has no callback for the number
    of fresh octets. Both words and every typed body field submit
-   their actual widths. Classification and evidence are non-reading
-   actions. Holds, steps and other scheduled costs remain site-specific.
+   their actual widths. The profile describes only non-reading
+   classification and diagnostic costs. The executable family adds
+   physical consumption at a Skip to those costs before admission.
    This adapter is for one physical input per root. -/
 structure Source where
   framing : ItemHeaders.Scheme
@@ -76,14 +77,109 @@ theorem field_charge (d : Sites) (wire : TypedBody.Bits) (path : Path) (i f p : 
       TypedBody.width r.test := by split <;> omega
   simp only [hit,TypedBody.charge,leaf,profile,width,eq]
 
+/- §4.7.1 step 3. A Skip consumes the entire certified extent, even
+   when the body was bypassed or stopped on its first failing field.
+   Deposit the missing physical coverage in the same precharge as
+   mandatory evidence. The caller has no authority over bit positions
+   or input cost. A Keep retains the original non-reading action. -/
+def claim (x : Entry) (event : Prefixes.Event) : Prefixes.Event :=
+  match x.action with
+  | .keep _ => event
+  | .skip _ _ => {event with site := x.start, demand := {event.demand with
+      debit := fun dim => if dim = .input then x.stop-x.start else event.demand.debit dim}}
+
+def covered (d : Sites) : Family := fun path =>
+  {profile d path with evidence := fun i x => claim x ((d path).evidence i x)}
+
+theorem evidence_at (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : Path)
+    (i : Nat) (x : Entry) :
+    (build (covered d) wire depth path).evidence i x =
+      claim x ((d path).evidence i x) := by
+  cases depth <;> rfl
+
+/- Expose the exact atomic decision at a skip. The ledger passed
+   here includes all previously paid reads, even failed body reads. -/
+def settle (lim : Vector) (s : Ledger) (event : Prefixes.Event) (x : Entry) :
+    Ledger × Funding.Verdict (Receipt Value Unit) Error :=
+  let e := claim x event
+  let action := price s e
+  let prior := Prefixes.release s.book action
+  match scan lim prior action.demand order with
+  | some dim => (⟨prior,s.seen⟩,.refused action.site dim)
+  | none => (advance s e,.result (.ok ⟨x,()⟩))
+
+theorem bypass (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : Path)
+    (lim : Vector) (s : Ledger) (i p : Nat) (h : Header) (f : Option Nat)
+    (rule reason : Nat) (pos : p < h.stop) :
+    let site := build (covered d) wire depth path
+    let x : Entry := ⟨f,h.key,p,h.stop,.skip rule reason⟩
+    execute lim s (dispatch site i p h () (.skip f rule reason)) =
+      settle lim s ((d path).evidence i x) x := by
+  dsimp only
+  rw [dispatch,skip,if_pos pos,record,evidence_at] <;> rfl
+
+theorem recovered (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : Path)
+    (lim : Vector) (s t : Ledger) (i p f rule : Nat) (h : Header)
+    (e : LocalEvent) (err : Error)
+    (bad : execute lim s ((build (covered d) wire depth path).body i f h ()) =
+      (t,.result (.error (.localSyntax e err))))
+    (allow : permission (scopedPolicy (covered d) path) i f h e err = some rule)
+    (pos : p < h.stop) :
+    let site := build (covered d) wire depth path
+    let x : Entry := ⟨some f,h.key,p,h.stop,.skip rule e.reason⟩
+    execute lim s (dispatch site i p h () (.select f)) =
+      settle lim t ((d path).evidence i x) x ∧
+    Exact s t (paid lim s (site.body i f h ())) := by
+  let site := build (covered d) wire depth path
+  have pol : site.policy = scopedPolicy (covered d) path := by unfold site; cases depth <;> rfl
+  have step := resume _ _ _ _ _ (afterBody site i p f h ()) bad
+  have exactPay := all_paths lim s (site.body i f h ())
+  change execute lim s (site.body i f h ()) = _ at bad
+  rw [bad] at exactPay
+  change execute lim s (dispatch site i p h () (.select f)) = _ at step
+  simp only [afterBody,pol,allow,if_pos pos,skip] at step
+  dsimp only
+  refine ⟨?_,exactPay⟩
+  unfold site at step
+  rw [step,record,evidence_at] <;> rfl
+
+theorem receipt_event (site : Local) (i p q : Nat) (xs : List Entry)
+    (r : Receipt Value Unit) (tr : Transition site i p q ⟨xs,()⟩ r) :
+    site.evidence i r.item ∈ (Funding.reference (request site i p q ⟨xs,()⟩)).1 := by
+  obtain ⟨index,h,head,fit,eff⟩ := tr
+  simp only [request,if_pos index,follow_ref,head,examine,if_pos fit,Funding.reference]
+  change Effect site i p h () (classify site.policy p h xs) r at eff
+  generalize classify site.policy p h xs = route at eff ⊢
+  cases eff with
+  | bypass pos => simp [dispatch,skip,pos,record,Funding.reference]
+  | accept ok => simp [dispatch,follow_ref,ok,afterBody,record,Funding.reference]
+  | recover bad allow pos =>
+    simp [dispatch,follow_ref,bad,afterBody,allow,pos,skip,record,Funding.reference]
+
+theorem deposits (site : Local) (cap a k i p : Nat) (xs : List Entry)
+    (out : ResultList) (es : List Prefixes.Event) (walk : Walk site cap a k i p xs out es)
+    (x : Entry) (member : x ∈ out.2) :
+    x ∈ xs ∨ ∃ j, site.evidence j x ∈ es := by
+  induction walk with
+  | done => exact Or.inl member
+  | @step k i p q xs out tail r _ _ tr _ _ ih =>
+    rcases ih member with present | ⟨j,ev⟩
+    · rcases List.mem_append.mp present with old | freshItem
+      · exact Or.inl old
+      · have eq := List.mem_singleton.mp freshItem
+        subst x
+        exact Or.inr ⟨i,List.mem_cons_of_mem _
+          (List.mem_append.mpr (Or.inl (receipt_event _ _ _ _ _ _ tr)))⟩
+    · exact Or.inr ⟨j,List.mem_cons_of_mem _ (List.mem_append.mpr (Or.inr ev))⟩
+
 def program (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : Path)
     (p cap count : Nat) :=
-  plan (profile d) wire depth path p cap count
+  plan (covered d) wire depth path p cap count
 
 theorem accepted (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : Path)
     (p cap count : Nat) (lim : Vector) (s : Ledger) (out : ResultList) :
     (execute lim s (program d wire depth path p cap count)).2 = .result (.ok out) ↔
-    ∃ es, Walk (build (profile d) wire depth path) cap (minimum (profile d) path)
+    ∃ es, Walk (build (covered d) wire depth path) cap (minimum (covered d) path)
       count 0 p [] out es ∧
       ∀ dim, Prefixes.required s.book (bill s es) dim ≤ lim dim := by
   rw [result]
@@ -100,7 +196,7 @@ theorem actual_items (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : P
     (p cap count : Nat) (lim : Vector) (s : Ledger) (out : ResultList)
     (ok : (execute lim s (program d wire depth path p cap count)).2 = .result (.ok out)) :
     let op := program d wire depth path p cap count
-    NestedProof.Trace (profile d) wire path cap p count [] out ∧
+    NestedProof.Trace (covered d) wire path cap p count [] out ∧
     NestedProof.Progress cap p count [] out ∧
     Transaction.Keeps s.book (execute lim s op).1.book ∧
     Exact s (execute lim s op).1 ((Funding.reference op).1.map hit) := by
@@ -111,8 +207,39 @@ theorem actual_items (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : P
   rw [← full _ _ _ _ ok]
   exact all_paths _ _ _
 
-/- Local syntax failure first records paid field coverage. Evidence
-   can fail independently, but never restores a pre-body mask. -/
+/- Every successful repeat with arbitrary nesting depth has paid for
+   each physical octet touched by a skipped occurrence in this list.
+   Previously covered octets are still marked and have no new debit. -/
+theorem skipped_span (d : Sites) (wire : TypedBody.Bits) (depth : Nat) (path : Path)
+    (p cap count : Nat) (lim : Vector) (s : Ledger) (out : ResultList)
+    (ok : (execute lim s (program d wire depth path p cap count)).2 = .result (.ok out))
+    (x : Entry) (member : x ∈ out.2) (rule reason : Nat) (ignored : x.action = .skip rule reason)
+    (b : Nat) (lo : x.start ≤ b) (hi : b < x.stop) :
+    let op := program d wire depth path p cap count
+    let hs := paid lim s op
+    (execute lim s op).1.seen .input (b/8) = true ∧
+    (b/8 ∈ charges .input s hs ↔ s.seen .input (b/8) = false) ∧
+    (charges .input s hs).Nodup := by
+  let op := program d wire depth path p cap count
+  obtain ⟨es,w,_⟩ := (accepted _ _ _ _ _ _ _ _ _ _).mp ok
+  obtain ⟨j,ev⟩ := (deposits _ _ _ _ _ _ _ _ _ w x member).resolve_left (by simp)
+  have eq : (Funding.reference op).1 = es :=
+    (Prod.mk.inj ((walk_iff _ _ _ _ _ _ _ _ _).mpr w)).1
+  let action := claim x ((d path).evidence j x)
+  rw [evidence_at] at ev
+  have touched : ∃ h ∈ paid lim s op, touches h .input (b/8) := by
+    rw [full lim s op _ ok,eq]
+    refine ⟨hit action,List.mem_map.mpr ⟨action,ev,rfl⟩,rfl,b,?_,?_,rfl⟩
+    · simp only [action,hit,claim,ignored]
+      exact lo
+    simp only [action,hit,claim,ignored,if_true]
+    omega
+  obtain ⟨distinct,_,amount,seen⟩ := all_paths lim s op
+  exact ⟨(seen _ _).mpr (Or.inr touched),
+    ⟨fun h => ((amount _).mp h).1,fun h => (amount _).mpr ⟨h,touched⟩⟩,distinct⟩
+
+/- Auxiliary profile only, before attaching physical consumption.
+   Isolate the effect of a non-reading diagnostic on prior marks. -/
 theorem record_only (lim : Vector) (s : Ledger) (site : Local) (i : Nat) (x : Entry)
     (none : (site.evidence i x).demand.debit .input = 0) :
     let t := (execute lim s (record site i x ())).1
@@ -234,5 +361,42 @@ theorem sibling_control :
       run.1.book.current .input = 1 ∧ run.1.book.current .instances = 2 ∧
       run.1.book.current .steps = 18 :=
   ⟨rfl,rfl,rfl,rfl,rfl⟩
+
+/- An ignored frame and a failed field stop reading in octet zero.
+   Both Skip extents include bit eight in octet one. At input limit
+   one, the evidence action fails atomically, preserving earlier
+   coverage and work. At limit two, each octet is charged once. -/
+def ignoredSite : Sites := fun path =>
+  {pairSite path with policy := {samplePolicy with known := fun _ => none, unknown := fun _ _ => .ignore 11 12}}
+
+def wideSite : Sites := fun path =>
+  {pairSite path with framing :=
+    ⟨⟨⟨false,false⟩,1⟩,⟨⟨false,false⟩,2⟩,by decide,by decide,fun _ _ => none⟩}
+
+def twoOctets : Vector := fun d => if d = .input then 2 else 20
+
+theorem bypass_control :
+    let wire := [false,false,false,false,false,false,true,true,false]
+    let op := program ignoredSite wire 0 [] 6 9 1
+    let low := execute oneOctet Coverage.initial op
+    let ok := execute twoOctets Coverage.initial op
+    low.2 = .refused 6 .input ∧ low.1.book.current .input = 1 ∧
+    low.1.seen .input 0 = true ∧ low.1.seen .input 1 = false ∧
+    low.1.book.current .steps = 6 ∧ ok.1.book.current .steps = 7 ∧
+    ok.2 = .result (.ok (9,[⟨none,some 1,6,9,.skip 11 12⟩])) ∧
+    ok.1.book.current .input = 2 ∧ ok.1.seen .input 1 = true :=
+  ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem recovery_control :
+    let wire := [false,false,false,false,true,true,false,false,false]
+    let op := program wideSite wire 0 [] 4 9 1
+    let low := execute oneOctet Coverage.initial op
+    let ok := execute twoOctets Coverage.initial op
+    low.2 = .refused 4 .input ∧ low.1.book.current .input = 1 ∧
+    low.1.seen .input 0 = true ∧ low.1.seen .input 1 = false ∧
+    low.1.book.current .steps = 9 ∧ ok.1.book.current .steps = 10 ∧
+    ok.2 = .result (.ok (9,[⟨some 2,some 1,4,9,.skip 13 7⟩])) ∧
+    ok.1.book.current .input = 2 ∧ ok.1.seen .input 1 = true :=
+  ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 end RepeatCoverage

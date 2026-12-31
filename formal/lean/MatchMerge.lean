@@ -1,4 +1,4 @@
-import MatchEval
+import Aggregate
 
 namespace MatchMerge
 open Located Verdict Aggregate
@@ -43,7 +43,7 @@ theorem committed (k : Nat) (test : Predicate V) (f : V → Bool)
     rw [join]
     simp only [merge,result,sites,(sequence _ _).1,(sequence _ _).2,eq,Except.bind,
       ← Matches.merge_paths,h.1,h.2,List.append_assoc,List.length_cons,List.length_append,n,cost]
-    omega
+    first | omega | simp_all [Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
 
 def receive (f : Nat) (items : List (Occurrences.Item (Group V))) :=
   (Projection.project f 0 items).map Prod.snd
