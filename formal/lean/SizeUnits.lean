@@ -77,7 +77,9 @@ theorem intersection (x : Shape) (a b : Bounds) :
   by_cases h : a.unit = unitOf x ∧ b.unit = unitOf x
   · rw [accepts,if_pos h]
     simp only [admitted,h.1,h.2,true_and,← exactBounds]
-    cases Declarations.narrow a.lo a.hi b.lo b.hi <;> simp
+    cases Declarations.narrow a.lo a.hi b.lo b.hi with
+    | none => simp
+    | some p => cases p <;> simp
   · rw [accepts,if_neg h]
     exact ⟨by intro he; contradiction, fun he => False.elim (h ⟨he.1.1,he.2.1⟩)⟩
 
@@ -90,12 +92,14 @@ theorem exact_set (x : Shape) (a b : Bounds) (p cap q : Nat) :
     finish x a b p cap = some q ↔
     checked x = true ∧ admitted x a ∧ admitted x b ∧
     p + span x ≤ cap ∧ q = p + span x := by
-  simp only [finish,Bool.and_eq_true,intersection]
+  unfold finish
   split
   · rename_i ok
+    simp only [Bool.and_eq_true,intersection] at ok
     obtain ⟨hs,hw⟩ := measured x ok.1
     simp only [exact_window,hw,ok.1,ok.2.1,ok.2.2,hs,true_and]
   · rename_i bad
+    simp only [Bool.and_eq_true,intersection] at bad
     constructor
     · intro h; contradiction
     · rintro ⟨ok,ha,hb,_⟩

@@ -131,7 +131,7 @@ theorem charged (s : Ledger) (hs : List Hit) (d : Direction) (i : Nat) :
           contradiction
     · rintro ⟨first,last⟩
       cases e : (pay s h).seen d i with
-      | false => exact .inr ⟨e,last⟩
+      | false => exact .inr ⟨rfl,last⟩
       | true =>
         rcases (paid_seen _ _ _ _).mp e with old|hit
         · rw [first] at old

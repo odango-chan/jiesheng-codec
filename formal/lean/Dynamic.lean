@@ -14,6 +14,7 @@ inductive Event where
   | boundary (start : Nat)
   | instanceAt (index start : Nat)
   | localEvent (id : Nat)
+  | primary (site ceiling : Nat)
 
 inductive Fault where
   | denied (atBit : Nat) (d : Dim)
@@ -28,7 +29,7 @@ abbrev Action (V : Type) := Step V Book Fault Event
 def fee : Event → Demand
   | .boundary _ => ⟨fun d => if d = .steps then 1 else 0,zero⟩
   | .instanceAt _ _ => ⟨fun d => if d = .instances then 1 else 0,zero⟩
-  | .localEvent _ => ⟨zero,zero⟩
+  | .primary _ _ | .localEvent _ => ⟨zero,zero⟩
 
 variable {V : Type}
 
