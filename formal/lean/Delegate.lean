@@ -41,13 +41,13 @@ theorem exact_result (p w : Nat) (r : Reply V) (v : V) :
     check p w r = .staged v ↔ r = .success w v := by
   cases r with
   | wrongType => simp [check]
-  | error => unfold check; split <;> simp
+  | error code i => by_cases h : i ≤ w <;> simp [check,h]
   | success n x => by_cases h : n = w <;> simp [check,h]
 
 theorem checked_location (p w stop code i : Nat) (inside : p+w ≤ stop)
     (h : check (V := V) p w (.error code i) = .child code (p+i)) :
     p ≤ p+i ∧ p+i ≤ stop := by
-  unfold check at h
+  rw [check] at h
   split at h
   · omega
   · contradiction

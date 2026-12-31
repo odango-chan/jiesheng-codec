@@ -138,7 +138,7 @@ def product : List (Shape W) → Shape W
 theorem reconstruct (w : W) (items : List (Shape W)) (wire : Bits)
     (ok : Emits w (product items) wire) :
     ∃ parts : List Bits, parts.length = items.length ∧ parts.flatten = wire ∧
-      ∀ i a, items[i]? = some a → ∃ x, parts[i]? = some x ∧ Emits w a x := by
+      ∀ (i : Nat) a, items[i]? = some a → ∃ x, parts[i]? = some x ∧ Emits w a x := by
   induction items generalizing wire with
   | nil =>
     rw [product] at ok

@@ -6,8 +6,12 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate"]
-REQUIRED = {"Delegate.success_iff", "Delegate.unverified", "Delegate.isolated", "Delegate.reply_controls",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder"]
+REQUIRED = {"ScalarOrder.inverse", "ScalarOrder.put_spec", "ScalarOrder.get_spec", "ScalarOrder.controls",
+            "Causal.schedule_progress", "Causal.causal_replay", "Causal.unique_target", "Causal.causal_controls",
+            "Feasibility.maximum_without", "Feasibility.deletion_test", "Feasibility.empty_controls",
+            "Lifting.continuation", "Lifting.lift_all", "Lifting.every_transfer",
+            "Delegate.success_iff", "Delegate.unverified", "Delegate.isolated", "Delegate.reply_controls",
             "Extents.exact_iff", "Extents.witnessed_maximum", "Extents.joint_controls",
             "Guards.send_presence", "Guards.unknown_stops", "Guards.replay", "Guards.guard_controls",
             "PlacementProof.check_presence_unknown", "PlacementProof.check_presence_biconditional_iff",
