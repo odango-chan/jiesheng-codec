@@ -127,7 +127,9 @@ def envelopes(a):
     many = a.roundtrip(ap(a.ul, *([part(b"")]*6553)))
     many.ap_container.entries.add().CopyFrom(many.ap_container.entries[0])
     assert a.reframe(many) is None
-    assert a.reframe(a.roundtrip(ap(a.ul, part(b"x")))) is not None
+    for flag, offset in [(4, 0), (0, 0), (0, 2), (2, 2)]:
+        obj = a.roundtrip(ap(a.dl, part(b"OK", flag, offset, key=4096))).ap_container.entries[0]
+        assert a.result(obj, True) == "OUTSIDE_COMPLETE"
     print("NEWNAS A4 extents: 4 absent vs explicit empty, multi-entry sums 65534/65535/65536,"
           " 6553/6554 entries, inner length 65535, offset end 65536")
 
@@ -201,6 +203,20 @@ def fragments(a):
         assert evaluate(*order) == ("COVER", b"ABCDE")
         for i in (1, 2):
             assert evaluate(*order[:i])[1] is None
+    # All nonempty partitions of a five-octet binary payload, including
+    # splits inside a multibyte sequence. Compare against the original,
+    # independently of the sorted-interval algorithm.
+    original = bytes.fromhex("00e282acff")
+    examined = 0
+    for mask in range(1, 16):
+        bounds = [0]+[i+1 for i in range(4) if mask & (1 << i)]+[5]
+        pieces = [frame(original[i:j], 4 if j < 5 else 0, i)
+                  for i, j in zip(bounds, bounds[1:])]
+        for order in permutations(pieces):
+            assert evaluate(*order) == ("COVER", original)
+            assert evaluate(*order[:-1])[1] is None
+            examined += 1
+    assert examined == 260
     # Verify the byte lanes are entry-specific, not indexed by NAS PDU.
     pair = ("ue-a", ap(a.ul, part(b"CD", 4, 2), part(b"AB", 4, 0)))
     assert evaluate(final, pair) == ("COVER", b"ABCDE")
@@ -280,7 +296,10 @@ def fragments(a):
     # reassembly ceiling. The end must not wrap onto the first octet.
     assert evaluate(frame(bytes(65525), 4, 0), frame(bytes(10), 4, 65525),
                     frame(b"Z", 0, 65535)) == ("COVER", bytes(65535)+b"Z")
-    print("NEWNAS A4 offline only: 6 permutations, 12 incomplete prefixes, 19 no-delivery controls,"
+    # Dropping the octet at zero must leave a gap even with a high end.
+    assert evaluate(frame(bytes(65524), 4, 1), frame(bytes(10), 4, 65525),
+                    frame(b"Z", 0, 65535)) == ("GAP", None)
+    print("NEWNAS A4 offline only: 6 permutations and 12 prefixes, 260 partition orders and cuts, 19 no-delivery controls,"
           " UL 31/32/33, DL 1499/1500/1501/3000/3001/48001, split error UTF-8,"
           " end 65536. Protocol reassembly BLOCKED. Live E2E NOT_RUN.")
 

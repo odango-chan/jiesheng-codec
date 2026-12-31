@@ -345,8 +345,16 @@ def reframe(msg):
             return None
         nested = getattr(msg, field)
         if tag == 0x71:
-            parts = [measure_entry(obj) for obj in nested.entries]
-            if not parts or None in parts:
+            # Bound the staged aggregate before appending or joining.
+            remaining = (1 << (8*x.length_indicator))-1
+            parts = []
+            for obj in nested.entries:
+                piece = measure_entry(obj)
+                if piece is None or len(piece) > remaining:
+                    return None
+                remaining -= len(piece)
+                parts.append(piece)
+            if not parts:
                 return None
             data = b"".join(parts)
         else:

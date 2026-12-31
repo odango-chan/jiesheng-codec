@@ -2,6 +2,8 @@
 
 **状态：** [独立实例映射](newnas-schema-mapping.zh-CN.md)负责输入修复、描述符见证和未决项。固定输入和 [v0.5 修订候选](newnas-schema-mapping.zh-CN.md#candidate-v05)分别编译。
 
+[A4 逐项裁决](newnas-schema-mapping.zh-CN.md#a4-acceptance) · [跨消息覆盖](newnas-schema-mapping.zh-CN.md#fragment-coverage) · 受限结构检查通过。重组协议验收 BLOCKED，真实端到端 NOT_RUN。
+
 NEWNAS 是第二套 Schema 实例，用于检查不同的 NAS 家族描述合同能否进入同一套协议无关 CoreSyntax，而不要求通用核心增加 NEWNAS 专属分支。
 
 ## 固定输入
