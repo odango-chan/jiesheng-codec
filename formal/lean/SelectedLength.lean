@@ -139,8 +139,8 @@ theorem before_key (r : Table X) (forms : Entry X → Inverse.Arm → Grammar)
     (short : cap < p + width a.source + Decomposition.lower outer) :
     start r forms lim b bs p cap outer seen (a :: ps) =
       (b,.done (.error (.key (.acquisition (.region (cap-Decomposition.lower outer)))))) := by
-  have stop : ¬ fits bs (cap-Decomposition.lower outer) ⟨p,seen,[]⟩ a := by
-    simp only [fits]
+  have stop : ¬ Acquisition.fits bs (cap-Decomposition.lower outer) ⟨p,seen,[]⟩ a := by
+    simp only [Acquisition.fits]
     omega
   simp only [start,if_pos room,withinUse,Disposition.select,Acquisition.too_short _ _ _ _ _ _ _ stop,
     if_pos inner,Disposition.choose,enter]
@@ -167,15 +167,15 @@ theorem paid (t : Ticket X) (bs : Octets.Bytes) (cap : Nat) (g : Grammar)
     have avail : space g bs cap t.state.pos = true := decide_eq_true ⟨inside,phys⟩
     have spec : derive (descriptor g) t.state.pos n s cap (bs.length*8) g.ceiling = .ok w ↔
         Envelope.read (descriptor g) t.state.pos cap bs = some w := by
-      rw [Envelope.read,acq,Option.bind_some]
-      exact derive_exact _ _ _ _ _ _ _ hu safe eq _
+      rw [Envelope.read,acq]
+      exact derive_exact (descriptor g) t.state.pos n s cap (bs.length*8) g.ceiling hu safe eq w
     rw [← spec]
     cases res : derive (descriptor g) t.state.pos n s cap (bs.length*8) g.ceiling with
     | error => simp [prefixRead,avail,trace,acq,res]
     | ok win =>
       change s = t.state.pos + g.field.width at eq
       subst s
-      simp [prefixRead,avail,trace,acq,res,costs,and_assoc,and_comm,and_left_comm]
+      simp [prefixRead,avail,trace,acq,res,costs,and_assoc,and_comm]
 
 theorem denied (t : Ticket X) (bs : Octets.Bytes) (cap : Nat) (g : Grammar)
     (lim : Vector) (b : Book) (d : Dim) (safe : space g bs cap t.state.pos = true)

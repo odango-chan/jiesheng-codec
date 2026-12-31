@@ -88,7 +88,7 @@ theorem closed (bs : Bytes) (d : Target) (stop : Nat) (x y : Output)
       obtain ⟨_,_,rfl⟩ := (saved _ _ _ _ _ _ short).mp ok
       intro i
       simp [save,Coverage.paid_seen,Coverage.touches,access,ticket,Nat.add_sub_of_le fit]
-  · contradiction
+  · simp [actual] at ok
 
 theorem consumed (bs : Bytes) (d : Target) (p cap : Nat) (s : Data)
     (lim : Vector) (b c : Book) (y : Output)

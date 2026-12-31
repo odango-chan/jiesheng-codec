@@ -90,7 +90,8 @@ theorem evidence (n : Nat) (p : Program) (send : Bool) (under : List Tree) (same
   · refine Or.inr ⟨expr,mem,?_⟩
     rcases condition with known | ⟨localUse,immutable,t,ht,he⟩
     · exact Or.inl known
-    · rw [equal_sound _ _ _ he]
+    · have alternate := equal_sound _ _ _ he
+      subst t
       exact Or.inr ⟨localUse,immutable,ht⟩
 
 def child (s : SchemaOwners.Source) (p : Program) (id : Nat) :=

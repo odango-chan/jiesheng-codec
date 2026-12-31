@@ -95,7 +95,7 @@ theorem local_check (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
   | none => exact iff_of_true rfl (by intro z impossible; contradiction)
   | some x =>
     cases hk : s.keys s.whereAt with
-    | none => exact iff_of_false (by simp [lookup]) (absent _ _ _ _ x).2
+    | none => exact iff_of_false (by simp [lookup]) (absent ws rs fb none x).2
     | some k =>
       cases sel : lookup ws rs fb (some k) with
       | chosen e =>
@@ -149,8 +149,7 @@ theorem controls :
     evaluate [1,1] rs none payload (two 0) = true ∧
     evaluate [1,1] rs none payload (two 1) = false ∧
     evaluate [1,1] rs none payload {two 1 with keys := fun _ => none} = false ∧
-    evaluate [1,1] rs none payload {two 1 with keys := fun _ => none,
-      bodies := fun _ => none} = true ∧
+    evaluate [1,1] rs none payload {two 1 with keys := fun _ => none, bodies := fun _ => none} = true ∧
     (run (fun _ => 1) initial (plan Disposition.site [1] none
       (rs.map (specialize [0])))).2 =
       .refused {Disposition.site with row := some 2} .steps :=

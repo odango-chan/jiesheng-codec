@@ -42,7 +42,7 @@ theorem associate (x : Output) (f g : StateAt → Output) :
     | fail => rfl
     | ok t ys ks ws =>
       simp only [append]
-      cases g t <;> simp [append,List.append_assoc]
+      cases g t <;> simp [List.append_assoc]
 
 theorem real (lim : Vector) (dir : Coverage.Direction) (i : Located.Site)
     (parts : List C2Scope.Child) (tail : C2Scope.Policy) (rs : List Rule) (s : StateAt) :
@@ -64,6 +64,7 @@ theorem exact_run (lim : Vector) (dir : Coverage.Direction) (k : Nat) (i : Locat
     observed lim dir k i parts tail rs s =
       C2Evidence.observed lim dir k (realized lim dir i parts tail rs (CallFunds.prepare s k)) s := by
   rw [observed,C2Evidence.observed,real]
+  cases scan lim s.book (CallFunds.tariff k) order <;> rfl
 
 theorem compatible (lim : Vector) (dir : Coverage.Direction) (k : Nat) (i : Located.Site)
     (parts : List C2Scope.Child) (tail : C2Scope.Policy) (rs : List Rule) (s : StateAt) :
