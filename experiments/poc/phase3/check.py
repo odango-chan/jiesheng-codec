@@ -162,6 +162,28 @@ def verify_nas(files, rules, opt):
     rows = table("fields")
     keys = {(r["field_path"], r["field_number"], r["source"]) for r in rows}
     assert len(keys) == len(rows) == 669 and keys <= roots.keys(), sorted(keys - roots.keys())[:3]
+    conflicts = set()
+    for r in rows:
+        p = r["field_path"]
+        m = roots[p, r["field_number"], r["source"]]
+        fmt = r["frame"].rsplit("-", 1)[0].replace("-", "_")
+        assert m.DESCRIPTOR.fields_by_name["format"].enum_type.values_by_number[m.format].name == "NAS_IE_FORMAT_" + fmt, p
+        assert m.presence == {"M": 1, "O": 2, "C": 3}[r["presence"]], p
+        assert m.encoding_order == int(r["encoding_order"]), p
+        assert m.condition_rule_id == r["condition"], p
+        if r["iei_decimal"]:
+            assert m.iei == int(r["iei_decimal"]) and m.iei_width_bits == int(r["iei_bits"]), p
+        if fmt in ("LV", "LV_E", "TLV", "TLV_E"):
+            width = 2 if fmt.endswith("_E") else 1
+            assert m.length_indicator == (opt.NAS_LENGTH_INDICATOR_TWO_OCTETS if width == 2
+                                          else opt.NAS_LENGTH_INDICATOR_ONE_OCTET), p
+            cap = 256 ** width - 1
+            assert cap == int(r["length_capacity"]), p
+            if m.value_max_octets > cap:
+                conflicts.add(p)
+    assert conflicts == {r["field_path"] for r in rows if "PREFIX_CAPACITY" in r["review"]}
+    assert len(conflicts) == 4
+    print("v8 row metadata and prefix overflow sites", sorted(conflicts))
     extra, = roots.keys() - keys
     assert extra == ("PduSessionModificationRequest.unknown_information_elements", "100",
                      "examples/NAS/schema/nas_5gsm.proto")
@@ -195,7 +217,7 @@ def verify_new(files, rules, opt):
     file = files["nas_newnas.proto"]
     fields = {m.name + "." + f.name: f.options.Extensions[opt.nas]
               for m in file.message_type for f in m.field}
-    assert len(fields) == 28
+    assert len(fields) == 28 and all(m.format for m in fields.values())
     uses = [(p, m.condition_rule_id) for p, m in fields.items() if m.condition_rule_id]
     assert len(uses) == 5
     seen = set()
@@ -222,6 +244,51 @@ def verify_new(files, rules, opt):
     assert rules[payload].delegated.boundary_known
     seen.update((layout, entry, length, payload))
     assert len(seen) == 8 and seen == {r for r in rules if r.startswith("R-NEWNAS-")}
+    # Project only the bounded layout. This is a size witness, not a decoder.
+    for owner, code in [("NewNasUlCooperation", 225), ("NewNasDlCooperation", 226)]:
+        prefix = [fields[owner + "." + k] for k in ("extended_protocol_discriminator",
+                  "security_header_octet", "message_type", "message_id")]
+        assert [x.bit_width for x in prefix] == [8] * 4
+        assert [(x.value_min, x.value_max) for x in prefix] == [(126, 126), (0, 0), (code, code), (0, 255)]
+        ap = fields[owner + ".ap_container"]
+        assert (ap.iei, ap.format, ap.length_indicator) == (
+            0x71, opt.NAS_IE_FORMAT_TLV_E, opt.NAS_LENGTH_INDICATOR_TWO_OCTETS)
+    prefix = "NewNasApContainerEntry."
+    hdr = [fields[prefix + k].bit_width for k in ("entry_type", "entry_length")]
+    body = [fields["NewNasApContainerEntryBody." + k].bit_width
+            for k in ("pti", "payload_id", "flags", "fragment_offset")]
+    assert hdr == [16, 16] and body == [8, 16, 8, 16]
+    arms = {k: fields[prefix + k] for k in ("intent", "dialog", "service", "error")}
+    assert all(m.discriminator_source_field == "entry_type" and
+               m.discriminator_source_kind == opt.NAS_DISCRIMINATOR_SOURCE_KIND_SIBLING_FIELD
+               for m in arms.values())
+    assert [m.discriminator for m in arms.values()] == [256, 512, 768, 4096]
+    selector = {m.discriminator: k for k, m in arms.items()}
+    header, floor = sum(hdr) // 8, sum(body) // 8
+
+    def project(size, entries):
+        if not entries or not 0 <= size <= 65535:
+            return None
+        start, spans = 0, []
+        for key, length in entries:
+            end = start + header + length
+            if key not in selector or length < floor or end > size:
+                return None
+            spans.append((selector[key], start + header + floor, end))
+            start = end
+        return spans if start == size else None
+
+    for key, arm in selector.items():
+        assert project(11, [(key, 7)]) == [(arm, 10, 11)]
+        assert project(9, [(key, 5)]) is None
+        assert project(10, [(key, 7)]) is None
+        assert project(12, [(key, 7)]) is None
+        assert project(65535, [(key, 65531)]) == [(arm, 10, 65535)]
+        assert project(65536, [(key, 65532)]) is None
+    assert project(23, [(256, 7), (512, 8)]) == [("intent", 10, 11), ("dialog", 21, 23)]
+    assert project(22, [(256, 7), (512, 8)]) is None
+    assert project(11, [(257, 7)]) is None  # outside this witness
+    print("v6 AP structural projections: 4 arms, exact end, short, tail, sibling, capacity")
     print("v6 NewNAS", len(fields), "fields", len(uses), "guard targets", len(seen), "rules")
 
 
