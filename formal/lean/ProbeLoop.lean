@@ -1,4 +1,5 @@
 import WireLedger
+import Funding
 import Marker
 
 namespace ProbeLoop
@@ -243,5 +244,108 @@ theorem sound_receive (lim : Vector) (p : Plan) (item : Nat → Action)
       · intro s
         exact (Dynamic.invoke_sound lim (.instanceAt i s.pos) s.cap 1 false _ (paid i)).2 s
     exact bind_sound _ _ probe (branch_sound p _ _ stop (bind_sound _ _ attempt (ih (i+1))))
+
+/- Send, after checking physical cardinality and staging all positive
+   item spans. Validate the complete windows, never the value bodies.
+   Even the final constant window incurs w steps. No output charge
+   occurs in this validation pass. -/
+def window (p : Plan) (pos : Nat) : Prefixes.Event :=
+  ⟨pos,zero,zero,⟨fun d => if d = .steps then p.marker.length else 0,zero⟩⟩
+
+def validate (p : Plan) : List Marker.Bits → Nat → Funding.Program Unit Nat
+  | [], pos => .pay (window p pos) (fun _ => .accept ())
+  | x :: xs, pos => .pay (window p pos) fun _ =>
+    if (x ++ (xs.flatten ++ p.marker)).take p.marker.length = p.marker
+    then .reject pos else validate p xs (pos+x.length)
+
+theorem valid_iff (p : Plan) (items : List Marker.Bits) (pos : Nat) :
+    (Funding.reference (validate p items pos)).2 = .ok () ↔ Marker.Clear p.marker items := by
+  induction items generalizing pos with
+  | nil => exact iff_of_true rfl (Marker.clear_nil _)
+  | cons x xs ih =>
+    rw [Marker.clear_cons]
+    by_cases early : (x ++ (xs.flatten ++ p.marker)).take p.marker.length = p.marker
+    · simp [validate,Funding.reference,early]
+    · simp [validate,Funding.reference,early,ih]
+
+inductive Earliest (p : Plan) : List Marker.Bits → Nat → Nat → Prop where
+  | here {x : Marker.Bits} {xs : List Marker.Bits} {pos : Nat} : (x ++ (xs.flatten ++ p.marker)).take p.marker.length = p.marker →
+      Earliest p (x :: xs) pos pos
+  | later {x : Marker.Bits} {xs : List Marker.Bits} {pos q : Nat} : (x ++ (xs.flatten ++ p.marker)).take p.marker.length ≠ p.marker →
+      Earliest p xs (pos+x.length) q → Earliest p (x :: xs) pos q
+
+theorem earliest_iff (p : Plan) (items : List Marker.Bits) (pos q : Nat) :
+    (Funding.reference (validate p items pos)).2 = .error q ↔ Earliest p items pos q := by
+  constructor
+  · intro bad
+    induction items generalizing pos with
+    | nil => contradiction
+    | cons x xs ih =>
+      by_cases early : (x ++ (xs.flatten ++ p.marker)).take p.marker.length = p.marker
+      · simp [validate,Funding.reference,early] at bad
+        subst q
+        exact .here early
+      · apply Earliest.later early
+        exact ih _ (by simpa [validate,Funding.reference,early] using bad)
+  · intro found
+    induction found with
+    | here early => simp [validate,Funding.reference,early]
+    | later clear _ ih => simp [validate,Funding.reference,clear,ih]
+
+theorem work (p : Plan) (items : List Marker.Bits) (pos : Nat) (s : Book)
+    (ok : Marker.Clear p.marker items) :
+    let trace := (Funding.reference (validate p items pos)).1
+    trace.length = items.length+1 ∧
+    (Prefixes.finish s trace).current .steps =
+      s.current .steps + (items.length+1)*p.marker.length ∧
+    (Prefixes.finish s trace).current .output = s.current .output ∧
+    (Prefixes.finish s trace).current .instances = s.current .instances := by
+  induction items generalizing pos s with
+  | nil =>
+    exact ⟨rfl,by rw [List.length_nil,Nat.zero_add,Nat.one_mul] <;> rfl,rfl,rfl⟩
+  | cons x xs ih =>
+    obtain ⟨clear,rest⟩ := (Marker.clear_cons _ _ _).mp ok
+    obtain ⟨len,steps,output,inst⟩ := ih (pos+x.length) (Prefixes.next s (window p pos)) rest
+    simp only [validate,Funding.reference,if_neg clear,List.length_cons,Prefixes.finish]
+    refine ⟨by rw [len],?_,output,inst⟩
+    rw [steps,Nat.add_mul (xs.length+1) 1,Nat.one_mul]
+    change s.current .steps + p.marker.length + (xs.length+1)*p.marker.length = _
+    omega
+
+theorem send_ready (p : Plan) (items : List Marker.Bits) (pos : Nat)
+    (lim : Vector) (s b : Book) :
+    Funding.actual lim s (validate p items pos) = (b,.result (.ok ())) ↔
+      let trace := (Funding.reference (validate p items pos)).1
+      (∀ d, Prefixes.required s trace d ≤ lim d) ∧ Prefixes.finish s trace = b ∧
+      Marker.Clear p.marker items := by
+  rw [Funding.result_iff,valid_iff]
+
+theorem send_marker_fit (p : Plan) (items : List Marker.Bits) (pos limit : Nat)
+    (lim : Vector) (s b : Book) (positive : ∀ x ∈ items, 0 < x.length)
+    (within : items.length ≤ limit)
+    (ok : Funding.actual lim s (validate p items pos) = (b,.result (.ok ()))) :
+    Marker.seek p.marker limit (items.map List.length) (items.flatten ++ p.marker) 0 pos =
+      .hit items.length (pos+items.flatten.length) ∧
+    b.current .steps = s.current .steps + (items.length+1)*p.marker.length ∧
+    b.current .output = s.current .output ∧ b.current .instances = s.current .instances := by
+  obtain ⟨_,rfl,clear⟩ := (send_ready _ _ _ _ _ _).mp ok
+  refine ⟨?_,(work _ _ _ _ clear).2⟩
+  simpa only [Nat.zero_add] using
+    (Marker.seek_iff p.marker limit items 0 pos positive (by simpa using within)).mpr clear
+
+theorem first_collision (p : Plan) (items : List Marker.Bits) (pos q : Nat)
+    (lim : Vector) (s b : Book) :
+    Funding.actual lim s (validate p items pos) = (b,.result (.error q)) ↔
+      let trace := (Funding.reference (validate p items pos)).1
+      (∀ d, Prefixes.required s trace d ≤ lim d) ∧ Prefixes.finish s trace = b ∧
+      Earliest p items pos q := by
+  rw [Funding.result_iff,earliest_iff]
+
+theorem cross_item :
+    let m : Plan := ⟨[true,true,true],by decide,by decide,false,64,1,2,3⟩
+    (Funding.reference (validate m [[false],[true],[true]] 7)).2 = .error 8 ∧
+    (Funding.reference (validate m [[false],[false]] 7)).2 = .ok () ∧
+    (Funding.reference (validate m [] 7)).1.length = 1 :=
+  ⟨rfl,rfl,rfl⟩
 
 end ProbeLoop
