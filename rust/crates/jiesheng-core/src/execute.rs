@@ -159,10 +159,18 @@ fn encode_check_present(field: FieldId, values: &BTreeMap<FieldId, Value>) -> bo
     values.contains_key(&field)
 }
 
+fn check_operand_references(operand: &CheckOperand) -> u64 {
+    match operand {
+        CheckOperand::Field(_) => 1,
+        CheckOperand::Unsigned(_) => 0,
+        CheckOperand::Mask(left, right) => {
+            check_operand_references(left) + check_operand_references(right)
+        }
+    }
+}
+
 fn check_test_references(test: &CheckTest) -> u64 {
-    let left = u64::from(matches!(test.left, CheckOperand::Field(_)));
-    let right = u64::from(matches!(test.right, CheckOperand::Field(_)));
-    left + right
+    check_operand_references(&test.left) + check_operand_references(&test.right)
 }
 
 fn charge_check_test<'root, 'p>(
@@ -458,6 +466,9 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Option<u64
             _ => None,
         },
         CheckOperand::Unsigned(value) => Some(*value),
+        CheckOperand::Mask(left, right) => {
+            Some(decode_check_operand(left, fields)? & decode_check_operand(right, fields)?)
+        }
     }
 }
 
@@ -468,6 +479,9 @@ fn encode_check_operand(operand: &CheckOperand, values: &BTreeMap<FieldId, Value
             _ => None,
         },
         CheckOperand::Unsigned(value) => Some(*value),
+        CheckOperand::Mask(left, right) => {
+            Some(encode_check_operand(left, values)? & encode_check_operand(right, values)?)
+        }
     }
 }
 

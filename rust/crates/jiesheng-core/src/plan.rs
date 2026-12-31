@@ -3186,6 +3186,74 @@ fn parse_check_operand(
             contract_message.full_name.clone(),
         ));
     };
+    if fields
+        .iter()
+        .any(|field| matches!(field.name.as_str(), "OP" | "ARG"))
+    {
+        let mut saw_op = false;
+        let mut args = Vec::new();
+        for field in fields {
+            match field.name.as_str() {
+                "OP" => {
+                    if saw_op {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                    let DecodedValue::Enum { number, name, .. } = &field.value else {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_message.full_name.clone(),
+                        ));
+                    };
+                    if *number != 9 && name.as_deref() != Some("MASK") {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                    saw_op = true;
+                }
+                "ARG" => args.push(&field.value),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_message.full_name.clone(),
+                    ));
+                }
+            }
+        }
+        if !saw_op || args.len() != 2 {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_message.full_name.clone(),
+            ));
+        }
+        let (left, left_refs) =
+            parse_check_operand(artifact, budget, contract_message, args[0], scalar_fields)?;
+        let (right, right_refs) =
+            parse_check_operand(artifact, budget, contract_message, args[1], scalar_fields)?;
+        return Ok((
+            CheckOperand::Mask(Box::new(left), Box::new(right)),
+            left_refs + right_refs,
+        ));
+    }
     if fields.len() != 1 {
         return Err(plan_error(
             artifact,
@@ -3315,6 +3383,7 @@ fn parse_check_expr(
     let (right, _right_refs) =
         parse_check_operand(artifact, budget, contract_message, args[1], scalar_fields)?;
     match (&left, &right) {
+        (CheckOperand::Mask(_, _), _) | (_, CheckOperand::Mask(_, _)) => {}
         (CheckOperand::Field(_), CheckOperand::Field(_)) => {}
         (CheckOperand::Field(field), CheckOperand::Unsigned(value))
         | (CheckOperand::Unsigned(value), CheckOperand::Field(field)) => {

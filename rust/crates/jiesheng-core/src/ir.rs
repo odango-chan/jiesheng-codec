@@ -165,6 +165,7 @@ pub enum SequenceTail {
 pub enum CheckOperand {
     Field(PrimitiveSpec),
     Unsigned(u64),
+    Mask(Box<CheckOperand>, Box<CheckOperand>),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

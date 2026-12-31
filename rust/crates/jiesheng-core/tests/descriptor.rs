@@ -6960,3 +6960,128 @@ fn c4_multi_column_ref_key_rejects_bad_arity_and_width_at_load() {
         assert_eq!(error.code, expected);
     }
 }
+
+fn masked_check_source() -> String {
+    check_pair_source().replace(
+        r#"OP: EQ ARG: { REF: "a" } ARG: { REF: "b" }"#,
+        r#"OP: EQ ARG: { OP: MASK ARG: { REF: "a" } ARG: { U: 7 } } ARG: { U: 3 }"#,
+    )
+}
+
+fn masked_guard_scalar_source() -> String {
+    guarded_scalar_source()
+        .replace(
+            r#"SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }"#,
+            r#"SEND: { OP: EQ ARG: { OP: MASK ARG: { REF: "flags" } ARG: { U: 7 } } ARG: { U: 3 } }"#,
+        )
+        .replace(
+            r#"RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }"#,
+            r#"RECEIVE: { OP: EQ ARG: { OP: MASK ARG: { REF: "flags" } ARG: { U: 7 } } ARG: { U: 3 } }"#,
+        )
+}
+
+#[test]
+fn c2_mask_operand_compares_masked_unsigned_values() {
+    let (bytes, plan) = authoring_plan(&masked_check_source());
+    let message = plan.contract.message("pch.Pair").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xAB, 0x00], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let error = decode_plan(&plan, &[0xAC, 0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let mut good = EncodeInput::new();
+    good.insert(a, Value::uint(8, 0xAB).unwrap());
+    good.insert(b, Value::uint(8, 0).unwrap());
+    let encoded = encode_plan(&plan, &good, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x00]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(a, Value::uint(8, 0xAC).unwrap());
+    bad.insert(b, Value::uint(8, 0).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 24);
+}
+
+#[test]
+fn c5_mask_guard_keeps_presence_and_step_behavior() {
+    let (bytes, plan) = authoring_plan(&masked_guard_scalar_source());
+    let message = plan.contract.message("pgd.Guarded").unwrap();
+    let (flags, extra, tail) = (
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x23, 0x00, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+
+    let decoded = decode_plan(&plan, &[0x01, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+
+    let mut present = EncodeInput::new();
+    present.insert(message.fields[0].id, Value::uint(3, 1).unwrap());
+    present.insert(flags, Value::uint(5, 3).unwrap());
+    present.insert(extra, Value::uint(8, 0).unwrap());
+    present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x23, 0x00, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(message.fields[0].id, Value::uint(3, 0).unwrap());
+    absent.insert(flags, Value::uint(5, 1).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+}
+
+#[test]
+fn mask_operand_requires_an_operator_and_exactly_two_arguments() {
+    let base = check_pair_source();
+    let cases = [
+        base.replace(
+            r#"OP: EQ ARG: { REF: "a" } ARG: { REF: "b" }"#,
+            r#"OP: EQ ARG: { OP: MASK ARG: { REF: "a" } } ARG: { U: 3 }"#,
+        ),
+        base.replace(
+            r#"OP: EQ ARG: { REF: "a" } ARG: { REF: "b" }"#,
+            r#"OP: EQ ARG: { ARG: { REF: "a" } ARG: { U: 7 } } ARG: { U: 3 }"#,
+        ),
+    ];
+    for source in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    }
+}
