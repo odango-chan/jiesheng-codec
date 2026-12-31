@@ -399,6 +399,59 @@ The current POC workflow's reproducibility tier and evidence limits are recorded
 
 The default PR gate should run the relevant deterministic checks without running the POC benchmark on documentation-only changes. Wheel builds should run on supported platforms before a release is considered.
 
+<a id="assurance-ci"></a>
+### 7.1 Batch 00 · How will an implementation change be accepted?
+
+**Plan for review (#14, #15, #31, #59).** Today a documentation PR uses the existing documentation checks and [layered fixture workflow](../../../.github/workflows/layered-schema-fixture.yml). Reproduce with `python3 tools/check_docs.py` and the checked-in fixture steps with their stated dependencies and temporary roots. Those jobs cover document integrity and the named examples. They do not run the proposed lanes below. No workspace, vector corpus, proof build, runner allocation or workflow change is introduced here.
+
+#### Inputs and lock owners
+
+Apply [reproducibility tiers](directory-ownership.md) to the evidence being claimed. Use a separate locked environment per lane. A moving runner label is a scheduling hint, never the identity of the image that passed.
+
+| Owner | Source and resolution rule |
+|---|---|
+| Core maintainer | Official Rust distribution 1.101.0 including rustfmt and Clippy in rust-toolchain.toml. Root workspace manifest selects features and crates.io versions. Commit Cargo.lock with checksums. Verify the resolved graph and reject POC edges, including build and development edges. |
+| Schema maintainer | Upstream protoc 37.1 release, matching includes and generators per §4. Pin archive digests, roots, include order, flags and generation environment in the generation lock. Regenerate each root twice. Compare raw evidence and logical inventory. Keep grpcio-tools 1.86.1 / protoc 35.1 in a separate comparison environment. |
+| Binding maintainer | [Target baseline](#target-b1) from official CPython 3.14.11 GIL and reviewed PyPI artifacts. Pin protobuf 7.37.1 upb, PyO3 0.28.3 via Cargo, Maturin 1.12.6 via pyproject.toml, and Python tooling including Nox via hashed uv.lock. Verify installed backend, interpreter and ABI. |
+| Assurance maintainer | [T8 pins and trust review](../verification/formal-verification.md#rust-source). Freeze upstream revisions, toolchain archives, solver, Lake and backend dependency locks, build recipes and image digests in the proof environment. Do not replace the shipping toolchain. |
+| CI maintainer | Use upstream release checksums and a reviewed tool lock for standalone binaries, including uv, cargo-deny, actionlint and typos. Lock markdownlint-cli2 and its complete dependency graph when enabled. Pin Actions by full commit and images by digest or immutable native image identity. Record advisory database revision and retrieval time. No floating fallback. |
+
+No generated lock is implied. Before enabling a lane, require exact resolutions, licenses, provenance and a clean replay. Refresh pins by review with old and new evidence on the affected scope. A compiler, target or contract change also invokes the applicable frozen-design review.
+
+#### Future local and CI invocations
+
+Use the same locked Nox session locally and in Actions. The commands below specify future session contents. Resolve named inputs from the reviewed manifest and archive the expanded command line. Start with the smallest applicable set, adding consumer checks as their batches arrive.
+
+| Trigger and matrix | Session and principal commands | Required result |
+|---|---|---|
+| Documentation, workflows or tooling on Linux | `nox -s docs` runs `python3 tools/check_docs.py`, then `markdownlint-cli2`, `typos` and `actionlint` on their configured paths as enabled | Block broken references, affected text or workflow errors. Preserve the current fixture checks. |
+| Schema, options, generator, imports or Reader D on Linux | `nox -s schema` replays locked generation per root and the independent raw/typed inventory, then compares deterministic outputs and negative mutations | Block provenance drift, lost extensions, wrong order and unexpected acceptance. A matching count cannot pass. |
+| Core, locks or vectors on Linux x64, then each claimed target | `nox -s rust` runs `cargo fmt --all --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo deny check`, `cargo test --locked -p jiesheng-core --no-default-features` and its `--release` counterpart | Block lint, dependency, vector, state, failure-prefix or profile discrepancies. Check the actual shipping feature graph separately. |
+| Registered bounded items or callees on Linux x64 | `nox -s bounded` runs `cargo kani --harness <name> --unwind <bound>` per registered case | Block the scoped check on a counterexample, unreachable success or refusal witness, failed unwind assertion, unsupported operation, timeout or missing result. |
+| Registered source claims, tools, models or assumptions on Linux x64 | `nox -s refinement` records stable `cargo rustc --locked -p jiesheng-core --release --no-default-features -- --emit=mir`. From the core crate run `charon cargo --preset=aeneas`, then `aeneas -backend lean <file.llbc>`, then `lake build` in the isolated proof project. | Require correspondence review, complete axiom inventory and replay. Missing translation, a stale binding or an unchecked assumption blocks that claim. |
+| Python, binding, shared vectors or core changes on qualified CPython | `nox -s python` runs `ruff format --check`, `ruff check`, `pyright`, `python -m pytest --cov=jiesheng_codec tests/python` | Block API, generated-class, stub, presence, ownership, projection or delivery regressions. Compare the same [vector bytes](directory-ownership.md#vector-v1). |
+| Delivery candidates and relevant ABI, feature, dependency or packaging changes on all five rows | `nox -s package` runs `maturin build --release --locked` per target, inspects the wheel, then uses `python -m pip install --no-index --require-hashes -r <wheel-lock>` with a pinned local wheelhouse in PIP_FIND_LINKS in a fresh environment outside the checkout | Inspect native dependencies and tags. Verify actual import origin, public calls, type navigation, required capacity, lifetime and failure cases. Missing row blocks delivery. |
+
+For the initial bounded suite quantify one octet over all 256 values, valid 3+5 writes in both orders, an invalid high value 8, and two successive precharges with exact, one-short, zero and simultaneous deficits. Record full integer widths, symbolic choices, explicit loop bounds per harness, assumptions and reachable witnesses. Derive unwind limits from the selected bodies including loop exit tests. Keep unwind checks enabled. Do not prune a failing path to achieve a pass.
+
+For PRs into dev and pushes to dev run affected lanes and downstream consumers. Changes to shared locks or an unclassified path require the full relevant matrix. Serialize by workflow and ref, cancel obsolete PR runs only. A reviewed manual run at an immutable SHA reproduces a failure or exercises all rows. Require the same checks for a future release candidate plus separate approval. Never release from this plan. Keep POC path/manual runs isolated at P0.
+
+Gate each PR on applicable engineering checks and any already registered assurances it touches. An unregistered proof remains open and cannot be reported as passing. Lean completion is independent of engineering design acceptance. Retain the commit and tested tree, commands, locks, image and CPU, manifest digests, vector revisions, negative results, counterexamples, proof disclosures, logs, artifact hashes and review links. Record both PR head and tested merge tree. Preserve durable provenance, reviewed conclusions and reproduction inputs with the claim beyond transient job retention. Follow the transient output rules in Directory Ownership §3.2. Missing records require replay.
+
+#### Native floor preflight · 2026-12-31
+
+Compare the [hosted runner catalog](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [runner images](https://github.com/actions/runner-images) and [manylinux images](https://github.com/pypa/manylinux) with §4. This is a catalog check. Repository entitlement, a matching private pool, immutable image identities and native installation have not been verified.
+
+| Required row | Candidate and missing evidence |
+|---|---|
+| Linux x86_64 | ubuntu-24.04 with pinned quay.io/pypa/manylinux_2_28_x86_64. Qualify a separate clean glibc 2.28 installation environment. |
+| Linux aarch64 | ubuntu-24.04-arm with pinned quay.io/pypa/manylinux_2_28_aarch64. Verify native CPU and the same clean floor. |
+| Windows 11 x64 | Need an isolated Windows 11 x64 runner with MSVC v143, UCRT and the specified runtime. Hosted Server and Windows on Arm cannot certify this row. |
+| macOS 13.0 arm64 | Need native Apple Silicon at the floor. A newer host can check build targeting only. |
+| macOS 13.0 x86_64 | Need native Intel at the floor. Neither translation nor a newer Intel host verifies installation at 13.0. |
+
+Before an installed claim check the actual OS, architecture, libc or SDK, runtime, interpreter patch, wheel tags and dependency hashes. Use isolated ephemeral environments for reviewed revisions. Never send untrusted PR code to privileged private runners. An unavailable floor stays blocked without narrowing the promised matrix.
+
 ## 8. Branch and change workflow
 
 - `main`: reviewed stable baseline and eventual release source.

@@ -123,6 +123,30 @@ The library does not accept a schema directory as an implicit source of truth, a
 - POC-only inputs remain under `experiments/poc/fixtures/`. Promoting a POC input requires a separate reviewed change that establishes normative provenance and independently authored expected outcomes; do not symlink or silently reuse POC artifacts as production conformance vectors.
 - Production packages must not load repository test vectors or test fixtures at runtime.
 
+<a id="vector-v1"></a>
+#### 3.3.1 Independent vector format v1 · decision for review (#11, #12, #59)
+
+Choose one UTF-8 JSON object in `case.json` per case, without BOM or duplicate keys. One operation and one expected outcome per file. Hash the exact reviewed bytes with SHA-256 in the evidence record. No self-hash. This version describes the test envelope only. Interpret values by the [value bridge](../language/semantic-contracts.md#value-bridge), errors by the [fault contract](../language/semantic-contracts.md#fault-contract) and resources by the [charge contract](../language/semantic-contracts.md#charge-contract).
+
+| Required member | Contents |
+|---|---|
+| `version`, `id`, `revision`, `operation` | Literal string `1`, stable path-relative case identity, positive decimal revision, one of `primitive`, `load`, `decode`, `encode`. Split opposite directions even for the same example. |
+| `basis` | Protocol, message, use, clause or contract link with full revision, derivation and exclusions. For a mutation include the parent digest and the exact changed bytes or assertion. |
+| `binding` | Root, direction, policy, cost revision, input extent and unit, eight named limits in contract units, and Schema and descriptor identities. Record source digests, imports in order, compiler, flags, generation recipe and output digests. Use explicit null for inapplicable Schema identities in primitive cases. Keep the fixture family pinned. |
+| `input` | Primitive operation, starting image, span, arguments and initial state, or exact Load descriptor input and prior generation, or raw Decode wire, or independently supplied Encode X and H. Never derive one direction from the other. |
+| `expect` | Exactly one of `ok` or `error`. Success gives the primitive return and post-state, admitted inventory and generation relation, Decode X/K/R with endpoint unit, or exact Encode wire and meaningful extent. Failure gives the first contract error with stage, phase, class, code, owner, path, rule, ordinal, coordinate and denied dimension where applicable. Record unchanged or restored state and zero publication on terminal failure. |
+| `trace` | Ordered reference events with use and occurrence, demand, decision, holds, usage and high-water after each step. Include recovery, settlement, rollback and publication. Keep the denied event separate from the paid prefix. An isolated unmetered primitive may use an empty array. |
+
+Write octets as even-length lowercase hex without separators, including empty bytes as the empty string. Give bit strings their logical length. Use canonical decimal strings for integers, including IDs that are numbers, without a plus sign, leading zeroes or negative zero. Use JSON booleans for booleans. Keep offsets absolute in the specified unit with the origin identified. Use null for no coordinate, never for bit 0. Object order carries no meaning. Use arrays for ordered fields, list elements, traces, diagnostics and source occurrences.
+
+At each typed slot record the stable field number and use path, presence, and the value governed by its declaration. An absent slot has no value member. Preserve selected arm identity, present zero, an empty record and an empty list separately where representable. Keep assertions in H distinct from X and reception facts in R. Reject unknown versions, extra or missing members, incompatible branches, unresolved identities, noncanonical values and stale digests as corpus errors before calling the Codec. A deliberately invalid Codec input must still have a valid envelope.
+
+For generated Load inputs reference the locked generation recipe and exact output digest. Apply any declared byte edits at explicit offsets to that verified output and check the final digest before calling Load. Keep generated descriptors transient under §3.2. A digest mismatch is a setup failure, even when the intended test expects rejection.
+
+**First review set.** Use WIRE-001–009 and 012–016 for bit order, edges, full width, overflow and coordinates. Split WIRE-010/011 by primitive and admission scope. Check WIRE-020 after validation. Carry WIRE-017–019 to Load and complete frame tests. For B2, derive the high three bits from 101 and the low five from 10010. Independently compose A3 from 5 and 3 for RV-01. Include the rejected high value 8 with an unchanged writer. Pin parent versus tighter child limits before choosing a truncation code. For Packet keep the 18-octet receive case distinct from the 12-octet send case and its four refusal or staging cuts. See the [claim bindings](../verification/traceability/TRACEABILITY.md#rust-binding).
+
+The case author supplies the derivation before observing the implementation. A reviewer independent of both the case and the affected implementation recomputes bytes, boundaries, outcome and charges from the cited source. Record reviewer, reviewed digest, decision and revision in the PR evidence. A maintainer checks both consumers against the same bytes and malformed envelopes. Any changed expectation needs a new revision, prior digest, reason and fresh review. Preserve discrepancies for adjudication. Do not refresh a golden result to make a test pass. No vector is created or approved by this decision.
+
 ### 3.4 Project evidence versus external references
 
 - Project-authored analysis, extracted inventories, theorem matrices, Lean inventories, traceability tables, audit reports, review reports, and design-history records are project documentation/evidence. Their canonical home is under docs/, owned by the relevant verification, validation, or design area.

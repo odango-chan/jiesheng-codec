@@ -371,6 +371,63 @@ Bind the [runtime](../runtime/rust-runtime.md#policy-refinement), build, configu
 
 Relate buffers, cursor, call frames, masks, facts, loop indices and pending writes to the plan state. Prove initialization, step simulation under the same σ, decreasing silent steps and matching terminal observations on **all** maximal paths. Check Load separately, plus allocation, checked arithmetic, aliasing, panic boundaries, isolation and concurrency. Execution cannot switch to another permitted outcome after seeing a failure. Conditional round trips require compatible domains, normalization and preservation premises in both directions.
 
+<a id="rust-source"></a>
+### T8 · What would count as a proof of the Rust source?
+
+**Batch 00 decision for review (#31, #59).** Apply [Semantic Contracts §§11–12](../language/semantic-contracts.md) to the engineering baseline [eb844ace](https://github.com/odango-chan/jiesheng-codec/commit/eb844ace93828a60fc0056adf5e7bd30dcb2baea). The first proof target is the checked scalar access and precharge path on x86_64-unknown-linux-gnu. No source, tool qualification, execution or proof is supplied here. Keep [claim identities and examples](traceability/TRACEABILITY.md#rust-binding) in the existing ledger. Use the [CI plan](../repository/repository-architecture.md#assurance-ci) for reproduction.
+
+#### Select three separate builds
+
+| Purpose | Fixed input for the first qualification | Evidence ceiling |
+|---|---|---|
+| Shipped semantics | Rust 1.101.0, edition 2024, release settings and [target matrix](../repository/repository-architecture.md#target-b1). Start with no optional core features, no default features and no test or proof conditional in the production path. | Reference for source identity and behavior. Every additional feature set or target requires its own binding. |
+| Source refinement | [Charon bea3fcc2](https://github.com/AeneasVerif/charon/blob/bea3fcc27f625ee05ffe2a1acd1d761e8d2f32b9/rust-toolchain) on nightly-2026-11-25 lowers MIR into LLBC. Use the [paired Aeneas f06cd91e](https://github.com/AeneasVerif/aeneas/blob/f06cd91e15348b9f52dd41a932ba96f5c3cfbb95/charon-pin) Lean backend and its [Lean 4.38.0-rc2](https://github.com/AeneasVerif/aeneas/blob/f06cd91e15348b9f52dd41a932ba96f5c3cfbb95/backends/lean/lean-toolchain). | Kernel-checked theorem over the actual translation. Extending it to the Rust source requires the correspondence review below and named trust assumptions. |
+| Bounded counterexamples | [Kani 0.69.0](https://github.com/model-checking/kani/blob/64ba3483a3c3383f5d6d1b2fc3360fc9b2799567/rust-toolchain.toml), beta-2026-12-22, [CBMC 6.11.0](https://github.com/model-checking/kani/blob/64ba3483a3c3383f5d6d1b2fc3360fc9b2799567/kani-dependencies). Pin the actual solver, build and options in each run. | Only the stated harness, input domain and bounds. No transfer to a different build by version proximity. |
+
+Select Aeneas because it exposes the function body to the same logic as the semantic obligations. Keep [its supported subset](https://github.com/AeneasVerif/aeneas/tree/f06cd91e15348b9f52dd41a932ba96f5c3cfbb95) narrow. Defer Verus and Creusot since either would add another specification and prover interface to reconcile. Kani can find arithmetic, bounds and rollback failures early. It cannot replace induction for arbitrary frames. If the translator rejects an idiom, preserve the rejected input and reduce the proof scope explicitly. Any refactor or alternative verifier needs a reviewed change.
+
+Keep #55/#56 independent. The [Language work at 06c13bcf](https://github.com/odango-chan/jiesheng-codec/tree/06c13bcfe0f5a0ae178c9eb25ac612a0a554e8a7) uses Lean 4.24.0. In an isolated proof build, pin both source closures, including backend libraries, Lake manifests and tool distribution digests. Re-elaborate the needed definitions and proofs from source, compare types, implicit binders, reductions and assumptions, and prove any representation bridge in the consuming environment. Do not reuse compiled modules across versions. Missing dependencies, a changed theorem or an unavailable RC block reuse. A port or a change to either pin requires its own review.
+
+#### Define the source domain before extraction
+
+Use safe, sequential Rust with unsafe forbidden in the core. Start with fixed-width scalars, enums, records, checked slices, explicit results and terminating loops with a variant. Check conversions, shifts, offset sums, products, counter changes and mask widths before access in every profile. Treat 64-bit full masks separately. Use checked range access. No wrapping, saturation, unchecked indexing, panic-based exits, unproved assertions or reliance on debug overflow traps. For the first qualification select overflow checks on, panic unwind, 64-bit pointers and little endian. Record the effective flags and compare release and proof profiles. Keep unwind containment at foreign boundaries separate from normal errors. Reject any reachable panic, abort or undefined step within the stated domain.
+
+Borrow immutable inputs for their declared lifetime. Keep scratch, writer, frames, budget and rollback journal private to the invocation. Reserve before fallible growth and establish cleanup capacity before mutation. Show that allocation failure follows its specified exit and leaves no partial publication. Explicitly identify host failures outside the promised environment. An infallible growth path inside a required call leaves that claim open. Share only immutable generations. Prove handle publication, old-generation lifetime, last release and interleavings separately. Sequential extraction gives no scheduler, allocator, atomic or FFI guarantee.
+
+#### Relate one concrete invocation to one specification
+
+Fix the input domain, direction, generation, σ, cost revision, target and limits. For every concrete reachable state c and related abstract state s, maintain the following relation.
+
+| Concrete component | Required correspondence |
+|---|---|
+| Descriptor bytes, use IDs, IR, plan and tables | Recover source intervals, typed options, field identity, path, order, inverse and ownership after sharing. Bind the exact accepted generation or preserve the previous one on Load failure. |
+| u8 slices, checked offsets, region stack, writer and journal | Same octets, bit origin, exclusive limits, cursor, active masks, pending writes and ancestor checkpoints. Adjacent untouched bits agree. |
+| Typed slots, arms, facts and list frames | Same X, presence, K, R and supplied H where applicable. Preserve absence, zero, empty, physical and retained indices, and unresolved facts. Relate PB through the separate transport boundary. |
+| Counters, reservations and owners | Match ordered logical events, paid prefix, outstanding holds, releases and peaks. Separately bound live backing storage, retained owners and cumulative allocation on the target. |
+| Result or first error | Match phase, class, code, source or use path, bit including zero or no coordinate, first denied dimension, recovery scope and publication. Preserve the original failure through cleanup. |
+
+Establish the relation at entry. Every concrete step must match the next permitted abstract steps with the same visible events or decrease a well-founded silent-step rank. Supply the rank for control, remaining bounded work and cleanup, including zero-width cases. Prove progress and termination on every maximal run. Separately establish success for each required admissible input and rejection for each required negative input under adequate resources. Across smaller budgets compare prefixes before effects and after rollback. No successful call may be replaced by divergence or blanket refusal. Check both directions of compilation preservation at A6 before specializing to σ at A7.
+
+#### Bind the proof to a build
+
+1. In the run record bind the full source commit and tree, crate, module, item path, concrete types and trait selections, callers and transitive callees. Include generated bytes, macro expansions, build script inputs and outputs, target, profile, environment, resolved features, cfg, flags, dependency locks and source digests. Link the claim, domain, policy, theorem statement and proof revision. Keep the evidence manifest outside the source it hashes.
+2. Build the shipping path and extract the same production items from a clean checkout. Compare the resolved closures. Preserve stable compiler MIR, the extraction input, LLBC, generated Lean definitions and their hashes. Account for branch order, moves, drops, borrow ends, arithmetic, failure edges and library calls item by item. Require a reviewed mapping across compilers. A source hash alone cannot establish this. For Kani isolate harness-only changes and compare the reachable production path again.
+3. State the theorem over the generated function itself. Regenerate in a clean environment, check the result against the recorded translation, and check the full proof closure. Inventory every declaration and transitive axiom, including generated helpers and opaque models. Reconcile against the [historical inventory](inventories/LEAN-THEOREM-INVENTORY.md) where reused. Its 357 explicitly audited names out of 375 cannot certify a new closure. Reject placeholders, unapproved axioms, missing bodies, unexplained skips or an unproved bridge.
+4. Record the run, item correspondence, assumptions, counterexamples and independent review against each ledger claim. An unresolved compiler difference limits evidence to the translated model. Only an approved source correspondence with all required simulation lemmas and explicit assumptions can support conditional source refinement. A binary or installed wheel requires separate evidence.
+
+#### Trusted computing base by claim
+
+| Boundary | What the claim relies on | What remains to check |
+|---|---|---|
+| Semantics and inputs | Reviewed A0 sources, independent A1 requirements, accepted definitions and stated external premises | Check the interpretation and same-witness A4 scope. A proof cannot validate a mistaken requirement. |
+| Lean theorem | Pinned kernel, its build and execution environment, admitted logical principles listed per theorem | Audit the whole closure and replay kernel checking. Treat any native computation oracle or serialization bridge as an additional trust decision. |
+| Rust to theorem | rustc front end, borrow checking, MIR, Charon and Aeneas translation fidelity, approved library specifications and the cross-compiler correspondence assessment | List each unverified translation edge and external function contract. Prove the generated body against the relation. These trusted edges prevent a machine-code claim. |
+| Acquisition and delegates | Upstream protoc, descriptor definitions and supplied bytes for a claim beginning at bytes. Delegate behavior only under its admitted contract. | Reader D, custom options, admission, compilation, precharge and settlement remain obligations. Independently test generation loss and hostile replies. Never assume the reader under proof is correct. |
+| Execution and delivery | Library internals, allocator, target ABI, compiler backend, linker and OS under named assumptions. PyO3, CPython, generated PB classes and packaging enter at A8. | Inventory unsafe dependencies, test ownership, isolation and installation separately. Exclude unverified foreign internals and concurrency from sequential results. |
+| Supporting checks | Harness, Kani, CBMC, solver, vector parser, runner and artifact transport for their respective reports | Review assumptions, replay counterexamples and verify provenance. These tools cannot discharge an unbounded source theorem. |
+
+On any changed premise, retain the earlier result at its original revision. Mark affected bindings stale, follow reverse dependencies through callers, claims and wheels, and rerun the affected checks. Unknown impact expands to the whole dependent closure. Reuse an unaffected result only with a recorded comparison of its inputs and assumptions. A new vector can expose a contradiction even with identical source. Reopen the first disputed premise and preserve the counterexample.
+
 <a id="delivery-audit"></a>
 ## A8 · What does a Python caller actually see?
 
