@@ -1,0 +1,83 @@
+\documentclass{article}
+\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\hypersetup{pdftitle={一份声明，两次合成：如何证明 Schema 在指定范围内符合 NAS},pdfauthor={Jiesheng Codec}}
+\newcommand{\ovbullet}[1]{\leavevmode\llap{\textcolor{jshaiqing}{\rule[0.45ex]{2.6bp}{2.6bp}}\hspace{4.5bp}}#1\par\vspace{2.7bp}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\begin{document}
+\pdfbookmark[1]{一份声明，两次合成}{overview}
+\thispagestyle{empty}
+\null\begin{textblock*}{960bp}(0bp,0bp)\noindent
+\begin{tikzpicture}[x=1bp,y=-1bp,inner sep=0pt,outer sep=0pt,line join=miter]
+\path[use as bounding box] (0,0) rectangle (960,540);
+
+\node[anchor=west,inner sep=0pt,text=jscangdai,font=\fontsize{21bp}{25bp}\selectfont\sffamily\bfseries] at (26,27) {一份声明，两次合成：如何证明 Schema 在指定范围内符合 NAS};
+\node[anchor=east,inner sep=0pt,text=jssmoke,font=\fontsize{8.6bp}{10bp}\selectfont] at (934,26) {结绳 01 · Issue \#37 · 2026-12-31};
+\node[anchor=west,inner sep=0pt,text=jssmoke,font=\fontsize{9.4bp}{12bp}\selectfont] at (26,48) {主例 QC-04：01 00 03 0xA1 03 09 ｜ 固定 H\_QC 的局部片段，不是整条 QoS Rules、NAS 或产品证明};
+\draw[jscangdai,line width=.65bp] (26,61) -- (934,61);
+% ---- Zone 1 ----
+\path[draw=jshaiqing,line width=.55bp,fill=white] (26,72) rectangle (244,394);
+\fill[jshaiqing] (26,72) rectangle (244,75.5);
+\fill[jshaiqing] (36,87) circle (6bp);
+\node[anchor=center,text=white,font=\fontsize{9bp}{10bp}\selectfont\sffamily\bfseries] at (36,87) {1};
+\node[anchor=west,inner sep=0pt,text=jscangdai,font=\fontsize{14.5bp}{17bp}\selectfont\sffamily\bfseries] at (47,87) {独立协议规格};
+\node[anchor=north west,inner sep=0pt,text=jssmoke,font=\fontsize{9.0bp}{11bp}\selectfont,text width=202bp,align=left] at (35,98) {A0–A1 · 先固定 Γ，再看候选 S};
+\path[fill=jshaiqing!7,draw=jshaiqing!35,line width=.35bp,rounded corners=1.5bp] (35,113) rectangle (235,126);
+\node[anchor=west,inner sep=0pt,text=jshaiqing,font=\fontsize{9.0bp}{10.5bp}\selectfont] at (39,119.5) {条文 $\rightarrow$ A0 要求 $\rightarrow$ A1 输入划分 $\rightarrow$ Allow$_\Gamma$};
+\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{11.4bp}{14.8bp}\selectfont,text width=200bp,align=left] at (35,133) {\ovbullet{$\Gamma$ 先于 $S$ 固定：版本、过程、角色、入口、方向与例外。}\ovbullet{$U_\Gamma(d)$ 含 $I_\Gamma(d)$、有据排除、规范未定与未决；$I_\Gamma(d)=J_\Gamma(d)\uplus B_r(d)$。}\ovbullet{对 $u\in I_\Gamma(d)$：$\operatorname{Allow}_\Gamma=\bigcap\operatorname{Allowed}_i\ne\varnothing$；QC-04 的 $H_{\mathrm{QC}}^{\mathrm{P}}$ 只允许 $y^\star$。}};
+\path[draw=jshaiqing!75,fill=jshaiqing!8,line width=.45bp,rounded corners=2bp] (35,367) rectangle (235,386);
+\node[anchor=west,inner sep=0pt,text=jshaiqing,font=\fontsize{8.6bp}{10bp}\selectfont] at (40,376.5) {A0 人工证据 · A1 待证};
+% ---- Zone 2 ----
+\path[draw=jsshenzhu,line width=.55bp,fill=white] (256,72) rectangle (474,394);
+\fill[jsshenzhu] (256,72) rectangle (474,75.5);
+\fill[jsshenzhu] (266,87) circle (6bp);
+\node[anchor=center,text=white,font=\fontsize{9bp}{10bp}\selectfont\sffamily\bfseries] at (266,87) {2};
+\node[anchor=west,inner sep=0pt,text=jscangdai,font=\fontsize{14.5bp}{17bp}\selectfont\sffamily\bfseries] at (277,87) {声明解释与结构组合};
+\node[anchor=north west,inner sep=0pt,text=jssmoke,font=\fontsize{9.0bp}{11bp}\selectfont,text width=202bp,align=left] at (265,98) {A2–A3 · 同一语言版本 L，对同一份 S};
+\path[fill=jsshenzhu!7,draw=jsshenzhu!35,line width=.35bp,rounded corners=1.5bp] (265,113) rectangle (465,126);
+\node[anchor=west,inner sep=0pt,text=jsshenzhu,font=\fontsize{9.0bp}{10.5bp}\selectfont] at (269,119.5) {$s$ $\rightarrow$ SourceContract $\rightarrow$ 构造合同};
+\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{11.4bp}{14.8bp}\selectfont,text width=200bp,align=left] at (265,133) {\ovbullet{A2：合法写法有唯一解释；A3：构造器给出入口、全部出口、边界、失败与资源。}\ovbullet{结构归纳 + 良基 $\mu$：局部合同与子项 $C_0$ 推出父项 $C_0$，覆盖任意有限消息。}\ovbullet{QC-04：$p_i=4+i$，剩 $n-i$ 项，保留 $r_i$；P-only 分支 $r_i=1$，先查空间再读。}};
+\path[draw=jsshenzhu!75,fill=jsshenzhu!8,line width=.45bp,rounded corners=2bp] (265,367) rectangle (465,386);
+\node[anchor=west,inner sep=0pt,text=jsshenzhu,font=\fontsize{8.6bp}{10bp}\selectfont] at (270,376.5) {S* 为条件模型 · A2–A3 待证};
+% ---- Zone 3 ----
+\path[draw=jszheshi,line width=.55bp,fill=white] (486,72) rectangle (704,394);
+\fill[jszheshi] (486,72) rectangle (704,75.5);
+\fill[jszheshi] (496,87) circle (6bp);
+\node[anchor=center,text=white,font=\fontsize{9bp}{10bp}\selectfont\sffamily\bfseries] at (496,87) {3};
+\node[anchor=west,inner sep=0pt,text=jscangdai,font=\fontsize{14.5bp}{17bp}\selectfont\sffamily\bfseries] at (507,87) {第一次合成：A4};
+\node[anchor=north west,inner sep=0pt,text=jssmoke,font=\fontsize{9.0bp}{11bp}\selectfont,text width=202bp,align=left] at (495,98) {同一个 S、Γ、M、π、方向与输入域};
+\path[fill=jszheshi!7,draw=jszheshi!35,line width=.35bp,rounded corners=1.5bp] (495,113) rectangle (695,126);
+\node[anchor=west,inner sep=0pt,text=jszheshi,font=\fontsize{9.0bp}{10.5bp}\selectfont] at (499,119.5) {$u$ $\rightarrow$ $M$ $\rightarrow$ $\{v\}$ $\rightarrow$ $Out_S$ $\rightarrow$ $\pi$ $\rightarrow$ Allow$_\Gamma$};
+\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{11.4bp}{14.8bp}\selectfont,text width=200bp,align=left] at (495,133) {\ovbullet{Conforms 三条：$M(d,u)\ne\varnothing$；$\forall v\in M$，$\operatorname{Out}_S(d,v)\ne\varnothing$；$\forall v\in M$，$\pi[\operatorname{Out}]\subseteq\operatorname{Allow}_\Gamma$。}\ovbullet{$F(S)=\operatorname{WF}\land\operatorname{MapOK}\land\operatorname{Reverse}$\\$\land\forall d,u\ \operatorname{Conforms}$；结果包含仅第三条，V1 歧义纪律为外部前提。}\ovbullet{QC-04 示范：$S^\star$ 按计数停止 $\Rightarrow o^\star$ 获准；$S_{\mathrm{end}}$ 把 09 收作第二项 $\Rightarrow$ 第三条失败。}};
+\path[draw=jszheshi!75,fill=jszheshi!8,line width=.45bp,rounded corners=2bp] (495,367) rectangle (695,386);
+\node[anchor=west,inner sep=0pt,text=jszheshi,font=\fontsize{8.6bp}{10bp}\selectfont] at (500,376.5) {单输入示范成立 · 全域 F(S) 待证};
+% ---- Zone 4 ----
+\path[draw=jscangdai,line width=.55bp,fill=white] (716,72) rectangle (934,394);
+\fill[jscangdai] (716,72) rectangle (934,75.5);
+\fill[jscangdai] (726,87) circle (6bp);
+\node[anchor=center,text=white,font=\fontsize{9bp}{10bp}\selectfont\sffamily\bfseries] at (726,87) {4};
+\node[anchor=west,inner sep=0pt,text=jscangdai,font=\fontsize{14.5bp}{17bp}\selectfont\sffamily\bfseries] at (737,87) {工具链保持与交付};
+\node[anchor=north west,inner sep=0pt,text=jssmoke,font=\fontsize{9.0bp}{11bp}\selectfont,text width=202bp,align=left] at (725,98) {A5–A8 · 同一 S 到真实制品};
+\path[fill=jscangdai!7,draw=jscangdai!35,line width=.35bp,rounded corners=1.5bp] (725,113) rectangle (925,126);
+\node[anchor=west,inner sep=0pt,text=jscangdai,font=\fontsize{9.0bp}{10.5bp}\selectfont] at (729,119.5) {$S$ $\rightarrow$ 工件 $\rightarrow$ IR $\rightarrow$ Plan $\rightarrow$ Rust $\rightarrow$ wheel};
+\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{11.4bp}{14.8bp}\selectfont,text width=200bp,align=left] at (725,133) {\ovbullet{A5 读同一 $S$：接受得不变量计划，或按规定拒绝且不发布半份计划；A6 双向保持全部可观察行为。}\ovbullet{A7 固定修订、配置、$\sigma$、$e$、$Q$：精化计划并保留首次拒付与回退；A8 要求 Python/FFI/wheel 同一构建。}\ovbullet{依赖：A2/A3 $\rightarrow$ A5，A3 $\rightarrow$ A6；A4 不流经 A5–A8，只在 C2 的交付合成中合并。}};
+\path[draw=jscangdai!75,fill=jscangdai!8,line width=.45bp,rounded corners=2bp] (725,367) rectangle (925,386);
+\node[anchor=west,inner sep=0pt,text=jscangdai,font=\fontsize{8.6bp}{10bp}\selectfont] at (730,376.5) {A5–A6 待证 · A7–A8 后置 · 无产品结论};
+% ---- C1 ----
+\path[draw=jshaiqing,line width=.6bp,fill=jshaiqing!5] (26,402) rectangle (934,441);
+\fill[jshaiqing] (26,402) rectangle (31,441);
+\node[anchor=north west,inner sep=0pt,text=jshaiqing,font=\fontsize{10bp}{12bp}\selectfont\sffamily\bfseries] at (39,408) {C1  第一次合成（A4）};
+\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{8.8bp}{11.8bp}\selectfont,text width=748bp,align=left] at (164,407) {对同一个 $S$，固定 $\Gamma,\mathcal L,M,\pi$、方向与输入域；若 $\operatorname{WF}\land\operatorname{MapOK}\land\operatorname{Reverse}\land\forall d,u\in J_\Gamma(d).\ \operatorname{Conforms}$，则 $S$ 在该范围符合协议。覆盖来自完整分区 $\rightarrow$ 全称/参数化叶子 $\rightarrow$ 每个 Split 的覆盖与还原；这是 A4 的判定式，对具体 $S$ 证明四项合取才是证明目标，不是已证定理。};
+% ---- C2 ----
+\path[draw=jszheshi,line width=.6bp,fill=jszheshi!5] (26,447) rectangle (934,496);
+\fill[jszheshi] (26,447) rectangle (31,496);
+\node[anchor=north west,inner sep=0pt,text=jszheshi,font=\fontsize{10bp}{12bp}\selectfont\sffamily\bfseries] at (39,453) {C2  第二次合成（交付）};
+\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{8.8bp}{11.8bp}\selectfont,text width=748bp,align=left] at (164,452) {A4 的同一 $S$ $+$ A5 读到的同一 $S$ $+$ A6 保持 $+$ A7 精化 $+$ A8 同一构建，且 $\Gamma,\mathcal L,P,M,\pi,T,\sigma,e,\kappa$、输入与预算一致 $\Rightarrow$ A8-COMMON-004 对真实安装包、平台与调用的结论（目标，待证）。任一环缺失，结论停在前一个有证据的对象。};
+\draw[jsqinghui,line width=.5bp] (26,501) -- (934,501);
+\node[anchor=north west,inner sep=0pt,text=jssmoke,font=\fontsize{8.0bp}{9.6bp}\selectfont,text width=904bp] at (26,504.5) {前提清单：语言/协议版本 · 方向与入口 · 输入域 · M/π · 预算与成本版本 · 策略/委托环境 · 同一 S 与同一构建};
+\node[anchor=north west,inner sep=0pt,text=jscangdai,font=\fontsize{8.0bp}{9.6bp}\selectfont,text width=904bp] at (26,514.5) {状态：A0 人工证据 · A1–A6 待证 · A7–A8 后置 · A4-NAS-008–A4-NAS-010 待裁决 · Language V1 未冻结};
+\node[anchor=north west,inner sep=0pt,text=jssmoke,font=\fontsize{7.6bp}{9.2bp}\selectfont,text width=904bp] at (26,524.5) {图例：定义｜证明义务｜待证｜后置；框为论证位置，不是完成度或已证结果。机器证明、产品实现与协议实例结论均未在本页被宣称完成。};
+\end{tikzpicture}\end{textblock*}
+\end{document}

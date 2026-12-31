@@ -32,41 +32,57 @@
 
 \newcommand{\FigMap}{%
 \begin{tikzpicture}[x=1mm,y=1mm]
-  \node[rsmark] at (23,73) {\JSL{协议与条文}{Protocol and clauses}};
-  \node[rsmark] at (72,73) {\JSL{Schema 与语言}{Schema and language}};
-  \node[rsmark] at (121,73) {\JSL{实际交付}{Delivered implementation}};
+  % Two compositions.  The first compares one declaration with the protocol;
+  % the second joins that comparison with the delivered tool chain.
+  \node[rsmark] at (24,84) {\JSL{协议与条文}{Protocol and clauses}};
+  \node[rsmark] at (63,84) {\JSL{Schema 与语言}{Schema and language}};
+  \node[rsmark] at (115,84) {\JSL{实际交付}{Delivered implementation}};
 
-  \node[rsmain,text width=34mm] (proto) at (23,55)
+  \node[rsmain,text width=34mm] (proto) at (24,70)
     {\textbf{A0}\quad \JSL{提取协议要求}{Extract protocol requirements}\\[1pt]
-     \textbf{A1}\quad \JSL{写独立规格}{write independent specification} $\Gamma$};
-  \node[rsmain,text width=39mm] (schema) at (72,55)
+     \textbf{A1}\quad \JSL{写出独立规格 $\Gamma$}{write the independent specification $\Gamma$}};
+  \node[rsmain,text width=39mm] (schema) at (63,70)
     {\textbf{A2}\quad \JSL{解释声明}{Interpret the declaration}\\[1pt]
-     \textbf{A3}\quad \JSL{推导声明允许的行为}{derive permitted behavior}};
-  \node[rsmain,text width=32mm] (deliver) at (121,55)
+     \textbf{A3}\quad \JSL{推导声明的全部行为}{derive all declared behaviour}};
+  \node[rsmain,text width=32mm] (deliver) at (115,70)
     {\textbf{A5}\quad \JSL{加载准入}{Load admission}\\[1pt]
      \textbf{A6}\quad \JSL{编译保持}{Compilation fidelity}\\[1pt]
      \textbf{A7}\quad \JSL{Rust 执行}{Rust execution}\\[1pt]
      \textbf{A8}\quad \JSL{Python 与制品}{Python and artifacts}};
 
-  \node[rsfocus,text width=55mm] (a4) at (72,30)
-    {\textbf{A4}\quad \JSL{对照}{Comparison}\\[2pt]
-     {\small \JSL{同一份 $S$、同一 $\Gamma$、同一方向与比较标准}%
+  % First composition: protocol requirements and Schema meaning meet on the
+  % same S.  This is not yet a claim about the delivered implementation.
+  \node[rsfocus,text width=48mm] (a4) at (42,42)
+    {\textbf{A4}\quad \JSL{第一处合成：核对声明}{First composition: check the declaration}\\[2pt]
+     {\small \JSL{同一份 $S$、同一 $\Gamma$、方向与比较标准}%
        {Same $S$, same $\Gamma$, direction and comparison standard}}};
+  \draw[rsdash] (proto.south) -- (24,54) -- (a4.west);
+  \draw[rsarrow] (schema.south) -- (schema.south |- a4.north);
 
-  \draw[rsdash] (proto.south) -- (23,30) -- (a4.west);
-  \draw[rsarrow] (schema.south) -- (a4.north);
-  \draw[rsdot] (a4.east) -- (111,30) -- (111,44);
+  % The delivered chain inherits the Schema's support and semantic premises.
+  \draw[rsdash] (schema.south east) -- (84,59) -- (98,59);
+  \node[rslegend,anchor=north] at (84,58.5)
+    {\JSL{A2/A3 $\rightarrow$ A5，A3 $\rightarrow$ A6}{A2/A3 $\rightarrow$ A5, A3 $\rightarrow$ A6}};
 
-  \node[rsfaint,text width=128mm] at (72,12)
-    {\JSL{只有 A4 核验的 $S$ 与实际交付使用的是同一份声明，且范围、假设和预算一致，两边的结论才能接起来。}%
-      {The A4-verified $S$ and the delivered declaration must be the same, with matching scope, assumptions and budgets before the claims can be joined.}};
+  % Second composition: the verified declaration and the preserving delivery
+  % chain yield a claim about the same supported S.
+  \node[rsfocus,text width=66mm] (join) at (84,17)
+    {\textbf{\JSL{第二处合成：交付结论}{Second composition: delivery claim}}\\[2pt]
+     {\small \JSL{同一个受支持 $S$；方向、输入域、预算、策略与假设一致}%
+       {Same supported $S$; matching direction, input domain, budget, policy and assumptions}}};
+  \draw[rsdash] (a4.south) -- (a4.south |- join.north);
+  \draw[rsarrow] (deliver.south) -- (115,30) -- (join.east);
+  \draw[rsarrow] (join.south) -- (84,7);
+  \node[rslegend,anchor=north] at (84,6.5)
+    {\JSL{待证的交付结论：对真实安装包、平台与调用范围成立}%
+      {a delivery claim still to be proved for the actual package, platform and call scope}};
 
-  \draw[rsdash] (2,1) -- (10,1);
-  \node[rslegend] at (12,1) {\JSL{协议侧定义}{Protocol-defined}};
-  \draw[rsarrow] (46,1) -- (54,1);
-  \node[rslegend] at (56,1) {\JSL{按语言推导}{Derived from the schema}};
-  \draw[rsdot] (87,1) -- (95,1);
-  \node[rslegend] at (97,1) {\JSL{同一份 $S$ 的约束范围}{Scope of the same $S$}};
+  \draw[rsdash] (2,0) -- (10,0);
+  \node[rslegend] at (12,0) {\JSL{协议侧定义}{Protocol-defined}};
+  \draw[rsarrow] (45,0) -- (53,0);
+  \node[rslegend] at (55,0) {\JSL{按语言推导}{Derived from the schema}};
+  \draw[rsdot] (86,0) -- (94,0);
+  \node[rslegend] at (96,0) {\JSL{同一份 $S$ 的范围}{Scope of the same $S$}};
 \end{tikzpicture}}
 
 \newcommand{\FigHandoff}{%
@@ -217,7 +233,7 @@
   \node[rstiny] at (58,40) {\JSL{长度字段}{length field}};
   \node[rstiny] at (88,40) {\JSL{控制字节}{control byte}};
   \node[rstiny] at (108,40) {\JSL{过滤器标识}{filter ID}};
-  \node[rstiny] at (128,40) {\JSL{优先级}{priority}};
+  \node[rstiny] at (128,40) {\JSL{优先级}{precedence}};
   \node[rstiny] at (28,33.5) {QRI};
   \node[rstiny] at (58,33.5) {\JSL{大端 \rbytes{00 03} $\to L=3$}{big-endian \rbytes{00 03} $\to L=3$}};
   \node[rstiny] at (88,33.5) {\JSL{操作码 5，$n=1$}{opcode 5, $n=1$}};
@@ -236,7 +252,7 @@
   \node[rsmark] at (96,70)
     {\JSL{读法二：把列表读到正文终点}{Reading 2: read the list to the body end}};
 
-  % Correct reading: 03 is the only list item; 09 is the priority.
+  % Correct reading: 03 is the only list item; 09 is the precedence.
   \node[rsbit,minimum width=20mm,minimum height=12mm,fill=jszhuqing!30]
     at (24,58) {\rbytes{03}};
   \node[rsbit,minimum width=20mm,minimum height=12mm,fill=jsyuebai]
@@ -287,7 +303,7 @@
      {\footnotesize \JSL{分支覆盖全部情况；\\[1pt]每条分支都足以还原 $G$}%
        {Cases cover all inputs;\\[1pt]each case suffices to restore $G$}}};
   \draw[rsdash] (root.east) -- (split.west);
-  \node[rstiny,anchor=south] at (84.5,83)
+  \node[rstiny,anchor=south] at (84.5,67.5)
     {\JSL{同时产生的附加义务}{Additional obligation generated with every split}};
 
   \node[rstodo,text width=45mm] (h1) at (27,47)
@@ -487,10 +503,10 @@
     {ProfilePlan $D$\\[1pt]{\footnotesize \JSL{可执行计划}{executable plan}}};
 
   \draw[rsarrow,{Stealth[length=2mm]}-{Stealth[length=2mm]}]
-    (src.east) -- node[rslegend,above=0.6mm]
+    (src.east) -- node[rslegend,above=1.5mm]
       {\JSL{保持与反映}{preserve and reflect}} (ir.west);
   \draw[rsarrow,{Stealth[length=2mm]}-{Stealth[length=2mm]}]
-    (ir.east) -- node[rslegend,above=0.6mm]
+    (ir.east) -- node[rslegend,above=1.5mm]
       {\JSL{保持与反映}{preserve and reflect}} (plan.west);
 
   \node[rslegend,anchor=west] at (2,27)
@@ -501,4 +517,809 @@
   \node[rsfaint,text width=132mm] at (72,4)
     {\JSL{这里比较的是可观察行为，不是语法树、共享方式或内部实现布局。协议符合性仍由 A4 判定。}%
       {This compares observable behaviour, not syntax trees, sharing or internal layout. Protocol conformance is still judged by A4.}};
+\end{tikzpicture}}
+
+% ---------------------------------------------------------------------------
+% Fourth-round figures.  Each figure is used in both editions through \JSL.
+% ---------------------------------------------------------------------------
+
+\newcommand{\FigKinds}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % Three different claims: language expressiveness, conformance of a fixed S,
+  % and correctness of the delivered artifact.
+  \node[rsmark,text width=37mm,align=center] at (23,78)
+    {\JSL{语言表达能力}{Language expressiveness}};
+  \node[rsmark,text width=37mm,align=center] at (72,78)
+    {\JSL{Schema 符合性}{Schema conformance}};
+  \node[rsmark,text width=37mm,align=center] at (121,78)
+    {\JSL{实现与交付}{Implementation and delivery}};
+
+  \node[rssoft,text width=36mm,minimum height=30mm] (lang) at (21,55)
+    {\JSL{$\operatorname{Expressible}(\Gamma,\mathcal L)$}\\
+     $\exists S.\ F(S)$\\
+     {\footnotesize \JSL{在固定范围内存在一份合法声明；不说明任意声明都正确。}%
+       {One legal declaration exists in the fixed scope; not every declaration is correct.}}};
+  \node[rsfocus,text width=36mm,minimum height=30mm] (conf) at (72,55)
+    {\JSL{给定 $S$：$F(S)$}\\
+     {\footnotesize $\operatorname{WF}\land\operatorname{MapOK}$\\
+       $\land\operatorname{Reverse}$\\
+       $\land\forall d,u.\ \operatorname{Conforms}$}\\
+     {\footnotesize \JSL{不说明某个加载器或 wheel 实现了它。}%
+       {Does not show that a loader or wheel implements it.}}};
+  \node[rsfocus,text width=36mm,minimum height=30mm] (impl) at (123,55)
+    {\JSL{同一 $S$ 经过 A5--A8}\\
+     {\footnotesize \JSL{固定版本、平台、策略、预算和假设。}%
+       {Versions, platform, policy, budget and assumptions are fixed.}}};
+  \node[font=\sffamily\small,text=jssmoke] at (46.5,55) {$\not\Rightarrow$};
+  \node[font=\sffamily\small,text=jssmoke] at (97.5,55) {$\not\Rightarrow$};
+
+  % Crossed-out shortcuts.
+  \draw[jschenzhe,line width=.8pt] (32,33) -- (64,33);
+  \node[circle,draw=jschenzhe,fill=white,line width=.5pt,inner sep=.5pt,
+    font=\ttfamily\footnotesize,text=jschenzhe] at (48,33) {$\times$};
+  \node[rstiny,text width=34mm,align=center] at (49,22)
+    {\JSL{语言能表达某种协议，不能推出某个候选 $S$ 符合它。}%
+      {Expressiveness does not make a particular candidate conform.}};
+  \draw[jschenzhe,line width=.8pt] (86,33) -- (116,33);
+  \node[circle,draw=jschenzhe,fill=white,line width=.5pt,inner sep=.5pt,
+    font=\ttfamily\footnotesize,text=jschenzhe] at (101,33) {$\times$};
+  \node[rstiny,text width=38mm,align=center] at (99,22)
+    {\JSL{$S$ 符合协议，不能推出实际工具链读对了、编译对或交付对。}%
+      {$S$ conforming does not make the loader, compiler or package correct.}};
+
+  \node[rsfaint,text width=132mm] at (72,4)
+    {\JSL{一个反例只排除它所针对的候选或论断；不同层次的证据不能互相代替。}%
+      {A counterexample refutes only its target; evidence at one layer does not replace another.}};
+\end{tikzpicture}}
+
+\newcommand{\FigAllow}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,80)
+    {\JSL{两条规则分别检查不同的位}{The two rules inspect different bits}};
+  % Four input cells.
+  \node[rsbit,minimum width=18mm,minimum height=15mm,fill=white] at (14,64) {00};
+  \node[rsbit,minimum width=18mm,minimum height=15mm,fill=white] at (36,64) {01};
+  \node[rsbit,minimum width=18mm,minimum height=15mm,fill=white] at (14,44) {10};
+  \node[rsbit,minimum width=18mm,minimum height=15mm,fill=white] at (36,44) {11};
+  \node[rstiny,anchor=east] at (3,64) {$b_1b_2$};
+  \draw[rsarrow] (47,54) -- (61,54);
+
+  % Two rule regions; their overlap and exterior are the two defects.
+  \fill[jsyuebai,fill opacity=.55] (82,49) ellipse (22mm and 17mm);
+  \fill[jszhuqing!18,fill opacity=.55] (111,49) ellipse (22mm and 17mm);
+  \draw[draw=jszheshi,line width=.85pt] (82,49) ellipse (22mm and 17mm);
+  \draw[draw=jszhuqing,line width=.85pt] (111,49) ellipse (22mm and 17mm);
+  \node[font=\sffamily\footnotesize,text=jschenzhe,align=center] at (82,74)
+    {\JSL{规则 1：$b_1=0$ 时必须接受}{Rule 1: $b_1=0$ must accept}};
+  \node[font=\sffamily\footnotesize,text=jszhuqing,align=center] at (120,74)
+    {\JSL{规则 2：$b_2=0$ 时必须拒绝}{Rule 2: $b_2=0$ must reject}};
+  \node[fill=white,inner sep=1pt,font=\sffamily\small\bfseries,text=jschenzhe]
+    at (96.5,45) {00};
+  \node[fill=white,inner sep=1pt,font=\sffamily\small,text=jschenzhe]
+    at (78,48) {01};
+  \node[fill=white,inner sep=1pt,font=\sffamily\small,text=jszhuqing]
+    at (115,48) {10};
+  \node[rstiny] at (96.5,39) {\JSL{要求相反：交集为空}{conflict: empty intersection}};
+  \node[draw=jssmoke,fill=white,dashed,rounded corners=1.2mm,minimum width=8mm,minimum height=6mm,
+    font=\sffamily\small,text=jssmoke] at (111,18) {11};
+  \node[rstiny] at (111,10) {\JSL{两规则均不命中：覆盖缺口}{no rule applies: coverage gap}};
+
+  \node[rsfaint,text width=132mm] at (72,3)
+    {\JSL{单独检查每条规则各有实例，不能说明 $\operatorname{Allow}_\Gamma(d,u)$ 非空或覆盖全部输入。}%
+      {Finding an instance for each rule does not make $\operatorname{Allow}_\Gamma(d,u)$ nonempty or cover every input.}};
+\end{tikzpicture}}
+
+\newcommand{\FigTypedField}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,80)
+    {\JSL{同一行声明携带三种不同信息}{One declaration carries three different kinds of information}};
+  \node[rssoft,text width=98mm,align=left,font=\ttfamily\small] (decl) at (55,69)
+    {\textcolor{jschenzhe}{uint32} code = \textcolor{jszhuqing}{1}\ [(\textcolor{jshaiqing}{BITS}) = \textcolor{jshaiqing}{3}];};
+  \node[rstiny,anchor=west] at (8,57) {\JSL{uint32：宿主类型}{uint32: host type}};
+  \node[rstiny,anchor=west] at (42,57) {\JSL{字段号 1：身份，不是偏移}{field number 1: identity, not offset}};
+  \node[rstiny,anchor=west] at (84,57) {\JSL{BITS=3：线上位宽}{BITS=3: wire width}};
+
+  % Eight-bit cell row with bits 0..2 highlighted.
+  \foreach \i in {0,...,7}
+    {\node[rsbit,minimum width=11mm,minimum height=10mm,
+       fill=\ifnum\i<3 jszhuqing!30\else white\fi]
+       at ({12+\i*11},42) {\i};}
+  \draw[jszhuqing,line width=.9pt] (6.5,36.2) -- (6.5,33.8) -- (39.5,33.8) -- (39.5,36.2);
+  \node[rstiny,anchor=north] at (23,33.2)
+    {\JSL{线上占 $[0,3)$，读后游标到 3}{wire span $[0,3)$; cursor becomes 3}};
+  \node[rstiny,anchor=west] at (2,50) {\JSL{线位号（8 位窗口）}{wire bit index (8-bit window)}};
+
+  \node[rsmain,text width=30mm,minimum height=18mm] (a2) at (122,50)
+    {\textbf{A2}\\{\footnotesize \JSL{按类型、选项与语言规则得到唯一模型。}%
+      {Unique model from type, options and language rules.}}};
+  \node[rsmain,text width=30mm,minimum height=18mm] (a3) at (122,28)
+    {\textbf{A3}\\{\footnotesize \JSL{读写三位；值域 0--7；不碰邻位。}%
+      {Read/write three bits; value 0--7; neighbours untouched.}}};
+  \draw[rsarrow] (88,42) -- (a2.west);
+  \draw[rsarrow] (a2.south) -- (a3.north);
+
+  \node[rssoft,text width=40mm,minimum height=17mm] (a5) at (122,6)
+    {\textbf{A5}\\{\footnotesize \JSL{实际 DescriptorSet 中是否仍读取到类型、选项和位宽。}%
+      {Whether the actual DescriptorSet still yields type, option and width.}}};
+  \draw[rsdash] (a3.south) -- (a5.north);
+  \node[rstiny,anchor=west,text width=56mm,align=left] at (4,16)
+    {\JSL{A5 另查真实工件，不用 A2 的模型代替。}{A5 inspects the real artifact; the A2 model is not a substitute.}};
+\end{tikzpicture}}
+
+\newcommand{\FigQosParam}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,84)
+    {\JSL{从 $L=3,n=1$ 推广到任意 $n,L$}{From $L=3,n=1$ to arbitrary $n,L$}};
+  \node[rstiny,anchor=west] at (2,76)
+    {\JSL{仅画固定操作码、固定尾部规则下的一个分支；$n\ge0$。}%
+      {One fixed-opcode, fixed-tail branch only; $n\ge0$.}};
+
+  % Six octets on the left, each 10 mm wide.
+  \foreach \i/\v/\fc in {0/01/jsyuebai,1/00/jssuzhi,2/03/jssuzhi,3/0xA1/white,4/03/jszhuqing!30,5/09/jsyuebai}
+    {\node[rsbit,minimum width=10mm,minimum height=9mm,fill=\fc] at ({12+\i*10},61) {\rbytes{\v}};}
+  \foreach \i in {0,...,5}
+    {\node[rstiny] at ({12+\i*10},69.5) {\i};}
+  \node[rstiny,anchor=east] at (5.5,69.5) {\JSL{偏移}{offset}};
+  % p_i markers.
+  \draw[jszhuqing,line width=.6pt] (32,55.7) -- (32,53.5);
+  \node[rstiny,anchor=north] at (32,53) {$p_0=4$};
+  \draw[jszhuqing,line width=.6pt] (42,55.7) -- (42,53.5);
+  \node[rstiny,anchor=north] at (42,53) {$p_1=5$};
+  \draw[jszheshi,line width=.6pt] (52,55.7) -- (52,51.8);
+
+  % Prefix invariant and remaining work.
+  \node[rstiny,anchor=north] at (62,50)
+    {\JSL{正文终点 $3+L=6$}{body end $3+L=6$}};
+  \node[rssoft,text width=61mm,align=left,font=\fontsize{8.2bp}{10.2bp}\selectfont] at (34,30)
+    {\JSL{对 $0\le i\le n$，先证明空间、再推进：}{For $0\le i\le n$, check space before advancing:}\\[1pt]
+     $p_i=4+\sum_{j=1}^{i}w_j=4+i$\\
+     \JSL{$\text{剩余项数}=n-i$}{$\text{remaining items}=n-i$}\\
+     \JSL{$\text{剩余必需字节}=r_i$}{$\text{remaining required bytes}=r_i$}\\
+     {\footnotesize \JSL{每一轮都须 $p_i+r_i\le 3+L$；失败时不得越过父区域读取。}%
+       {Each step needs $p_i+r_i\le 3+L$; on failure no read beyond the parent region.}}};
+
+  % (L,n) feasibility plane on the right, separated from the byte axis.
+  \draw[rsline] (80,20) -- (128,20);
+  \draw[rsline] (80,20) -- (80,68);
+  \node[rstiny,anchor=west] at (129,20) {$L$};
+  \node[rstiny,anchor=south] at (80,69) {$n$};
+  \foreach \x/\lab in {92/2,104/3,116/4,128/5}
+    {\draw[rsgrid] (\x,20) -- (\x,68); \node[rstiny,anchor=north] at (\x,19) {\lab};}
+  \foreach \y/\lab in {32/1,44/2,56/3}
+    {\draw[rsgrid] (80,\y) -- (128,\y); \node[rstiny,anchor=east] at (79.2,\y) {\lab};}
+  % n = L-1 (list may fill body) and n = L-2 (room for the tail).
+  \draw[jszheshi,line width=.75pt] (86,26) -- (128,68);
+  \draw[jshaiqing,line width=.75pt] (92,20) -- (128,56);
+  \fill[jshaiqing!15] (92,20) -- (128,20) -- (128,56) -- cycle;
+  \fill[jszheshi!14] (92,32) -- (128,68) -- (128,56) -- (92,20) -- cycle;
+  \node[rstiny,anchor=east,text=jschenzhe] at (126,64) {$n=L-1$};
+  \node[rstiny,anchor=east,text=jshaiqing] at (126,52) {$n=L-2$};
+  \fill[jschenzhe] (104,32) circle (1.2pt);
+  \node[rstiny,anchor=west,text=jschenzhe] at (105,36)
+    {\JSL{\QCfour{}：$L=3,n=1$}{\QCfour{}: $L=3,n=1$}};
+  % Region legend under the plane.
+  \fill[jshaiqing!15] (80,11) rectangle (86,15);
+  \node[rstiny,anchor=west] at (87,13) {\JSL{列表后仍可留 $\mathrm{Prio}$}{room for $\mathrm{Prio}$}};
+  \fill[jszheshi!14] (110,11) rectangle (116,15);
+  \node[rstiny,anchor=west] at (117,13) {\JSL{列表占满正文}{list fills body}};
+\end{tikzpicture}}
+
+\newcommand{\FigQosTree}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,92)
+    {\JSL{\QCfour{} 所在族的条件分区：每个叶子都要有证明或明确未决}%
+      {Conditional partition for the \QCfour{} family: every leaf needs a proof or a pending mark}};
+  \node[rstiny,anchor=west,text width=138mm,align=left] at (2,86)
+    {\JSL{$L$：正文长度；$n$：列表计数；$r=L-1-n$：读满列表后的剩余正文；$H_{\mathrm{QC}}^{\mathrm{fam}}$ 的尾部规则按表分支，$H_{\mathrm{QC}}^{\mathrm{P}}$ 是其中 $r=1$ 的 P-only 示范分支。}%
+      {$L$: body length; $n$: list count; $r=L-1-n$: body left after the list; $H_{\mathrm{QC}}^{\mathrm{fam}}$ branches on table-determined tails, and $H_{\mathrm{QC}}^{\mathrm{P}}$ is its $r=1$ P-only demonstration branch.}};
+
+  \node[rsfocus,text width=43mm] (root) at (30,73)
+    {\JSL{$H_{\mathrm{QC}}^{\mathrm{fam}}$：固定版本、过程、角色与接收方向；外框完整；操作码 5；尾部规则按表核对}%
+      {$H_{\mathrm{QC}}^{\mathrm{fam}}$: fixed version, procedure, role, receive direction; complete frame; opcode 5; tail rule reviewed from the table}};
+  \node[rsmain,text width=34mm] (suff) at (108,63)
+    {\JSL{$L\ge1$ 且 $0\le n\le L-1$：空间足够}{$L\ge1$ and $0\le n\le L-1$: space fits}};
+  \node[rsmain,text width=27mm] (l1) at (22,50)
+    {\JSL{$L<1$ 或控制字节不可读}{$L<1$ or control byte unreadable}\\
+     {\footnotesize \JSL{读取前拒绝}{reject before reading}}};
+  \node[rsmain,text width=32mm] (l2) at (57,50)
+    {\JSL{$L\ge1$ 且 $n>L-1$}{$L\ge1$ and $n>L-1$}\\
+     {\footnotesize \JSL{第 $n$ 项前拒绝}{reject before item $n$}}};
+  \node[rsmain,text width=27mm] (l3) at (88,41)
+    {\JSL{$r=0$：列表后无尾部}{$r=0$: no tail}\\
+     {\footnotesize \JSL{按表处理}{follow the table}}};
+  \node[rsfocus,text width=27mm] (l4) at (123,41)
+    {\JSL{$r\ge1$：按表读尾部}{$r\ge1$: tail by table}\\
+     {\footnotesize \JSL{$r=1$：末字节为 $\mathrm{Prio}$}{$r=1$: last octet is $\mathrm{Prio}$}}};
+
+  % Rejection branches leave the root and terminate; accepted inputs branch only from the guard.
+  \draw[rsarrow] (30,65) -- (22,57);
+  \draw[rsarrow] (30,65) -- (57,57);
+  \draw[rsarrow] (root.east) -- (76,73) -- (76,63) -- (suff.west);
+  \draw[rsarrow] (suff.south) -- (98,57) -- (88,47);
+  \draw[rsarrow] (suff.south) -- (115,57) -- (123,47);
+
+  % The concrete QC-04 P-only point.
+  \node[rssoft,text width=46mm] (qc) at (107,19)
+    {\JSL{\QCfour{} 的示范点是 $n=1,L=3,r=1$：列表停在 5，$\mathrm{Prio}$ 从 5 读，终点 6。}%
+      {The \QCfour{} demonstration point is $n=1,L=3,r=1$: list ends at 5, $\mathrm{Prio}$ starts at 5, end 6.}};
+  \draw[rsdash] (l4.south) -- (107,30) -- (qc.north);
+
+  \node[draw=jschenzhe,fill=jsyuebai,dashed,text width=45mm,
+    font=\sffamily\footnotesize,text=jschenzhe] (cut) at (28,22)
+    {\JSL{反例：删去 $n>L-1$ 的这一支。输入 $L=2,n=2$ 仍需被拒绝；没有不可达证明，就不能关闭父目标。}%
+      {Counterexample: delete the $n>L-1$ branch. Input $L=2,n=2$ still needs rejection; without an unreachability proof the parent goal cannot close.}};
+  \draw[rsdash] (l2.south) -- (cut.north);
+  \node[rstiny,anchor=west,text width=139mm,align=left] at (1,5)
+    {\JSL{有限树不是说“看过的输入都正确”，而是每个叶子承担一个全称/参数化命题，所有 Split 都成立；拒绝分支不能流入接受分支。}%
+      {A finite tree is not “all sampled inputs pass”: each leaf carries a universal/parameterised claim and every Split is proved; a rejection branch must not flow into an acceptance branch.}};
+\end{tikzpicture}}
+
+\newcommand{\FigCandidates}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,86)
+    {\JSL{固定 $u$、$M(u)=\{v^\star\}$ 与 $\pi$ 后的示范候选}{Demonstration candidates after fixing $u$, $M(u)=\{v^\star\}$ and $\pi$}};
+  \node[rstiny,anchor=west,text width=137mm,align=left] at (2,79)
+    {\JSL{观察元组（含结果类别）：结果类别、规则标识、过滤器列表、优先级、$QFI$ 是否存在、终点 $K$。$v^\star$ 即六个字节与 $[0,6)$。}%
+      {Observation tuple (including outcome class): outcome, rule ID, filter list, precedence, presence of $QFI$, endpoint $K$. $v^\star$ is the six bytes with $[0,6)$.}};
+
+  % Header row.
+  \fill[jssuzhi] (1,68) rectangle (142,76);
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (3,72) {\JSL{候选或接口}{candidate or interface}};
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (43,72) {$M(d,u)\ne\varnothing$};
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (68,72) {\JSL{每个 $v$：$\operatorname{Out}\ne\varnothing$}{every $v$: $\operatorname{Out}\ne\varnothing$}};
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (101,72) {\JSL{全部 $\pi[\operatorname{Out}]\subseteq\operatorname{Allow}$}{all $\pi[\operatorname{Out}]\subseteq\operatorname{Allow}$}};
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (130,72) {\JSL{结论}{verdict}};
+  \draw[jsqinghui,line width=.4pt] (1,68) -- (142,68);
+
+  % Row 1: count-stop candidate.
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai] at (3,61)
+    {\JSL{$S^\star$：按计数停止}{$S^\star$: stop by count}};
+  \node[font=\sffamily\small,text=jszhuqing] at (53,61) {$\checkmark$};
+  \node[font=\sffamily\small,text=jszhuqing] at (84,61) {$\checkmark$};
+  \node[font=\sffamily\small,text=jszhuqing] at (116,61) {$\checkmark$};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jszhuqing] at (130,61)
+    {\JSL{符合}{conforms}};
+  \node[rstiny,anchor=west] at (24,54)
+    {\JSL{$o^\star$：QRI 1，IDs $[3]$，Prio 9，无 QFI，$K=6$}%
+      {$o^\star$: QRI 1, IDs $[3]$, Prio 9, no QFI, $K=6$}};
+  \draw[jsqinghui,line width=.3pt] (1,52) -- (142,52);
+
+  % Row 2: container-end candidate.
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai] at (3,46)
+    {\JSL{$S_{\mathrm{end}}$：读到正文终点，$\mathrm{Prio}$ 可缺席}{$S_{\mathrm{end}}$: read to body end, $\mathrm{Prio}$ optional}};
+  \node[font=\sffamily\small,text=jszhuqing] at (53,46) {$\checkmark$};
+  \node[font=\sffamily\small,text=jszhuqing] at (84,46) {$\checkmark$};
+  \node[font=\sffamily\small,text=jschenzhe] at (116,46) {$\times$};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jschenzhe] at (130,46)
+    {\JSL{第三条失败}{third fails}};
+  \node[rstiny,anchor=west] at (24,39)
+    {\JSL{$o_{\mathrm{end}}$：IDs $[3,9]$，无 Prio；$o_{\mathrm{end}}\notin\operatorname{Allow}$}%
+      {$o_{\mathrm{end}}$: IDs $[3,9]$, no Prio; $o_{\mathrm{end}}\notin\operatorname{Allow}$}};
+  \draw[jsqinghui,line width=.3pt] (1,37) -- (142,37);
+
+  % Row 3: no matching branch.
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai] at (3,31)
+    {\JSL{$S_{\emptyset}$：无匹配分支}{$S_{\emptyset}$: no matching branch}};
+  \node[font=\sffamily\small,text=jszhuqing] at (53,31) {$\checkmark$};
+  \node[font=\sffamily\small,text=jschenzhe] at (84,31) {$\times$};
+  \node[font=\sffamily\small,text=jssmoke] at (116,31) {--};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jschenzhe] at (130,31)
+    {\JSL{第二条失败}{second fails}};
+  \node[rstiny,anchor=west] at (24,24)
+    {\JSL{$\operatorname{Out}_{S_\emptyset}(d,v^\star)=\varnothing$：没有结果，不是成功空值}%
+      {$\operatorname{Out}_{S_\emptyset}(d,v^\star)=\varnothing$: no result, not a successful empty value}};
+  \draw[jsqinghui,line width=.3pt] (1,22) -- (142,22);
+
+  % Row 4: interface missing the representation.
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai] at (3,16)
+    {\JSL{接口遗漏表示：$M(d,u)=\varnothing$}{interface omits the representation: $M(d,u)=\varnothing$}};
+  \node[font=\sffamily\small,text=jschenzhe] at (53,16) {$\times$};
+  \node[font=\sffamily\small,text=jssmoke] at (84,16) {--};
+  \node[font=\sffamily\small,text=jssmoke] at (116,16) {--};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jschenzhe] at (130,16)
+    {\JSL{第一条失败}{first fails}};
+
+  \node[rsfaint,text width=132mm] at (72,3)
+    {\JSL{此为数学示范：$S^\star$ 与 $S_{\mathrm{end}}$ 不是快照 Schema，也不是已提交的改写；本图不构成任何 A4-NAS 证据。}%
+      {This is a mathematical demonstration: $S^\star$ and $S_{\mathrm{end}}$ are neither snapshot Schemas nor submitted rewrites; the figure establishes no A4-NAS evidence.}};
+\end{tikzpicture}}
+
+\newcommand{\FigQuant}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,86)
+    {\JSL{量词顺序决定见证能否随要求改变}{Quantifier order decides whether a witness may depend on the requirement}};
+  \node[rstiny,anchor=west] at (2,79)
+    {\JSL{要求 $\mathcal R_1$：普通报文正确；$\mathcal R_2$：保留应忽略的重复项。候选 $\mathcal S=\{S_1,S_2,S^\ast\}$。}%
+      {Requirements: $\mathcal R_1$, ordinary messages; $\mathcal R_2$, retain ignorable duplicates. Candidates: $\mathcal S=\{S_1,S_2,S^\ast\}$.}};
+
+  % Truth grid.
+  \draw[rsgrid] (53,33) -- (53,66);
+  \draw[rsgrid] (90,33) -- (90,66);
+  \draw[rsgrid] (13,66) -- (127,66);
+  \draw[rsgrid] (13,55) -- (127,55);
+  \draw[rsgrid] (13,44) -- (127,44);
+  \draw[rsgrid] (13,33) -- (127,33);
+  \node[rslegend] at (56,70) {$\mathcal R_1$};
+  \node[rslegend] at (93,70) {$\mathcal R_2$};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai] at (3,60.5) {$S_1$};
+  \node[font=\sffamily\small,text=jszhuqing] at (70,60.5) {$\checkmark$};
+  \node[font=\sffamily\small,text=jschenzhe] at (108,60.5) {$\times$};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai] at (3,49.5) {$S_2$};
+  \node[font=\sffamily\small,text=jschenzhe] at (70,49.5) {$\times$};
+  \node[font=\sffamily\small,text=jszhuqing] at (108,49.5) {$\checkmark$};
+  \fill[jshaiqing!10] (13.5,33.5) rectangle (126.5,43.5);
+  \draw[draw=jshaiqing,line width=.7pt] (13,33) rectangle (127,44);
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai,fill=white,inner sep=1pt] at (3,38.5) {$S^\ast$};
+  \node[font=\sffamily\small,text=jszhuqing] at (70,38.5) {$\checkmark$};
+  \node[font=\sffamily\small,text=jszhuqing] at (108,38.5) {$\checkmark$};
+
+  % Two quantifier readings.
+  \node[rssoft,text width=56mm] at (35,18)
+    {\JSL{$\forall r\in\mathcal R.\ \exists s\in\mathcal S.\ \operatorname{Sat}(s,r)$}\\
+     {\footnotesize \JSL{$S_1$ 见证 $\mathcal R_1$，$S_2$ 见证 $\mathcal R_2$：不要求同一份。}%
+       {$S_1$ witnesses $\mathcal R_1$ and $S_2$ witnesses $\mathcal R_2$: no common declaration required.}}};
+  \node[rsfocus,text width=68mm] at (109,18)
+    {\JSL{$\exists s\in\mathcal S.\ \forall r\in\mathcal R.\ \operatorname{Sat}(s,r)$}\\
+     {\footnotesize \JSL{高亮一行必须同时满足两列；这里只有 $S^\ast$。}%
+       {One highlighted row must satisfy both columns; here only $S^\ast$ does.}}};
+  \draw[jszhuqing,line width=.7pt,-{Stealth[length=2mm]}] (111,28) -- (111,32);
+  \node[rstiny] at (72,5)
+    {\JSL{左式可由两份不同见证成立；右式要求一个共同见证，二者不能互换。}%
+      {The left can hold with two different witnesses; the right needs one common witness. They are not interchangeable.}};
+\end{tikzpicture}}
+
+\newcommand{\FigProofTree}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,89)
+    {\JSL{有限证明树、路径标签与未决叶}{A finite proof tree, path tags and an unresolved leaf}};
+
+  \node[rsfocus,text width=39mm] (root) at (61,78)
+    {$H\Rightarrow G$\\{\footnotesize \JSL{根目标，固定 $\Gamma,S,M,\pi$}{root, with fixed $\Gamma,S,M,\pi$}}};
+  \node[draw=jscangdai,fill=white,dashed,font=\sffamily\footnotesize,inner sep=1.4mm] (s0) at (116,78)
+    {$\operatorname{Split}_0$};
+  \draw[rsdash] (root.east) -- (s0.west);
+
+  \node[rsmain,text width=35mm] (b1) at (31,59)
+    {$H\land H_1\Rightarrow G_1$};
+  \node[rsmain,text width=35mm] (b2) at (91,59)
+    {$H\land H_2\Rightarrow G_2$};
+  \draw[rsarrow] (49,71) -- (31,65);
+  \draw[rsarrow] (73,71) -- (91,65);
+  \node[draw=jscangdai,fill=white,dashed,font=\sffamily\scriptsize,inner sep=1.4mm] (s1) at (7,59)
+    {$\operatorname{Split}_1$};
+  \node[draw=jscangdai,fill=white,dashed,font=\sffamily\scriptsize,inner sep=1.4mm] (s2) at (118,59)
+    {$\operatorname{Split}_2$};
+
+  % Leaves with path tags; the identical formula appears twice.
+  \node[rssoft,text width=30mm,inner xsep=.8mm,font=\fontsize{8.2bp}{10bp}\selectfont] (l11) at (11,37)
+    {\JSL{$(p_1,\Phi)$：$\Phi$ 的全称证明}{$(p_1,\Phi)$: a universal proof of $\Phi$}};
+  \node[rssoft,text width=32mm,inner xsep=.8mm,font=\fontsize{8.2bp}{10bp}\selectfont] (l12) at (45,37)
+    {\JSL{$(p_2,\Phi)$：同式但另一路径}{$(p_2,\Phi)$: same formula, different path}};
+  \node[rssoft,text width=34mm,inner xsep=.8mm,font=\fontsize{8.2bp}{10bp}\selectfont] (l21) at (81,37)
+    {\JSL{$H\land H_2\Rightarrow \forall x.Q(x)$}{$H\land H_2\Rightarrow \forall x.Q(x)$}};
+  \node[rssoft,text width=32mm,inner xsep=.8mm,font=\fontsize{8.2bp}{10bp}\selectfont] (l22) at (121,37)
+    {\JSL{结构归纳：$\mu$ 严格下降}{structural induction: $\mu$ strictly decreases}};
+
+  \draw[rsarrow] (31,53) -- (11,44);
+  \draw[rsarrow] (31,53) -- (45,44);
+  \draw[rsarrow] (91,53) -- (81,44);
+  \draw[rsarrow] (91,53) -- (120,44);
+
+  % Residual unproved leaf under the universal leaf.
+  \node[draw=jschenzhe,fill=jsyuebai,dashed,text width=39mm,
+    font=\sffamily\footnotesize,text=jschenzhe] (res) at (96,18)
+    {\JSL{仍有未决叶或未证的 Split：只能报告带前提的结论。}%
+      {An unresolved leaf or unproved Split: report only a conditional conclusion.}};
+  \draw[rsdash] (l22.south) -- (120,27) -- (res.north);
+  \draw[rsdash] (l11.south) -- (12,24) -- (res.west);
+
+  \node[rstiny,anchor=west,text width=138mm,align=left] at (2,7)
+    {\JSL{同一公式在不同路径上分别计义务；叶子可以是全称命题，由 $\forall$ 引入或结构归纳证明，而非枚举无限输入。}%
+      {The same formula on different paths is a separate obligation; a leaf may be universal and discharged by $\forall$-introduction or structural induction, not by enumerating infinite inputs.}};
+\end{tikzpicture}}
+
+\newcommand{\FigProofScope}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,82)
+    {\JSL{证据能覆盖多远：样本、参数化与结构归纳}{How far evidence reaches: samples, parameters and structural induction}};
+  \node[rstiny,anchor=west] at (2,75)
+    {\JSL{三条横带表示同一论域上的覆盖范围；长度不是样本数量。}%
+      {The three bands show coverage of one domain; length is not a sample count.}};
+
+  % Row labels.
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (2,58) {\JSL{有限样本}{finite samples}};
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (2,39) {\JSL{参数化推导}{parameterised derivation}};
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (2,20) {\JSL{结构归纳}{structural induction}};
+
+  % Axes and bars.
+  \draw[rsline] (37,8) -- (37,66);
+  \draw[rsgrid] (37,14) -- (142,14);
+  \draw[rsgrid] (37,33) -- (142,33);
+  \draw[rsgrid] (37,52) -- (142,52);
+  \draw[rsgrid] (37,64) -- (142,64);
+
+  \fill[jsqinghui] (38,56) rectangle (52,62);
+  \node[rstiny,anchor=west,text width=94mm,align=left] at (38,66)
+    {\JSL{只覆盖实际检查过的输入}{covers only the inputs actually checked}};
+  \draw[jszheshi,line width=.6pt,-{Stealth[length=2mm]}] (52,59) -- (134,59);
+  \node[font=\sffamily\scriptsize,text=jschenzhe] at (96,61) {$\times$};
+  \node[rstiny,anchor=west] at (96,56) {\JSL{不能直接推出全称}{does not imply the universal claim}};
+
+  \fill[jshaiqing] (38,37) rectangle (136,43);
+  \node[font=\sffamily\scriptsize,text=white] at (84,40)
+    {\JSL{固定操作码与尾部规则下，对任意 $n,L$ 证明 $p_i$ 与空间条件}{prove $p_i$ and space conditions for arbitrary $n,L$ under fixed opcode and tail rules}};
+  \node[rstiny,anchor=west] at (38,31)
+    {\JSL{仍需证明：覆盖该分支的全部 $n,L$；其他分支另行处理。}%
+      {Still to prove: all $n,L$ in this branch; other branches are separate.}};
+
+  \fill[jscangdai] (38,18) rectangle (136,24);
+  \node[font=\sffamily\scriptsize,text=white] at (86,21)
+    {\JSL{对有限良构构造器与全部出口作结构归纳，使用良基度量}{structural induction over finite well-formed constructors and all exits, with a well-founded measure}};
+  \node[rstiny,anchor=west] at (38,11)
+    {\JSL{仍以语言语义、构造器 Local/Rank 和外部假设为条件。}{Still conditional on language semantics, constructor Local/Rank and external assumptions.}};
+\end{tikzpicture}}
+
+\newcommand{\FigAStack}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,86)
+    {\JSL{$F(S)$ 是四项合取，不是“结果包含”一项}{$F(S)$ is a conjunction of four obligations, not result inclusion alone}};
+  \node[rsfocus,text width=32mm] (s) at (14,71)
+    {\JSL{同一份 $S$}{the same $S$}};
+  \draw[rsline] (14,62) -- (14,14);
+  \foreach \y in {57,43,29,15} {\fill[jscangdai] (14,\y) circle (1pt);}
+
+  \node[rsmain,text width=97mm,align=left] (wf) at (78,57)
+    {\textbf{$\operatorname{WF}(\mathcal L,S)$}\quad
+     {\footnotesize \JSL{$S$ 按固定语言规则良构：有合法写法并被唯一解释}{$S$ is well formed under the fixed language: a legal source interprets uniquely}}};
+  \node[rsmain,text width=97mm,align=left] (map) at (78,43)
+    {\textbf{$\operatorname{MapOK}(S,\Gamma,M,\pi)$}\quad
+     {\footnotesize \JSL{输入分区、处置登记、别名双向、映射范围、输入坐标、退出投影}{input partition, dispositions, two-way aliases, range, input coordinates and exit projection}}};
+  \node[rsmain,text width=97mm,align=left] (rev) at (78,29)
+    {\textbf{$\operatorname{Reverse}(S,\Gamma,M)$}\quad
+     {\footnotesize \JSL{接口可提交且未独立排除的每个输入都能追溯到协议请求}{every submittable, non-excluded input traces back to a protocol request}}};
+  \node[rsmain,text width=97mm,align=left] (conf) at (78,15)
+    {\textbf{$\forall d.\ \forall u\in J_\Gamma(d).\ \operatorname{Conforms}$}\quad
+     {\footnotesize \JSL{每个约定表示有结果；每个结果获准；结果包含只是其第三条}{every agreed representation has results; every result is permitted; inclusion is only its third clause}}};
+  \foreach \y in {57,43,29,15} {\draw[rsline] (14,\y) -- (28,\y);}
+
+  \node[draw=jschenzhe,fill=jsyuebai,dashed,text width=52mm,
+    font=\sffamily\footnotesize,text=jschenzhe] (v1) at (116,76)
+    {\JSL{$H_{V1}(S)$：源端歧义纪律是外部共同前提，不由 $F(S)$ 推出。}%
+      {$H_{V1}(S)$: source-ambiguity discipline is an external shared premise, not implied by $F(S)$.}};
+  \draw[rsdash] (v1.south west) -- (58,62);
+  \node[rsfaint,text width=132mm] at (72,2)
+    {\JSL{四项都由同一个 $S$ 承担；任何一项缺失，$F(S)$ 都不成立。}%
+      {All four refer to one $S$; if any conjunct fails, $F(S)$ fails.}};
+\end{tikzpicture}}
+
+\newcommand{\FigBudgetCut}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,76)
+    {\JSL{两维累计需求与首次拒付}{Two-dimensional cumulative demand and the first denial}};
+  % Chart axes: x = step 0..3, y = budget units 0..8.
+  \draw[rsline] (20,16) -- (86,16);
+  \draw[rsline] (20,16) -- (20,68);
+  \node[rstiny,anchor=south] at (20,69) {\JSL{额度}{budget}};
+  \node[rstiny,anchor=east] at (80,8) {\JSL{动作}{step}};
+  \foreach \s/\lab in {0/0,1/1,2/2,3/3}
+    {\draw[rsgrid] ({20+\s*20},16) -- ({20+\s*20},66);
+     \node[rstiny,anchor=north] at ({20+\s*20},15) {\lab};}
+  \foreach \v/\lab in {0/0,2/2,4/4,6/6,8/8}
+    {\draw[rsgrid] (20,{16+\v*5}) -- (86,{16+\v*5});
+     \node[rstiny,anchor=east] at (19,{16+\v*5}) {\lab};}
+  % Q = (5,5) line.
+  \draw[jszheshi,dashed,line width=.65pt] (20,{16+5*5}) -- (86,{16+5*5});
+  \node[rstiny,anchor=west,text=jschenzhe] at (23,58) {$Q=(5,5)$};
+  % Dimension 1: cumulative (0,2,4,6).
+  \draw[jshaiqing,line width=.85pt] (20,16) -- (40,26) -- (60,36) -- (80,46);
+  \foreach \x/\y in {20/16,40/26,60/36,80/46}
+    {\fill[jshaiqing] (\x,\y) circle (1pt);}
+  % Dimension 2: cumulative (0,1,3,6).
+  \draw[jschenzhe,dashed,line width=.85pt] (20,16) -- (40,21) -- (60,31) -- (80,46);
+  \foreach \x/\y in {20/16,40/21,60/31,80/46}
+    {\fill[jschenzhe] (\x,\y) circle (1pt);}
+  \node[rstiny,anchor=west,text=jshaiqing] at (23,51)
+    {\JSL{维度 1：$(2,4,6)$}{dimension 1: $(2,4,6)$}};
+  \node[rstiny,anchor=west,text=jschenzhe] at (23,36)
+    {\JSL{维度 2：$(1,3,6)$}{dimension 2: $(1,3,6)$}};
+  \draw[jschenzhe,line width=.55pt,dashed] (80,46) -- (80,12);
+  \node[rstiny,anchor=east,text=jschenzhe] at (79,49)
+    {\JSL{第 3 步前拒付}{deny before step 3}};
+  \node[rstiny,anchor=west] at (2,4)
+    {\JSL{在第 $j$ 个动作执行前比较累计需求与 $Q$；超限的动作不执行。}%
+      {Compare cumulative demand with $Q$ before action $j$; a denied action is not executed.}};
+
+  % Output tuple.
+  \node[rsfocus,text width=47mm,align=left] at (115,42)
+    {\JSL{\textbf{截断结果}}{\textbf{Result of the cut}}\\
+     $\operatorname{Cut}(t,Q)=$\\
+     $(\mathrm{ResourceExhausted},$\\
+     \JSL{$\ \mathrm{site}=\text{动作 3 前},$}{$\ \mathrm{site}=\text{before action 3},$}\\
+     \JSL{$\ \mathrm{dim}=D_1\ \text{（固定顺序首项）},$}{$\ \mathrm{dim}=D_1\ \text{(first in fixed order)},$}\\
+     $\ \mathrm{usage}=(4,3),$\\
+     $\ \mathrm{publication}=\varnothing)$};
+  \node[rstiny,anchor=north,text width=44mm,align=center] at (115,15)
+    {\JSL{已扣量 $(4,3)$ 与失败位置都保留；没有部分发布。}%
+      {The paid $(4,3)$ and failure site are retained; nothing is published.}};
+\end{tikzpicture}}
+
+\newcommand{\FigRefinement}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,77)
+    {\JSL{A4、A6、A7 各自比较不同的对象}{A4, A6 and A7 compare different objects}};
+  % A4: protocol set versus Schema results.
+  \node[rssoft,text width=34mm] (p4) at (21,63)
+    {\JSL{协议允许结果：$\{A,B\}$}{protocol permits: $\{A,B\}$}};
+  \node[rsmain,text width=34mm] (s4) at (21,44)
+    {\JSL{声明 $S$ 的全部结果：$\{A,B\}$}{all results of $S$: $\{A,B\}$}};
+  \draw[rsarrow] (s4.north) -- (p4.south);
+  \node[rstiny,anchor=west] at (22,53) {$\subseteq$};
+  \node[rsmark] at (21,73) {\textbf{A4}};
+  \node[rstiny] at (21,34) {\JSL{映射、投影、全部结果}{mapping, projection, all results}};
+  % A6: source declaration versus plan.
+  \node[rssoft,text width=34mm] (p6) at (70,63)
+    {\JSL{$S$ 允许的结果：$\{A,B\}$}{$S$ permits: $\{A,B\}$}};
+  \node[rsmain,text width=34mm] (s6) at (70,44)
+    {\JSL{计划 $D$ 的全部结果：$\{A,B\}$}{all results of plan $D$: $\{A,B\}$}};
+  \draw[rsarrow,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (p6.south) -- (s6.north);
+  \node[rstiny,anchor=west] at (71,53) {$\simeq$};
+  \node[rsmark] at (70,73) {\textbf{A6}};
+  \node[rstiny] at (70,34) {\JSL{双向保持：不能删去 $B$}{two-way preservation: $B$ cannot be dropped}};
+  % A7: plan under fixed policy versus Rust observation.
+  \node[rssoft,text width=34mm] (p7) at (119,63)
+    {\JSL{计划在 $\sigma,e,Q$ 下：$\{A\}$}{plan under $\sigma,e,Q$: $\{A\}$}};
+  \node[rsmain,text width=34mm] (s7) at (119,44)
+    {\JSL{Rust 观察：$\{A\}$}{Rust observation: $\{A\}$}};
+  \draw[rsarrow] (s7.north) -- (p7.south);
+  \node[rstiny,anchor=west] at (120,53) {$\sqsubseteq$};
+  \node[rsmark] at (119,73) {\textbf{A7}};
+  \node[rstiny] at (119,34) {\JSL{固定策略下的精化}{refinement under a fixed policy}};
+
+  \node[draw=jschenzhe,fill=jsyuebai,dashed,text width=126mm,
+    font=\sffamily\footnotesize,text=jschenzhe] at (70,17)
+    {\JSL{调用方指定 $B$ 时，$B$ 先进入输入 $u$，再由 $M$ 给出写法；固定策略 $\sigma$ 不能覆盖调用方选择。只有在接口未赋予选择权时，$\sigma$ 才能固定选择 $A$。}%
+      {When the caller selects $B$, $B$ enters the input $u$ and $M$ supplies the spelling; the fixed policy $\sigma$ may not override the caller. Only when the interface grants no choice may $\sigma$ fix $A$.}};
+  \node[rsfaint,text width=132mm] at (70,4)
+    {\JSL{A4 判断声明是否越出协议；A6 判断计划是否丢失或增加源声明结果；A7 只在固定策略下比较观察。}%
+      {A4 judges whether the declaration exceeds the protocol; A6 whether the plan loses or adds source results; A7 compares observations only under a fixed policy.}};
+\end{tikzpicture}}
+
+\newcommand{\FigPythonChain}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,82)
+    {\JSL{从 Python 调用到已核验构建：A8 的输入、输出与制品身份}{From a Python call to the verified build: A8 inputs, outputs and artifact identity}};
+  % Top call path.
+  \node[rssoft,text width=25mm] (py) at (16,67)
+    {\JSL{Python 调用 $p$}{Python call $p$}};
+  \node[rsmain,text width=27mm] (bind) at (47,67)
+    {\JSL{PyO3 绑定}{PyO3 binding}};
+  \node[rsmain,text width=27mm] (rust) at (81,67)
+    {\JSL{Rust 入口}{Rust entry}};
+  \node[rsfocus,text width=27mm] (plan) at (115,67)
+    {\JSL{计划 $D$}{plan $D$}};
+  \draw[rsarrow] (py.east) -- (bind.west);
+  \draw[rsarrow] (bind.east) -- (rust.west);
+  \draw[rsarrow] (rust.east) -- (plan.west);
+  \node[rstiny,anchor=north] at (31,63) {\JSL{写/读映射}{write/read}};
+  \node[rstiny,anchor=north] at (64,63) {\JSL{$M$ 与 $\pi$}{$M$ and $\pi$}};
+  \node[rstiny,anchor=north] at (98,63) {\JSL{同一输入}{same input}};
+
+  % Artifact band.
+  \node[rssoft,text width=31mm] (wheel) at (20,45)
+    {\JSL{wheel：平台、ABI、编译器}{wheel: platform, ABI, compiler}};
+  \node[rssoft,text width=29mm] (mod) at (56,45)
+    {\JSL{PyO3 模块}{PyO3 module}};
+  \node[rssoft,text width=28mm] (build) at (91,45)
+    {\JSL{Rust 构建}{Rust build}};
+  \node[rsfaint,text width=28mm] (same) at (124,45)
+    {\JSL{必须是同一份}{must be the same}};
+  \draw[rsarrow,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (wheel.east) -- (mod.west);
+  \draw[rsarrow,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (mod.east) -- (build.west);
+  \draw[rsdash] (build.east) -- (same.west);
+  \draw[rsdash] (124,58) -- (124,53);
+  \node[rstiny,anchor=south] at (124,58) {\JSL{计划由它执行}{it executes the plan}};
+
+  % Equations and one counterexample.
+  \node[rssoft,text width=62mm,align=left] at (34,23)
+    {\JSL{对接口合同声明的等价关系：}{Under the equivalence declared by the interface contract:}\\
+     $\operatorname{read}(\operatorname{write}(x))\equiv_X x$\\
+     $\operatorname{write}(\operatorname{read}(p))\equiv_{PB} p$\\
+     {\footnotesize \JSL{等价类必须预先声明；本地往返不是 A8 保证。}%
+       {Equivalence classes are declared in advance; a local round trip is not the A8 guarantee.}}};
+  \node[draw=jschenzhe,fill=jsyuebai,dashed,text width=59mm,align=left,
+    font=\sffamily\footnotesize,text=jschenzhe] at (107,23)
+    {\JSL{反例：写时交换 1 与 2，读时再交换一次。}{Counterexample: swap 1 and 2 on write, then again on read.}\\
+     $1\ \longmapsto\ 2\ \longmapsto\ 1$\\
+     {\footnotesize \JSL{本地往返通过，但 Encode 发出的已是 2。}%
+       {The local round trip passes, but Encode has already emitted 2.}}};
+\end{tikzpicture}}
+
+\newcommand{\FigQosLayers}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,95)
+    {\JSL{\QCfour{} 逐层能确定什么、还缺什么}{What each layer establishes for \QCfour{}, and what remains missing}};
+  % Column heads.
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (3,87) {\JSL{层}{layer}};
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (21,87) {\JSL{针对 \QCfour{} 的检查或推导}{check or derivation for \QCfour{}}};
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (91,87) {\JSL{本报告达到的边界}{boundary in this report}};
+  \draw[jsqinghui,line width=.4pt] (2,84) -- (140,84);
+  % Rows.
+  \foreach \y in {80,66,52,38,24,10}
+    {\draw[jsqinghui!60,line width=.25pt] (2,{\y-2}) -- (140,{\y-2});}
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (3,75) {A0--A1};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai,text width=66mm] at (21,75)
+    {\JSL{固定版本、过程、角色、方向与 $H_{\mathrm{QC}}$；确定 $\operatorname{Allow}_\Gamma=\{y^\star\}$。}%
+      {Fix version, procedure, role, direction and $H_{\mathrm{QC}}$; determine $\operatorname{Allow}_\Gamma=\{y^\star\}$.}};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jschenzhe,text width=47mm] at (91,75)
+    {\JSL{只有局部人工记录；A1 未关闭，不重开审计。}{Local manual record only; A1 open; no new audit.}};
+
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (3,61) {A2};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai,text width=66mm] at (21,61)
+    {\JSL{解释位宽、大端长度、共享控制字节、按计数停止的列表与尾部分支。}%
+      {Interpret widths, big-endian length, shared control octet, count-stopped list and tail branch.}};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jschenzhe,text width=47mm] at (91,61)
+    {\JSL{只有条件模型；未固定真实快照写法。}{Conditional model only; no real snapshot spelling fixed.}};
+
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (3,47) {A3};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai,text width=66mm] at (21,47)
+    {\JSL{由 $p_i,r_i$ 证明列表与尾部交接；失败时在读前拒绝，不越父区域。}%
+      {Use $p_i,r_i$ to prove list/tail handoff; on failure reject before reading beyond the parent.}};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jschenzhe,text width=47mm] at (91,47)
+    {\JSL{只给出该分支的条件推导；构造器与恢复未全部证明。}{Conditional derivation for this branch only; constructors and recovery not all proved.}};
+
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (3,33) {A4};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai,text width=66mm] at (21,33)
+    {\JSL{对示范 $u,S^\star$ 手算三条 Conforms；真实 $S$ 还须证明全域 $F(S)$。}%
+      {Hand-check the three Conforms clauses for demo $u,S^\star$; a real $S$ still needs full-domain $F(S)$.}};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jschenzhe,text width=47mm] at (91,33)
+    {\JSL{单输入示范；\texttt{A4-NAS-003}/\texttt{004}/\texttt{005} 等仍待证。}{One-input demo; \texttt{A4-NAS-003}/\texttt{004}/\texttt{005} etc. remain open.}};
+
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (3,19) {A5--A6};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai,text width=66mm] at (21,19)
+    {\JSL{实际 DescriptorSet 读到同一模型；计划保持结果、错误与预算前缀。}%
+      {Actual DescriptorSet yields the same model; plan preserves results, errors and budget prefixes.}};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jschenzhe,text width=47mm] at (91,19)
+    {\JSL{本报告没有该 NAS 实例的加载与编译证据。}{No load or compilation evidence for this NAS instance here.}};
+
+  \node[anchor=west,font=\sffamily\footnotesize\bfseries,text=jscangdai] at (3,5) {A7--A8};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai,text width=66mm] at (21,5)
+    {\JSL{固定 Rust 策略、预算与回退；Python/wheel 指向同一构建。}%
+      {Fixed Rust policy, budget and rollback; Python/wheel point to the same build.}};
+  \node[anchor=west,font=\sffamily\footnotesize,text=jschenzhe,text width=47mm] at (91,5)
+    {\JSL{台账中均为后置（deferred）；不能推出产品正确。}{Both deferred in the ledger; no product correctness follows.}};
+  \draw[jszhuqing,-{Stealth[length=2mm]},line width=.6pt] (11,82) -- (11,1);
+\end{tikzpicture}}
+
+\newcommand{\FigEvidenceStatus}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,82)
+    {\JSL{86 条主命题的层级分布：索引计数，不是完成度}{Distribution of 86 main propositions across layers: an index, not a completion score}};
+  \node[rstiny,anchor=west] at (2,76)
+    {\JSL{COMMON 68 条，NAS 18 条；本图按台账逐层计数。}{COMMON 68 and NAS 18; counted layer by layer from the ledger.}};
+  % Axis.
+  \draw[rsline] (15,20) -- (15,72);
+  \draw[rsline] (15,20) -- (140,20);
+  \foreach \v in {10,20,30}
+    {\draw[rsgrid] (15,{20+1.7*\v}) -- (140,{20+1.7*\v});
+     \node[rstiny,anchor=east] at (14,{20+1.7*\v}) {\v};}
+  % Bars: total/common/nas.
+  \foreach \i/\tot/\com/\nas/\lab in {0/2/1/1/A0,1/4/3/1/A1,2/4/4/0/A2,3/18/18/0/A3,4/27/11/16/A4,5/6/6/0/A5,6/9/9/0/A6,7/11/11/0/A7,8/5/5/0/A8}
+    {\pgfmathsetmacro{\x}{21+\i*13}
+     \fill[jshaiqing] ({\x-4},20) rectangle ({\x+4},{20+1.7*\com});
+     \ifnum\nas>0
+       \fill[pattern=north east lines,pattern color=jschenzhe] ({\x-4},{20+1.7*\com}) rectangle ({\x+4},{20+1.7*\tot});
+     \fi
+     \node[rstiny,anchor=south] at ({\x},{20+1.7*\tot}) {\tot};
+     \node[rstiny,anchor=north] at ({\x},19) {\lab};}
+  % Legend.
+  \fill[jshaiqing] (102,72) rectangle (107,76);
+  \node[rstiny,anchor=west] at (108,74) {\JSL{COMMON}{COMMON}};
+  \fill[pattern=north east lines,pattern color=jschenzhe] (102,64) rectangle (107,68);
+  \draw[jschenzhe,line width=.4pt] (102,64) rectangle (107,68);
+  \node[rstiny,anchor=west] at (108,66) {\JSL{NAS}{NAS}};
+  % Status line.
+  \node[draw=jschenzhe,fill=jsyuebai,dashed,text width=126mm,
+    font=\sffamily\footnotesize,text=jschenzhe] at (70,8)
+    {\JSL{A0 人工证据；A1--A6 待证；A7--A8 后置；\texttt{A4-NAS-008}--\texttt{010} 待裁决；Language V1 未冻结。}%
+      {A0 manual evidence; A1--A6 open; A7--A8 deferred; \texttt{A4-NAS-008}--\texttt{010} undecided; Language V1 not frozen.}};
+\end{tikzpicture}}
+
+\newcommand{\FigIgnore}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,74)
+    {\JSL{允许忽略坏值，不等于删除坏字节}{Ignoring a bad value is not deleting its bytes}};
+  % Correct track.
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (2,60) {\JSL{正确：保留偏移}{correct: keep offsets}};
+  \fill[jsyuebai] (46,57) rectangle (68,67);
+  \fill[jssuzhi] (68,57) rectangle (80,67);
+  \fill[jsqinghui!45] (80,57) rectangle (102,67);
+  \draw[rsgrid] (46,57) grid[step=11] (102,67);
+  \node[rstiny] at (57,62) {\JSL{合法 IE}{valid IE}};
+  \node[rstiny] at (74,62) {\JSL{坏项}{bad}};
+  \node[rstiny] at (91,62) {\JSL{后继}{next}};
+  \foreach \x/\lab in {46/0,68/4,80/6,102/10}
+    {\node[rstiny,anchor=north] at (\x,56) {\lab};}
+  \draw[jszhuqing,-{Stealth[length=2mm]},line width=.7pt] (68,52) -- (80,52);
+  \node[rstiny,anchor=north,text=jshaiqing] at (74,51)
+    {\JSL{从独立确定的终点 6 继续；保留已读值、原顺序和费用}%
+      {continue at independently determined end 6; keep values, order and charges}};
+  % Wrong track.
+  \node[anchor=west,font=\sffamily\small,text=jscangdai] at (2,34) {\JSL{错误：删掉坏项}{wrong: delete it}};
+  \fill[jsyuebai] (46,31) rectangle (68,41);
+  \fill[jsqinghui!45] (68,31) rectangle (90,41);
+  \draw[rsgrid] (46,31) grid[step=11] (90,41);
+  \node[rstiny] at (57,36) {\JSL{合法 IE}{valid IE}};
+  \node[rstiny] at (79,36) {\JSL{后继移位}{next shifts}};
+  \foreach \x/\lab in {46/0,68/4,90/8}
+    {\node[rstiny,anchor=north] at (\x,30) {\lab};}
+  \node[rstiny,anchor=north,text=jschenzhe] at (68,23)
+    {\JSL{后继起点、费用和观察都改变；原终点 6 不再被使用}%
+      {start, charges and observations change; the original end 6 is ignored}};
+  \node[rsfaint,text width=132mm] at (70,6)
+    {\JSL{只有独立确定原终点、父区域完整且恢复规则允许时，才可按该终点跳过坏值；未知长度越出父界时必须在读前拒绝。}%
+      {Skip the bad value only when the original end is independently known, the parent region is complete and recovery permits it; an unknown length beyond the parent must be rejected before reading.}};
+\end{tikzpicture}}
+
+\newcommand{\FigRank}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,80)
+    {\JSL{残余配置必须包含父继续与恢复处理器}{A residual configuration includes the parent continuation and recovery handler}};
+  % Four stack rows with decreasing measure bars.
+  \foreach \y/\lab in {68/c_0,53/c_1,38/c_2,23/c_3}
+    {\node[anchor=west,font=\sffamily\footnotesize,text=jscangdai] at (2,\y) {$\lab$};}
+  \node[rssoft,text width=27mm] at (22,68) {\JSL{读 A}{read A}};
+  \node[rssoft,text width=27mm] at (51,68) {\JSL{读 B}{read B}};
+  \node[rssoft,text width=27mm] at (80,68) {\JSL{尾部}{tail}};
+  \node[rssoft,text width=27mm] at (109,68) {\JSL{恢复 C}{recover C}};
+  \node[rssoft,text width=27mm] at (51,53) {\JSL{读 B}{read B}};
+  \node[rssoft,text width=27mm] at (80,53) {\JSL{尾部}{tail}};
+  \node[rssoft,text width=27mm] at (109,53) {\JSL{恢复 C}{recover C}};
+  \node[rssoft,text width=27mm] at (109,38) {\JSL{恢复 C}{recover C}};
+  \node[rsfocus,text width=27mm] at (109,23) {\JSL{出口}{exit}};
+  \draw[rsarrow] (22,64) -- (51,57);
+  \node[rstiny,anchor=west] at (20,59) {\JSL{A 成功：移除 A}{A succeeds: remove A}};
+  \draw[rsarrow] (51,49) -- (51,44) -- (109,44) -- (109,42);
+  \node[rstiny,anchor=center] at (80,46.5) {\JSL{B 失败：进入恢复，不消失}{B fails: enter recovery, do not erase it}};
+  \draw[rsarrow] (109,34) -- (109,27);
+  \node[rstiny,anchor=west] at (111,30) {\JSL{恢复结束}{recovery ends}};
+  % Measure bars at the right; lengths are proportional to the remaining work.
+  \foreach \y/\m in {68/4,53/3,38/1,23/0}
+    {\fill[jshaiqing!22] (125,{\y+1.5}) rectangle ({125+\m*2.8},{\y+4.5});
+     \draw[jshaiqing,line width=.5pt] (125,{\y+1.5}) rectangle ({125+\m*2.8},{\y+4.5});
+     \node[rstiny,anchor=west] at (125,{\y-1.5}) {$\mu=\m$};}
+  \node[rsfaint,text width=132mm] at (70,8)
+    {\JSL{每次首次转移后 $\mu$ 严格下降；若 $b$ 只表示子调用而不包含父继续与失败处理器，单步提升无法在父结构捕获失败后继续。}%
+      {Every first transition strictly decreases $\mu$; if $b$ meant only the child call and omitted the parent continuation and failure handler, one-step lifting would fail when the parent recovers.}};
+\end{tikzpicture}}
+
+\newcommand{\FigLoadAdmit}{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  \node[rsmark,anchor=west] at (2,82)
+    {\JSL{A5 准入必须穷尽且互斥地接受或按规定拒绝}{A5 admission must accept or reject by the specified outcome, exhaustively and exclusively}};
+  % Input domain band.
+  \node[anchor=west,font=\sffamily\footnotesize,text=jscangdai] at (4,69)
+    {\JSL{属于固定语言版本与支持范围的输入}{inputs in the fixed language version and support scope}};
+  \fill[jshaiqing!15] (6,46) rectangle (76,63);
+  \fill[jsyuebai] (76,46) rectangle (134,63);
+  \draw[jscangdai,line width=.65pt] (6,46) rectangle (134,63);
+  \draw[jscangdai,line width=.65pt] (76,46) -- (76,63);
+  \node[font=\sffamily\small\bfseries,text=jshaiqing] at (41,55)
+    {\JSL{应接受}{must accept}};
+  \node[font=\sffamily\small\bfseries,text=jschenzhe] at (105,55)
+    {\JSL{应拒绝}{must reject}};
+  \draw[rsarrow] (41,46) -- (41,37);
+  \draw[rsarrow] (105,46) -- (105,37);
+  \node[rsfocus,text width=60mm] (acc) at (40,26)
+    {\JSL{成功并返回满足合同的不变计划}{success: an invariant plan satisfying the contract}};
+  \node[rsfocus,text width=55mm] (rej) at (105,26)
+    {\JSL{按约定阶段与错误类拒绝，且没有发布计划}{reject at the specified stage and error class, with no published plan}};
+  \node[draw=jschenzhe,fill=white,dashed,text width=33mm,
+    font=\sffamily\footnotesize,text=jschenzhe] (partial) at (105,8)
+    {\JSL{禁止：先发布半份计划再报错}{forbidden: publish a partial plan before failing}};
+  \node[rstiny,anchor=west,text width=60mm] at (4,11)
+    {\JSL{范围外、未裁决或没有依据的输入不宣称覆盖，保留为未决。}%
+      {Inputs outside scope, undecided, or without justification are not claimed covered; keep them pending.}};
+  \node[rsfaint,text width=132mm] at (70,76)
+    {\JSL{A5 目标是每个范围内输入恰有接受或拒绝之一，仍待证。}%
+      {The A5 target is that every in-scope input has exactly one of accept or reject; still to be proved.}};
 \end{tikzpicture}}

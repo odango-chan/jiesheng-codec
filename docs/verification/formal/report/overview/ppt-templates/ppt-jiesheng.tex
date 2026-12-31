@@ -1,0 +1,23 @@
+% Office widescreen. bp is 1/72 inch.
+\RequirePackage{geometry}
+\geometry{paperwidth=960bp,paperheight=540bp,margin=26bp,noheadfoot}
+\RequirePackage[absolute,overlay]{textpos}
+\TPGrid{16}{16}
+\RequirePackage{booktabs}
+\RequirePackage{fontspec}
+\RequirePackage{xeCJK}
+\IfFontExistsTF{Microsoft YaHei}{
+  \setmainfont{Microsoft YaHei}
+  \setCJKmainfont{Microsoft YaHei}\setCJKmonofont{Microsoft YaHei}
+}{
+  \setmainfont{DejaVu Sans}
+  \setCJKmonofont{Noto Sans CJK SC}
+  \setCJKmainfont{Noto Sans CJK SC}
+}
+\setmonofont{Latin Modern Mono}
+\pagestyle{empty}
+\newcommand{\JSbody}{\fontsize{10.5bp}{15bp}\selectfont}
+\newcommand{\JStab}{\fontsize{10bp}{14bp}\selectfont}
+\newcommand{\JScaption}{\fontsize{8bp}{11bp}\selectfont}
+\newcommand{\JSsection}[1]{{\fontsize{13bp}{17bp}\selectfont\bfseries\color{jscangdai}#1\par}}
+\AtBeginDocument{\setlength\parindent{0pt}\setlength\parskip{0pt}\raggedright\JSbody}

@@ -34,6 +34,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Install python-pptx
+        run: python -m pip install --disable-pip-version-check python-pptx==1.0.2
+
       - name: Install TeX Live and Poppler
         run: |
           sudo apt-get update
@@ -45,10 +48,14 @@ jobs:
             texlive-pictures \
             texlive-science \
             texlive-fonts-recommended \
+            fonts-noto-cjk \
             poppler-utils
 
       - name: Build both editions
         run: python docs/verification/formal/report/build.py --lang all
+
+      - name: Build one-page overview PDF and PPTX
+        run: python docs/verification/formal/report/overview/build.py
 
       - name: Check PDF files
         run: |
@@ -58,6 +65,10 @@ jobs:
             test -s "$pdf"
             pdfinfo "$pdf" | grep -E '^(Pages|Page size):'
           done
+          overview="docs/verification/formal/report/overview/out/jiesheng-proof-overview.zh-CN.pdf"
+          test -s "$overview"
+          pdfinfo "$overview" | grep -E '^(Pages|Page size):' | grep -q 'Pages: *1'
+          test -s docs/verification/formal/report/overview/out/jiesheng-proof-overview.zh-CN.pptx
 
       - name: Upload PDFs
         uses: actions/upload-artifact@v4
@@ -66,5 +77,16 @@ jobs:
           path: |
             docs/verification/formal/report/out/jiesheng-codec-formal-verification.zh-CN.pdf
             docs/verification/formal/report/out/jiesheng-codec-formal-verification.en.pdf
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload overview deliverables
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-proof-overview
+          path: |
+            docs/verification/formal/report/overview/out/jiesheng-proof-overview.zh-CN.pdf
+            docs/verification/formal/report/overview/out/jiesheng-proof-overview.zh-CN.pptx
+            docs/verification/formal/report/overview/overview.tex
           if-no-files-found: error
           retention-days: 30

@@ -1,6 +1,6 @@
 \section{符号与术语}
 
-本附录汇总正文使用的主要记号，便于回头查找。记号若与语义合同或定稿证明方案表示同一对象，以原文件定义为准；这里只作阅读索引，不重立第二套数学含义。为避免重名，本报告把语言版本记为 $\mathcal L$；第 6 章教学例和第 7、10 章 QoS 例子中的长度字段仍按原方案记作 $L$；十六进制控制字节写作 \rbytes{0xA1}，以区别验证层 A1。
+本附录汇总正文使用的主要记号，便于回头查找。记号若与语义合同或定稿证明方案表示同一对象，以原文件定义为准；这里只作索引，不重立第二套数学含义。为避免重名，本报告把语言版本记为 $\mathcal L$；第 6 章示例和第 7、10 章 QoS 例子中的长度字段仍按原方案记作 $L$；十六进制控制字节写作 \rbytes{0xA1}，以区别验证层 A1。
 
 \subsection{协议、声明与比较}
 
@@ -17,7 +17,7 @@
 \endhead
 $\Gamma$&协议范围&版本、条款、角色、入口、方向、支持承诺、接口和委托边界经核对后的范围。\\\hline
 $\mathcal L$&语言版本&固定版本的语法、类型、编码规则和解释环境。\\\hline
-$L$（仅第 6 章教学例、第 7 和 10 章 QoS 例子）&长度字段&样例中由字节给出的正文长度；不与语言版本 $\mathcal L$ 混用。\\\hline
+$L$（仅第 6 章示例、第 7 和 10 章 QoS 例子）&长度字段&样例中由字节给出的正文长度；不与语言版本 $\mathcal L$ 混用。\\\hline
 $P$&Runtime Profile&运行时实际支持的构造器、语义版本和编码规则适配范围。\\\hline
 $\mathrm{Prio}$&QoS 优先级字段&原方案记作 P；本报告为与 Runtime Profile $P$ 区分而改写。\\\hline
 $\mathrm{QFI}$&QoS 流标识&原方案有时写作 Q；本报告为与预算 $Q$ 区分而改写。\\\hline
@@ -39,7 +39,7 @@ $\operatorname{MapOK}$&映射正确性&\eqref{eq:mapok} 要求的分区、子域
 $\operatorname{Reverse}$&反向覆盖&公开接口允许提交的输入能追溯到协议请求，或有明确排除依据。\\\hline
 $F(S)$&候选声明的全部条件&固定 $\Gamma,M,\pi$ 下，对候选 $S$ 的全部合取要求。\\\hline
 $\operatorname{Expressible}$&固定范围内的相对表达能力&存在一份合法声明 $S$ 满足全部 $F(S)$。\\\hline
-$\operatorname{Supported}$&受支持性&存在与 $F(S)$ 相同的声明，同时被 Profile 接受并满足服务承诺。\\\hline
+$\operatorname{Supported}$&受支持性&存在一份满足 $F(S)$ 的声明，同时被 Profile 接受并满足服务承诺。\\\hline
 \end{xltabular}
 \endgroup
 \par\addvspace{9pt plus 2pt minus 2pt}
@@ -103,7 +103,7 @@ $\operatorname{Tr}(\xi)$&逻辑轨迹集&不按预算截断时，一次调用在
 $\operatorname{Obs}_S(\sigma,e,\xi,Q)$&预算内观察集&固定策略和环境下，实际按 $Q$ 执行得到的观察结果。\\\hline
 $\operatorname{Used}_i,\operatorname{Occ}_i,\operatorname{Peak}_i$&累计用量、当前占用、历史峰值&动作 $i$ 之前的三个资源量；峰值不能由释放冲减。\\\hline
 $a_i,d_i$&用量增量、并发占用增量&在固定成本版本和策略下，动作 $i$ 新增的累计用量与并发占用需求（不是释放后的净变化）。\\\hline
-$\operatorname{Need}(t,i)$&前 $i$ 步所需额度&\eqref{eq:need-full}：累计用量与峰值的逐维函数。第 6 章前缀和是教学特例。\\\hline
+$\operatorname{Need}(t,i)$&前 $i$ 步所需额度&\eqref{eq:need-full}：累计用量与峰值的逐维函数。第 6 章前缀和是简化特例。\\\hline
 $\operatorname{Den}(t,Q)$&预算不足的步骤集&\eqref{eq:denial}：所需额度超过 $Q$ 的全部动作编号；$j=\min\operatorname{Den}(t,Q)$ 是首次不足位置。\\\hline
 $\operatorname{Cut}(t,Q)$&按预算截断&\eqref{eq:cut-multi}：未超额取完整出口；否则记录失败位置、首个不足维度、动作前用量，且不发布结果。\\\hline
 $\operatorname{Enough}_{\sigma,e}(\xi,Q)$&预算足够&\eqref{eq:enough}：所有极大执行终止、轨迹集非空，且每条轨迹末端所需额度不超过 $Q$。\\\hline
@@ -130,7 +130,7 @@ Schema&Schema&用结绳语言书写的声明，不是协议规范。\\\hline
 允许集合&Allowed set&$\operatorname{Allow}_\Gamma(d,u)$，由协议条文决定。\\\hline
 推导结果集合&Outcome set&$\operatorname{Out}_S(d,v)$，可包含成功、拒绝、恢复或明确的不支持结果；也可能为空。\\\hline
 协议符合性&Conformance&固定请求下，表示存在、结果存在且每个结果都获准。\\\hline
-相对表达能力&Relative expressibility&固定 $\Gamma,\mathcal L$ 下存在一份满足全部要求的声明；定稿方案也称表达完备性。\\\hline
+相对表达能力&Relative expressiveness&固定 $\Gamma,\mathcal L$ 下存在一份满足全部要求的声明；定稿方案也称表达完备性。\\\hline
 存在见证&Witness&证明存在命题时给出的实际对象；单一声明要对全部要求有效。\\\hline
 局部保证&Local contract&字段或构造器对入口、出口、失败状态和资源的责任。\\\hline
 游标&Cursor&当前位置、范围上界和所属区域的组合。\\\hline
@@ -205,19 +205,19 @@ A8&\texttt{A8-COMMON-001}--\texttt{005}&5 / 0&第 9、10 章&后置\\\hline
 1&定稿方案 §1.1、§A0–A1；语义合同 §5.4&把标志位反例与独立协议规格讲成问题链。\\\hline
 2&Schema 语言设计 §2；编译与加载设计 §9；Rust Runtime §1；Language 与实现对应关系&把 Schema、源模型、IR、Plan、Runtime 和 Python 分开。\\\hline
 3&定稿证明方案 §A0–A8；证明提纲&说明五要素、证据类型和组合条件。\\\hline
-4&证明提纲 §A0–A1；定稿方案 §A0–A1；语义合同 §5.4&补充输入域、三性与可实现性的解释。\\\hline
+4&证明提纲 §A0–A1；定稿方案 §A0–A1；语义合同 §5.4&补充输入域、覆盖与相容性以及可实现性的解释。\\\hline
 5&证明提纲 §A2；Schema 语言设计；类型体系；语义合同 §1.5、§3&说明解释唯一性、保真写法及语义参数。\\\hline
 6&定稿方案 §A3；语义合同 §1.3、§4、§8.4&把 A3 的组合规则讲成游标交接、共享位、构造器表、失败和恢复计费。\\\hline
 7&定稿方案 §A4；语义合同 §5.5、§16.3、§16.5；QoS Rules 节&从六个字节出发重排 A4 的讲解顺序，并说明调用方选择、确定性执行和服务量词。\\\hline
 8&定稿方案 §A5–A6；语义合同 §§2.5–2.6、§16.4；编译设计&区分生成损失、读取损失和编译两向保持。\\\hline
 9&定稿方案 §A7–A8；语义合同 §16.3；Rust Runtime；实现对应关系&给出预算截断、Rust 模拟、接口转换和交付命题。\\\hline
-10&定稿方案 QoS 节；NAS 映射审计 QC-04；追溯台账&把已有片段按当前证据状态重新串联，不提升证明状态。\\\hline
+10&定稿方案 QoS 节；NAS 映射审计 \QCfour{}；追溯台账&把已有片段按当前证据状态重新串联，不提升证明状态。\\\hline
 11&全部上述来源及追溯台账&区分已经确定的方法、未完成的证明、待定的 Profile 参数和待取得的证据。\\\hline
 \end{tabularx}
 \endgroup
 \end{reporttable}
 
-本报告对符号做了少量便于阅读的调整，没有改变原命题。例如：第 7 章把语言版本写作 $\mathcal L$，以便和 QoS 的长度字段 $L$ 区分；第 7 章把命题变量写作 $\Phi$、义务集合写作 $\mathcal O$，避免与 Runtime Profile $P$ 重名，并把 QoS 优先级字段写作 $\mathrm{Prio}$；第 6 章的预算公式只取单资源、无峰值的教学特例，完整形式在第 9 章给出；第 6、9 章的预算不足步骤集合用 $\operatorname{Den}$，不与输入子集 $J_\Gamma$ 重名。量词、前提和证明状态未因这些改名而改变。
+本报告对符号做了少量便于阅读的调整，没有改变原命题。例如：本报告把语言版本写作 $\mathcal L$，以便和 QoS 的长度字段 $L$ 区分；第 7 章把命题变量写作 $\Phi$、义务集合写作 $\mathcal O$，避免与 Runtime Profile $P$ 重名，并把 QoS 优先级字段写作 $\mathrm{Prio}$；第 6 章的预算公式只取单资源、无峰值的简化特例，完整形式在第 9 章给出；第 6、9 章的预算不足步骤集合用 $\operatorname{Den}$，不与输入子集 $J_\Gamma$ 重名。量词、前提和证明状态未因这些改名而改变。
 
 需要抽查几个关键位置时，可以按以下对应回到原文：A3 的组合前提在式~\eqref{eq:c0}、命题~\ref{prop:composition} 和合同 §8.4；A4 的量词及预算范围在式~\eqref{eq:conform}、式~\eqref{eq:F}、式~\eqref{eq:supported} 与合同 §5.5；A6 和 A7 的分界在第 8、9 章及合同 §16.4、§16.3；A8 的交付边界在证明义务~\ref{obl:delivery} 及其后的说明。
 

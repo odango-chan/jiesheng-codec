@@ -1,22 +1,24 @@
 # 形式化验证报告：从报文到证明
 
-[English notes](README.md) · [中文 PDF](out/jiesheng-codec-formal-verification.zh-CN.pdf) · [英文 PDF](out/jiesheng-codec-formal-verification.en.pdf) · [质量检查记录](QA-2026-12-31.zh-CN.md)
+[English notes](README.md) · [中文 PDF](out/jiesheng-codec-formal-verification.zh-CN.pdf) · [英文 PDF](out/jiesheng-codec-formal-verification.en.pdf) · [第四轮质量检查记录](QA-2026-12-31-round4.zh-CN.md) · [一页总览](overview/README.zh-CN.md)
 
 **状态：** 1.0 版，供审阅的技术报告。本报告解释已接受的 A0–A8 证明方法及其边界，不新增证明，也不改变证明状态。
 
 ## 本目录的内容
 
-本目录是《从报文到证明：结绳 Codec 的形式化验证》中英文版本的可编辑源码。两版共用一套 LaTeX 模板、一套 TikZ 图源和同一个构建脚本。英文版与中文版是两份独立撰写、技术内容等价的文稿，并非由程序自动翻译。
+本目录是《从报文到证明：结绳 Codec 的形式化验证》中英文版本的可编辑源码。两版共用一套 LaTeX 模板、一套 30 幅 TikZ 图源和同一个构建脚本。英文版与中文版是两份独立撰写、技术内容等价的文稿，并非由程序自动翻译。
 
 | 路径 | 用途 |
 |---|---|
 | `zh-CN/main.tex`、`zh-CN/sections/` | 中文正文 |
 | `en/main.tex`、`en/sections/` | 英文正文 |
 | `shared/styles/sample.tex` | 本报告使用的宏、表格列型和图形样式 |
-| `shared/figures/formal-figures.tex` | 全部 12 幅 TikZ 图，图中文字由 `\JSL` 按语言选择 |
+| `shared/figures/formal-figures.tex` | 全部 30 幅 TikZ 图，图中文字由 `\JSL` 按语言选择 |
 | `build.py` | 把固定版本的模板与源码复制到 `build/`，核对字体，用 XeLaTeX 编译三遍，检查日志，并写入 `out/` |
 | `out/` | 编译生成的 PDF；中间 LaTeX 文件由 Git 忽略 |
+| `overview/` | 一页 16:9 证明思路总览的 TikZ 源码、矢量 PDF、PPTX、十分钟讲稿、英文图文对应与后续完整 PPT 章节规划 |
 | `QA-2026-12-31.md`、`QA-2026-12-31.zh-CN.md` | 构建、PDF、逐页检查、双语一致性及评审处理记录 |
+| `QA-2026-12-31-round4.md`、`QA-2026-12-31-round4.zh-CN.md` | 第四轮整改的最终验证、逐页检查、独立评审与 CI 记录 |
 | `reviews/` | 独立评审报告与最终处理摘要 |
 
 ## 来源与权威依据
@@ -35,16 +37,19 @@
 
 本机实际验证所用的环境为：
 
-- Python 3.14.5（脚本只使用标准库）；
-- TeX Live 2026 中的 XeTeX 3.141592653-2.6-0.999998，经 `xdvipdfmx` 生成 PDF 1.7；
-- 模板与本报告需要的 TeX Live 宏包：`ctex`、`xeCJK`、`fontspec`、`unicode-math`、`geometry`、`fancyhdr`、`xcolor`、`amsmath`、`amsthm`、`array`、`tabularx`、`xltabular`、`longtable`、`multicol`、`enumitem`、`needspace`、`tikz`、`tcolorbox`、`caption`、`hyperref`；
-- Poppler 25.02.0（`pdftoppm`、`pdfinfo`、`pdffonts`、`pdftotext`），用于版面与文字抽查。
+- Python 3.14.4（报告构建脚本只使用标准库；总览生成 PPTX 使用 `python-pptx 1.0.2`）；
+- WSL Ubuntu 26.04 中 TeX Live 2025/Debian 的 XeTeX 3.141592653-2.6-0.999997，经 `xdvipdfmx` 生成 PDF；
+- 模板与本报告需要的 TeX Live 宏包：`ctex`、`xeCJK`、`fontspec`、`unicode-math`、`geometry`、`fancyhdr`、`xcolor`、`amsmath`、`amsthm`、`array`、`tabularx`、`xltabular`、`longtable`、`multicol`、`enumitem`、`needspace`、`tikz`、`tcolorbox`、`caption`、`hyperref`；总览另需 `ppt-slides`（属 `texlive-latex-extra`）；
+- Poppler 26.01.0（`pdftoppm`、`pdfinfo`、`pdffonts`、`pdftotext`），用于版面与文字检查；
+- LibreOffice Impress 26.2.7.3，用于把生成的 PPTX 临时渲染成 PDF/PNG 做视觉核对；交付物本身是原生可编辑 PPTX。
+
+WSL 本机原先的验证环境为 TeX Live 2025；Windows 上的 TeX Live 2026 在第一章图题处触发 `xeCJK` 内部变量错误，本轮未用该版本生成交付物。正文的已验证命令在 WSL 中运行。
 
 17 个模板字体随源码存放在 `docs/templates/latex-brand/v1.5/fonts/`。构建时按清单核对 SHA-256，不需要系统安装中文字体、不需要 shell-escape，也不需要联网下载字体。
 
 ## 在本机构建
 
-在仓库根目录运行：
+在仓库根目录运行（已验证的 WSL 环境）：
 
 ```sh
 python docs/verification/formal/report/build.py --lang zh-CN
@@ -63,11 +68,11 @@ python docs/verification/formal/report/build.py --lang all
 
 ## 持续集成
 
-[`.github/workflows/formal-report-pdf.yml`](../../../../.github/workflows/formal-report-pdf.yml) 在干净的 Ubuntu 运行器上为两类事件构建两版 PDF：涉及报告、v1.5 模板或工作流的拉取请求和推送。工作流安装带中文支持的 XeLaTeX 及所需宏包，运行 `build.py --lang all`，检查两份 PDF 确实生成，并作为 `formal-report-pdfs` 工件上传。也可手动启动。
+[`.github/workflows/formal-report-pdf.yml`](../../../../.github/workflows/formal-report-pdf.yml) 在干净的 Ubuntu 运行器上为两类事件构建两版 PDF 与一页总览：涉及报告、v1.5 模板或工作流的拉取请求和推送。工作流安装带中文支持的 XeLaTeX、所需宏包与 `python-pptx`，运行 `build.py --lang all` 和 `overview/build.py`，检查两份 PDF 与总览 PDF、PPTX 确实生成，并分别作为 `formal-report-pdfs` 与 `formal-proof-overview` 工件上传。也可手动启动。
 
 ## 两版的同步维护
 
-1. 图形变化时修改 `shared/figures/formal-figures.tex`。两版读取同一图源，图中标签只改一处。
+1. 图形变化时修改 `shared/figures/formal-figures.tex`。两版读取同一 30 幅图源，图中标签只改一处；总览另由 `overview/build.py` 的同一内容定义生成 PDF 与 PPTX，改版式时同步检查两者。
 2. 同时修改 `zh-CN/sections/` 与 `en/sections/`。定义、量词、例子、义务编号、证据状态和限制条件必须一致；自然的句序可以不同。
 3. 不重新定义语义合同或形式化方案中已有的技术术语。引用权威文档；当权威文本变化时，同步更新两版及受影响的追溯引用。
 4. 重建后检查受影响页面并更新 QA 记录。只记录实际做过的检查。

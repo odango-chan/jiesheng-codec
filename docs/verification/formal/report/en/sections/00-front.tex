@@ -1,49 +1,35 @@
 \JSfront{Abstract}{abstract}
 
-Protocol standards define messages as bits; programs represent them as fields and values. When a codec translates between these two forms, one misplaced bit, one length interpreted in the wrong scope, or one cursor handed on incorrectly can make two endpoints reach different conclusions about the same bytes. The most deceptive mistakes cancel locally. An encoder and decoder may both use the wrong end of an octet, so a round-trip test passes; a field may compute its own value correctly while consuming bytes that the next field needs. Jiesheng Codec turns protocol requirements into a Schema, loads that Schema into an executable plan, runs the plan in Rust, and exposes it through Python. To claim that such a codec meets a protocol, we must show what the protocol permits, what a declaration means under the language rules, why local guarantees compose, how one declaration covers all requirements, and whether the delivered tools preserve that declaration.
+Jiesheng Codec turns protocol requirements into a Schema, loads and compiles that Schema into an executable plan, runs the plan in Rust, and exposes it through Python. Engineering practice often judges such a codec by a local round trip, but an encoder and decoder can share the same mistaken convention, and locally correct fields can still compose incorrectly at a cursor handoff, a shared bit, a count boundary, or a budget charge. The question is therefore not merely whether one input survives a round trip. Under a fixed protocol scope, language version, runtime profile, and interface contract, which results does the protocol permit, which results does the Schema produce, why can the two be compared by one mathematical standard, and what makes the actual load, compilation, execution, and delivery chain preserve that declaration?
 
-This report follows the order in which a reader needs those answers. It begins with three concrete questions: why a locally consistent encoder and decoder can still fail with a conforming peer; why fields that each succeed can still compose incorrectly; and why a Schema exists for every requirement yet one Schema may still fail to satisfy them all. It then explains the independent protocol specification, the interpretation of a declaration, the composition of local guarantees, and the conformance of a single declaration. The final chapters follow the declaration through loading, compilation, Rust execution, Python conversion, and installation.
+This report organises the argument around that question. The protocol side derives an independent specification $\Gamma$ from clauses, identifying inputs that must succeed, must be rejected, admit recovery, or are excluded with justification. The Schema side independently derives all results of a declaration. For a fixed $S$, input representation mappings $M$ and a result projection $\pi$ support single-request conformance; MapOK, Reverse, and conformance over every direction, entry, and input complete the statement. Structural composition uses a well-founded measure and a one-step lifting argument to carry local guarantees over arbitrary finite structures. Universal conformance uses finite partitions, coverage proofs, and reconstruction from local proofs to show how a finite proof structure covers parameterised inputs. A single witness binds all applicable requirements to the same $S$. A5--A8 then carry the declaration's meaning through load, compilation, Rust execution, the Python interface, and the installed package. The report separates two compositions: A4 first composes protocol requirements and Schema meaning for one declaration; a delivery claim then composes A4 with the preservation properties of the tool chain under the same supported declaration and shared assumptions.
 
-A complete argument has four parts. Chapters 1--3 establish the problems and the meaning of correctness. Chapters 4--7 develop A0--A4, from clauses to a single conforming declaration. Chapters 8 and 9 examine A5--A8: whether tools preserve the declaration and deliver the verified artifact. Chapter 10 revisits the six-byte QoS Rules fragment across all these layers, and Chapter 11 distinguishes what is settled from what remains to be proved or obtained. The labels A0--A8 and their sub-identifiers are lookup keys, not prerequisites for reading.
-
-The technical baseline is the proof method and outline merged into \texttt{dev} on 30 December 2026. The method is settled; the status of each protocol decision, proof obligation, and piece of evidence remains that recorded in the source documents and the unique traceability ledger. This report does not turn a proof obligation into a proven theorem or a bounded experiment into a universal guarantee.
+The report establishes a proof method, mathematical objects, derivations, and evidence boundaries, not a proved claim about a product or a protocol instance. Its technical baseline is the proof plan, semantic contracts, and unique traceability ledger merged into \texttt{dev} on 30 December 2026; Language V1 is not frozen. On the current ledger, A0 is manual evidence only, A1--A6 remain to be proved, A7--A8 are deferred, and \texttt{A4-NAS-008}--\texttt{A4-NAS-010} remain undecided. The six-byte QoS Rules example illustrates local structural derivation and proof organisation; it does not establish that the whole QoS Rules element, all of NAS, or any installed package is correct.
 
 \medskip
-\noindent\textcolor{jscangdai}{\bfseries Keywords}\quad Jiesheng Codec, Schema, protocol specification, structural induction, conformance, Rust, formal verification
+\noindent\textcolor{jscangdai}{\bfseries Keywords}\quad Jiesheng Codec, Schema, protocol specification, structural induction, protocol conformance, Rust, formal verification
 
 \subsection*{Scope and status}
 
-This is the English edition of the explanatory technical report. Definitions in the text serve the exposition. The semantic contracts remain the normative owner of the mathematical definitions, and the proof plan and traceability ledger remain the owners of A0--A8 status and obligation identifiers. The report adds no protocol audit, machine-checked proof, or product implementation.
+This report explains the finalised proof plan and the current semantic contracts. It does not redefine the specification or add a protocol audit, machine-checked proof, or product implementation. Symbols and definitions in the text serve the argument. The semantic contracts remain the normative owner of mathematical definitions, and the proof plan and traceability ledger remain the owners of A0--A8 tasks, obligation identifiers, and evidence status.
 
 \medskip
 \begingroup\JStable\small\noindent
 \begin{tabularx}{\linewidth}{L{35mm}Z}
 \hline
-\JSth{Document}&\JSth{Technical report, English edition}\\\hline
+\JSth{Document}&Technical report, English edition, fourth-round revision\\\hline
 \JSth{Technical baseline}&30 December 2026 \texttt{dev}, commit \texttt{9b60882e}\\\hline
-\JSth{Method baseline}&The A0--A8 proof plan and proof outline finalized on 30 December 2026\\\hline
-\JSth{Typesetting baseline}&Jiesheng technical documents v1.5, A4, 40-character Chinese measure\\\hline
+\JSth{Method baseline}&A0--A8 proof plan, semantic contracts, and traceability ledger finalized on 30 December 2026\\\hline
+\JSth{Typesetting baseline}&Jiesheng technical documents v1.5, A4\\\hline
 \JSth{Proof status}&Method and obligation identifiers are final; this report adds no proved theorem\\\hline
 \end{tabularx}\par\endgroup
 
-\JSfront{How to Read This Report}{reading}
+\clearpage
 
-A reader new to Jiesheng Codec can begin with Chapter 1. It assumes only that an octet has eight bits and that its most and least significant ends differ. Chapter 2 explains what the Schema, plan, Rust executor, and Python interface each do; Chapter 3 distinguishes the different claims that the word ``correct'' can conceal. With those three chapters, the rest of the argument has a purpose the reader can see.
+\JSfront{Argument Structure}{structure}
 
-A reader who wants to follow one concrete protocol requirement into the proof can turn next to Chapters 6 and 7. Chapter 6 derives the composition condition A3 from a cursor handoff between two fields. Chapter 7 derives the conformance condition A4 from the six bytes of a QoS Rules example. Both start with the phenomenon and only then give a formula; after the formula they return to the bytes and the fields. Chapters 4 and 5 explain the protocol-side and declaration-side meanings on which those two chapters depend. A reader who prefers examples may take Chapters 6 and 7 first and return to the premises later.
+The report follows dependencies rather than numerical order. Chapter 1 uses a flag-bit counterexample to expose the blind spot of local round trips and distinguishes protocol requirements, Schema meaning, and the delivered artifact. Chapter 2 places a declaration in the load, compile, execute, and delivery chain. Chapter 3 separates the object, scope, premises, observations, requirements, and evidence kinds that the word ``correct'' can conceal. Together these chapters establish the research question and explain why A0--A8 are distinct verification objects.
 
-A reader interested in implementation or formal methods can read Chapters 2, 8, and 9 as a chain: how a declaration reaches a plan, how compilation preserves observability, how the Rust implementation realizes a fixed policy, and how Python and the installed package deliver that implementation. Appendices collect symbols, terms, obligation identifiers, and fixed sources. Labels such as A0--A8 are used to locate a claim in the source documents; the text explains the problem before it relies on the label.
+Chapters 4 and 5 obtain the protocol specification from clauses and the independent meaning of a declaration from the Schema. Chapter 6 follows cursor handoff, shared bits, and budget failure to show how local guarantees reach arbitrary finite messages by structural induction. Chapter 7 uses the six \QCfour{} octets as the same running instance to move from concrete values to parameterised structure, from one input to a class of inputs, and from local proofs to a global claim; it states the first of the two compositions. Chapters 8 and 9 cover preservation through loading and compilation, Rust execution refinement, and Python/artifact delivery, supplying the evidence required by the second composition. Chapter 10 re-examines \QCfour{} across A0--A8, marking at each layer what is checked, what is conditionally derived, and what evidence is still missing. Chapter 11 closes with design principles, open obligations, undecided parameters, and missing evidence.
 
-The exposition states a problem before introducing notation and a formula. A boxed obligation, proposition, or long formula may be skipped on a first pass without breaking the argument; it is there for a second, more exact reading. A new symbol is explained before it appears in a formula. Arrows in figures are also distinguished: writing a declaration from clauses, transforming it by a tool, and deriving a proof obligation do not use the same arrow merely because all three are drawn as arrows.
-
-\subsection*{Suggested reading paths}
-
-\begingroup\JStable\small\noindent
-\begin{tabularx}{\linewidth}{L{36mm}L{42mm}Z}
-\hline
-\JSth{Reader}&\JSth{Suggested chapters}&\JSth{Main concern}\\\hline
-New to the project&1--3, then by interest&Understand the flag-bit example and the kinds of claim before memorising symbols.\\\hline
-Protocol engineer&1, 3, 4, 6, 7, 10&How clauses become an independent specification, and who owns each byte.\\\hline
-Compiler or systems engineer&1, 2, 3, 6, 8, 9, 10&How a declaration becomes an IR, a plan, an executor, and an installed Python package.\\\hline
-Formal-methods researcher&3--9 and Appendices A--D&Definitions, quantifiers, premises, composition rules, evidence boundaries, and identifiers.\\\hline
-\end{tabularx}\par\endgroup
+Every conclusion carries its premises and status. Solid arrows denote derivation under the rules, dashed arrows denote independent protocol requirements or preservation relations still to be established, and dash-dotted lines mark the scope of one $S$. A target marked as pending does not become proved merely because the argument is complete. Appendices give symbols, terminology, the obligation index, correspondences to the owner documents, and fixed-version maintenance rules.

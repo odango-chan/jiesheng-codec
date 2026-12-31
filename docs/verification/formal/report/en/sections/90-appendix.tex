@@ -1,6 +1,6 @@
 \section{Symbols and Terminology}
 
-This appendix collects the main notation used in the report for later lookup. Where a symbol denotes the same object as in the semantic contracts or the settled proof plan, the source definition prevails; this is a reading index, not a second formal system. To avoid a clash, the language version is written $\mathcal L$; the length field remains $L$ as in the original plan in the Chapter 6 teaching example and the QoS examples of Chapters 7 and 10; the hexadecimal control octet is written \rbytes{0xA1} to distinguish it from verification layer A1.
+This appendix collects the main notation used in the report for later lookup. Where a symbol denotes the same object as in the semantic contracts or the settled proof plan, the source definition prevails; this is a reading index, not a second formal system. To avoid a clash, the language version is written $\mathcal L$; the length field remains $L$ as in the original plan in the Chapter 6 example and the QoS examples of Chapters 7 and 10; the hexadecimal control octet is written \rbytes{0xA1} to distinguish it from verification layer A1.
 
 \subsection{Protocol, declaration, and comparison}
 
@@ -17,7 +17,7 @@ This appendix collects the main notation used in the report for later lookup. Wh
 \endhead
 $\Gamma$&Protocol scope&The reviewed scope of edition, clauses, roles, entry points, direction, support commitment, interface, and delegation boundaries.\\\hline
 $\mathcal L$&Language version&The fixed grammar, types, encoding rules, and interpretation environment.\\\hline
-$L$ (only in the Chapter 6 teaching example and the QoS examples of Chapters 7 and 10)&Length field&The body length supplied by the two-byte field; distinct from language version $\mathcal L$.\\\hline
+$L$ (only in the Chapter 6 example and the QoS examples of Chapters 7 and 10)&Length field&The body length given by the bytes in the example; distinct from language version $\mathcal L$.\\\hline
 $P$&Runtime Profile&The range of constructors, semantic versions, and encoding-rule adapters actually supported by the runtime.\\\hline
 $\mathrm{Prio}$&QoS precedence field&The original plan writes P; this report uses $\mathrm{Prio}$ to avoid a clash with Runtime Profile $P$.\\\hline
 $\mathrm{QFI}$&QoS Flow Identifier&The original plan sometimes writes Q; this report uses $\mathrm{QFI}$ to avoid a clash with budget $Q$.\\\hline
@@ -25,21 +25,21 @@ $T$&Service commitment&The promised policies, response environments, budget conf
 $d$&Direction&Encode or Decode.\\\hline
 $u$&Protocol request&A protocol value in Encode, or bytes and a region in Decode.\\\hline
 $v$&Schema input&A particular representation of $u$ that belongs to $M(d,u)$.\\\hline
-$S$&Schema or candidate declaration&A declaration interpreted under fixed language rules; also the object of an existential witness.\\\hline
+$S$&Schema or candidate declaration&A model or declaration interpreted under fixed language rules; also the object of an existential witness.\\\hline
 $s$&Source text&A written Schema file together with its imports; it occurs in $\operatorname{Legal}_{\mathcal L}(s)$ and $\operatorname{Interpret}_{\mathcal L}(s,S)$.\\\hline
-$U_\Gamma(d)$&Candidate inputs&All possible inputs for this direction, role, and entry, including outside-scope, excluded, and undecided ones.\\\hline
+$U_\Gamma(d)$&Candidate inputs&All possible inputs for this direction, role, and entry, including inputs not handled, excluded, and undecided.\\\hline
 $I_\Gamma(d)$&Inputs owned by this layer&The part of $U_\Gamma(d)$ for which this layer must provide a disposition.\\\hline
 $J_\Gamma(d)$&Inputs assigned to the Schema&The part of $I_\Gamma(d)$ handled by the source model; the rest belongs to named entries.\\\hline
-$M(d,u)$&Input mapping&The agreed Schema inputs representing protocol request $u$; one representation may also serve several requests.\\\hline
+$M(d,u)$&Input mapping&The agreed Schema inputs representing protocol request $u$; one request may have several representations, and several requests may share one.\\\hline
 $\operatorname{Out}_S(d,v)$&Outcome set&All results derived from $v$ under the Schema and language, including success, rejection, recovery, and explicit unsupported outcomes; the set itself may also be empty.\\\hline
 $\operatorname{Allow}_\Gamma(d,u)$&Allowed set&The protocol-observable outcomes permitted for $u$, fixed by the protocol side.\\\hline
 $\pi$&Result mapping&Converts a Schema outcome to a protocol-observable outcome, retaining the differences that must be compared.\\\hline
 $\operatorname{Conforms}$&Single-request conformance&The three conditions relating $\operatorname{Out}$ to $\operatorname{Allow}$ under the fixed $M$ and $\pi$.\\\hline
 $\operatorname{MapOK}$&Correct mapping&Equation~\eqref{eq:mapok} requires partition, subdomains, aliases, input coordinates, unique exit projection, and observation agreement; establishing them for a particular $S$ remains to be proved.\\\hline
 $\operatorname{Reverse}$&Reverse coverage&Every input exposed by the public interface corresponds to a protocol request or to an explicitly recorded exclusion.\\\hline
-$F(S)$&Conditions on one declaration&The conjunction of well-formedness, mapping, reverse coverage, and conformance for all assigned inputs.\\\hline
+$F(S)$&Conditions on one declaration&All conjunctive requirements on a candidate $S$ under fixed $\Gamma$, $M$, and $\pi$.\\\hline
 $\operatorname{Expressible}$&Relative expressiveness&There exists a legal $S$ satisfying all of $F(S)$ in the fixed scope.\\\hline
-$\operatorname{Supported}$&Supportedness&The same $S$ also satisfies the Profile and service commitment.\\\hline
+$\operatorname{Supported}$&Supportedness&The same declaration that satisfies $F(S)$ is also accepted by the Profile and meets the service commitment.\\\hline
 \end{xltabular}
 \endgroup
 \par\addvspace{9pt plus 2pt minus 2pt}
@@ -79,7 +79,7 @@ $\operatorname{Post}(c,\rho)$&Exit condition&The outcome of trace $\rho$ meets t
 $C_0(c)$&Current guarantee&Equation~\eqref{eq:c0}: the run set is nonempty, and every maximal trace is finite and satisfies $\operatorname{Post}$.\\\hline
 $\operatorname{Calls}(c)$&First transitions&The next configurations $b$ reachable by a first step, together with its finite prefix.\\\hline
 $\operatorname{Act}(c),\operatorname{First}(c)$&Rule actions and first steps&The former are actions allowed by rule instances whose guards hold; the latter are first steps generated by the operational semantics.\\\hline
-$\operatorname{Local}(c)$&Local check&A first step exists, direct exits meet $\operatorname{Post}$, and every transition meets entry and connection conditions.\\\hline
+$\operatorname{Local}(c)$&Local check&A first step is justified, direct exits meet $\operatorname{Post}$, and every transition meets entry and connection conditions.\\\hline
 $\operatorname{Rank}(c)$&Progress check&Every first transition strictly decreases the well-founded measure $\mu$.\\\hline
 $\mu$&Progress measure&A well-founded measure of remaining work that decreases on every control transition.\\\hline
 $\operatorname{Split}$&Case split&Equation~\eqref{eq:split}: cases cover the premise, and each case's conclusion restores the whole claim.\\\hline
@@ -103,14 +103,14 @@ $\operatorname{Tr}(\xi)$&Unbounded traces&All finite, terminating maximal traces
 $\operatorname{Obs}_S(\sigma,e,\xi,Q)$&Bounded observations&Results actually observed under policy $\sigma$, environment $e$, and budget $Q$.\\\hline
 $\operatorname{Used}_i,\operatorname{Occ}_i,\operatorname{Peak}_i$&Cumulative use, current occupancy, peak&The three amounts before action $i$; a released reservation never reduces cumulative use or the historical peak.\\\hline
 $a_i,d_i$&Usage and occupancy increments&New cumulative usage charge and concurrent occupancy demand added by action $i$ under the fixed cost model and policy (not the net change after release).\\\hline
-$\operatorname{Need}(t,i)$&Requirement for first $i$ steps&Equation~\eqref{eq:need-full}: componentwise cumulative use and peak. The prefix sum in Chapter 6 is a special case.\\\hline
+$\operatorname{Need}(t,i)$&Requirement for first $i$ steps&Equation~\eqref{eq:need-full}: componentwise cumulative use and peak. The prefix sum in Chapter 6 is a simplified special case.\\\hline
 $\operatorname{Den}(t,Q)$&Unaffordable steps&Equation~\eqref{eq:denial}: all action indices whose requirement exceeds $Q$; $j=\min\operatorname{Den}(t,Q)$ is the first.\\\hline
 $\operatorname{Cut}(t,Q)$&Budget truncation&Equation~\eqref{eq:cut-multi}: if affordable, the full exit; otherwise the failure site, first insufficient dimension, earlier usage, and no published result.\\\hline
 $\operatorname{Enough}_{\sigma,e}(\xi,Q)$&Sufficient budget&Equation~\eqref{eq:enough}: all maximal executions terminate, the trace set is nonempty, and each final requirement is at most $Q$.\\\hline
 $\operatorname{Budget}$&Budget conformance&Logical traces and bounded observations correspond through truncation, with use, region, and result conditions.\\\hline
 $\operatorname{Reach}$&Reachability&$R_s$ and $\mathcal B$ are both nonempty, and each required call has at least one sufficient supported budget.\\\hline
 $\operatorname{Uniform}$&Uniformity&$\operatorname{Reach}$ holds and one budget suffices for every required call.\\\hline
-$\operatorname{Service}$&Service commitment&$\operatorname{Reach}$ is always required; $\operatorname{Uniform}$ only when \texttt{mode}$\ne$\texttt{call}; \texttt{policy}/\texttt{global} require the stronger sharing quantifiers; every supported pair satisfies $\operatorname{Budget}$ and every promised pair satisfies $\operatorname{Enough}$.\\\hline
+$\operatorname{Service}$&Service commitment&Under the agreed policy, environment, budget, and sharing mode, $\operatorname{Reach}$ is always required; $\operatorname{Uniform}$ only when \texttt{mode}$\ne$\texttt{call}; \texttt{policy}/\texttt{global} require the corresponding stronger sharing; every supported pair satisfies $\operatorname{Budget}$ and every promised pair satisfies $\operatorname{Enough}$.\\\hline
 \end{tabularx}
 \endgroup
 \end{reporttable}
@@ -130,23 +130,23 @@ Schema&Schema&A declaration in the Jiesheng language, not a protocol specificati
 允许集合&Allowed set&$\operatorname{Allow}_\Gamma(d,u)$, determined by protocol clauses.\\\hline
 推导结果集合&Outcome set&$\operatorname{Out}_S(d,v)$: success, rejection, recovery, or explicit unsupported outcomes; it may also be empty.\\\hline
 协议符合性&Conformance&For a fixed request: representations exist, outcomes exist, and every outcome is allowed.\\\hline
-相对表达能力&Relative expressiveness&Some declaration exists in fixed $\Gamma,\mathcal L$ that satisfies all requirements; the proof plan also calls it relative expressibility.\\\hline
+相对表达能力&Relative expressiveness&Some declaration exists in fixed $\Gamma,\mathcal L$ that satisfies all requirements; the proof plan also calls it expressive completeness.\\\hline
 存在见证&Witness&An actual object showing an existential proposition; one declaration must serve all requirements.\\\hline
 局部保证&Local contract&A field's or constructor's obligations on entry, exits, failure, and resources.\\\hline
 游标&Cursor&Position, upper bound, and owning region.\\\hline
 区域&Region&A half-open interval of bit coordinates.\\\hline
 区域隔离&Frame isolation&A child changes only its region and restores the parent state and unassigned bits on exit.\\\hline
 结构归纳&Structural induction&Deriving a composed property from the local guarantees of primitives and constructors.\\\hline
-源模型&SourceContract&The source-supplied declaration model, including data, references, and option meanings.\\\hline
+源模型&SourceContract&The model obtained by interpreting a declaration under the language rules, retaining meaning and provenance.\\\hline
 中间表示&CoreSyntax IR&The normalised, protocol-neutral internal representation; not yet an executable plan.\\\hline
 执行计划&ProfilePlan&The immutable plan returned by public Load and shared across calls.\\\hline
 本次调用状态&CallState&Per-call cursor, region, facts, budget, and temporaries; discarded when the call ends.\\\hline
 加载准入&Load admission&Actual parsing, static checks, and the decision to admit or reject.\\\hline
-可观察等价&Observable equivalence&The same possible observations and budgets on both sides.\\\hline
+可观察等价&Observable equivalence&Two objects have the same possible results under every agreed observation and budget.\\\hline
 实现精化&Implementation refinement&The concrete implementation produces only behaviour the abstract model permits.\\\hline
 共享方式&Service sharing mode&\texttt{call}, \texttt{pair}, \texttt{policy}, or \texttt{global}: the quantifier scope at which a service commitment shares budgets.\\\hline
 首次预算不足&First denial&First action that cannot pass the budget check before execution.\\\hline
-隐性信息丢失&Information loss&Information that is present at load and cannot be recovered after a later step.\\\hline
+隐性信息丢失&Information loss&The phenomenon in which a distinction in the original declaration cannot be recovered after generation, reading, or conversion.\\\hline
 \end{tabularx}
 \endgroup
 \end{reporttable}
@@ -205,21 +205,21 @@ The ledger counts 86 primary claims. A0 is human evidence only; A1--A6 are open,
 1&Proof plan §1.1 and A0--A1; semantic contracts §5.4&The flag-bit example developed into a chain from clauses to independent specification.\\\hline
 2&Schema language design §2; compilation and loading design §9; Rust Runtime §1; Language--Rust correspondence&Separates Schema, source model, IR, plan, runtime, and Python.\\\hline
 3&Formal proof plan A0--A8; proof outline&Five elements of a claim, kinds of evidence, and combination conditions.\\\hline
-4&Proof outline A0--A1; formal plan A0--A1; semantic contracts §5.4&Adds input domains, three checks, and realizability.\\\hline
+4&Proof outline A0--A1; formal plan A0--A1; semantic contracts §5.4&Adds input domains, coverage and consistency, and realizability.\\\hline
 5&Proof outline A2; Schema language design; type system; semantic contracts §1.5 and §3&Unique interpretation, faithful spelling, and semantic parameters.\\\hline
 6&Formal plan A3; semantic contracts §1.3, §4, §8.4&Turns the A3 composition rules into cursor handoff, shared bits, constructor checks, failure, recovery, and accounting.\\\hline
 7&Formal plan A4; semantic contracts §5.5, §16.3, §16.5; QoS Rules section&Reorders A4 around the six bytes and explains caller choices, deterministic execution, and service quantifiers.\\\hline
 8&Formal plan A5--A6; semantic contracts §2.5--2.6 and §16.4; compilation design&Separates generation loss, reading loss, and two-way compilation preservation.\\\hline
 9&Formal plan A7--A8; semantic contracts §16.3; Rust Runtime; implementation correspondence&Budget truncation, Rust simulation, interface conversion, and delivery claim.\\\hline
-10&Formal plan QoS section; NAS mapping audit QC-04; traceability ledger&Restates the fragment with its present evidence boundary; no status is advanced.\\\hline
+10&Formal plan QoS section; NAS mapping audit \QCfour{}; traceability ledger&Restates the fragment with its present evidence boundary; no status is advanced.\\\hline
 11&All sources above and the traceability ledger&Separates settled methods, unfinished proofs, undecided Profile parameters, and evidence still to be obtained.\\\hline
 \end{tabularx}
 \endgroup
 \end{reporttable}
 
-The report makes a few notation changes for readability without changing propositions. Chapter 7 writes the language version as $\mathcal L$ so that it is distinct from the length $L$ in the QoS example, writes proposition and obligation variables as $\Phi$ and $\mathcal O$ so that they are distinct from Runtime Profile $P$, and writes the QoS precedence field and QFI as $\mathrm{Prio}$ and $\mathrm{QFI}$ so that they are distinct from $P$ and budget $Q$. Chapter 6 uses a one-resource, no-peak, prefix-sum teaching case of the budget formula; Chapter 9 states the cumulative, peak, multi-dimensional form and calls the set of unaffordable steps $\operatorname{Den}$ rather than $J$. Quantifiers, premises, and proof status are unchanged by these choices.
+The report makes a few notation changes for readability without changing propositions. This report writes the language version as $\mathcal L$ so that it is distinct from the length $L$ in the QoS example, Chapter 7 writes proposition and obligation variables as $\Phi$ and $\mathcal O$ so that they are distinct from Runtime Profile $P$, and it writes the QoS precedence field and QFI as $\mathrm{Prio}$ and $\mathrm{QFI}$ so that they are distinct from $P$ and budget $Q$. Chapter 6 uses a single-resource, no-peak, prefix-sum simplified example of the budget formula; Chapter 9 states the cumulative, peak, multi-dimensional form, and Chapters 6 and 9 call the set of unaffordable steps $\operatorname{Den}$, not the input subset $J_\Gamma$. Quantifiers, premises, and proof status are unchanged by these choices.
 
-For spot checks, the A3 composition premises are in \eqref{eq:c0}, Proposition~\ref{prop:composition}, and semantic contracts §8.4; the A4 quantifiers and budget range are in \eqref{eq:conform}, \eqref{eq:F}, \eqref{eq:supported}, and §5.5; the A6/A7 boundary is discussed in Chapters 8 and 9 with contracts §16.4 and §16.3; the A8 delivery boundary is obligation~\ref{obl:delivery} and the paragraphs following it.
+Key points can be traced to their sources as follows: the A3 composition premises are in \eqref{eq:c0}, Proposition~\ref{prop:composition}, and semantic contracts §8.4; the A4 quantifiers and budget range are in \eqref{eq:conform}, \eqref{eq:F}, \eqref{eq:supported}, and §5.5; the A6/A7 boundary is discussed in Chapters 8 and 9 with contracts §16.4 and §16.3; the A8 delivery boundary is obligation~\ref{obl:delivery} and the paragraphs following it.
 
 \section{References, Versions, and Maintenance}
 
@@ -232,7 +232,7 @@ merged on 30 December 2026, unless another commit is specified. They are both so
 \begin{enumerate}[leftmargin=2.2em,itemsep=2pt]
 \item Jiesheng Codec. \emph{How to prove the correctness of Jiesheng Codec?} and its Chinese counterpart \emph{结绳 Codec 的正确性怎么证明？}. \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/verification/formal/formal-verification.md}{English proof plan}; \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/verification/formal/formal-verification.zh-CN.md}{Chinese proof plan}. The main source for A0--A8 in this report.
 \item Jiesheng Codec. \emph{Proof outline for Jiesheng Codec} / \emph{结绳 Codec 的正确性证明思路}. \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.md}{English outline}; \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md}{Chinese outline}. Used for the division, quantifiers, and evidence types.
-\item Jiesheng Codec. \emph{Semantic Contracts for the Generic Codec: detailed mathematical definitions}. \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/design/schema/semantic-contracts.md}{English contracts}; \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/design/schema/semantic-contracts.zh-CN.md}{Chinese contracts}. §§1, 3--5, 8, and 16 are the normative sources for the definitions and formulas.
+\item Jiesheng Codec. \emph{Semantic Contracts for the Generic Codec: detailed mathematical definitions}. \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/design/schema/semantic-contracts.md}{English contracts}; \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/design/schema/semantic-contracts.zh-CN.md}{Chinese contracts}. §§1, 3--5, 8, and 16 are the normative sources for the definitions and formulas; where this report differs from the contracts, the contracts prevail.
 \item Jiesheng Codec. \emph{Schema language design}, \emph{Type system}, \emph{Encoding rules}, and \emph{Compilation and loading design}. \rsource{https://github.com/odango-chan/jiesheng-codec/tree/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/design/schema}{Language and type design documents}. Used in Chapters 2, 5, and 8; the ordinary 5GMM Header example comes from the language design.
 \item Jiesheng Codec. \emph{Language, Rust implementation design, and formal assurance correspondence} and \emph{Rust Runtime design}. \rsource{https://github.com/odango-chan/jiesheng-codec/tree/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/design/generic-codec}{Generic Codec and Rust design documents}. Used in Chapters 2, 8, and 9 for source models, ProfilePlan, CallState, refinement, and delivery responsibility.
 \item Jiesheng Codec. \emph{Current NAS Schema mapping plan} and \emph{Formal Verification Traceability Ledger}. \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/verification/formal/traceability/TRACEABILITY.md}{Traceability ledger}; \rsource{https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/docs/validation/nas/nas-schema-mapping.zh-CN.md}{NAS mapping audit}. Used for the QoS fragment, audit status, and obligation index.
@@ -246,4 +246,4 @@ The report is an explanatory document, not a second specification. When technica
 
 For each synchronisation, first verify the source commit, then recheck the affected definitions, formulas, quantifiers, premises, examples, and strength of conclusions. Even a wording or layout change requires checking cross-references, symbol tables, and labels within figures. A change in the status of a conclusion must state both the old scope and the new evidence. After edits, both PDFs are rebuilt and checked for logs, layout, and links; the report of manual review is committed with the generated outputs.
 
-When the English edition is extended or revised, the chapter-to-source table is maintained together with the text. New proof obligations use the canonical identifiers in the project's single traceability ledger; the report does not create a competing numbering system. Only when the ledger, the prose, and the actual evidence can be matched item by item can a reader follow the proof back. Nothing in this report authorises further work on \#6 Language V1, later proof tasks after \#33, or any particular product release.
+When this report is subsequently extended in English or another language, the chapter-to-source table is maintained together with the text. New proof obligations use the canonical identifiers in the project's single traceability ledger; the report does not create a competing numbering system. Only when the ledger, the prose, and the actual evidence can be matched item by item can the proof be checked back. Nothing in this report authorises further work on \#6 Language V1, later proof tasks after \#33, or any particular product release.
