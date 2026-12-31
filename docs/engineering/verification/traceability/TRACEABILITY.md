@@ -285,6 +285,31 @@ R3 also uses `ProbeLoop.send_ready`, `first_collision`, `send_marker_fit` and `c
 
 **A3-COMMON-004/006 and A2-COMMON-001/003 (PARTIAL).** [Phases](../../../../formal/lean/Phases.lean) requires the paid row before framing. A recursive no-length return, active zero, and a missing bound before a successor have different results. A parent-owned marker is passed unchanged to the mandatory consuming action, even on an immediate hit. Independent recheck of b5b882c2 confirmed the protected prefix and comparison positions in source. Review also identified that Nesting.Safe alone permits an arbitrary child to cancel a parent hold. Nesting.Owned now tracks every parent reservation and live occupancy through sequences and child calls. The edge stack uses reverse order relative to the logical path. [MatchPaths](../../../../formal/lean/MatchPaths.lean) and [ExitInputs](../../../../formal/lean/ExitInputs.lean) check the special downward path and ordinary exit inputs. Run 52981545535 required resolving the two scan matches and applying the all-members equivalence to an inline key.
 
+**CI and review evidence.** [06c13bcf](https://github.com/odango-chan/jiesheng-codec/commit/06c13bcfe0f5a0ae178c9eb25ac612a0a554e8a7) passed [Lean](https://github.com/odango-chan/jiesheng-codec/actions/runs/52982232737), [docs](https://github.com/odango-chan/jiesheng-codec/actions/runs/52982233150) and [schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/52982232744). The 145 modules contributed 1,235 named results (59 direct, 52 adaptations, 1,124 new) within 6,258 distinct environment proofs. This includes the two reviewed A-F2 and suffix fixes and the subsequent Nesting.Owned and Phases changes, which still require review.
+
+**A2-COMMON-001/003 and A3-COMMON-004/006/008/009/012 (PARTIAL).** [Blocks](../../../../formal/lean/Blocks.lean) parses the selected list of block instances, closes each trailer once, and rejects a missing independent limit before another block. [ValueBridge](../../../../formal/lean/ValueBridge.lean) checks a physical or fixed-case count before measuring the enclosing length. It emits the chosen child and the two carriers from the same immutable input. Explicit zero, absence, conflicting inputs and loss of assertion history have distinct controls. [ItemSources](../../../../formal/lean/ItemSources.lean) traces the retained ordinal and actual span or authorized Skip to its history. [ItemWrites](../../../../formal/lean/ItemWrites.lean) connects physical emission and the marker check on actual segments. [Spend](../../../../formal/lean/Spend.lean) checks release rights at each cut of a locally funded schedule. [Escrow](../../../../formal/lean/Escrow.lean) protects a fixed cleanup debit in the terminal adapter. [MatchInputs](../../../../formal/lean/MatchInputs.lean), [ProfileOptions](../../../../formal/lean/ProfileOptions.lean) and [MessageSlots](../../../../formal/lean/MessageSlots.lean) cover saturation, visible entry points and ordered real groups. Run 52981872412 required resolving the marker operation and proving the REST map explicitly.
+
+### A3-COMMON-002/003 · Primitive and ownership evidence
+
+For an admitted typed site, T2 and F01 start at the independent stream/word and value specifications. F08 adds checked coordinates, upper bounds, and failure before effect. F03 uses the physical mask partition at the caller's absolute cursor. A successful local access assumes its outer node and its required dependencies have been admitted. An empty geometric segment does not make a zero-width scalar declaration legal. See the module links and NAS blob notes above for the original placement and byte operations. The new charged bridges preserve their bit order and replace the old implicit access assumptions.
+
+| Existing source | Mechanized evidence | Boundary |
+|---|---|---|
+| RV-01 | `Octets.go_byte_array_stream_bit`, `Primitive.be_digits`, `Primitive.digits_be`, `ScalarOrder.put_spec`, `ScalarOrder.get_spec`, `Scalars.send_spec`, `Scalars.read_spec`, `Scalars.roundtrip`, `Adjacent.field_correct`, `CheckedWire.conversion` | Use the checked carrier and directional order. |
+| MC-P2 | `ByteSpan.preserved`, `ByteSpan.transmitted`, `CheckedWire.indexed`, `CheckedWire.retain`, `CheckedWire.replay_exact`, `Retention.loss`, `Retention.stale` | Storage rights and availability are independent facts. |
+| SP-02 | `SharedWord.recover_mask`, `SharedWord.disjoint`, `SharedWord.acquired`, `SharedWord.sole_commit` | Consumer identity comes from the checked binding. |
+| QC-P2 | `Masks.ownership`, `Masks.duplicate_rejected`, `GroupMask.owners` | Count mapping is separate. |
+| LC-P2 | `Members.typed`, `Members.complete`, `GroupRun.series` | Per-group proof. Nested calls require the child and delegated frame contracts. |
+| PT-P2 | `GroupMask.member_spec`, `Members.first_fault`, `GroupRun.receive`, `GroupRun.send`, `GroupRun.series`, `GroupRun.path` | Relative cursor inside a saved word, one physical site. |
+| OC-P2 (§12.14) | `Adjacent.join_correct`, `GroupMask.owners`, `SharedWord.acquired`, `SharedWord.sole_commit`, `SharedWord.extract_exact`, `CheckedWire.safe_address` | Effects outside the cut and partial writes remain staged. |
+| BT-P3 | `SharedWord.stable_key`, `MaskMatch.intersection`, `MaskMatch.disjoint` | Key intersection must use the reachable domain. |
+| JR-P3 | `SharedWord.subword`, `SharedWord.stable_key`, `GroupRun.path` | Actual directional alias resolution is a separate selector obligation. |
+| OC-P4 (§12.42) | `Members.inverse`, `ScalarCycle.idempotent`, `GroupRun.aborted`, `GroupRun.join` | A reserved protocol value still needs independent membership evidence. |
+| UB-P5 | `GroupRun.path`, `GroupRun.series`, `GroupRun.aborted` | Selected empty events differ from missing groups. |
+| PE-P3 | `GroupMask.assembled`, `SharedWord.sole_commit`, `Members.first_fault` | Static position and declared fixed masks are supplied per occurrence. |
+
+F08 uses `Coordinates.shift_spec`, `CheckedWire.within_exact`, `CheckedWire.checked_step`, `Access.precedence`, `FieldRun.rejection`, `FieldRun.send_rejection` and `WireCycles.overflow_before_truncation`. The arithmetic is over naturals with a checked bound. This does not assert machine refinement.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 
