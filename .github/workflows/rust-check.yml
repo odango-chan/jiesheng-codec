@@ -40,4 +40,7 @@ jobs:
       - name: Verify locked tools and run the Rust session
         run: bash tools/rust_ci.sh
       - name: Check for drift
-        run: test -z "$(git status --porcelain --untracked-files=all)"
+        run: |
+          changes=$(git status --porcelain --untracked-files=all)
+          printf '%s\n' "$changes"
+          test -z "$changes"

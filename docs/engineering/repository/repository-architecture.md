@@ -1,6 +1,6 @@
 # Repository Architecture — Python Distribution and Rust Engine
 
-**Status:** Proposed repository architecture. This document does not authorize production implementation.  
+**Status:** Accepted engineering baseline. [#59](https://github.com/odango-chan/jiesheng-codec/issues/59) tracks separate implementation authorizations.  
 **Scope:** Source ownership, Python distribution, Rust workspace, binding boundary, tests, tooling, and CI.  
 **Normative Codec semantics:** [Semantic Contracts](../language/semantic-contracts.md). This document must not redefine them.
 
@@ -402,7 +402,22 @@ The default PR gate should run the relevant deterministic checks without running
 <a id="assurance-ci"></a>
 ### 7.1 Batch 00 · How will an implementation change be accepted?
 
-**Plan for review (#14, #15, #31, #59).** Today a documentation PR uses the existing documentation checks and [layered fixture workflow](../../../.github/workflows/layered-schema-fixture.yml). Reproduce with `python3 tools/check_docs.py` and the checked-in fixture steps with their stated dependencies and temporary roots. Those jobs cover document integrity and the named examples. They do not run the proposed lanes below. No workspace, vector corpus, proof build, runner allocation or workflow change is introduced here.
+**Scope (#14, #15, #31, #59).** Documentation checks and the [layered fixture workflow](../../../.github/workflows/layered-schema-fixture.yml) retain their own triggers. Reproduce with `python3 tools/check_docs.py` and the checked-in fixture steps with their stated dependencies and temporary roots.
+
+<a id="rust-foundation"></a>
+#### How do I replay batch 01a?
+
+The [Rust job](../../../.github/workflows/rust-check.yml) runs on PRs into dev or main, pushes to dev and manual dispatch. From a clean checkout with Docker on Linux x86_64, use the image identity from the job. The following command mounts the checkout and writes disposable caches, a virtual environment and Cargo output. Run it in a disposable clone.
+
+```sh
+image=$(awk '$1 == "container:" {print $2}' .github/workflows/rust-check.yml)
+docker run --rm --platform linux/amd64 -v "$PWD:/repo" -w /repo "$image" bash tools/rust_ci.sh
+git status --porcelain --untracked-files=all
+```
+
+The [bootstrap](../../../tools/rust_ci.sh) verifies uv, cargo-deny, rustup and the Rust distribution manifest. It compares the installed component records with the pinned hashes. The Python project is tooling only. `uv sync --locked --no-build` installs Nox from the hashed lock. Inside that environment `uv run --locked --no-build nox -s rust` runs the [same session](../../../noxfile.py) in both settings. The graph must contain one private core with no features or runtime or build dependencies. All other packages must come from the locked registry. The advisory check fetches current RustSec data and records its revision and time. A new advisory can change the verdict even for unchanged source.
+
+The [core](../../../rust/crates/jiesheng-core/src/lib.rs) distinguishes absolute zero-based bit offsets, octet counts, half-open spans, stable root and use paths, and optional error locations. A span grants no access. Corpus setup checks the [shared inventory](directory-ownership.md#vector-v1) and malformed records before the [Rust tests](../../../rust/crates/jiesheng-core/tests/records.rs) consume the same bytes in both profiles. A rejected envelope fails setup. A well-formed record requesting 8 in three bits must pass setup with a private range-error expectation at bit zero. The seven cases supply expected observations only. Wire execution belongs to 01b, charges and first-error selection to 01c. No bounded or source claim is registered.
 
 #### Inputs and lock owners
 
@@ -416,11 +431,11 @@ Apply [reproducibility tiers](directory-ownership.md) to the evidence being clai
 | Assurance maintainer | [T8 pins and trust review](../verification/formal-verification.md#rust-source). Freeze upstream revisions, toolchain archives, solver, Lake and backend dependency locks, build recipes and image digests in the proof environment. Do not replace the shipping toolchain. |
 | CI maintainer | Use upstream release checksums and a reviewed tool lock for standalone binaries, including uv, cargo-deny, actionlint and typos. Lock markdownlint-cli2 and its complete dependency graph when enabled. Pin Actions by full commit and images by digest or immutable native image identity. Record advisory database revision and retrieval time. No floating fallback. |
 
-No generated lock is implied. Before enabling a lane, require exact resolutions, licenses, provenance and a clean replay. Refresh pins by review with old and new evidence on the affected scope. A compiler, target or contract change also invokes the applicable frozen-design review.
+Outside the 01a inputs above, no generated lock is implied. Before enabling a lane, require exact resolutions, licenses, provenance and a clean replay. Refresh pins by review with old and new evidence on the affected scope. A compiler, target or contract change also invokes the applicable frozen-design review.
 
-#### Future local and CI invocations
+#### Local and CI invocations
 
-Use the same locked Nox session locally and in Actions. The commands below specify future session contents. Resolve named inputs from the reviewed manifest and archive the expanded command line. Start with the smallest applicable set, adding consumer checks as their batches arrive.
+Use the same locked Nox session locally and in Actions. Only the Rust row is enabled here, limited to the 01a scope above. The remaining rows describe future sessions. Resolve named inputs from the reviewed manifest and archive the expanded command line. Start with the smallest applicable set, adding consumer checks as their batches arrive.
 
 | Trigger and matrix | Session and principal commands | Required result |
 |---|---|---|
@@ -453,7 +468,7 @@ For PRs into dev and pushes to dev run affected lanes and downstream consumers. 
 
 Gate each PR on applicable engineering checks and any already registered assurances it touches. An unregistered proof remains open and cannot be reported as passing. Lean completion is independent of engineering design acceptance. Retain the commit and tested tree, commands, locks, image and CPU, manifest digests, vector revisions, negative results, counterexamples, proof disclosures, logs, artifact hashes and review links. Record both PR head and tested merge tree. Preserve durable provenance, reviewed conclusions and reproduction inputs with the claim beyond transient job retention. Follow the transient output rules in Directory Ownership §3.2. Missing records require replay.
 
-**Batch boundary.** Before 01 review the permitted subset, reference cuts, independent vector shape, reviewer responsibilities and negative gate criteria. Implementation still needs separate Owner authorization. Require the actual locked builds, counterexample runs, correspondence and axiom checks when qualifying their respective lanes. Keep unqualified paths open. Native minimum-system checks gate the corresponding delivery claims.
+**Batch boundary.** Before 01 review the permitted subset, reference cuts, independent vector shape, reviewer responsibilities and negative gate criteria. The Owner authorized only the 01a foundation. Later slices need separate authorization. Require the actual locked builds, counterexample runs, correspondence and axiom checks when qualifying their respective lanes. Keep unqualified paths open. Native minimum-system checks gate the corresponding delivery claims.
 
 #### Native floor preflight · 2026-12-31
 

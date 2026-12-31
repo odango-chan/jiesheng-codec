@@ -23,7 +23,7 @@ fetch https://static.rust-lang.org/rustup/archive/1.28.2/x86_64-unknown-linux-gn
 fetch https://static.rust-lang.org/dist/channel-rust-1.101.0.toml channel.toml \
     b750ac42a1da37e4f7cb272b27926dccfd7832a5c502ec5706a4bb9c6e1f441f
 chmod +x "$work/rustup-init"
-"$work/rustup-init" -y --profile minimal --default-toolchain none --no-modify-path
+HOME="$(getent passwd "$(id -u)" | cut -d: -f6)" "$work/rustup-init" -y --profile minimal --default-toolchain none --no-modify-path
 rustup set auto-self-update disable
 rustup show active-toolchain
 python - "$work/channel.toml" "$(rustc --print sysroot)/lib/rustlib/multirust-channel-manifest.toml" <<'PY'
@@ -55,9 +55,5 @@ cargo deny --version
 uv --version
 python -VV
 python -c 'import sys; sys.exit(sys.version_info[:3] != (3, 14, 11))'
-cargo update -p serde_json --precise 1.0.157
-echo BEGIN_CARGO_LOCK
-cat Cargo.lock
-echo END_CARGO_LOCK
 uv sync --locked --no-build
 uv run --locked --no-build nox -s rust
