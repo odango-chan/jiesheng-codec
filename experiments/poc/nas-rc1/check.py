@@ -244,7 +244,6 @@ def closed(files, lib, canonical):
     reg, = [m for m in modules if m.rules]
     assert reg.rules_registry_version == 8 and reg.rules == canonical
     shape_binding(catalog, lib)
-    check_prefixes(catalog, lib)
     index = bindings(catalog, lib.MODULE)
     owners = {f.package+'.'+m.name:m for f in files if f.options.HasExtension(lib.MODULE)
               for m in f.message_type}
@@ -252,6 +251,7 @@ def closed(files, lib, canonical):
     missing = index.keys() - targets
     if missing:
         raise ValueError('missing condition target '+min(missing))
+    check_prefixes(catalog, lib)
     refs, layouts = [], []
     reference_targets(reg, refs, layouts)
     # The SUCI receive arm repeats both its absolute target and the ancestor read.

@@ -247,7 +247,11 @@ def check_prefixes(files, lib):
                 if m.options.HasExtension(lib.MESSAGE)}
     for key in PREFIX_SITES:
         owner, name = key.split(".")
+        if owner not in messages:
+            raise ValueError("missing prefix owner: "+key)
         d, = [d for d in messages[owner].field if d.name == name]
+        if d.type_name not in ies:
+            raise ValueError("missing prefix IE: "+key)
         ie = ies[d.type_name]
         if not d.options.HasExtension(lib.M):
             raise ValueError("missing mandatory site: "+key)
