@@ -101,7 +101,7 @@ def check_workbook(blobs):
                 "10.md": "6bfebe6ad73cd69da8eb45b6d8fa15d13c3a0eff"}
     for index in range(54):
         name = f"{index:02}.md"
-        path = (ARCHIVE / "nas-workbook" / name).as_posix()
+        path = (ARCHIVE / "nas-workbook" / name).relative_to(ROOT).as_posix()
         expected = relinked.get(name, original["docs/validation/nas/inventory/" + name])
         require(blobs.get(path) == expected, ("changed worksheet", path))
 
