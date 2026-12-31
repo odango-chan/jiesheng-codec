@@ -3176,3 +3176,132 @@ fn c4_table_otherwise_completes_unmatched_keys_without_extra_probe() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
 }
+
+fn table_priority_source() -> &'static str {
+    r#"syntax = "proto3";
+package ptp;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ptp.PriorityCase"
+  SET: {
+    NAME: "prio" WIDTH: 8
+    ROW: { ID: "wide" KEY: 160 MASK: 240 PRIORITY: 20 MEMBER: 2 }
+    ROW: { ID: "exact" KEY: 163 PRIORITY: 10 MEMBER: 3 }
+  }
+};
+message PriorityCase {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "prio" KEY: { REF: "key" } };
+    uint32 a = 2 [(codec.BITS) = 8];
+    uint32 b = 3 [(codec.BITS) = 8];
+  }
+}
+"#
+}
+
+#[test]
+fn c4_table_priority_orders_masked_rows_before_send_and_receive_choice() {
+    let (bytes, plan) = authoring_plan(table_priority_source());
+    let message = plan.contract.message("ptp.PriorityCase").unwrap();
+    let (key, a, b) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xA3, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(a), None);
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    assert_eq!(decoded.end, BitOffset(16));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let decoded = decode_plan(&plan, &[0xA4, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    assert_eq!(fields.get(b), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    let mut exact = EncodeInput::new();
+    exact.insert(key, Value::uint(8, 163).unwrap());
+    exact.insert(b, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &exact, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xA3, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    let mut wide = EncodeInput::new();
+    wide.insert(key, Value::uint(8, 164).unwrap());
+    wide.insert(a, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &wide, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xA4, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+
+    let mut conflict = EncodeInput::new();
+    conflict.insert(key, Value::uint(8, 163).unwrap());
+    conflict.insert(a, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &conflict, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 16);
+
+    let error = decode_plan(&plan, &[0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 16);
+}
+
+#[test]
+fn c4_table_priority_and_masks_reject_invalid_load_shapes() {
+    let base = table_priority_source();
+    let cases = [
+        (
+            base.replace("KEY: 163 PRIORITY: 10", "KEY: 163"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("PRIORITY: 20", "PRIORITY: 10"),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(" PRIORITY: 20", "")
+                .replace(" PRIORITY: 10", ""),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace("KEY: 160 MASK: 240", "KEY: 161 MASK: 240"),
+            Code::InvalidSource,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

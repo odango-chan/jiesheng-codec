@@ -63,6 +63,7 @@ pub struct TableChoiceArm {
     pub spec: Option<PrimitiveSpec>,
     pub receive_only: bool,
     pub otherwise: bool,
+    pub mask: u64,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

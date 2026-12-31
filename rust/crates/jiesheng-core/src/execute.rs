@@ -855,7 +855,7 @@ fn decode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                if row.case == selector {
+                if (selector & row.mask) == row.case {
                     selected = Some(row);
                     break;
                 }
@@ -1884,7 +1884,7 @@ fn encode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                if row.case == selector {
+                if (selector & row.mask) == row.case {
                     selected = Some(row);
                     break;
                 }

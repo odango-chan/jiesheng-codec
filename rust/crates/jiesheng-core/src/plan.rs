@@ -31,6 +31,8 @@ struct TableRowSpec {
     member: Option<u32>,
     receive_only: bool,
     otherwise: bool,
+    mask: Option<u64>,
+    priority: Option<u32>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1292,6 +1294,8 @@ fn parse_table_row(
     let mut action = 0i32;
     let mut receive_only = false;
     let mut otherwise = false;
+    let mut masks = Vec::new();
+    let mut priority = None;
     for field in fields {
         match field.name.as_str() {
             "ID" => match &field.value {
@@ -1365,6 +1369,29 @@ fn parse_table_row(
                     ));
                 }
             },
+            "MASK" => {
+                if !collect_uint64(&field.value, &mut masks) {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.MASK"),
+                    ));
+                }
+            }
+            "PRIORITY" => match field.value {
+                DecodedValue::Uint32(value) => priority = Some(value),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.PRIORITY"),
+                    ));
+                }
+            },
             other => {
                 return Err(plan_error(
                     artifact,
@@ -1394,8 +1421,23 @@ fn parse_table_row(
             format!("profile.SET.{table_name}.ROW.ID"),
         ));
     }
+    if masks.len() > 1 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{table_name}.ROW.MASK"),
+        ));
+    }
+    let mask = masks.pop();
     if otherwise {
-        if !keys.is_empty() || action != 1 || member.is_some() {
+        if !keys.is_empty()
+            || action != 1
+            || member.is_some()
+            || mask.is_some()
+            || priority.is_some()
+        {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -1453,6 +1495,8 @@ fn parse_table_row(
         member,
         receive_only,
         otherwise,
+        mask,
+        priority,
     })
 }
 
@@ -1559,10 +1603,45 @@ fn parse_profile_table(
             format!("profile.SET.{name}.ROW"),
         ));
     }
+    let full_mask = if width == 64 {
+        u64::MAX
+    } else {
+        (1u64 << width) - 1
+    };
+    let priority_mode = rows
+        .iter()
+        .any(|row| !row.otherwise && row.priority.is_some());
     let mut ids = Vec::new();
-    let mut keys = Vec::new();
+    let mut domains: Vec<(u64, u64)> = Vec::new();
+    let mut priorities = Vec::new();
     let mut otherwise_count = 0usize;
-    for row in &rows {
+    if priority_mode {
+        for row in &rows {
+            if row.otherwise {
+                continue;
+            }
+            let Some(priority) = row.priority else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.SET.{name}.ROW.PRIORITY"),
+                ));
+            };
+            if priorities.contains(&priority) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("profile.SET.{name}.ROW.PRIORITY"),
+                ));
+            }
+            priorities.push(priority);
+        }
+    }
+    for row in &mut rows {
         if ids.contains(&row.id) {
             return Err(plan_error(
                 artifact,
@@ -1586,7 +1665,7 @@ fn parse_profile_table(
             }
             continue;
         }
-        if keys.contains(&row.case) || (width < 64 && row.case >= (1u64 << width)) {
+        if width < 64 && row.case > full_mask {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -1595,8 +1674,33 @@ fn parse_profile_table(
                 format!("profile.SET.{name}.ROW.KEY"),
             ));
         }
-        keys.push(row.case);
+        let mask = row.mask.unwrap_or(full_mask);
+        if (width < 64 && mask > full_mask) || row.case & !mask != 0 {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("profile.SET.{name}.ROW.MASK"),
+            ));
+        }
+        row.mask = Some(mask);
+        if !priority_mode {
+            for (case, other_mask) in &domains {
+                if ((row.case ^ *case) & mask & *other_mask) == 0 {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{name}.ROW.KEY"),
+                    ));
+                }
+            }
+            domains.push((row.case, mask));
+        }
     }
+    rows.sort_by_key(|row| (row.otherwise, row.priority.unwrap_or(0)));
     if tables
         .insert(name.clone(), TableSpec { width, rows })
         .is_some()
@@ -1806,6 +1910,7 @@ fn lower_table_choice(
             spec,
             receive_only: row.receive_only,
             otherwise: row.otherwise,
+            mask: row.mask.unwrap_or(0),
         });
     }
     if arm_specs.len() != members.len() {
