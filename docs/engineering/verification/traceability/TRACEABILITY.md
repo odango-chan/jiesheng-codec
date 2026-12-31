@@ -1,10 +1,198 @@
 # Formal Verification Traceability Ledger
 
-**PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../../../archive/zh-CN/verification/formal/formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../language/semantic-contracts.md#constructor-lift) · [合同](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#constructor-lift)
+**PROPOSED · Owner review / 待评审** · #33 · [Plan](../formal-verification.md#assurance-layers) · [方案](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#assurance-layers) · [Contracts](../../language/semantic-contracts.md#constructor-lift) · [合同](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#constructor-lift)
+
+<a id="builder-cases"></a>
+## Private construction · 私有构造 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../runtime/rust-runtime.md#builder) · [设计](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#builder) · [Proof](../formal-verification.md#builder-proof) · [义务](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#builder-proof)
+
+- A4-COMMON-007 / A6-COMMON-003 / A6-COMMON-009 / A7-COMMON-003 — [Placement](../../profiles/nas/value-placement-v8.csv). Toggle the TAI list guard, ignore CPOI or SLAPI and keep an explicit zero elsewhere. Compare stable order and retained evidence. / 切换 TAI 列表条件，忽略 CPOI 或 SLAPI，在另一位置保留显式零。比较稳定顺序与保留证据。
+- A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-010 / A7-COMMON-011 — [Demand](../../profiles/nas/value-builder-v8.csv). Cross 16 words with live scratch. Refuse growth, move the suffix, then fail an ancestor in separate trials. Check shifted siblings, pins, paid work and peak. / 暂存活跃时越过 16 字。分别试验扩容拒绝、后缀搬移及搬移后祖先失败。核对移位的邻项、所有者固定、已付工作量与峰值。
+- A8-COMMON-001 / A8-COMMON-002 / A8-COMMON-005 — Attempt to resolve a discarded position via JSON, dump or PB after release. Only committed values and authorized observations may survive. / 释放后尝试通过 JSON、转储或 PB 解析丢弃位置。仅已提交值和获准观察可保留。
+
+<a id="payload-cases"></a>
+## Payload ownership · 载荷所有权 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../runtime/rust-runtime.md#payload) · [设计](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#payload) · [Proof](../formal-verification.md#payload-proof) · [义务](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#payload-proof)
+
+- A4-COMMON-007 / A6-COMMON-009 / A7-COMMON-003 — [Inventory](../../profiles/nas/value-payload-v8.csv). Separate TV-1 projection from raw evidence. Reject a missing endpoint before taking a slice. / 区分 TV-1 投影与原始证据。缺少终点时不得取片。
+- A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-010 / A7-COMMON-011 — [Probes](../../profiles/nas/value-payload-probes-v8.csv). Cross the owner split by one byte. Fail during detachment and parent rollback. Check pin counts, capacity overlap and released owners. / 跨越所有者分界一字节。在分离和父级回退时注入失败。核对固定计数、容量重叠与已释放所有者。
+- A8-COMMON-001 / A8-COMMON-002 / A8-COMMON-005 — Compare independent PB after release and hidden fragments across overlapping views. / 比较释放后独立 PB 与重叠视图中的隐藏片段。
+
+<a id="rank-cases"></a>
+## Ordered blocks · 有序块 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../runtime/rust-runtime.md#rank-layout) · [设计](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#rank-layout) · [Study](../../profiles/nas/nas-schema-mapping.md#rank-cost) · [计量](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#rank-cost) · [Proof](../formal-verification.md#rank-proof) · [义务](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#rank-proof)
+
+- A4-COMMON-007 · A6-COMMON-003 / A6-COMMON-009 · A7-COMMON-003 — Verify ordinal binding, mask membership, compact order and each direct-placement precondition. Mutate bit 64 or confuse a PB number with an ordinal. / 核验序号绑定、位图成员、紧凑顺序及各直接放置前提。变异位 64 或把 PB 编号误作序号。
+- A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-010 / A7-COMMON-011 — Restore a displaced sibling on rollback. Bound growth overlap, owner retention and scratch on each target. / 回退时恢复被搬移的兄弟项。逐平台约束扩容重叠、所有者留存与暂存。
+- A8-COMMON-001 / A8-COMMON-002 / A8-COMMON-005 — Check immutable ownership and visibility through release, reassignment, export and failure. The [table](../../profiles/nas/value-rank-v8.csv) supplies arithmetic evidence only. / 核对释放、重新赋值、导出及失败期间的不可变所有权和可见性。表中仅有算术证据。
+
+<a id="storage-cases"></a>
+## Physical values · 结构值物理表示 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Runtime](../../runtime/rust-runtime.md#value-storage) · [运行时](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#value-storage) · [NAS](../../profiles/nas/nas-schema-mapping.md#value-cost) · [核算](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#value-cost) · [Proof](../formal-verification.md#storage-proof) · [待证性质](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#storage-proof)
+
+- A4-COMMON-007 · A4-NAS-008 / A4-NAS-009 / A4-NAS-010 · A5-COMMON-004 · A8-COMMON-001 — Preserve declared choices and errors across admission, storage and both PB directions. Recheck explicit zero, empty selection and colliding implicit getters. / 准入、存储及 PB 双向映射均须保留声明中的选择和错误。复核显式零、选中空分支与隐式读取碰撞。
+- A6-COMMON-009 · A7-COMMON-003 / A7-COMMON-005 / A7-COMMON-009 — Shared type, distinct occurrences. Relate commit, unwind, relocation and traversal. Mutate an in-bounds reused index. / 类型共享，实例独立。关联提交、回退、搬迁及遍历，构造界内索引复用反例。
+- A7-COMMON-004 / A7-COMMON-010 / A7-COMMON-011 · A8-COMMON-002 / A8-COMMON-005 — Prove each target's combined peak, narrow-index feasibility, lifetime and projection. Challenge simultaneous copies and observer exhaustion. / 逐目标证明合计峰值、窄索引可兑现性、生命期和投影。检查副本并存及展示额度耗尽。
+
+The [2,448 rows](../../profiles/nas/value-storage-v8.csv) check structural accounting only. No Rust, allocator or wheel evidence. / 2,448 行仅核对结构计量。尚无 Rust、分配器或 wheel 证据。
+
+<a id="detail-cases"></a>
+## Event table · 事件表 · #43 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../runtime/rust-runtime.md#detail-layout) · [设计](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#detail-layout) · [Proof](../formal-verification.md#detail-proof) · [义务](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#detail-proof) · [Counts / 计量](../../profiles/nas/detail-storage-v8.csv)
+
+- A6-COMMON-003 / A6-COMMON-006 / A6-COMMON-009 — Swap PFCP parents, compact an ignored 7D ordinal or reuse a selector across instances. / 交换 PFCP 父项、压掉被忽略的 7D 物理序号或跨实例复用选择依据。
+- A7-COMMON-003 / A7-COMMON-004 / A7-COMMON-005 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Reject crossing intervals and stale references. Cut capture at the close patch and at simultaneous core failure. / 拒绝交叉区间和失效引用。在回填关闭及核心同时失败处切断采集。
+- A8-COMMON-002 / A8-COMMON-005 / A8-COMMON-004 — Expose a hidden nibble through hex or bridge the NGAP fragment gap. Compare installed projections against independent observations. / 通过十六进制列泄露隐藏半字节或拼入 NGAP 分片间隙。按独立观察核对安装包投影。
+
+<a id="lifetime-cases"></a>
+## Runtime lifetime · 运行时生命期 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Design](../../runtime/rust-runtime.md#lifetime) · [设计](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#lifetime) · [Proof](../formal-verification.md#lifetime-proof) · [义务](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#lifetime-proof) · [Schedules / 调度](../../profiles/nas/runtime-lifetime-v8.csv)
+
+- A6-COMMON-004 / A6-COMMON-006 / A7-COMMON-005 — Move the first charge without changing totals. Deny a child reservation, fail settlement or recover after reread. Check first failure, peaks and cleanup. / 保持总量但移动首次扣费。拒付子预留、结算失败或重读后恢复。检查首错、峰值与清理。
+- A7-COMMON-004 / A7-COMMON-009 / A7-COMMON-010 / A7-COMMON-011 — Overlap two plan generations and live exports. Compare exact physical fit with one byte short. Charge aliases once and moving blocks twice during overlap. / 两版计划与未释放导出共存。比较刚好满足与少一字节。别名计一次，搬移重叠时新旧块各计一次。
+- A8-COMMON-002 / A8-COMMON-005 — Retain a view after one-shot rendering, fail PB export and mutate a later send object. Verify promised release, visibility and input stability on each target. / 一次性渲染后仍持有视图，令 PB 导出失败并修改后续发送对象。逐平台核验释放承诺、可见性与输入稳定性。
+
+<a id="dump-release-cases"></a>
+## Dump retirement · 逐位转储记录释放 · #43 / #44
+
+**TO PROVE / 待证** · [Design](../../runtime/rust-runtime.md#dump-release) · [设计](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#dump-release) · [Plan](../formal-verification.md#dump-release-proof) · [方案](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#dump-release-proof) · [Scopes](../../profiles/nas/nas-schema-mapping.md#dump-release-cost) · [计量](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#dump-release-cost)
+
+| Existing obligations / 既有义务 | Required evidence / 所需证据 |
+|---|---|
+| A5-COMMON-004 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 | Per-binding ownership, order and release fences including fixed bits and selected alternatives. / 逐绑定核验归属、顺序和释放边界，含固定位与选支。 |
+| A7-COMMON-001 · A7-COMMON-003 · A7-COMMON-005 · A7-COMMON-006 | Restore the row partition, ancestor edits, continued identity and width state with charges intact. / 恢复行划分、祖先修改、续接身份及列宽状态，保留计费。 |
+| A7-COMMON-004 · A7-COMMON-010 · A7-COMMON-011 | Bound both pools, undo versions, private growth, reverse moves and ownership overlap. / 界定两池、撤销版本、私有扩容、逆向移动和所有者重叠。 |
+| A8-COMMON-002 · A8-COMMON-005 | Compare aligned bytes, protected observations, exact limit status and atomic publication. / 比较对齐正文、受保护观察、精确限额状态及原子发布。 |
+
+Static scenario evidence only. No route is admitted by these counts. / 仅有静态情景证据，不据此批准任何路径。
+
+<a id="last-reader-cases"></a>
+## Reader lifetimes · 读者生命期 · #43 / #44
+
+**TO PROVE / 待证** · [Design](../../runtime/rust-runtime.md#last-reader) · [设计](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#last-reader) · [Plan](../formal-verification.md#last-reader-proof) · [方案](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#last-reader-proof) · [Intervals](../../profiles/nas/nas-schema-mapping.md#last-reader-cost) · [区间](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#last-reader-cost)
+
+| Existing obligations / 既有义务 | Evidence required / 所需证据 |
+|---|---|
+| A5-COMMON-004 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 | Cover all readers and restoration edges per use site, choose before consumption. / 逐使用点覆盖所有读者及恢复边，消费前选择路径。 |
+| A7-COMMON-001 · A7-COMMON-003 · A7-COMMON-005 · A7-COMMON-006 | Distinguishing suffixes for pending guards, order and ancestor edits, preserve paid work. / 对待决守卫、顺序和祖先修改构造区分后缀，保留已付工作。 |
+| A7-COMMON-004 · A7-COMMON-010 · A7-COMMON-011 | Check live-set coverage separately from packing, charge actual overlapping storage. / 分别检查存活集覆盖及装槽，按实际重叠存储计费。 |
+| A8-COMMON-002 · A8-COMMON-005 | Compare disclosed output, statuses, ownership and atomic delivery at release boundaries. / 在释放边界比较获准输出、状态、所有权和原子交付。 |
+
+Two schedules × 2,448 probes × three interval sets check arithmetic only. / 两种调度 × 2,448 个探针 × 三组区间仅核对算术。
+
+<a id="single-view-cases"></a>
+## Single document · 单份文档 · #43 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Request](../../runtime/rust-runtime.md#single-view) · [请求](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#single-view) · [Plan](../formal-verification.md#single-view-proof) · [方案](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#single-view-proof) · [NAS](../../profiles/nas/nas-schema-mapping.md#single-view-cost) · [计量](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#single-view-cost)
+
+| Existing obligations / 既有义务 | Required evidence / 所需证据 |
+|---|---|
+| A5-COMMON-004 · A6-COMMON-002 · A6-COMMON-003 · A6-COMMON-004 | Last reader, authorized order, eligibility and fallback before consumption. / 末个读者、获准顺序、优化资格和消费前的基准路径选择。 |
+| A7-COMMON-001 · A7-COMMON-003 · A7-COMMON-005 · A7-COMMON-006 | Simulate logical X, preserve charges and undo pending output at every recovery. / 模拟逻辑 X，保持计费，每处恢复撤销待交付内容。 |
+| A7-COMMON-004 · A7-COMMON-010 · A7-COMMON-011 | Bound deferred facts, output growth, cleanup and simultaneous owners per target. / 逐目标界定待决事实、输出增长、清理与共存所有者。 |
+| A8-COMMON-002 · A8-COMMON-004 · A8-COMMON-005 | Compare projected results, status and disclosure including late failure and no published prefix. / 对照投影结果、状态和披露，覆盖末尾失败且无前缀发布。 |
+
+Capacity comparisons only. No execution, timing or root eligibility claim. / 仅容量对照，未验证执行、耗时或根准入。
+
+<a id="format-cases"></a>
+## Formatted Output · 格式化输出定稿评审 · #43 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Documents](../../runtime/rust-runtime.md#format-examples) · [完整文档](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#format-examples) · [Plan](../formal-verification.md#format-proof) · [方案](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#format-proof)
+
+| Obligations / 义务 | Mutation and acceptance criterion / 变异与验收判据 |
+|---|---|
+| A6-COMMON-009 · A7-COMMON-003 · A8-COMMON-005 | [Dump 2.0](../../runtime/rust-runtime.md#dump-layout) must retain group [1] and the two NGAP length owners even with equal bit coverage. / [转储 2.0](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#dump-layout) 即使位覆盖相同也须保持第 [1] 组身份及 NGAP 两层长度归属。 |
+| A7-COMMON-005 · A7-COMMON-010 · A8-COMMON-002 | Compare output limits one byte below and at 592, 1194 and 925 bytes. Include continuation context, redaction before the first row and indentation costs. / 对 592、1194、925 字节分别核对少一字节及恰好足够，覆盖续行上下文、首行前遮蔽和缩进开销。 |
+| A6-COMMON-006 · A6-COMMON-009 · A7-COMMON-003 | Swap PFCP parents, count an enclosing V twice or shift the NGAP origin twice. Reject each inconsistent map. / 交换 PFCP 父项、重复计外层 V 或两次平移 NGAP 原点。逐项拒绝错误映射。 |
+| A7-COMMON-005 · A7-COMMON-006 | Substitute resume bit 96 for fault 84, publish a rolled-back value or change core refusal on capture exhaustion. Detect all three. / 以恢复位 96 替代首错 84、发布回退值或在采集耗尽时改变核心拒付。三项均须检出。 |
+| A7-COMMON-004 · A7-COMMON-010 · A8-COMMON-002 | Vary protected bits, length and marker count. Compare public bytes, statuses and failure thresholds. Deny unsafe view classes uniformly. / 改变保护位、长度与标记数。比较公开字节、状态和失败阈值。不安全的视图类别统一拒绝。 |
+| A8-COMMON-003 · A8-COMMON-004 · A8-COMMON-005 | Check 15 documents across installed versions, unsupported-version refusal, duplicate JSON keys and stale cache permissions. / 在安装版本间核对 15 份文档、不支持版本的拒绝、JSON 重复键与失效缓存权限。 |
+
+[Ignored item](../../runtime/rust-runtime.md#ignored-occurrence) · A6-COMMON-009 / A7-COMMON-006 / A8-COMMON-005. Keep ordinal 1 out of the effective list. Check its committed framing once per authorized detail projection and remove it on enclosing rollback. Keep the [NAS raw-bit fixture](../../runtime/rust-runtime.md#format-nas) outside protocol acceptance.
+
+Static fixture checks only. Runtime, installed-package and two-run proofs remain open. / 只有样例静态核对。运行时、安装包与双运行证明仍待完成。
+
+<a id="descriptor-cases"></a>
+## Protobuf · 工件与转换 · #13 / #14 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Reader](../../repository/repository-architecture.md#descriptor-review) · [读取](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/repository/repository-architecture.zh-CN.md#descriptor-review) · [Plan](../formal-verification.md#descriptor-proof) · [方案](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#descriptor-proof) · [NAS](../../profiles/nas/nas-schema-mapping.md#descriptor-cases) · [计量](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#descriptor-cases)
+
+| Existing obligations / 既有义务 | Evidence and rejection / 证据与拒绝 |
+|---|---|
+| A5-COMMON-002 · A5-COMMON-003 · A5-COMMON-004 | Source → generated closure → independent raw and typed checks. Detect dropped options, ambient imports and order loss. / 源到生成闭包再至独立原始与类型核对。检出选项丢失、环境补导入与顺序丢失。 |
+| A5-COMMON-001 · A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-003 · A7-COMMON-008 | Reject before publication or trace plans back after dropping the pool. / 发布前拒绝，或在释放反射池后从计划反查。 |
+| A6-COMMON-004 · A7-COMMON-005 · A7-COMMON-009 · A7-COMMON-010 · A7-COMMON-011 | Compare first refusal, reload overlap, transfer temporaries and capture isolation. / 对照首拒、换版重叠、转换暂存和采集隔离。 |
+| A8-COMMON-001 · A8-COMMON-002 · A8-COMMON-003 · A8-COMMON-005 · A8-COMMON-004 | Independent class, stub, wheel and SKILL Python evidence for the same revision. / 同一修订的类、存根、Wheel 与 SKILL Python 各自举证。 |
+
+**#53 / #54 · bounded carrier evidence.** [Candidate and counts](../../profiles/nas/nas-schema-mapping.md#editions-presence) · [comparison](https://github.com/odango-chan/jiesheng-codec/actions/runs/52944169367) · [historical A4 scope](https://github.com/odango-chan/jiesheng-codec/actions/runs/52944169343). A4-COMMON-007 and A4-NAS-008 through A4-NAS-010 retain their original identities. Check 638 and the further 53 separately. A5-COMMON-002/003/004 require effective-feature, ordered-option and rejection evidence. A6-COMMON-004, A7-COMMON-005/008 and A8-COMMON-001/005 remain open for the priced plan, real reader and adapter. Reader, host and wheel gates remain open.
+
+<a id="binding-cases"></a>
+## Python and Rust · Python 与 Rust · #13 / #43 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Binding](../../repository/repository-architecture.md#python-rust-binding) · [绑定](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/repository/repository-architecture.zh-CN.md#python-rust-binding) · [Plan](../formal-verification.md#binding-proof) · [方案](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#binding-proof) · [NAS](../../profiles/nas/nas-schema-mapping.md#binding-cases) · [案例](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#binding-cases)
+
+| Existing obligations / 既有义务 | Required evidence / 所需证据 |
+|---|---|
+| A4-COMMON-007 · A5-COMMON-001 · A5-COMMON-004 · A8-COMMON-001 | Manifest, class and entry agree. Vary presence, selection and H. Reject incompatible bindings. / 清单、类与入口相符。变化存在、选支与 H。拒绝不相容绑定。 |
+| A7-COMMON-004 · A7-COMMON-009 · A8-COMMON-002 | Interleave generations and calls across detach. Keep old children valid without mutable sharing. / 跨脱离区间交错版本与调用。旧子项仍有效，无可变共享。 |
+| A7-COMMON-005 · A7-COMMON-010 · A7-COMMON-011 · A8-COMMON-002 | Compare failure prefixes, reservations, backing overlap, copy and release traces by target. / 按目标对照失败前缀、预留、后备重叠、复制与释放轨迹。 |
+| A8-COMMON-003 · A8-COMMON-005 · A8-COMMON-004 | Installed type identity and requests, SKILL Python declaration target, separate optional Schema location. Record each verdict independently. / 安装后的类型身份与请求、SKILL Python 声明落点及可选 Schema 原文位置分别裁决。 |
+| A7-COMMON-005 · A8-COMMON-002 · A8-COMMON-005 | Hold wire roles fixed while checking display markers, protection and status independently. / 固定线缆角色，独立检查展示标记、保护与状态。 |
+
+<a id="public-api-cases"></a>
+## Public API · 公共接口 · #9 / #43 / #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [API](../../runtime/rust-runtime.md#public-api) · [接口](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#public-api) · [Plan](../formal-verification.md#public-api-proof) · [方案](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#public-api-proof)
+
+| Existing obligations / 既有义务 | Acceptance probe / 验收用例 |
+|---|---|
+| A4-COMMON-007 · A8-COMMON-001 · A8-COMMON-005 | Compare the editable projection and direct Checked input using the [16 cells](../../profiles/nas/nas-schema-mapping.md#public-api-cases). Reject a missing entry discriminator. / 按[16 格](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#public-api-cases)分别检查编辑投影和直接带断言输入。拒绝缺少必需入口判据的请求。 |
+| A4-COMMON-007 · A8-COMMON-001 · A8-COMMON-005 | [Staging cases](../../profiles/nas/nas-schema-mapping.md#import-order-cases). Detect loss of an inactive submitted zero independently in X and H. Compare fresh typed and PB inputs with empty H. |
+| A5-COMMON-004 · A8-COMMON-002 · A8-COMMON-005 | [Typed-only](../../runtime/rust-runtime.md#typed-send). Distinguish an impossible binding at Load, a closed input shape error, a wrong entry at use and a scheduled core rejection. |
+| A3-COMMON-011 · A6-COMMON-004 · A7-COMMON-005 · A8-COMMON-002 | Deny the earlier core action before a stale length comparison. Inject failure after commit but before delivery. Do not substitute either error. / 过期长度比较前先拒付核心动作。另在提交后交付前注入故障。两种错误均不得被替换。 |
+| A7-COMMON-004 · A7-COMMON-009 · A7-COMMON-010 · A8-COMMON-002 | Hold an old child across reload. Mutate a detached PB and release callers in reverse order. Check immutable backing, isolation and last-owner release. / 换版时保留旧子项。改动独立 PB，逆序释放调用方引用。核对不可变后备、隔离与末个所有者释放。 |
+| A7-COMMON-005 · A8-COMMON-004 · A8-COMMON-005 | Compare 3 capture requests × 5 views at document limits. Check core invariance, approved disclosure and retry without parsing. / 对比 3 种采集请求 × 5 种视图在文档限额处的结果。核对核心不变、获准披露及无重解析的重试。 |
+| A8-COMMON-003 · A8-COMMON-004 | Verify the installed module, generated class, stubs and descriptor revision. A same-name class with an incompatible binding must fail. / 核对已安装模块、生成类、存根及描述符修订。同名但绑定不相容的类须失败。 |
+
+<a id="freeze-cases"></a>
+## Architecture review · 总体架构评审 · #44
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Plan](../formal-verification.md#freeze-proof) · [方案](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#freeze-proof) · [Cases](../../profiles/nas/nas-schema-mapping.md#freeze-witness) · [反例](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#freeze-witness)
+
+| Existing obligations / 既有义务 | Mutation and expected observation / 变异与预期观察 |
+|---|---|
+| A0-COMMON-001 · A1-COMMON-001 · A2-COMMON-003 · A4-COMMON-005 | Remove the same clause from both maps. Independent root review must expose it. / 两表同删一条，独立根评审仍须检出。 |
+| A3-COMMON-009 · A6-COMMON-009 · A7-COMMON-006 | Swap 7D/01 and 78 bounds or undo the first seen marker after local ignore. Detect zero-length drift and duplicate resurrection. / 对调 7D/01 和 78 的界或局部忽略后撤销首项标记，检出零长语义变化及重复项复活。 |
+| A3-COMMON-017 · A6-COMMON-006 · A7-COMMON-006 | Filter AOB or AB first. Detect both inversions with capture off. / 先过滤 AOB 或 AB，关闭采集仍检出两向反转。 |
+| A3-COMMON-011 · A3-COMMON-012 · A6-COMMON-004 · A7-COMMON-005 | P03 and joint deficits. Compare fault, bit, dimension and paid prefix before rollback. / P03 和同时不足，回退前核对错误、位、维度和已付前缀。 |
+| A5-COMMON-001 · A5-COMMON-004 · A7-COMMON-008 · A7-COMMON-009 | Change an import or reduce warm limits. Recheck admission. Reject without replacing the live plan. / 更换导入或收紧热加载限额，重验准入，拒绝不替换现有计划。 |
+| A6-COMMON-001 · A6-COMMON-002 · A6-COMMON-007 · A6-COMMON-009 | Swap shared LV and TLV uses or change branch after measurement. Detect broken source links and withhold bytes. / 调换共享 LV 与 TLV 使用点或测量后换支，检出来源断裂且不交付字节。 |
+| A4-COMMON-007 · A8-COMMON-001 · A8-COMMON-005 | Collapse EMPTY, selected empty message or unset choice. Reject the lossy binding. / 合并 EMPTY、选中空消息或未选择，拒绝有损绑定。 |
+| A7-COMMON-004 · A7-COMMON-010 · A8-COMMON-002 · A8-COMMON-004 | Fail a view or PB export after core commit. Keep the original snapshot valid, expose no partial object and release only unreferenced owners. / 核心提交后令视图或 PB 导出失败，保持原快照有效，不暴露残缺对象，只释放无引用所有者。 |
+
+<a id="output-cases"></a>
+## Runtime views · 运行时视图 · #9 / #43
+
+**PROPOSED · TO PROVE / 提案 · 待证** · [Contract](../../runtime/rust-runtime.md#runtime-flow) · [合同](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/generic-codec/rust-runtime.zh-CN.md#runtime-flow) · [Method](../formal-verification.md#output-proof) · [方法](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#output-proof)
+
+Apply these scoped cases to the existing rows. Preserve prior evidence and dependencies. No Rust symbols, build or installed artifact bound yet. / 以下用例附加到现有条目，保留原证据与依赖。尚未绑定 Rust 符号、构建或安装工件。
+
+| Claims / 命题 | Scope and falsifier / 范围与反例 |
+|---|---|
+| A4-COMMON-007 → A8-COMMON-001 | Check the same promised distinctions in the proposed mapping and actual PB adapter. Collapse absent and present-empty, or change a selected empty branch. / 对约定映射和实际 PB 适配器检查相同区分。合并缺失与已选空列表，或改动空分支。 |
+| A6-COMMON-003 · A6-COMMON-006 · A6-COMMON-009 | Check use, owner, recovery and range provenance after sharing and inlining. Swap repeated parents without changing their type. / 共享与内联后核对使用点、所有者、恢复和区间来源。同类型重复项互换父级。 |
+| A7-COMMON-003 · A7-COMMON-004 · A7-COMMON-005 · A7-COMMON-009 · A7-COMMON-010 · A7-COMMON-011 | Prove capture erasure and termination for all supported allowances. Bound retained storage. Challenge rollback, starvation and cross-call reuse. / 对所有支持额度证明采集消去与终止，限制留存存储。挑战回滚、资源挤占和跨调用复用。 |
+| A8-COMMON-002 · A8-COMMON-005 → A8-COMMON-004 | Compare approved projections on each delivered build under the existing platform prerequisites. Challenge stale snapshots, masking and false completeness. / 沿用平台前提，逐交付构建核对约定投影。检查过期快照、遮蔽泄露和虚报完整。 |
 
 ## Joint author edition · 联合作者稿
 
-[Rebuild](../../profiles/nas/nas-schema-mapping.md#joint-nas) · [重建](../../../archive/zh-CN/validation/nas/nas-schema-mapping.zh-CN.md#joint-nas) · [Expansion](../../language/semantic-contracts.md#expansion-domain) · [展开](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#expansion-domain)
+[Rebuild](../../profiles/nas/nas-schema-mapping.md#joint-nas) · [重建](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md#joint-nas) · [Expansion](../../language/semantic-contracts.md#expansion-domain) · [展开](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#expansion-domain)
 
 - A2-COMMON-004 / A5-COMMON-001 · Fix v8 bindings and absence. Reconstruct the meaning under each owner. Reject an M+O collision even when protoc accepts it. Finite descriptor evidence only. / 固定 v8 绑定和缺席，按宿主还原意义。即使 protoc 接受也拒绝 M+O 冲突。仅有有限描述符证据。
 - A3-COMMON-001 / A4-NAS-001 / A4-COMMON-008 · Recheck SEND as a local exit, each changed domain independently and every restricted alternative. Equal length does not authorize a different identity. Actual instance conformance remains open. / 复查局部退出 SEND，各变化域和受限分支独立核对。等长不授权另一身份。实际实例符合性待查。
@@ -14,7 +202,7 @@
 
 ## #6 · RC1 applicability / RC1 适用性
 
-[Matrix](../../architecture/grammar-coverage.md#support) · [矩阵](../../../archive/zh-CN/design/generic-codec/grammar-coverage.zh-CN.md#support) · [A2–A8](../../language/language-implementation-proof.md) · [影响](../../../archive/zh-CN/design/schema/language-implementation-proof.zh-CN.md)
+[Matrix](../../architecture/grammar-coverage.md#support) · [矩阵](../../../archive/zh-CN/design/generic-codec/grammar-coverage.zh-CN.md#support) · [A2–A8](../../language/language-implementation-proof.md) · [影响](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/schema/language-implementation-proof.zh-CN.md)
 
 - A2-COMMON-001…004 and A5-COMMON-001…006 apply to the pinned RC1 vocabulary. Earlier option fixtures establish only unchanged observations. Recheck defaults, group order, table resolution, aliases and absence. / 固定 RC1 词汇后，旧选项实验仅支持未变观察。重查默认、组顺序、表解析、别名与缺席。
 - A3-COMMON-001…018 retain their guards. Instantiate 003–010, 014–017 with ordered ownership, exit checks and physical rank. Revisit 011–012 and A6-COMMON-001…009 for changed rejection or charge prefixes. The four-bit short read, malformed first alias and extra lookup still distinguish schedules. / 保留原前提。按有序归属、退出检查和物理序位实例化，拒绝或计费前缀变化须复核。四位短读、首别名畸形和额外查表仍可区分调度。
@@ -22,13 +210,13 @@
 
 <a id="review-cuts"></a>
 
-**#10 · OPEN / 待证** · [Cuts](../formal-verification.md#review-cuts) · [切点](../../../archive/zh-CN/verification/formal/formal-verification.zh-CN.md#review-cuts) · [Witnesses](../../architecture/grammar-coverage.md#review-cuts) · [见证](../../../archive/zh-CN/design/generic-codec/grammar-coverage.zh-CN.md#review-cuts)
+**#10 · OPEN / 待证** · [Cuts](../formal-verification.md#review-cuts) · [切点](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/verification/formal/formal-verification.zh-CN.md#review-cuts) · [Witnesses](../../architecture/grammar-coverage.md#review-cuts) · [见证](../../../archive/zh-CN/design/generic-codec/grammar-coverage.zh-CN.md#review-cuts)
 
 - A-F1 · A3-COMMON-005, A3-COMMON-012, A3-COMMON-016, A3-COMMON-017, A6-COMMON-004, A6-COMMON-008. Separate inverse evidence from child checks. / 区分逆查证据与子项检查。
 - A-F2 · A3-COMMON-006, A3-COMMON-009, A3-COMMON-015, A6-COMMON-001, A6-COMMON-002, A6-COMMON-004. Preserve directional extent and assertion order. / 保持双向跨度与断言顺序。
 - A-F3 · A5-COMMON-001, A5-COMMON-003, A5-COMMON-004. Preserve option evidence and first rejection stage before pruning. / 裁剪前保留选项证据及首个拒绝阶段。
 
-**R1–R3 · OPEN / 待证** · [Obligations](../../language/language-implementation-proof.md#rc1-recheck) · [义务](../../../archive/zh-CN/design/schema/language-implementation-proof.zh-CN.md#rc1-recheck) · [Controls](../../architecture/grammar-coverage.md#rc1-regressions) · [反例](../../../archive/zh-CN/design/generic-codec/grammar-coverage.zh-CN.md#rc1-regressions)
+**R1–R3 · OPEN / 待证** · [Obligations](../../language/language-implementation-proof.md#rc1-recheck) · [义务](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/design/schema/language-implementation-proof.zh-CN.md#rc1-recheck) · [Controls](../../architecture/grammar-coverage.md#rc1-regressions) · [反例](../../../archive/zh-CN/design/generic-codec/grammar-coverage.zh-CN.md#rc1-regressions)
 
 - R1 · A2-COMMON-001, A3-COMMON-005, A6-COMMON-001. Recheck A5-COMMON-003 for retained key presence, singleton inverse and receive-only exclusion. / 复查保留键存在性、单值逆映射与仅接收排除。
 - R2 · A3-COMMON-012, A3-COMMON-016, A6-COMMON-004, A6-COMMON-008. Compare original row prefixes with specialized lookup at every budget cut in both directions. / 双向逐预算截点核对原行前缀与特化查询。
@@ -39,7 +227,7 @@
 
 Under [#35](../reviews/PROOF-OUTLINE-2026-12-30.md), each row is one quantified claim. Apply it to **every** attached case with its original guards, direction, parameters, observations, negatives and witnesses. A merge takes their conjunction. A split assigns each projection to its own row, retaining joint compatibility at the original use. Search either column of the source index for the inverse. Keep retired IDs reserved. Section labels A0–A8 refer to the plan, numeric semantic clauses to Contracts. #33 evidence is pinned to [8cccdf15](https://github.com/odango-chan/jiesheng-codec/tree/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs). NAS §§6.1–6.2 refer to the [mapping](../../profiles/nas/nas-schema-mapping.md).
 
-按[定稿](../../../archive/zh-CN/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md)逐命题编号。每行全称量化到下表关联的**每个**来源用例，沿用原前提、方向、参数、观察、反例和见证。合并取合取，拆分按列示性质分担，并在原使用点核验联合相容性。按主号反查全部来源，停用号不复用。A0–A8 指方案，数学节号指合同。NAS §§6.1–6.2 见[映射](../../../archive/zh-CN/validation/nas/nas-schema-mapping.zh-CN.md)。
+按[定稿](../../../archive/zh-CN/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md)逐命题编号。每行全称量化到下表关联的**每个**来源用例，沿用原前提、方向、参数、观察、反例和见证。合并取合取，拆分按列示性质分担，并在原使用点核验联合相容性。按主号反查全部来源，停用号不复用。A0–A8 指方案，数学节号指合同。NAS §§6.1–6.2 见[映射](../../../archive/zh-CN/reviews/44-c3403f21e6af73b58e01c4658f28d7b6fda24fda/validation/nas/nas-schema-mapping.zh-CN.md)。
 
 **Status by row / 逐行状态** · A0 HUMAN evidence only. A1–A6 OPEN, A7–A8 DEFERRED. NAS 008–010 at A4 and candidate rewrites remain UNDECIDED. Restricted basis separation is conditional, outside the freeze criterion. Every historical result keeps its original status **only in its original scope**. For reuse prove the premise and observation bridge, including version, options, trust, resource model and failure domain. No automatic transfer. Dependencies are direct lemma inputs, with applicable use-site premises inherited from the source. The aggregate NAS row also needs every adopted candidate and any additional in-scope use.
 
@@ -555,6 +743,8 @@ Source lines / 来源行号 · §12 = [#28 EN](https://github.com/odango-chan/ji
 
 ## Archive at 8cccdf15 / 以下为旧版记录
 
+[Original verification plan](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md) · [原版方案](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md) · [Current assurance map](#assurance-map)
+
 All routing, open migration notes, plan section numbers and actions below describe their dated baselines only. / 以下旧归属、待迁移说明、方案节号和行动项仅描述当时基线。
 
 ### Formal Verification Traceability Ledger
@@ -567,7 +757,7 @@ All routing, open migration notes, plan section numbers and actions below descri
 
 ## A0–A8 · Input coverage / 输入覆盖
 
-[Plan §2.1](../formal-verification.md#coverage-proof) · [方案 §2.1](../../../archive/zh-CN/verification/formal/formal-verification.zh-CN.md#coverage-proof) · [Contract §5.5](../../language/semantic-contracts.md#domain-coverage) · [合同 §5.5](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#domain-coverage)
+[Plan §2.1](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md#coverage-proof) · [方案 §2.1](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md#coverage-proof) · [Contract §5.5](../../language/semantic-contracts.md#domain-coverage) · [合同 §5.5](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#domain-coverage)
 
 [Final outline](../reviews/PROOF-OUTLINE-2026-12-30.md) · [定稿](../../../archive/zh-CN/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md) · [#35 · 4baa4cb3](https://github.com/odango-chan/jiesheng-codec/commit/4baa4cb3113a393439c9baf6a839e8092ff7b0a4) · [dev · 11cf2aaa](https://github.com/odango-chan/jiesheng-codec/commit/11cf2aaaed8eb8f92fb4eea6c1fafafdf0534f4e)
 
@@ -577,18 +767,18 @@ All routing, open migration notes, plan section numbers and actions below descri
 |---|---|
 | A0 → A1 | Clause review, independent input partition, feasible outcomes. Human extraction remains an assumption. / 条文评审、独立输入划分、处置可行性。人工提取仍为假设。 |
 | A2 → A3 | Interpret declarations and derive outcomes, using T2–T4 for composition. / 解释声明并推导结果。组合使用 T2–T4。 |
-| A4 · F07, T5/T6 dependencies / 关联 | Check both directions of representation, nonempty outcomes and inclusion. [ABBA](../formal-verification.md#abba-domain) is a framing comparison only. / 核对双向表示、结果非空和包含。[ABBA](../../../archive/zh-CN/verification/formal/formal-verification.zh-CN.md#abba-domain) 仅比对外框。 |
+| A4 · F07, T5/T6 dependencies / 关联 | Check both directions of representation, nonempty outcomes and inclusion. [ABBA](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md#abba-domain) is a framing comparison only. / 核对双向表示、结果非空和包含。[ABBA](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md#abba-domain) 仅比对外框。 |
 | A5 → A6 | T1 admission and rejection. T0 preserves full relations both ways, metadata and observable budget prefixes at each step. / T1 准入与拒绝。T0 逐步双向保持完整关系、元数据及可观察预算前缀。 |
 | A7 → A8 | T5/T6 per-input execution. T8 simulates the bound policy, then check each caller choice and artifact. / T5/T6 逐输入执行。T8 模拟已绑定策略，再核对调用方选择与制品。 |
 
-[Choice audit](../formal-verification.md#choice-proof) · [选择审计](../../../archive/zh-CN/verification/formal/formal-verification.zh-CN.md#choice-proof) · [Contract](../../language/semantic-contracts.md#execution-adequacy) · [合同](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#execution-adequacy)
+[Choice audit](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md#choice-proof) · [选择审计](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md#choice-proof) · [Contract](../../language/semantic-contracts.md#execution-adequacy) · [合同](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#execution-adequacy)
 
 **Proposed / 提案.** Replaces the per-result execution obligation in §16.3 at dd13aa14. Preserve §16.4 equivalence. Recheck any dependency on reachability of all alternatives. Finite checks in §§2.1 and 7.2 confer no proof credit. / 修订 dd13aa14 的 §16.3 逐结果执行义务，保留 §16.4 等价要求。复查依赖全部候选可达的命题。§2.1 和 §7.2 的有限核验不提升证明状态。
 
 
 ## A0–A8 · Consistency review / 整体一致性复核
 
-[Joint checks](../formal-verification.md#delivery-audit) · [联合核验](../../../archive/zh-CN/verification/formal/formal-verification.zh-CN.md#delivery-audit) · [Load](../../language/semantic-contracts.md#load-totality) · [加载](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#load-totality)
+[Joint checks](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.md#delivery-audit) · [联合核验](https://github.com/odango-chan/jiesheng-codec/blob/8cccdf15a1159e325c7fb92e7a7857140006b9cb/docs/verification/formal/formal-verification.zh-CN.md#delivery-audit) · [Load](../../language/semantic-contracts.md#load-totality) · [加载](../../../archive/zh-CN/design/schema/semantic-contracts.zh-CN.md#load-totality)
 
 **Source check · 2026-12-30.** Checked all 302 keys below against the pinned English and Chinese texts. The historical columns contain 83, 45, 147, 19 and 8 entries respectively. There are 297 distinct ID strings. Count OC-P1–OC-P5 separately in §12.14 and §12.42. This verifies references only. Preserve the original key and evidence. For new claims use one primary layer per proposition and record dependencies separately. Do not infer current ownership by shifting column numbers.
 

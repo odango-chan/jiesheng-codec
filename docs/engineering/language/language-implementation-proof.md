@@ -105,6 +105,22 @@ Rust design is a source of proof obligations: every representation and operation
 | Presence enum | Absent differs from Present(default) | false collapsed into absent |
 | Immutable ProfilePlan | Plan does not mutate during calls | One call mutates shared plan |
 | Per-call CallState | Concurrent calls are isolated | Facts/cursor leak between calls |
+| [Use and physical ordinal](../runtime/rust-runtime.md#value-model) | Shared plans preserve occurrence and effective order | A skipped item leaves its successor at a stale index |
+| [Physical representation](../runtime/rust-runtime.md#value-storage) | [Storage refinement](../verification/formal-verification.md#storage-proof) preserves presence, references and committed prefixes | A stale index remains in bounds after rollback but names another instance |
+| [Mask and ordered block](../runtime/rust-runtime.md#rank-layout) | [Rank and borrowing](../verification/formal-verification.md#rank-proof) preserve arm identity and view bounds | An absent member reads its successor or a slice crosses two owners |
+| [Private construction](../runtime/rust-runtime.md#builder) | [Compaction and rollback](../verification/formal-verification.md#builder-proof) preserve accepted order and parent state | A moved suffix exposes a stale child after rollback |
+| [Byte ownership](../runtime/rust-runtime.md#payload) | [Slice refinement](../verification/formal-verification.md#payload-proof) preserves projected bytes through release | A shared tag leaks into PB or an exported view outlives its backing |
+| [Optional event table](../runtime/rust-runtime.md#detail-layout) | [Tree reconstruction](../verification/formal-verification.md#detail-proof) preserves instance and role | An ignored item is rebound to a surviving sibling |
+| [Lifetime and admission](../runtime/rust-runtime.md#lifetime) | [Owner and prefix obligations](../verification/formal-verification.md#lifetime-proof) separate capacity from logical charges | A loan extends raw retention or changes first refusal |
+| [Freeze review](../runtime/rust-runtime.md#freeze-review) | [A0–A8](../verification/formal-verification.md#freeze-proof) binds each layer to its evidence | A physical check reads filtered values or an excluded path executes |
+| [Public API](../runtime/rust-runtime.md#public-api) | [Request and delivery](../verification/formal-verification.md#public-api-proof) check X and H separately | Treating explicit zero as absent, or reporting failed delivery as a wire error |
+| [Formats](../runtime/rust-runtime.md#format-contract) | [Cross-view obligations](../verification/formal-verification.md#format-proof) check both orders, disclosure and version selection | A misplaced label despite identical bits, or disclosure through a parent or size threshold |
+| [Single document](../runtime/rust-runtime.md#single-view) | [Projection equivalence](../verification/formal-verification.md#single-view-proof) | An early discard changes a late check or an output prefix escapes before root commit |
+| [Last use](../runtime/rust-runtime.md#last-reader) | [Safe reuse](../verification/formal-verification.md#last-reader-proof) | A late operand, ancestor undo or disclosure decision still needs a released slot |
+| [Retiring dump records](../runtime/rust-runtime.md#dump-release) | [Closure and alignment](../verification/formal-verification.md#dump-release-proof) | A late bit, index or width changes an earlier row after rollback |
+| [Python binding](../repository/repository-architecture.md#python-rust-binding) | [A8 checks](../verification/formal-verification.md#binding-proof) connect the installed class, declaration, request and delivery | The stub names one revision and the runtime loads another, or a default getter loses presence |
+| [Descriptor selection](../repository/repository-architecture.md#descriptor-review) | [A5 extraction through A8 delivery](../verification/formal-verification.md#descriptor-proof) | A typed field survives but an extension disappears or its original encoding changes |
+| [Optional capture](../verification/formal-verification.md#output-proof) | Erasure preserves core behavior | A display charge masks the first core error |
 | Checked arithmetic | Overflow cannot change accepted extent | Length multiplication wraps |
 | Transactional writer | Failed Encode exposes no successful partial output | Partial bytes returned after late error |
 | Repeat executor | Each iteration progresses or finite count decreases | Zero-width unbounded loop |
