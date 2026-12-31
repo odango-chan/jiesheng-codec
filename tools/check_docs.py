@@ -307,6 +307,11 @@ def check_migration():
                              capture_output=True, text=True)
         require(raw.returncode in (0, 1), raw.stderr)
         print(f"#{number} raw Git merge clean: {raw.returncode == 0}")
+        if raw.returncode == 0:
+            print(f"#{number} unresolved links before path corrections: "
+                  f"{sum(project_links(raw.stdout.splitlines()[0], validate=False).values())}")
+        else:
+            print(raw.stdout[:1800])
         candidate = project_review(number, head, original, old_tree, current, transformed)
         before = project_links(original)
         after = project_links(candidate)
@@ -375,8 +380,8 @@ def project_review(number, head, original, old, current, transformed):
             patch = subprocess.check_output(["git", "diff", "--binary", "--full-index",
                                              "--no-renames", start, candidate])
             index("read-tree", start)
-            index("apply", "--cached", "--check", data=patch)
-            index("apply", "--cached", data=patch)
+            index("apply", "--cached", "--whitespace=nowarn", "--check", data=patch)
+            index("apply", "--cached", "--whitespace=nowarn", data=patch)
             require(index("write-tree") == candidate, ("patch replay", number, label))
             if os.environ.get("RUNNER_TEMP"):
                 out = Path(os.environ["RUNNER_TEMP"]) / "review-patches"
@@ -387,7 +392,7 @@ def project_review(number, head, original, old, current, transformed):
         return candidate
 
 
-def project_links(tree):
+def project_links(tree, validate=True):
     # Use a temporary Git index. Run only this checkout's checker on the data.
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "projection"
@@ -401,7 +406,7 @@ def project_links(tree):
             env=env, cwd=work, text=True)
         # Report the full set to the differential comparison, even for
         # historical template files. Also exercise the normal candidate gate.
-        if (work / "docs/archive/sections.tsv").exists():
+        if validate and (work / "docs/archive/sections.tsv").exists():
             subprocess.run([sys.executable, "-I", str(Path(__file__).resolve())],
                            env=env, cwd=work, check=True)
         return Counter(map(tuple, json.loads(data)))

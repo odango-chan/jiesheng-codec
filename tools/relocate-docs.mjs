@@ -22,6 +22,7 @@ const routes = [
 ];
 
 function move(path) {
+  if (path.startsWith('docs/templates/')) return path;
   if (/^docs\/(?!engineering\/archive\/|assets\/).*\.zh-CN\.md$/.test(path)
       && !path.startsWith('docs/verification/formal/report/'))
     return 'docs/archive/zh-CN/' + path.slice(5);
@@ -87,7 +88,9 @@ function render(p, s) {
       '├── experiments/'].join('\n'))
       .replace('├── tests/\n', '├── tests/\n│   ├── fixtures/                   # Upstream snapshots and language witnesses\n');
   if (!historical)
-    s = s.replaceAll('[examples/]', '[upstream fixtures]').replaceAll('[examples/README.md]', '[upstream register]');
+    s = s.replaceAll('the pinned local NAS and NEWNAS Schema snapshots under `examples/`', 'the Jiesheng sources under `examples/` and the pinned inputs under `tests/fixtures/upstream/`')
+         .replaceAll('../generic-codec/semantic-contracts.md', '../language/semantic-contracts.md')
+         .replaceAll('[examples/]', '[upstream fixtures]').replaceAll('[examples/README.md]', '[upstream register]');
   return s.replace(/\x01(\d+)\x02/g, (_, i) => tokens[i]);
 }
 

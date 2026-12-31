@@ -1,5 +1,7 @@
 # NEWNAS Validation
 
+[Jiesheng source](../../../../examples/NEWNAS/README.md) · [Original test input](../../../../tests/fixtures/upstream/NEWNAS/README.md)
+
 **Status:** [Instance mapping](newnas-schema-mapping.md) owns input repair, descriptor witnesses and outstanding checks. The snapshot and [v0.5 candidate](newnas-schema-mapping.md#candidate-v05) compile separately.
 
 [A4 decisions](newnas-schema-mapping.md#a4-acceptance) · [Cross-message coverage](newnas-schema-mapping.md#fragment-coverage) · Restricted structural checks pass. Protocol reassembly BLOCKED. Live E2E NOT_RUN.

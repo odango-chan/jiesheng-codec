@@ -40,8 +40,8 @@ Use this register to find the evidence for each protocol instance and for runtim
 
 ## Boundary
 
-- Protocol input snapshots belong under `examples/`.
-- Use the location in the target row above for validation plans, matrices, reports, inventories and schema analysis. NAS and NEWNAS stay here. PFCP and NGAP use their respective engineering profile directories. Runtime evidence goes under engineering/validation/runtime. The [NAS inventory](nas/inventory/README.md) links the [54 archived worksheets](../../archive/nas-workbook/README.md). The [grammar evidence](nas/grammar/README.md) remains separate.
+- Use [Jiesheng examples](../../../examples/README.md) for authoring and [original snapshots](../../../tests/fixtures/upstream/README.md) as inputs.
+- Use the location in the target row above for validation plans, matrices, reports, inventories and schema analysis. Each protocol has its own directory here. Keep [runtime evidence](../runtime/README.md) with the runtime design. The [NAS inventory](nas/inventory/README.md) links the [54 archived worksheets](../../archive/nas-workbook/README.md). The [grammar evidence](nas/grammar/README.md) remains separate.
 - [Semantic Contracts](../language/semantic-contracts.md) owns constructor behavior. The [matrix](../architecture/grammar-coverage.md#support) records coverage.
 - Mathematical proof goals and formal proof evidence belong under `docs/engineering/verification/`. Protocol-specific NAS inventories and grammar mapping are validation inputs under `docs/engineering/profiles/nas/`.
 

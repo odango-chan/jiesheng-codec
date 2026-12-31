@@ -254,7 +254,7 @@ Treat finite expressibility, unambiguous composition, independent semantic contr
 
 Classify new findings under the [root change rules](../../../AGENTS.md). Check the exact #10 A baseline and preserve the original evidence and exclusions. Route spelling-only changes to #34.
 
-Use A0–A8 as defined in `../../verification/formal/formal-verification.md` and preserve existing traceability IDs. Keep A1 requirements independent of A2–A3 source semantics. Apply Semantic Contracts §§5.4–5.5 at A4 before composing with A5–A8. Do not duplicate the Schema in a protocol model.
+Use A0–A8 as defined in `../verification/formal-verification.md` and preserve existing traceability IDs. Keep A1 requirements independent of A2–A3 source semantics. Apply Semantic Contracts §§5.4–5.5 at A4 before composing with A5–A8. Do not duplicate the Schema in a protocol model.
 
 ## 14. Required status language
 
@@ -316,7 +316,7 @@ Never create a new design document merely to avoid editing an existing owner. Ne
 - Follow the validation register for protocol and runtime evidence.
 - All human-facing documentation belongs under `docs/`.
 - Project evidence remains under its engineering owner or archive. Reserve `references/` for external originals.
-- Pinned protocol Schema source examples belong under `examples/`.
+- Jiesheng sources belong under `examples/`. Keep pinned originals under `tests/fixtures/upstream/`.
 - Do not place current normative design contracts under `references/`.
 - Do not require another repository to read, build, or validate the pinned NAS and NEWNAS example inputs.
 

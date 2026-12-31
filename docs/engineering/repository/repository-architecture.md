@@ -2,7 +2,7 @@
 
 **Status:** Proposed repository architecture. This document does not authorize production implementation.  
 **Scope:** Source ownership, Python distribution, Rust workspace, binding boundary, tests, tooling, and CI.  
-**Normative Codec semantics:** `../generic-codec/semantic-contracts.md`. This document must not redefine them.
+**Normative Codec semantics:** `../language/semantic-contracts.md`. This document must not redefine them.
 
 ## 1. Product and runtime boundary
 
