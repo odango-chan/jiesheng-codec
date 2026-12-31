@@ -220,6 +220,8 @@
 
 **A3-COMMON-003/006 and A2-COMMON-001/003 (PARTIAL).** [Envelope](../../../../formal/lean/Envelope.lean) derives an actual prefix independently of the assertion from a frozen outgoing plan. It also reads an incoming field and checks its physical window. [SharedWord](../../../../formal/lean/SharedWord.lean) proves extraction, key stability and single transfer. [DeriveRules](../../../../formal/lean/DeriveRules.lean) checks unsigned carriers against local measurement and count events. Run 52979917142 required a sum proof for lists of naturals and explicit reduction of outer matches in Dotted and FieldRun.
 
+**A3-COMMON-004/006/009 and A2-COMMON-001 (PARTIAL).** [Decomposition](../../../../formal/lean/Decomposition.lean) contrasts ceiling-free placement with checked parsing at a computed residual bound for fixed, inactive, paired and exact prefixed children. [TypedBody](../../../../formal/lean/TypedBody.lean) derives selected mapped errors from bit predicates, trailing positions or exit counts. [LayoutRules](../../../../formal/lean/LayoutRules.lean) relates ordered group parameters and positions to physical ownership. Run 52980185764 exposed one redundant sum rewrite, an unreduced scan and two SharedWord syntax errors. The corrected single-commit statement also identifies the assembled bit.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 

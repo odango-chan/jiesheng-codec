@@ -128,6 +128,6 @@ theorem count_width (xs : List Plan) :
     (legal (items xs) ↔ ∀ a ∈ xs, legal a) := by
   induction xs with
   | nil => simp [items,widths,legal]
-  | cons a xs ih => simp [items,widths,legal,sum_join,ih.1,ih.2]
+  | cons a xs ih => simp [items,widths,legal,ih.1,ih.2]
 
 end Emission

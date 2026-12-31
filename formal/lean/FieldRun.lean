@@ -131,13 +131,14 @@ theorem rejection (a : Site) (s : Entry) (w : Nat) (read : List Bool → Option 
   unfold acquire
   rw [precedence]
   dsimp only [hit]
-  by_cases large : a.maxPos < s.pos+w
-  · rw [if_pos large,if_pos large]
-  · rw [if_neg large,if_neg large]
-    by_cases short : min s.cap (s.staged.data.length*8) < s.pos+w
-    · rw [if_pos short,if_pos short]
-    · rw [if_neg short,if_neg short]
-      cases scan a.limit s.book.book (demand s.book (hit s.pos (.read w))) order <;> rfl
+  by_cases p : a.maxPos < s.pos+w
+  · simp only [if_pos p]
+  rw [if_neg p,if_neg p]
+  by_cases q : min s.cap (s.staged.data.length*8) < s.pos+w
+  · simp only [if_pos q]
+  rw [if_neg q,if_neg q]
+  cases scan a.limit s.book.book (demand s.book
+    ⟨.input,s.pos,w,w,0,0⟩) order <;> rfl
 
 theorem send_rejection (a : Site) (s : Entry) (write : α → Option (List Bool)) (x : α) :
     (∀ d, verdict a s = some d →

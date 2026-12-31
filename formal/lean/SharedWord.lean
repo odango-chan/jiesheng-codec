@@ -70,7 +70,7 @@ theorem concatenate (xs ys : List Bool) :
   induction xs with
   | nil => simp [be]
   | cons b xs ih =>
-    rw [List.cons_append,be,be (b :: xs),ih,List.length_append]
+    rw [List.cons_append,be,be,ih,List.length_append]
     cases b
     · simp
     · simp only [if_true,Nat.pow_add,Nat.mul_add]
@@ -162,8 +162,8 @@ theorem sole_commit (lim : Budget.Vector) (m : Nat) (parts : GroupMask.Parts)
     (∀ i, i < s.pos ∨ t.pos ≤ i →
       Adjacent.At t.staged.data i = Adjacent.At s.staged.data i) ∧
     ∀ bit, s.pos ≤ bit → bit < t.pos →
-      ∃ j c (b : Bool), Claims (GroupMask.ranges s.pos parts) bit j ∧
-        (GroupMask.columns parts)[bit-s.pos]? = some c ∧ selected c j = true ∧
+      ∃ j c b, Claims (GroupMask.ranges s.pos parts) bit j ∧
+        (GroupMask.columns parts)[bit-s.pos]? = some c ∧ assemble c = some b ∧ selected c j = true ∧
         (∀ k, selected c k = true → k = j) ∧
         ∀ k, (b && selected c k) = contribution c k := by
   have eq := Option.some.inj (built.symm.trans
@@ -186,7 +186,7 @@ theorem sole_commit (lim : Budget.Vector) (m : Nat) (parts : GroupMask.Parts)
     rw [pos] at hi
     obtain ⟨j,c,b,claim,_,col,hb,valid⟩ := GroupMask.owners s.pos parts bit lo hi
     have sel : selected c j = true := by rw [selected,hb]; rfl
-    exact ⟨j,c,b,claim,col,sel,fun k hk => disjoint c k j b valid hk sel,
+    exact ⟨j,c,b,claim,col,valid,sel,fun k hk => disjoint c k j b valid hk sel,
       fun k => recover_mask c k b valid⟩
 
 theorem controls :
