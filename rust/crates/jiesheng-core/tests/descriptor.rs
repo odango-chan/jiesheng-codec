@@ -6696,3 +6696,31 @@ fn c6_fixed_zero_count_is_an_explicit_empty_repeated_value() {
     assert_eq!(error.code, Code::MissingRequiredField);
     assert_eq!(error.bit, Some(BitOffset(0)));
 }
+
+#[test]
+fn c6_allow_empty_is_a_no_op_for_positive_width_scalar_elements() {
+    for value in ["true", "false"] {
+        let source = repeated_scalar_source().replace(
+            "COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4",
+            &format!("COUNT: {{ PREFIX_BITS: 8 }} MAX_PHYSICAL: 4 ALLOW_EMPTY: {value}"),
+        );
+        let (bytes, plan) = authoring_plan(&source);
+        let message = plan.contract.message("prs.RepeatCase").unwrap();
+        let values = message.fields[0].id;
+        let limits = roomy_call(bytes.len());
+
+        let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22, 0x33], limits).unwrap();
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(values),
+            Some(&Presence::Present(Value::Repeated {
+                field: values,
+                items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+            }))
+        );
+        assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 40);
+        assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
+    }
+}

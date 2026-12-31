@@ -3890,6 +3890,7 @@ fn lower_repeated_scalar(
     let mut marker_value = None;
     let mut marker_parent = None;
     let mut end = None;
+    let mut allow_empty = false;
     let mut size = None;
     let mut max_physical = None;
     for option in &source.options.decoded {
@@ -4068,6 +4069,18 @@ fn lower_repeated_scalar(
                                 }
                             }
                         }
+                        "ALLOW_EMPTY" => match field.value {
+                            DecodedValue::Bool(value) => allow_empty = value,
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.SEQUENCE_OF.ALLOW_EMPTY", contract_field.full_name),
+                                ));
+                            }
+                        },
                         "SIZE" => {
                             if size.is_some() {
                                 return Err(plan_error(
@@ -4344,6 +4357,7 @@ fn lower_repeated_scalar(
         name: contract_field.full_name.clone(),
         max_physical,
         size,
+        allow_empty,
         termination,
         element: PrimitiveSpec {
             field: contract_field.id,

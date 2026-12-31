@@ -76,6 +76,7 @@ pub struct RepeatedScalarSpec {
     pub name: String,
     pub max_physical: u64,
     pub size: Option<(u64, u64)>,
+    pub allow_empty: bool,
     pub termination: RepeatTermination,
     pub element: PrimitiveSpec,
 }
