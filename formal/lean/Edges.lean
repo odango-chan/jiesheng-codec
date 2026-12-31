@@ -85,7 +85,7 @@ theorem call_ok (site : Site) (bound : Nat) (seed : V) (release : Q → Q)
     | ok u ys =>
       intro ok
       simp only [call,h,Result.ok.injEq] at ok
-      exact ⟨u,by rw [← ok.2,h],ok.1.symm⟩
+      exact ⟨u,by rw [← ok.2],ok.1.symm⟩
   · rintro ⟨u,h,rfl⟩
     simp [call,h]
 

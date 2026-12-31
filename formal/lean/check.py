@@ -6,8 +6,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges"]
-REQUIRED = {"Edges.call_ok", "Edges.call_fail", "Edges.successor", "Edges.release_peak",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals"]
+REQUIRED = {"Residuals.close_exact", "Residuals.no_repair", "Residuals.handoff",
+            "Catalogue.restriction_stable", "Catalogue.catalogue_controls",
+            "Atomic.saved_exact", "Atomic.admitted", "Atomic.sent", "Atomic.group_controls",
+            "Edges.call_ok", "Edges.call_fail", "Edges.successor", "Edges.release_peak",
             "Receive.precedence", "Receive.checked_read", "Receive.competing_failures",
             "Masks.ownership", "Masks.duplicate_rejected", "Masks.assemble_exact", "Masks.pack_exact", "Masks.mask_controls",
             "Coordinates.inverse", "Coordinates.shift_preserves", "Coordinates.aligned_iff",

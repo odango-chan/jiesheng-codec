@@ -114,7 +114,8 @@ theorem pack_exact (cs : List Column) (bs : List Bool) :
       cases bs <;> simp [pack,ha,Partition,bad]
     | some b =>
       have hb := (assemble_exact c b).mp ha
-      cases bs <;> simp [pack,ha,Partition,hb,Option.map_eq_some_iff,ih,and_comm]
+      cases bs <;> simp [pack,ha,Partition,hb,Option.map_eq_some_iff,ih]
+      exact and_comm
 
 theorem mask_controls :
     checkContiguous 0 [⟨0,3⟩,⟨0,3⟩] = none ∧
