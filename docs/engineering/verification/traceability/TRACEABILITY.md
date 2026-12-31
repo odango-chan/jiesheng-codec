@@ -128,7 +128,7 @@ Static fixture checks only. Runtime, installed-package and two-run proofs remain
 | A6-COMMON-004 · A7-COMMON-005 · A7-COMMON-009 · A7-COMMON-010 · A7-COMMON-011 | Compare first refusal, reload overlap, transfer temporaries and capture isolation. / 对照首拒、换版重叠、转换暂存和采集隔离。 |
 | A8-COMMON-001 · A8-COMMON-002 · A8-COMMON-003 · A8-COMMON-005 · A8-COMMON-004 | Independent class, stub, wheel and SKILL Python evidence for the same revision. / 同一修订的类、存根、Wheel 与 SKILL Python 各自举证。 |
 
-Source inspection and capacity arithmetic only. Reader, host and wheel gates remain open. / 仅源码核对与容量算术。读取器、宿主和安装包待验。
+**#53 / #54 · bounded carrier evidence.** [Candidate and counts](../../profiles/nas/nas-schema-mapping.md#editions-presence) · [comparison](https://github.com/odango-chan/jiesheng-codec/actions/runs/52944169367) · [historical A4 scope](https://github.com/odango-chan/jiesheng-codec/actions/runs/52944169343). A4-COMMON-007 and A4-NAS-008 through A4-NAS-010 retain their original identities. Check 638 and the further 53 separately. A5-COMMON-002/003/004 require effective-feature, ordered-option and rejection evidence. A6-COMMON-004, A7-COMMON-005/008 and A8-COMMON-001/005 remain open for the priced plan, real reader and adapter. Reader, host and wheel gates remain open.
 
 <a id="binding-cases"></a>
 ## Python and Rust · Python 与 Rust · #13 / #43 / #44
