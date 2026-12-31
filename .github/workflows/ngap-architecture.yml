@@ -1,0 +1,30 @@
+name: NGAP architecture sources
+on:
+  push:
+    branches: [validation/ngap-architecture]
+    paths:
+      - 'docs/validation/ngap/**'
+      - 'experiments/poc/ngap-architecture/**'
+      - '.github/workflows/ngap-architecture.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect pinned standards without republishing them
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+          cd "$RUNNER_TEMP"
+          curl --retry 2 --max-time 90 -fsSL 'https://www.etsi.org/deliver/etsi_ts/138400_138499/138413/18.09.00_60/ts_138413v180900p.pdf' -o ngap.pdf
+          sha256sum ngap.pdf
+          pdfinfo ngap.pdf | grep '^Pages:'
+          pdftotext -layout -f 378 -l 635 ngap.pdf ngap.txt
+          pdftotext -v
+          python "$GITHUB_WORKSPACE/experiments/poc/ngap-architecture/sources.py"
+          curl --retry 2 --max-time 90 -fsSL 'https://www.itu.int/rec/dologin_pub.asp?id=T-REC-X.691-200207-S%21%21PDF-E&lang=e&type=items' -o per.pdf
+          sha256sum per.pdf
+          pdfinfo per.pdf | grep '^Pages:'
