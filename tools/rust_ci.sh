@@ -25,6 +25,7 @@ import zipfile
 with zipfile.ZipFile(Path(sys.argv[1])) as archive:
     archive.extractall(Path(sys.argv[2]))
 PY
+chmod +x "$work/protoc/bin/protoc"
 export PROTOC="$work/protoc/bin/protoc"
 export PROTOC_INCLUDE="$work/protoc/include"
 "$PROTOC" --version
