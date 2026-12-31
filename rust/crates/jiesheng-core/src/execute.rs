@@ -838,6 +838,7 @@ fn decode_node<'p, 'root>(
         PlanNode::GuardedScalar { spec, guard } => {
             let site = field_site(plan, spec, next_event(event));
             let start = call.cursor_pos();
+            let guard = &guard.receive;
             if let Err(diagnostic) = call.charge_steps(site, 2) {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
@@ -1885,6 +1886,7 @@ fn encode_node<'p, 'root>(
         PlanNode::GuardedScalar { spec, guard } => {
             let site = field_site(plan, spec, next_event(event));
             let start = *offset;
+            let guard = &guard.send;
             if let Err(diagnostic) = call.charge_steps(site, 2) {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));

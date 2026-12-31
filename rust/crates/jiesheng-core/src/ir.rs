@@ -83,6 +83,12 @@ pub struct GuardCondition {
     pub expected: u64,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GuardSpec {
+    pub send: GuardCondition,
+    pub receive: GuardCondition,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SequenceTail {
     Exact,
@@ -153,7 +159,7 @@ pub enum CheckedNode {
     TableChoice(TableChoiceSpec),
     GuardedScalar {
         spec: PrimitiveSpec,
-        guard: GuardCondition,
+        guard: GuardSpec,
     },
     Sequence {
         children: Vec<CheckedNode>,

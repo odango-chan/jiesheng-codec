@@ -13,7 +13,7 @@ use crate::descriptor::{
 use crate::error::{Code, Phase};
 use crate::ir::{
     CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, ExitCheck,
-    ExitCheckOp, GuardCondition, InlineChoiceSpec, OctetStringSpec, PrefixedOctetsSpec,
+    ExitCheckOp, GuardCondition, GuardSpec, InlineChoiceSpec, OctetStringSpec, PrefixedOctetsSpec,
     PrimitiveSpec, PrimitiveType, SequenceTail, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::MessageId;
@@ -78,7 +78,7 @@ pub enum PlanNode {
     TableChoice(TableChoiceSpec),
     GuardedScalar {
         spec: PrimitiveSpec,
-        guard: GuardCondition,
+        guard: GuardSpec,
     },
     Sequence {
         children: Vec<NodeId>,
@@ -2347,13 +2347,56 @@ fn short_field_name(name: &str) -> &str {
     name.rsplit('.').next().unwrap_or(name)
 }
 
+fn resolve_guard_condition(
+    artifact: &str,
+    budget: Budget,
+    contract_field: &ContractField,
+    reference: String,
+    expected: u64,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+) -> Result<GuardCondition, DescriptorError> {
+    let Some(spec) = scalar_fields.get(&reference) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.WHEN", contract_field.full_name),
+        ));
+    };
+    if spec.primitive != PrimitiveType::Unsigned {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.WHEN", contract_field.full_name),
+        ));
+    }
+    if spec.width < 64 && expected >= (1u64 << spec.width) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("{}.WHEN", contract_field.full_name),
+        ));
+    }
+    Ok(GuardCondition {
+        reference: spec.field,
+        reference_name: reference,
+        reference_width: spec.width,
+        expected,
+    })
+}
+
 fn lower_guard(
     artifact: &str,
     budget: Budget,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
-) -> Result<Option<GuardCondition>, DescriptorError> {
+) -> Result<Option<GuardSpec>, DescriptorError> {
     let mut when = None;
     for option in &source.options.decoded {
         if option_suffix(&option.extension) == "WHEN" {
@@ -2407,49 +2450,25 @@ fn lower_guard(
             format!("{}.WHEN", contract_field.full_name),
         ));
     };
-    if send != receive {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("{}.WHEN", contract_field.full_name),
-        ));
-    }
-    let (reference, expected) = send;
-    let Some(spec) = scalar_fields.get(&reference) else {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("{}.WHEN", contract_field.full_name),
-        ));
-    };
-    if spec.primitive != PrimitiveType::Unsigned {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            format!("{}.WHEN", contract_field.full_name),
-        ));
-    }
-    if spec.width < 64 && expected >= (1u64 << spec.width) {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::InvalidSource,
-            format!("{}.WHEN", contract_field.full_name),
-        ));
-    }
-    Ok(Some(GuardCondition {
-        reference: spec.field,
-        reference_name: reference,
-        reference_width: spec.width,
-        expected,
-    }))
+    let (send_reference, send_expected) = send;
+    let (receive_reference, receive_expected) = receive;
+    let send = resolve_guard_condition(
+        artifact,
+        budget,
+        contract_field,
+        send_reference,
+        send_expected,
+        scalar_fields,
+    )?;
+    let receive = resolve_guard_condition(
+        artifact,
+        budget,
+        contract_field,
+        receive_reference,
+        receive_expected,
+        scalar_fields,
+    )?;
+    Ok(Some(GuardSpec { send, receive }))
 }
 
 fn parse_check_operand(

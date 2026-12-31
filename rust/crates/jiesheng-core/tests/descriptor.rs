@@ -2911,13 +2911,6 @@ fn c5_direct_guard_rejects_unsupported_conditions_at_load() {
     let receive = "RECEIVE: { OP: EQ ARG: { REF: \"flags\" } ARG: { U: 3 } }";
     let cases = [
         (
-            base.replace(
-                receive,
-                "RECEIVE: { OP: EQ ARG: { REF: \"flags\" } ARG: { U: 4 } }",
-            ),
-            Code::UnsupportedRequiredConstruct,
-        ),
-        (
             base.replace("OP: EQ", "OP: LT"),
             Code::UnsupportedRequiredConstruct,
         ),
@@ -3590,4 +3583,90 @@ fn c2_at_most_one_rejects_bad_slot_sets_at_load() {
             .unwrap_err();
         assert_eq!(error.code, expected);
     }
+}
+
+fn directional_guard_source() -> String {
+    guarded_scalar_source().replace(
+        "RECEIVE: { OP: EQ ARG: { REF: \"flags\" } ARG: { U: 3 } }",
+        "RECEIVE: { OP: EQ ARG: { REF: \"flags\" } ARG: { U: 1 } }",
+    )
+}
+
+#[test]
+fn c5_direction_specific_guards_use_receive_on_decode_and_send_on_encode() {
+    let source = directional_guard_source();
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pgd.Guarded").unwrap();
+    let (kind, flags, extra, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x55, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x55
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+
+    let decoded = decode_plan(&plan, &[0x03, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+
+    let mut send_absent = EncodeInput::new();
+    send_absent.insert(kind, Value::uint(3, 0).unwrap());
+    send_absent.insert(flags, Value::uint(5, 1).unwrap());
+    send_absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &send_absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+
+    let mut send_present = EncodeInput::new();
+    send_present.insert(kind, Value::uint(3, 1).unwrap());
+    send_present.insert(flags, Value::uint(5, 3).unwrap());
+    send_present.insert(extra, Value::uint(8, 0x55).unwrap());
+    send_present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &send_present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x23, 0x55, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+
+    let mut forbidden = EncodeInput::new();
+    forbidden.insert(kind, Value::uint(3, 0).unwrap());
+    forbidden.insert(flags, Value::uint(5, 1).unwrap());
+    forbidden.insert(extra, Value::uint(8, 0).unwrap());
+    forbidden.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &forbidden, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let mut missing = EncodeInput::new();
+    missing.insert(kind, Value::uint(3, 1).unwrap());
+    missing.insert(flags, Value::uint(5, 3).unwrap());
+    missing.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
 }
