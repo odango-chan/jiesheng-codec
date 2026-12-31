@@ -62,7 +62,8 @@ theorem terminating : WellFounded Pop := by
 theorem wait (h n p : Nat) (deps : List Nat) (rest : List Rank)
     (earlier : ∀ d ∈ deps, d < h) :
     Pop ((deps.map fun d => Rank.mk d n p) ++ ⟨h,n,p⟩ :: rest) (⟨h,n,p+1⟩ :: rest) := by
-  rw [← List.singleton_append (Rank.mk h n p) rest,← List.append_assoc]
+  have join : Rank.mk h n p :: rest = [Rank.mk h n p] ++ rest := rfl
+  rw [join,← List.append_assoc]
   apply Pop.replace
   intro r hr
   rcases List.mem_append.mp hr with first | last
@@ -83,7 +84,12 @@ theorem recover (h n p : Nat) (rest : List Rank) :
   simp [Less]
 
 theorem no_reset (r : Rank) (xs : List Rank) : ¬ Pop (r :: xs) (r :: xs) :=
-  terminating.irrefl _
+  by
+    have deny : ∀ ys, ¬ Pop ys ys := by
+      intro ys
+      induction ys using terminating.induction with
+      | h ys ih => exact fun step => ih ys step step
+    exact deny _
 
 variable {C E R : Type}
 

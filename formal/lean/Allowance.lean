@@ -13,7 +13,8 @@ def residual (lim : Vector) (s : Book) : Vector :=
 def Attained (s : Book) := ∀ d, peak d = true → s.current d ≤ s.high d
 
 theorem admits (lim : Vector) (s u v : Book) (a : Demand) (d : Dim)
-    (base : under lim s) (valid : Attained s) (state : Extends s u v) :
+    (base : under lim s) (valid : Attained s) (state : Extends s u v)
+    (funded : ∀ i, peak i = true → u.high i ≤ residual lim s i) :
     fits lim v a d = fits (residual lim s) u a d := by
   obtain ⟨cur,held,_,hi⟩ := state d
   obtain ⟨inside,old⟩ := base d
@@ -23,16 +24,19 @@ theorem admits (lim : Vector) (s u v : Book) (a : Demand) (d : Dim)
     | true =>
       have h := hi mode (valid d mode)
       have k := old mode
-      simp [need,mode,residual]
+      have paid := funded d mode
+      simp only [need,mode,↓reduceIte,h]
+      unfold residual at *
       omega
   exact Bool.eq_iff_iff.mpr (by rw [fits_exact,fits_exact,eq])
 
 theorem gate (lim : Vector) (s u v : Book) (a : Demand) (ds : List Dim)
-    (base : under lim s) (valid : Attained s) (state : Extends s u v) :
+    (base : under lim s) (valid : Attained s) (state : Extends s u v)
+    (funded : ∀ i, peak i = true → u.high i ≤ residual lim s i) :
     scan lim v a ds = scan (residual lim s) u a ds := by
   induction ds with
   | nil => rfl
-  | cons d ds ih => rw [scan,scan,admits _ _ _ _ _ _ base valid state,ih]
+  | cons d ds ih => rw [scan,scan,admits _ _ _ _ _ _ base valid state funded,ih]
 
 variable {V D : Type}
 
@@ -41,16 +45,18 @@ def Rel (s : Book) (x y : Book × Located.Exit V D) :=
 
 theorem equivalent (lim : Vector) (s u v : Book) (a : Located.Plan V D)
     (base : under lim s) (valid : Attained s) (state : Extends s u v)
+    (funded : ∀ i, peak i = true → u.high i ≤ residual lim s i)
     (legal : Path u ((Located.trace a).1.map Located.Tick.cost)) :
     Rel s (Located.run (residual lim s) u a) (Located.run lim v a) := by
   induction a generalizing u v with
   | done r => exact ⟨state,rfl⟩
   | action e k ih =>
     have nextBase := (permission state legal.1).2
-    rw [Located.run,Located.run,gate _ _ _ _ _ _ base valid nextBase]
-    cases scan (residual lim s) (release u e.cost) e.cost.demand order with
+    rw [Located.run,Located.run,gate _ _ _ _ _ _ base valid nextBase funded]
+    cases entry : scan (residual lim s) (release u e.cost) e.cost.demand order with
     | some d => exact ⟨nextBase,rfl⟩
-    | none => exact ih () _ _ (add nextBase e.cost.demand) legal.2.2
+    | none => exact ih () _ _ (add nextBase e.cost.demand)
+        (fun i => (within entry i).2) legal.2.2
 
 theorem first_cut (lim : Vector) (s : Book) (a : Located.Plan V D)
     (base : under lim s) (valid : Attained s)
@@ -58,7 +64,7 @@ theorem first_cut (lim : Vector) (s : Book) (a : Located.Plan V D)
     (i : Located.Site) (d : Dim) :
     (Located.run (residual lim s) initial a).2 = .refused i d ↔
       (Located.run lim s a).2 = .refused i d := by
-  rw [(equivalent lim s initial s a base valid (empty s) legal).2]
+  rw [(equivalent lim s initial s a base valid (empty s) (fun _ _ => Nat.zero_le _) legal).2]
 
 theorem attainable (s : Book) (e : Event) :
     Attained (next s e) := by
@@ -101,7 +107,7 @@ theorem permitted (a : Tree) : Path initial (events a) := by
     refine ⟨first,.inl own,(Spend.append _ _ _).mpr ⟨path,?_,.inr ?_,trivial⟩⟩
     · intro d
       obtain ⟨cur,held,_⟩ := state d
-      simp only [next,commit,unchanged initial e own,initial,zero,Nat.zero_add] at cur held
+      simp only [next,commit] at cur held
       cases mode : peak d <;> simp [close,mode] <;> omega
     · intro d
       simp [close,zero]

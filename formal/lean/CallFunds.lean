@@ -66,8 +66,8 @@ theorem outcome (lim : Vector) (i : Nat) (l : Local) (s : StateAt) :
     | none =>
       have live : s.book.current .live + bytes l ≤
           (Prefixes.next (Escrow.start s.book 0) (fee s.pos l)).current .live := Nat.le_refl _
-      cases h : test s l <;>
-        simp [h,Funding.actual,Escrow.finishCall,live]
+      cases test s l <;>
+        simp [Funding.actual,Escrow.finishCall,live]
 
 def localCode (lim : Vector) (i : Nat) (l : Local) : Code :=
   .atom ⟨Escrow.run lim 0 (program i l),Escrow.owned _ _ _ (lawful i l),by
