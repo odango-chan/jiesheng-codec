@@ -10,6 +10,9 @@ import json
 import os
 from pathlib import Path
 
+from google.protobuf import descriptor_pb2 as pb
+from source_spans import FIXED
+
 
 def node(owner, field, clause, op, children=(), **binding):
     return {"path": owner+"."+field.name, "pb": field.number, "clause": clause,
@@ -66,6 +69,8 @@ def verify(facts, roots, ir, plan):
     for k, f in facts.items():
         item = ir[k]
         assert item["source"] == k and f["op"] == item["role"]
+        assert f["op"] in {"C1": ("bytes", "bits"), "C2": ("sequence",), "C3": ("bounded",),
+                            "C4": ("arm",), "C6": ("end_repeat", "count_repeat")}[item["constructor"]]
         assert item["binding"] == f["binding"] and item["children"] == f["children"]
     slots = plan["slots"]
     assert len(slots) == len(ir)
@@ -80,11 +85,41 @@ def verify(facts, roots, ir, plan):
                                children=[slots[j]["origin"] for j in s["calls"]], binding=s["args"])
 
 
+def join(record, snapshot, original, options):
+    # The evidence file from the snapshot job uses precisely this field
+    # identity. Compare original and generated descriptors independently.
+    blob = original.read_bytes()
+    digest = sha256(blob).hexdigest()
+    assert digest == FIXED[snapshot][0]
+    record["snapshot_fds"] = digest
+    assert record["descriptor"] == {
+        "NAS": "7e6b6fcaaf70c405cd131eab6a80446cbeb9fbb5e1f6f82bb8ac274b302f8511",
+        "NEWNAS": "3c67a81a02c6173e8e83c6bb62474abdbde1f77126f70f5c25207d2cadfeeadd",
+    }[snapshot]
+    wanted = {f["path"] for f in record["facts"].values()}
+    lookup = {}
+    for file in pb.FileDescriptorSet.FromString(blob).file:
+        if file.package != "ca.protocol.nas.v1":
+            continue
+        for msg in file.message_type:
+            for f in msg.field:
+                path = msg.name+"."+f.name
+                if path in wanted:
+                    assert path not in lookup and f.options.HasExtension(options.nas)
+                    lookup[path] = dict(path=file.name+"."+path, field_number=f.number,
+                                        number=options.nas.number)
+    assert lookup.keys() == wanted
+    for fact in record["facts"].values():
+        assert fact["pb"] == lookup[fact["path"]]["field_number"]
+    record["snapshot_option_keys"] = lookup
+    print("Phase3 joined", snapshot, len(lookup), "unique field keys", record["descriptor"])
+
+
 def witness(name, descriptor, facts, roots):
     ir = lower(facts, roots)
     plan = index(ir, roots)
     verify(facts, roots, ir, plan)
-    for change in range(7):
+    for change in range(8):
         graph, layout = deepcopy(ir), deepcopy(plan)
         caller = layout["slots"][layout["roots"][0]]
         if change == 0:
@@ -99,6 +134,8 @@ def witness(name, descriptor, facts, roots):
             graph[roots[0]]["binding"].clear()
         elif change == 5:
             layout["roots"].pop()
+        elif change == 6:
+            graph[roots[0]]["constructor"] = caller["kind"] = "C1"
         else:
             caller["origin"] = layout["slots"][0]["origin"]
         try:
@@ -108,12 +145,12 @@ def witness(name, descriptor, facts, roots):
         raise AssertionError(change)
     return dict(profile=name, descriptor=sha256(descriptor.read_bytes()).hexdigest(),
                 scope="local projections only", complete=False, facts=facts,
-                roots=roots, ir=ir, plan=plan, rejected_graph_mutations=7)
+                roots=roots, ir=ir, plan=plan, rejected_graph_mutations=8)
 
 
 def export(record):
     print("Phase3 local", record["profile"], len(record["roots"]), "roots",
-          len(record["plan"]["slots"]), "slots, 7 mutations rejected", record["checks"])
+          len(record["plan"]["slots"]), "slots, 8 mutations rejected", record["checks"])
     if "PLAN_EVIDENCE" in os.environ:
         dest = Path(os.environ["PLAN_EVIDENCE"])
         dest.mkdir(parents=True, exist_ok=True)
@@ -170,6 +207,7 @@ def nas(a):
                            leaf=sub.steps[0].field, layout=step.element_layout_rule_id,
                            operations=[codes[x] for x in selector.enum_values])
     record = witness("NAS RC1", a.home/"python.pb", facts, roots)
+    join(record, "NAS", a.home/"original.pb", a.v8)
     plan = record["plan"]
     slots = plan["slots"]
     callers = [slots[i] for i in plan["roots"]]
@@ -248,6 +286,7 @@ def newnas(a):
         else:
             facts[f.name] = node(a.body.name, f, "5.1", "bits", width=x.bit_width, start=x.bit_octet)
     record = witness("NEWNAS RC1", a.folder/"candidate.pb", facts, roots)
+    join(record, "NEWNAS", a.folder.parent/"schema.pb", v)
     plan = record["plan"]
     slots = plan["slots"]
 
