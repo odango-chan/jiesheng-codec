@@ -103,7 +103,13 @@ theorem checked_exact (n : Nat) (c : Carrier) (site : Site)
       ∀ x ∈ xs, Typed n (extensionSpec x.1).2.kind x.2 := by
     simp only [List.all_eq_true,descriptor,typed_exact]
   rw [← h,checkedSlot]
-  split <;> simp_all
+  split
+  · rename_i ok
+    exact ⟨fun y => ⟨ok,y⟩,fun y => y.2⟩
+  · rename_i bad
+    constructor
+    · intro hy; contradiction
+    · intro hy; exact False.elim (bad hy.1)
 
 theorem witness (n : Nat) (e : Element) (u : Use Tree)
     (h : legal e = true) (hu : useOK u = true)

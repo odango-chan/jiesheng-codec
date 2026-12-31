@@ -62,10 +62,22 @@ structure Signature where
   location : Location
   deriving DecidableEq
 
+/- An unknown entry may be mapped to a registered fallback slot,
+   rejected, or ignored. Ignoring it must never advance a known rank. -/
+inductive Miss where
+  | fallback (field : Nat)
+  | ignore (rule reason : Nat)
+  | reject (cause : Error)
+
+def unrecognized : Miss → Route
+  | .fallback f => .select f
+  | .ignore rule reason => .skip none rule reason
+  | .reject d => .reject d
+
 structure Policy where
   path : List Nat
   known : Option Nat → Option Nat
-  unknown : Nat → Option Nat → Route
+  unknown : Nat → Option Nat → Miss
   limit : Nat → Nat
   excess : Nat → Option (Nat × Nat)
   excessCode : Nat → Nat
@@ -138,7 +150,7 @@ def classify (policy : Policy) (p : Nat) (h : Header) (xs : List (Item V)) : Rou
   | none =>
     let route := match policy.known h.key with
       | some f => Route.select f
-      | none => policy.unknown p h.key
+      | none => unrecognized (policy.unknown p h.key)
     match route with
     | .select f =>
       if rank f xs ≤ policy.limit f then .select f
@@ -262,11 +274,38 @@ theorem mandatory (site : Site V A) (i p : Nat) (o : Store V A) (h : Header) (d 
 
 theorem unknown_skip (site : Site V A) (i p : Nat) (o : Store V A) (h : Header)
     (rule reason : Nat) (clear : h.mandatory = none) (miss : site.policy.known h.key = none)
-    (permit : site.policy.unknown p h.key = .skip none rule reason)
+    (permit : site.policy.unknown p h.key = .ignore rule reason)
     (positive : p < h.stop) :
     dispatch site i p h o.facts (classify site.policy p h o.committed) =
       record site i ⟨none,h.key,p,h.stop,.skip rule reason⟩ o.facts := by
-  simp [classify,clear,miss,permit,dispatch,skip,positive]
+  simp [classify,clear,miss,permit,unrecognized,dispatch,skip,positive]
+
+theorem unknown_no_rank (site : Site V A) (i p f : Nat) (o : Store V A) (h : Header)
+    (rule reason : Nat) (clear : h.mandatory = none) (miss : site.policy.known h.key = none)
+    (permit : site.policy.unknown p h.key = .ignore rule reason) (positive : p < h.stop)
+    (r : Receipt V A)
+    (ok : (Funding.reference (dispatch site i p h o.facts
+      (classify site.policy p h o.committed))).2 = .ok r) :
+    rank f (o.committed ++ [r.item]) = rank f o.committed ∧ r.facts = o.facts ∧
+    kept (o.committed ++ [r.item]) = kept o.committed := by
+  rw [unknown_skip site i p o h rule reason clear miss permit positive] at ok
+  simp [record,Funding.reference] at ok
+  subst r
+  simp [rank,framed,kept_append,kept]
+
+theorem fallback (site : Site V A) (i p f : Nat) (o : Store V A) (h : Header)
+    (clear : h.mandatory = none) (miss : site.policy.known h.key = none)
+    (slot : site.policy.unknown p h.key = .fallback f)
+    (room : rank f o.committed ≤ site.policy.limit f) :
+    dispatch site i p h o.facts (classify site.policy p h o.committed) =
+      follow (site.body i f h o.facts) (afterBody site i p f h o.facts) := by
+  simp [classify,clear,miss,slot,unrecognized,room,dispatch]
+
+theorem strict_unknown (site : Site V A) (i p : Nat) (o : Store V A)
+    (h : Header) (d : Error) (clear : h.mandatory = none)
+    (miss : site.policy.known h.key = none) (reject : site.policy.unknown p h.key = .reject d) :
+    dispatch site i p h o.facts (classify site.policy p h o.committed) = .reject d := by
+  simp [classify,clear,miss,reject,unrecognized,dispatch]
 
 theorem terminal (site : Site V A) (i p f : Nat) (h : Header) (a : A) (d : Error)
     (bad : (Funding.reference (site.body i f h a)).2 = .error (.terminal d)) :
@@ -657,7 +696,7 @@ theorem charged_failure (lim : Vector) (site : Site V A) (suffix a n i q : Nat)
       omega
     · rename_i granted
       exact ⟨ceiling,fit,(grant _ _ _).mp granted⟩
-  · contradiction
+  · simp at bad
 
 theorem failed_count (lim : Vector) (site : Site V A) (suffix a n i : Nat)
     (s : State (Store V A) Book) (d : Error) (b : Book) (xs : List Dynamic.Event)

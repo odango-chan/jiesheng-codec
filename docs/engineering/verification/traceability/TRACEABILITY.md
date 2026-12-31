@@ -208,6 +208,8 @@
 
 **A2-COMMON-001/002 and A3-COMMON-005/008/016/018 (PARTIAL).** [ListOptions](../../../../formal/lean/ListOptions.lean) checks the resolved list tree, directional count evidence and the zero-progress restriction. Printable.slot_witness preserves the old result. Its checked variant requires well-typed extension payloads and rejects a Boolean in a list option. [Aliases](../../../../formal/lean/Aliases.lean) filters representatives by available evidence, requires one authorized class for a tie and runs the same paid forward probe. The binder must show class membership implies semantic equivalence. Following review, Interfaces.project uses an explicit role map and excludes marker peeks, marker transfer and pure selector acquisitions from the primary data projection. Immediate recognition at zero attempts still charges one physical byte. Receivers.locate_paid tracks absolute indices within the charged prefix. Run 52978371319 exposed an identifier conflict and two elaboration errors in the frame and marker modules.
 
+**A3-COMMON-018 · IR-P6 interface review.** Independent review at 1f34d7a4 found the separation argument faithful under fixed occurrence roles, faithful charging and no hidden evaluators. Interfaces.separate permits an explicit C3 tail and overapproximates every charged repeat attempt. Separation.c10 fixes local observations and operations across external environments. The witness for C4 runs a prior acquisition. The marker test and transfer are distinct charged control sites. This is conditional on the listed projection interface, with no universal minimality or executable completeness claim. Pending the full audit. Run 52978683137 found three unrelated proof failures in Receivers, Printable and Aliases, which now distinguish the impossible event list, split the Boolean test and reduce the canonical choice directly.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 
@@ -234,7 +236,7 @@ One navigation anchor per parent. Each anchor is a subresult. The [original rows
 - `A3-COMMON-015` · PARTIAL · `Extents.joined_exact`
 - `A3-COMMON-016` · PARTIAL · `ObjectRows.same_row`
 - `A3-COMMON-017` · PARTIAL · `Matches.scan_exact`
-- `A3-COMMON-018` · PARTIAL · `BasisCases.restricted`
+- `A3-COMMON-018` · PARTIAL · `Interfaces.separate`
 
 **Evidence updates.** Use the head and run links on [#55](https://github.com/odango-chan/jiesheng-codec/issues/55) and [#56](https://github.com/odango-chan/jiesheng-codec/pull/56) for additions after the initial replay. At the next paired LaTeX revision cite the same revision, hypotheses, counterexamples, residuals and review status in both editions. Preserve the #38 baseline.
 

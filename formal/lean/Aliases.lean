@@ -44,7 +44,6 @@ theorem several (a : Policy K) (x y k : K) (rest : List K) :
       k ∈ x :: y :: rest ∧ a.canonical (a.classId x) = some k ∧
       ∀ z ∈ x :: y :: rest, a.classId z = a.classId x := by
   rw [resolve]
-  dsimp only
   split
   · rename_i yes
     have all : ∀ z ∈ x :: y :: rest, a.classId z = a.classId x := by
@@ -54,15 +53,23 @@ theorem several (a : Policy K) (x y k : K) (rest : List K) :
     | none => simp
     | some j =>
       by_cases h : j ∈ x :: y :: rest
-      · simp only [Option.filter,decide_eq_true_eq,if_pos h,Option.some.injEq]
-        exact ⟨by rintro rfl; exact ⟨h,rfl⟩,And.right⟩
-      · simp only [Option.filter,decide_eq_true_eq,if_neg h,Option.some.injEq]
+      · have hf : (some j).filter (fun z => decide (z ∈ x :: y :: rest)) = some j := by
+          simp only [Option.filter,decide_eq_true_eq,if_pos h]
+        rw [hf,Option.some.injEq]
+        exact ⟨fun e => ⟨e ▸ h,e⟩,And.right⟩
+      · have hf : (some j).filter (fun z => decide (z ∈ x :: y :: rest)) = none := by
+          simp only [Option.filter,decide_eq_true_eq,if_neg h]
+        rw [hf]
         constructor
         · intro he; contradiction
-        · rintro ⟨mem,rfl⟩; contradiction
+        · rintro ⟨mem,eq⟩
+          obtain rfl := Option.some.inj eq
+          contradiction
   · rename_i no
-    simp only [List.all_eq_true,beq_iff_eq] at no
-    simp only [no,and_false,reduceCtorEq]
+    constructor
+    · intro he; contradiction
+    · rintro ⟨_,_,all⟩
+      exact False.elim (no (by simpa only [List.all_eq_true,beq_iff_eq] using all))
 
 theorem selected (a : Policy K) (keys : List K) (k : K)
     (ok : resolve a keys = some k) :
