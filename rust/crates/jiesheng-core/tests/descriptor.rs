@@ -3757,3 +3757,178 @@ fn c5_guarded_bytes_execute_prefixed_octet_child_only_when_present() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
 }
+
+fn constrained_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package pcs;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pcs.Constrained" };
+message Constrained {
+  option (codec.SEQUENCE) = true;
+  uint32 exact = 1 [(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_VALUE = 5];
+  uint32 limited = 2 [(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_RANGE = { MAX: 7 }];
+  sint32 signed = 3 [(codec.BITS) = 8, (codec.INTEGER).SIGNED_RANGE = { MIN: -2 MAX: 2 }];
+  bool enabled = 4 [(codec.BITS) = 1, (codec.BOOLEAN).VALUE = true];
+  uint32 tail = 5 [(codec.BITS) = 7];
+}
+"#
+}
+
+#[test]
+fn c1_integer_and_boolean_constraints_validate_both_directions() {
+    let (bytes, plan) = authoring_plan(constrained_scalar_source());
+    let message = plan.contract.message("pcs.Constrained").unwrap();
+    let (exact, limited, signed, enabled, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+        message.fields[4].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x05, 0x07, 0xFE, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(exact),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 5 }))
+    );
+    assert_eq!(
+        fields.get(limited),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 7 }))
+    );
+    assert_eq!(
+        fields.get(signed),
+        Some(&Presence::Present(Value::SInt {
+            width: 8,
+            value: -2
+        }))
+    );
+    assert_eq!(
+        fields.get(enabled),
+        Some(&Presence::Present(Value::Bool(true)))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 7,
+            value: 0x7F
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 41);
+
+    for (wire, code, bit, steps) in [
+        (
+            [0x06, 0x07, 0xFE, 0xFF],
+            Code::InvalidStructuredValue,
+            0,
+            12,
+        ),
+        (
+            [0x05, 0x08, 0xFE, 0xFF],
+            Code::InvalidStructuredValue,
+            8,
+            21,
+        ),
+        (
+            [0x05, 0x07, 0x03, 0xFF],
+            Code::InvalidStructuredValue,
+            16,
+            30,
+        ),
+        (
+            [0x05, 0x07, 0xFE, 0x7F],
+            Code::InvalidStructuredValue,
+            24,
+            32,
+        ),
+    ] {
+        let error = decode_plan(&plan, &wire, limits).unwrap_err();
+        assert_eq!(error.code, code);
+        assert_eq!(error.bit, Some(BitOffset(bit)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), steps);
+    }
+
+    let mut good = EncodeInput::new();
+    good.insert(exact, Value::uint(8, 5).unwrap());
+    good.insert(limited, Value::uint(8, 7).unwrap());
+    good.insert(signed, Value::sint(8, -2).unwrap());
+    good.insert(enabled, Value::Bool(true));
+    good.insert(tail, Value::uint(7, 0x7F).unwrap());
+    let encoded = encode_plan(&plan, &good, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x05, 0x07, 0xFE, 0xFF]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 41);
+
+    for (field, value, bit, steps) in [
+        (exact, Value::uint(8, 6).unwrap(), 0, 4),
+        (limited, Value::uint(8, 8).unwrap(), 8, 13),
+        (signed, Value::sint(8, 3).unwrap(), 16, 22),
+        (enabled, Value::Bool(false), 24, 31),
+    ] {
+        let mut input = good.clone();
+        input.insert(field, value);
+        let error = encode_plan(&plan, &input, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidStructuredValue);
+        assert_eq!(error.bit, Some(BitOffset(bit)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), steps);
+    }
+}
+
+#[test]
+fn c1_integer_and_boolean_constraints_reject_bad_load_shapes() {
+    let base = constrained_scalar_source();
+    let cases = [
+        (
+            base.replace(
+                "UNSIGNED_RANGE = { MAX: 7 }",
+                "UNSIGNED_RANGE = { MAX: 256 }",
+            ),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace("MIN: -2 MAX: 2", "MIN: -200 MAX: 2"),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace("MIN: -2 MAX: 2", "MIN: 2 MAX: -2"),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(
+                "(codec.INTEGER).UNSIGNED_VALUE = 5",
+                "(codec.BOOLEAN).VALUE = true",
+            ),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(
+                "(codec.BOOLEAN).VALUE = true",
+                "(codec.INTEGER).UNSIGNED_VALUE = 1",
+            ),
+            Code::InvalidSource,
+        ),
+        (
+            base.replace(
+                "(codec.INTEGER).UNSIGNED_VALUE = 5",
+                "(codec.INTEGER).UNSIGNED_VALUE = 5, (codec.BOOLEAN).VALUE = false",
+            ),
+            Code::InvalidSource,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

@@ -12,7 +12,9 @@
 use crate::budget::{Budget, Limits};
 use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
-use crate::ir::{CheckOperand, ExitCheck, ExitCheckOp, PrimitiveType, SequenceTail};
+use crate::ir::{
+    CheckOperand, ExitCheck, ExitCheckOp, PrimitiveType, ScalarConstraint, SequenceTail,
+};
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
 use crate::wire::{BitPos, Region, Scalar, with_root};
@@ -228,15 +230,33 @@ fn next_event(event: &mut u64) -> u64 {
     value
 }
 
+fn constraint_allows(spec: &crate::ir::PrimitiveSpec, value: &Value) -> bool {
+    match &spec.constraint {
+        None => true,
+        Some(ScalarConstraint::Unsigned { min, max }) => match value {
+            Value::UInt { value, .. } => value >= min && value <= max,
+            _ => false,
+        },
+        Some(ScalarConstraint::Signed { min, max }) => match value {
+            Value::SInt { value, .. } => value >= min && value <= max,
+            _ => false,
+        },
+        Some(ScalarConstraint::Boolean { value: expected }) => match value {
+            Value::Bool(value) => value == expected,
+            _ => false,
+        },
+    }
+}
+
 fn value_from_raw(spec: &crate::ir::PrimitiveSpec, raw: u64) -> Option<Value> {
     let width = u32::try_from(spec.width).ok()?;
-    match spec.primitive {
-        PrimitiveType::Unsigned => Value::uint(width, raw),
+    let value = match spec.primitive {
+        PrimitiveType::Unsigned => Value::uint(width, raw)?,
         PrimitiveType::Boolean => {
             if spec.width == 1 {
-                Some(Value::boolean(raw != 0))
+                Value::boolean(raw != 0)
             } else {
-                None
+                return None;
             }
         }
         PrimitiveType::Signed => {
@@ -250,12 +270,20 @@ fn value_from_raw(spec: &crate::ir::PrimitiveSpec, raw: u64) -> Option<Value> {
                     raw as i64
                 }
             };
-            Value::sint(width, value)
+            Value::sint(width, value)?
         }
-    }
+    };
+    constraint_allows(spec, &value).then_some(value)
 }
 
 fn encode_raw(spec: &crate::ir::PrimitiveSpec, value: &Value) -> Option<u64> {
+    if !constraint_allows(spec, value) {
+        return None;
+    }
+    encode_raw_width(spec, value)
+}
+
+fn encode_raw_width(spec: &crate::ir::PrimitiveSpec, value: &Value) -> Option<u64> {
     match (spec.primitive, value) {
         (PrimitiveType::Unsigned, Value::UInt { width, value })
             if u64::from(*width) == spec.width =>
@@ -534,7 +562,7 @@ fn decode_node<'p, 'root>(
                 fail(
                     call,
                     &compare_site,
-                    Code::InternalInvariantViolation,
+                    Code::InvalidStructuredValue,
                     Some(carrier_start),
                 )
             })?;
@@ -542,7 +570,7 @@ fn decode_node<'p, 'root>(
                 fail(
                     call,
                     &compare_site,
-                    Code::InternalInvariantViolation,
+                    Code::InvalidStructuredValue,
                     Some(content_start),
                 )
             })?;
@@ -612,7 +640,7 @@ fn decode_node<'p, 'root>(
                 fail(
                     call,
                     &compare_site,
-                    Code::InternalInvariantViolation,
+                    Code::InvalidStructuredValue,
                     Some(carrier_start),
                 )
             })?;
@@ -639,6 +667,7 @@ fn decode_node<'p, 'root>(
                 }
             }
             let site = field_site(plan, spec, next_event(event));
+            let start = call.cursor_pos();
             let scalar = Scalar {
                 width: spec.width,
                 bytes: spec.byte_order,
@@ -651,14 +680,8 @@ fn decode_node<'p, 'root>(
                     return Err(exec_error(&diagnostic, budget));
                 }
             };
-            let value = value_from_raw(spec, raw).ok_or_else(|| {
-                fail(
-                    call,
-                    &site,
-                    Code::InternalInvariantViolation,
-                    Some(BitOffset(0)),
-                )
-            })?;
+            let value = value_from_raw(spec, raw)
+                .ok_or_else(|| fail(call, &site, Code::InvalidStructuredValue, Some(start)))?;
             fields.insert(spec.field, Presence::Present(value));
             Ok(())
         }
@@ -739,7 +762,7 @@ fn decode_node<'p, 'root>(
                     fail(
                         call,
                         &member_site,
-                        Code::InternalInvariantViolation,
+                        Code::InvalidStructuredValue,
                         Some(start),
                     )
                 })?;
@@ -826,14 +849,8 @@ fn decode_node<'p, 'root>(
                     return Err(exec_error(&diagnostic, budget));
                 }
             };
-            let value = value_from_raw(&arm.spec, raw).ok_or_else(|| {
-                fail(
-                    call,
-                    &arm_site,
-                    Code::InternalInvariantViolation,
-                    Some(start),
-                )
-            })?;
+            let value = value_from_raw(&arm.spec, raw)
+                .ok_or_else(|| fail(call, &arm_site, Code::InvalidStructuredValue, Some(start)))?;
             fields.insert(arm.spec.field, Presence::Present(value));
             Ok(())
         }
@@ -875,7 +892,7 @@ fn decode_node<'p, 'root>(
                 }
             };
             let value = value_from_raw(spec, raw)
-                .ok_or_else(|| fail(call, &site, Code::InternalInvariantViolation, Some(start)))?;
+                .ok_or_else(|| fail(call, &site, Code::InvalidStructuredValue, Some(start)))?;
             fields.insert(spec.field, Presence::Present(value));
             Ok(())
         }
@@ -943,14 +960,8 @@ fn decode_node<'p, 'root>(
                     return Err(exec_error(&diagnostic, budget));
                 }
             };
-            let value = value_from_raw(arm, raw).ok_or_else(|| {
-                fail(
-                    call,
-                    &arm_site,
-                    Code::InternalInvariantViolation,
-                    Some(start),
-                )
-            })?;
+            let value = value_from_raw(arm, raw)
+                .ok_or_else(|| fail(call, &arm_site, Code::InvalidStructuredValue, Some(start)))?;
             fields.insert(arm.field, Presence::Present(value));
             Ok(())
         }

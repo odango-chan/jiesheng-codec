@@ -15,6 +15,13 @@ pub enum PrimitiveType {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ScalarConstraint {
+    Unsigned { min: u64, max: u64 },
+    Signed { min: i64, max: i64 },
+    Boolean { value: bool },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PrimitiveSpec {
     pub field: FieldId,
     pub name: String,
@@ -24,6 +31,7 @@ pub struct PrimitiveSpec {
     pub bit_order: BitOrder,
     /// Relative assert from the current message origin, if declared.
     pub at_bit: Option<u64>,
+    pub constraint: Option<ScalarConstraint>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

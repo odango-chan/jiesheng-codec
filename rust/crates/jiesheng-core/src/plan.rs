@@ -14,7 +14,7 @@ use crate::error::{Code, Phase};
 use crate::ir::{
     CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm, ExitCheck,
     ExitCheckOp, GuardCondition, GuardSpec, InlineChoiceSpec, OctetStringSpec, PrefixedOctetsSpec,
-    PrimitiveSpec, PrimitiveType, SequenceTail, TableChoiceArm, TableChoiceSpec,
+    PrimitiveSpec, PrimitiveType, ScalarConstraint, SequenceTail, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -265,6 +265,114 @@ fn option_message_fields(
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ParsedInteger {
+    Unsigned(Option<u64>, Option<u64>),
+    Signed(Option<i64>, Option<i64>),
+}
+
+fn parse_unsigned_range(value: &DecodedValue) -> Option<(Option<u64>, Option<u64>)> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return None;
+    };
+    let mut min = None;
+    let mut max = None;
+    for field in fields {
+        match field.name.as_str() {
+            "MIN" => match field.value {
+                DecodedValue::Uint64(value) => min = Some(value),
+                _ => return None,
+            },
+            "MAX" => match field.value {
+                DecodedValue::Uint64(value) => max = Some(value),
+                _ => return None,
+            },
+            _ => return None,
+        }
+    }
+    Some((min, max))
+}
+
+fn parse_signed_range(value: &DecodedValue) -> Option<(Option<i64>, Option<i64>)> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return None;
+    };
+    let mut min = None;
+    let mut max = None;
+    for field in fields {
+        let parsed = match field.name.as_str() {
+            "MIN" => match field.value {
+                DecodedValue::Sint64(value) | DecodedValue::Int64(value) => value,
+                _ => return None,
+            },
+            "MAX" => match field.value {
+                DecodedValue::Sint64(value) | DecodedValue::Int64(value) => value,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        match field.name.as_str() {
+            "MIN" => min = Some(parsed),
+            "MAX" => max = Some(parsed),
+            _ => return None,
+        }
+    }
+    Some((min, max))
+}
+
+fn parse_integer_constraint(value: &DecodedValue) -> Option<ParsedInteger> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return None;
+    };
+    let mut parsed = None;
+    for field in fields {
+        let item = match field.name.as_str() {
+            "UNSIGNED_VALUE" => match field.value {
+                DecodedValue::Uint64(value) => ParsedInteger::Unsigned(Some(value), Some(value)),
+                _ => return None,
+            },
+            "SIGNED_VALUE" => match field.value {
+                DecodedValue::Sint64(value) | DecodedValue::Int64(value) => {
+                    ParsedInteger::Signed(Some(value), Some(value))
+                }
+                _ => return None,
+            },
+            "UNSIGNED_RANGE" => {
+                let (min, max) = parse_unsigned_range(&field.value)?;
+                ParsedInteger::Unsigned(min, max)
+            }
+            "SIGNED_RANGE" => {
+                let (min, max) = parse_signed_range(&field.value)?;
+                ParsedInteger::Signed(min, max)
+            }
+            _ => return None,
+        };
+        if parsed.replace(item).is_some() {
+            return None;
+        }
+    }
+    parsed
+}
+
+fn parse_boolean_constraint(value: &DecodedValue) -> Option<bool> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return None;
+    };
+    let mut parsed = None;
+    for field in fields {
+        if field.name != "VALUE" {
+            return None;
+        }
+        let DecodedValue::Bool(value) = field.value else {
+            return None;
+        };
+        if parsed.replace(value).is_some() {
+            return None;
+        }
+    }
+    Some(parsed.unwrap_or(false))
+}
+
 fn lower_primitive(
     artifact: &str,
     budget: Budget,
@@ -314,6 +422,8 @@ fn lower_primitive(
     let mut at_bit = None;
     let mut little_endian = false;
     let mut lsb_first = false;
+    let mut integer = None;
+    let mut boolean = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
@@ -402,6 +512,46 @@ fn lower_primitive(
                     }
                 }
             }
+            "INTEGER" => {
+                let Some(parsed) = parse_integer_constraint(&option.value) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("{}.INTEGER", contract_field.full_name),
+                    ));
+                };
+                if integer.replace(parsed).is_some() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.INTEGER", contract_field.full_name),
+                    ));
+                }
+            }
+            "BOOLEAN" => {
+                let Some(parsed) = parse_boolean_constraint(&option.value) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("{}.BOOLEAN", contract_field.full_name),
+                    ));
+                };
+                if boolean.replace(parsed).is_some() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.BOOLEAN", contract_field.full_name),
+                    ));
+                }
+            }
             _ => {
                 return Err(plan_error(
                     artifact,
@@ -444,6 +594,59 @@ fn lower_primitive(
             contract_field.full_name.clone(),
         ));
     }
+    let constraint = match (primitive, integer, boolean) {
+        (PrimitiveType::Boolean, None, Some(value)) => Some(ScalarConstraint::Boolean { value }),
+        (PrimitiveType::Boolean, None, None) => None,
+        (PrimitiveType::Unsigned, Some(ParsedInteger::Unsigned(min, max)), None) => {
+            let type_max = if width == 64 {
+                u64::MAX
+            } else {
+                (1u64 << width) - 1
+            };
+            let min = min.unwrap_or(0);
+            let max = max.unwrap_or(type_max);
+            if min > max || max > type_max {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.INTEGER", contract_field.full_name),
+                ));
+            }
+            Some(ScalarConstraint::Unsigned { min, max })
+        }
+        (PrimitiveType::Signed, Some(ParsedInteger::Signed(min, max)), None) => {
+            let (type_min, type_max) = if width == 64 {
+                (i64::MIN, i64::MAX)
+            } else {
+                let bound = 1i64 << (width - 1);
+                (-bound, bound - 1)
+            };
+            let min = min.unwrap_or(type_min);
+            let max = max.unwrap_or(type_max);
+            if min > max || min < type_min || max > type_max {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.INTEGER", contract_field.full_name),
+                ));
+            }
+            Some(ScalarConstraint::Signed { min, max })
+        }
+        (_, None, None) => None,
+        _ => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_field.full_name.clone(),
+            ));
+        }
+    };
     if (little_endian || lsb_first) && group_bits.is_some() {
         return Err(plan_error(
             artifact,
@@ -499,6 +702,7 @@ fn lower_primitive(
                 BitOrder::MsbFirst
             },
             at_bit,
+            constraint,
         },
         group_bits,
     ))
@@ -1096,6 +1300,7 @@ fn lower_carrier_spec(
         byte_order: ByteOrder::Big,
         bit_order: BitOrder::MsbFirst,
         at_bit: None,
+        constraint: None,
     })
 }
 
@@ -1237,6 +1442,7 @@ fn lower_scalar_span_body(
             byte_order: ByteOrder::Big,
             bit_order: BitOrder::MsbFirst,
             at_bit: None,
+            constraint: None,
         },
         prefix_bits,
         ignore_suffix,
@@ -1808,6 +2014,7 @@ fn lower_table_arm(
         byte_order: ByteOrder::Big,
         bit_order: BitOrder::MsbFirst,
         at_bit: None,
+        constraint: None,
     })
 }
 
@@ -2274,6 +2481,7 @@ fn lower_inline_choice(
                 byte_order: ByteOrder::Big,
                 bit_order: BitOrder::MsbFirst,
                 at_bit: None,
+                constraint: None,
             },
         });
     }
