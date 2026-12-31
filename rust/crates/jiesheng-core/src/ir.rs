@@ -79,6 +79,12 @@ pub enum CheckedNode {
         carrier: PrimitiveSpec,
         body: PrefixedOctetsSpec,
     },
+    ScalarSpanAssert {
+        carrier: PrimitiveSpec,
+        body: PrimitiveSpec,
+        prefix_bits: u64,
+        ignore_suffix: bool,
+    },
     Sequence {
         children: Vec<CheckedNode>,
         tail: SequenceTail,

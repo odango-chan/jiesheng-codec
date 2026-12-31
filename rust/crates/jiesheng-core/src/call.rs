@@ -718,6 +718,23 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         Ok(())
     }
 
+    /// Check a span from the current cursor without reading, charging or
+    /// moving it. Used by C3 frames that must establish child containment
+    /// before touching child data.
+    pub fn check_span(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        width_bits: u64,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        if let Err(error) = frame.preflight_bits(self.input, self.cursor, width_bits) {
+            let (code, bit) = wire_failure(error);
+            return Err(self.record(&site, code, bit, None));
+        }
+        Ok(())
+    }
+
     /// Freeze an explicit internal diagnostic at the first-error slot and
     /// return the retained first error.
     pub fn fail(

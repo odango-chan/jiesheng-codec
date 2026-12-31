@@ -138,6 +138,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
         PlanNode::MessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::PrefixedMessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::SpanAssert { carrier, .. } => field_site(plan, carrier, event),
+        PlanNode::ScalarSpanAssert { carrier, .. } => field_site(plan, carrier, event),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
 }
@@ -224,6 +225,15 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .width
             .checked_add(body.prefix_bits)?
             .checked_add(body.max_octets.checked_mul(8)?),
+        PlanNode::ScalarSpanAssert {
+            carrier,
+            body,
+            prefix_bits,
+            ..
+        } => carrier
+            .width
+            .checked_add(*prefix_bits)?
+            .checked_add(body.width),
         PlanNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -337,6 +347,111 @@ fn decode_node<'p, 'root>(
                 |state, child_frame| decode_node(plan, *body, state, child_frame, event, fields),
                 |diagnostic, budget| exec_error(diagnostic, budget),
             )?;
+            Ok(())
+        }
+        PlanNode::ScalarSpanAssert {
+            carrier,
+            body,
+            prefix_bits,
+            ignore_suffix: _,
+        } => {
+            let carrier_site = field_site(plan, carrier, next_event(event));
+            let carrier_start = call.cursor_pos();
+            let carrier_raw = match call.read_bits(frame, carrier_site, carrier.width) {
+                Ok(value) => value,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            let prefix_site = named_site(plan, &body.name, next_event(event));
+            let prefix = match call.read_bits(frame, prefix_site, *prefix_bits) {
+                Ok(value) => value,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            let boundary_site = named_site(plan, &body.name, next_event(event));
+            if let Err(diagnostic) = call.charge_steps(boundary_site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let content_start = call.cursor_pos();
+            if prefix == 0 {
+                return Err(fail(
+                    call,
+                    &boundary_site,
+                    Code::OutOfRegion,
+                    Some(content_start),
+                ));
+            }
+            let frame_bits = prefix.checked_mul(8).ok_or_else(|| {
+                fail(
+                    call,
+                    &boundary_site,
+                    Code::ArithmeticOverflow,
+                    Some(content_start),
+                )
+            })?;
+            let check_site = named_site(plan, &body.name, next_event(event));
+            if let Err(diagnostic) = call.check_span(frame, check_site, frame_bits) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let body_site = field_site(plan, body, next_event(event));
+            let body_raw = match call.read_bits(frame, body_site, body.width) {
+                Ok(value) => value,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            if prefix > 1 {
+                let suffix_site = named_site(plan, &body.name, next_event(event));
+                match call.read_octets(frame, suffix_site, prefix - 1) {
+                    Ok(_ignored) => {}
+                    Err(diagnostic) => {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                }
+            }
+            let measured = prefix_bits
+                .checked_div(8)
+                .and_then(|prefix_octets| prefix_octets.checked_add(prefix))
+                .unwrap_or(u64::MAX);
+            let compare_site = field_site(plan, carrier, next_event(event));
+            if let Err(diagnostic) = call.charge_steps(compare_site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            if carrier_raw != measured {
+                return Err(fail(
+                    call,
+                    &compare_site,
+                    Code::InvalidLength,
+                    Some(carrier_start),
+                ));
+            }
+            let carrier_value = value_from_raw(carrier, carrier_raw).ok_or_else(|| {
+                fail(
+                    call,
+                    &compare_site,
+                    Code::InternalInvariantViolation,
+                    Some(carrier_start),
+                )
+            })?;
+            let body_value = value_from_raw(body, body_raw).ok_or_else(|| {
+                fail(
+                    call,
+                    &compare_site,
+                    Code::InternalInvariantViolation,
+                    Some(content_start),
+                )
+            })?;
+            fields.insert(carrier.field, Presence::Present(carrier_value));
+            fields.insert(body.field, Presence::Present(body_value));
             Ok(())
         }
         PlanNode::SpanAssert { carrier, body } => {
@@ -752,6 +867,140 @@ fn encode_node<'p, 'root>(
                 |diagnostic, budget| exec_error(diagnostic, budget),
             )?;
             *offset = end;
+            Ok(())
+        }
+        PlanNode::ScalarSpanAssert {
+            carrier,
+            body,
+            prefix_bits,
+            ignore_suffix: _,
+        } => {
+            let start = *offset;
+            let carrier_site = field_site(plan, carrier, next_event(event));
+            let body_site = field_site(plan, body, next_event(event));
+            let Some(value) = values.get(&body.field) else {
+                return Err(fail(
+                    call,
+                    &body_site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(start.saturating_add(carrier.width))),
+                ));
+            };
+            let body_raw = encode_raw(body, value).ok_or_else(|| {
+                fail(
+                    call,
+                    &body_site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start.saturating_add(carrier.width))),
+                )
+            })?;
+            let measured = prefix_bits
+                .checked_div(8)
+                .and_then(|octets| octets.checked_add(1))
+                .ok_or_else(|| {
+                    fail(
+                        call,
+                        &carrier_site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?;
+            let measured_fits = carrier.width == 64 || measured < (1u64 << carrier.width);
+            if !measured_fits {
+                return Err(fail(
+                    call,
+                    &carrier_site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
+            }
+            let carrier_raw = if let Some(carrier_value) = values.get(&carrier.field) {
+                let raw = encode_raw(carrier, carrier_value).ok_or_else(|| {
+                    fail(
+                        call,
+                        &carrier_site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    )
+                })?;
+                if raw != measured {
+                    return Err(fail(
+                        call,
+                        &carrier_site,
+                        Code::InvalidLength,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                raw
+            } else {
+                measured
+            };
+            let compare_site = field_site(plan, carrier, next_event(event));
+            if let Err(diagnostic) = call.charge_steps(compare_site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let prefix_site = named_site(plan, &body.name, next_event(event));
+            if let Err(diagnostic) = call.charge_steps(prefix_site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            if let Err(diagnostic) = call.write_bits(
+                frame,
+                carrier_site,
+                frame.relative(start),
+                carrier.width,
+                carrier_raw,
+            ) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let body_start = start.checked_add(carrier.width).ok_or_else(|| {
+                fail(
+                    call,
+                    &carrier_site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            if let Err(diagnostic) = call.write_bits(
+                frame,
+                prefix_site,
+                frame.relative(body_start),
+                *prefix_bits,
+                1u64,
+            ) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let content_start = body_start.checked_add(*prefix_bits).ok_or_else(|| {
+                fail(
+                    call,
+                    &body_site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(body_start)),
+                )
+            })?;
+            if let Err(diagnostic) = call.write_bits(
+                frame,
+                body_site,
+                frame.relative(content_start),
+                body.width,
+                body_raw,
+            ) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            consumed.insert(carrier.field);
+            consumed.insert(body.field);
+            *offset = content_start.checked_add(body.width).ok_or_else(|| {
+                fail(
+                    call,
+                    &body_site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(content_start)),
+                )
+            })?;
             Ok(())
         }
         PlanNode::SpanAssert { carrier, body } => {

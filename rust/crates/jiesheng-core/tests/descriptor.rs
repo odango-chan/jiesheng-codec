@@ -2345,3 +2345,77 @@ fn derive_measure_octets_asserts_owned_span_and_derives_on_send() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 21);
 }
+
+fn span_case_source() -> &'static str {
+    r#"syntax = "proto3";
+package psc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psc.SpanCase" };
+message SpanCase {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  uint32 body = 2 [(codec.BITS) = 8, (codec.FRAME) = { PREFIX_BITS: 8 IGNORE_SUFFIX: true }];
+}
+"#
+}
+
+#[test]
+fn span_case_af2_accepts_rejects_and_derives_assertions() {
+    let (bytes, plan) = authoring_plan(span_case_source());
+    let message = plan.contract.message("psc.SpanCase").unwrap();
+    let (n, body) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x07, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(n),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 3 }))
+    );
+    assert_eq!(
+        fields.get(body),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 7 }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 32);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        4
+    );
+
+    let error = decode_plan(&plan, &[0x02, 0x02, 0x07, 0xFF], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 31);
+
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0x07], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 31);
+
+    let error = decode_plan(&plan, &[0x03], limits).unwrap_err();
+    assert_eq!(error.code, Code::TruncatedInput);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 12);
+
+    let error = decode_plan(&plan, &[0x02, 0x02, 0x07], limits).unwrap_err();
+    assert_eq!(error.code, Code::TruncatedInput);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 21);
+
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::uint(8, 7).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
+    assert_eq!(encoded.extent, BitOffset(24));
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 31);
+
+    let mut stale = EncodeInput::new();
+    stale.insert(n, Value::uint(8, 3).unwrap());
+    stale.insert(body, Value::uint(8, 7).unwrap());
+    let error = encode_plan(&plan, &stale, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+}
