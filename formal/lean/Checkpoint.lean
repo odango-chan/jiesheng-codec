@@ -54,7 +54,7 @@ theorem clean (s t : Book) (lim : Vector)
     cases m : peak d <;> simp [restore,release,m] <;> omega
   · funext d
     have held := (h d).1
-    simp [restore,release,Escrow.cleanup,Escrow.steps]
+    simp [restore,release,Escrow.cleanup]
     omega
   · have live := (h .live).2.1
     simp [restore,release,Escrow.cleanup,peak]

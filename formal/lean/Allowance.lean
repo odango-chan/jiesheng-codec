@@ -55,8 +55,7 @@ theorem equivalent (lim : Vector) (s u v : Book) (a : Located.Plan V D)
     rw [Located.run,Located.run,gate _ _ _ _ _ _ base valid nextBase funded]
     cases entry : scan (residual lim s) (release u e.cost) e.cost.demand order with
     | some d => exact ⟨nextBase,rfl⟩
-    | none => exact ih () _ _ (add nextBase e.cost.demand)
-        (fun i => (within entry i).2) legal.2.2
+    | none => exact ih () _ _ (add nextBase e.cost.demand) (fun i => (within entry i).2) legal.2.2
 
 theorem first_cut (lim : Vector) (s : Book) (a : Located.Plan V D)
     (base : under lim s) (valid : Attained s)
@@ -107,8 +106,8 @@ theorem permitted (a : Tree) : Path initial (events a) := by
     refine ⟨first,.inl own,(Spend.append _ _ _).mpr ⟨path,?_,.inr ?_,trivial⟩⟩
     · intro d
       obtain ⟨cur,held,_⟩ := state d
-      simp only [next,commit] at cur held
-      cases mode : peak d <;> simp [close,mode] <;> omega
+      rw [held,cur]
+      cases mode : peak d <;> simp [close,mode,next,commit] <;> omega
     · intro d
       simp [close,zero]
 

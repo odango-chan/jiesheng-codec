@@ -208,4 +208,31 @@ theorem header_controls :
     denied.1.seen .input 0 = true ∧ denied.1.seen .input 1 = false :=
   ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
+/- First body fails a covered check. The sibling is at the next
+   physical start, still inside the same octet. Its valid value is
+   retained at ordinal one. The output has no value for ordinal zero. -/
+def pairSite : Sites := fun _ =>
+  { framing := tiny
+    policy := {samplePolicy with limit := fun _ => 2}
+    table := fun _ => [⟨41,7,123,.field 1 [[true]]⟩]
+    children := fun _ => none
+    inspect := fun _ p _ => ItemHeaders.enter p
+    evidence := fun _ x => ItemHeaders.enter x.start
+    zeroCode := 15
+    inspectOnly := fun _ _ _ => rfl
+    evidenceOnly := fun _ _ => rfl }
+
+def pairProgram :=
+  program pairSite [true,true,false,true,true,true] 0 [] 0 6 2
+
+def pairOut : ResultList :=
+  (6,[⟨some 2,some 1,0,3,.skip 13 7⟩,⟨some 2,some 1,3,6,.keep (.fields [[true]])⟩])
+
+theorem sibling_control :
+    let run := execute oneOctet Coverage.initial pairProgram
+    run.2 = .result (.ok pairOut) ∧ run.1.seen .input 0 = true ∧
+      run.1.book.current .input = 1 ∧ run.1.book.current .instances = 2 ∧
+      run.1.book.current .steps = 18 :=
+  ⟨rfl,rfl,rfl,rfl,rfl⟩
+
 end RepeatCoverage

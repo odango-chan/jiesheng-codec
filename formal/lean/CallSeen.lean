@@ -53,7 +53,9 @@ theorem projection (lim : Vector) (dir : Direction) (p : Script) (s : StateAt) :
     split
     · cases scan lim s.book Nesting.demand order with
       | some => rfl
-      | none => simp only [leave,ih,Edges.call] <;> rfl
+      | none =>
+        simp only [leave,ih,Edges.call]
+        cases exec lim (code lim dir p) (Edges.enter site q seed (paid s)) <;> rfl
     · rfl
 
 def Same (a b : Ledger) : Prop :=
