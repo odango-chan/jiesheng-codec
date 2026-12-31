@@ -87,7 +87,7 @@ theorem schedule_progress (xs : List Rule) (seen : List Fact) (s : Store) (fuel 
       (run s x.guard fuel).remaining valid.2.2 (published ready _ _) (by omega)
     simp only [execute,hb,List.length_cons,hl]
     constructor
-    · rfl
+    · trivial
     · intro r hr
       rcases List.mem_cons.mp hr with he | ht
       · subst r

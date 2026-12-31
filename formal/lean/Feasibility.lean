@@ -19,6 +19,14 @@ theorem remove_iff (worlds : List W) (test : Nat → W → Bool) (ids : List Nat
     w ∈ candidates worlds test (without tested ids) ↔
       w ∈ worlds ∧ ∀ j ∈ ids, j ≠ tested → test j w = true := by
   simp [candidates,without,List.all_eq_true]
+  intro _
+  constructor
+  · intro h j hj ne
+    exact (h j hj).resolve_left ne
+  · intro h j hj
+    by_cases eq : j = tested
+    · exact Or.inl eq
+    · exact Or.inr (h j hj eq)
 
 theorem maximum_without (worlds : List W) (test : Nat → W → Bool) (ids : List Nat)
     (tested : Nat) (a : Shape W)

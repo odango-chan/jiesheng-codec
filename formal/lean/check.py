@@ -6,8 +6,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder"]
-REQUIRED = {"ScalarOrder.inverse", "ScalarOrder.put_spec", "ScalarOrder.get_spec", "ScalarOrder.controls",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead"]
+REQUIRED = {"Lookahead.peek_exact", "Lookahead.owner_handoff", "Lookahead.suffix_independent", "Lookahead.lookahead_controls",
+            "Partitions.partition", "Partitions.measured", "Partitions.attainable",
+            "Root.enabled", "Root.local_rule", "Root.root_safe",
+            "ScalarOrder.inverse", "ScalarOrder.put_spec", "ScalarOrder.get_spec", "ScalarOrder.controls",
             "Causal.schedule_progress", "Causal.causal_replay", "Causal.unique_target", "Causal.causal_controls",
             "Feasibility.maximum_without", "Feasibility.deletion_test", "Feasibility.empty_controls",
             "Lifting.continuation", "Lifting.lift_all", "Lifting.every_transfer",
