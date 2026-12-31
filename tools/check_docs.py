@@ -90,6 +90,24 @@ def check_evidence():
         require((sheets / f"{index:02}.md").is_file(), f"worksheet {index}")
     print("Preserved 127 table blobs, 55 section blobs and 54 worksheets")
 
+    # Use the actual paths. Study numbers and variant letters are not unique keys.
+    guide = ARCHIVE.parent / "decisions/edition-sources.md"
+
+    def destinations(source):
+        text = source.read_text(encoding="utf-8")
+        for target in re.findall(r"\]\(([^\s)]+)\)", text):
+            if ":" not in target:
+                yield (source.parent / target.split("#")[0]).resolve()
+
+    studies = {ROOT / row["extract"] for row in sections}
+    routed = Counter(path for path in destinations(guide) if path in studies)
+    require(studies == routed.keys(), ("unmapped studies", studies - routed.keys()))
+    require(all(n == 1 for n in routed.values()), "duplicate primary reading route")
+    used = {p for study in studies for p in destinations(study)}
+    missing = {ROOT / row["archive"] for row in tables} - used
+    require(not missing, ("unreferenced evidence", missing))
+    print("Edition routes include all 55 studies and reach all 127 data tables")
+
 
 def check_migration():
     # Reproduce the split against the reviewed commits, without updating any ref.
@@ -105,6 +123,26 @@ def check_migration():
     for row in rows("tables.tsv"):
         require(git("rev-parse", row["revision"] + ":" + row["source"]) == [row["blob"]],
                 row["archive"])
+
+    # Only the migration job compares to the old bilingual baseline.
+    # Ongoing engineering work has no translation synchronization requirement.
+    originals = {p for p in old if p.endswith(".zh-CN.md")}
+    pairs = list(rows("32435381/translations.tsv"))
+    require(len(pairs) == len(originals) == 39, "legacy pair inventory")
+    register = (ARCHIVE / "32435381/language-review.md").read_text(encoding="utf-8")
+    for row in pairs:
+        english = row["english_at_baseline"]
+        chinese = english.removesuffix(".md") + ".zh-CN.md"
+        originals.remove(chinese)
+        for src in (english, chinese):
+            require(src in old and f"/blob/{base}/{src})" in register, src)
+        # Reconstruct the expected link destinations after the moves.
+        saved = Path(moved.get(chinese, chinese)).read_text(encoding="utf-8")
+        original = "\n".join(git("show", f"{base}:{chinese}"))
+        require(strip_links(original) == strip_links(saved), ("translation text", chinese))
+        require(link_targets(original, chinese, moved) == link_targets(
+            saved, moved.get(chinese, chinese), {}), ("translation links", chinese))
+    print("Verified 39 original translation texts, link targets and 78 pinned sources")
 
     sources = {}
     for row in rows("sections.tsv"):
@@ -154,6 +192,19 @@ def project_links(tree):
             subprocess.run([sys.executable, "-I", str(Path(__file__).resolve())],
                            env=env, cwd=work, check=True)
         return Counter(map(tuple, json.loads(data)))
+
+
+def link_targets(text, source, moved):
+    targets = []
+    for value in re.findall(r"\]\(([^\s)]+)\)", text):
+        if ":" in value:
+            targets.append(value)
+            continue
+        path, _, anchor = value.partition("#")
+        target = Path(source).parent / path if path else Path(source)
+        name = target.resolve().relative_to(ROOT).as_posix()
+        targets.append((moved.get(name, name), anchor))
+    return targets
 
 
 def strip_links(text):

@@ -6,7 +6,7 @@ Protocol-neutral, Schema-driven binary Codec engine in Rust.
 **Public lifecycle:** Load / Decode / Encode.  
 **Current phase:** complete design and consistency review. Rust implementation is not authorized.
 
-## Documentation
+## [Documentation](docs/README.md)
 
 - [Engineering](docs/engineering/README.md) · Current contracts, decisions, proof obligations and validation
 - [Publications](docs/publications/README.md) · 双语技术系列与出版进度
@@ -17,7 +17,7 @@ Language V1 is [frozen in the accepted scope](https://github.com/odango-chan/jie
 
 ## References and evidence
 
-Project evidence is indexed under engineering. Reserve `references/` for external originals requiring retention.
+Project evidence is indexed under engineering. Reserve the [reference archive](references/README.md) for external originals requiring retention.
 
 ## Examples
 

@@ -15,19 +15,19 @@ Use this table to select a task. Follow the owner for definitions, the decision 
 | What is legal and observable? | [Semantic Contracts](../design/schema/semantic-contracts.md) | [Constructor coverage](../design/generic-codec/grammar-coverage.md), [wire examples](../design/generic-codec/wire-primitives-design.md) |
 | What is admitted and compiled? | [Compilation](../design/schema/compilation-design.md) | [Language, Rust and assurance](../design/schema/language-implementation-proof.md) |
 | Who owns state, values and errors? | [Runtime](../design/generic-codec/rust-runtime.md) | [Runtime validation](validation/runtime/README.md), [open design #44](https://github.com/odango-chan/jiesheng-codec/pull/44) |
-| How is Python delivered? | [Repository and binding design](../design/repository/repository-architecture.md) | [Directory ownership](../design/repository/directory-ownership.md), [repository register](../design/repository/README.md) |
-| What needs proof? | [A0–A8 plan](../verification/formal/formal-verification.md) · [single ledger](../verification/formal/traceability/TRACEABILITY.md) | [Proof outline](../verification/formal/reviews/PROOF-OUTLINE-2026-12-30.md), [inventories and reviews](../verification/formal/README.md) |
+| How is Python delivered? | [Repository and binding design](../design/repository/repository-architecture.md) | [Directory ownership](../design/repository/directory-ownership.md), [repository register](../design/repository/README.md) and [instructions](../design/repository/AGENTS.md) |
+| What needs proof? | [A0–A8 plan](../verification/formal/formal-verification.md) · [single ledger](../verification/formal/traceability/TRACEABILITY.md) | [Verification](../verification/README.md) · [Proof outline](../verification/formal/reviews/PROOF-OUTLINE-2026-12-30.md), [inventories and reviews](../verification/formal/README.md) |
 
 ## Evidence by task
 
 - [Validation register](../validation/README.md) · [NAS](../validation/nas/README.md) · [NEWNAS](../validation/newnas/README.md) · [pinned source](../../examples/README.md)
 - [PFCP reuse](profiles/pfcp/README.md) · [NGAP feasibility](profiles/ngap/architecture-assessment.md). Full protocol work remains scoped separately in #47 and #48.
 - [Feasibility experiments](validation/poc/README.md) · [decision records](decisions/README.md) · [historical studies](archive/README.md)
-- [Bilingual editions](../publications/README.md) · [migration survey](archive/32435381/README.md) · [engineering instructions](AGENTS.md)
+- [Bilingual editions](../publications/README.md) · [sources by question](decisions/edition-sources.md) · [migration survey](archive/32435381/README.md) · [engineering instructions](AGENTS.md)
 
-Run `python3 tools/check_docs.py` from the root to check local Markdown destinations, the study and table manifests, and worksheet presence. A failure identifies the source path or missing record. This check cannot establish translation quality or protocol correctness.
+Run `python3 tools/check_docs.py` from the root to check local Markdown destinations, the study and table manifests, worksheet presence and the reading routes from publication topics to studies and raw tables. A failure identifies the source path or missing record. This check cannot establish translation quality or protocol correctness.
 
-For the split review, use `python3 tools/check_docs.py --migration` with full Git history, the two inspected review commits and Git supporting `merge-tree --write-tree`. This compares the original tables, prose and worksheet contents and checks each review independently in a temporary index. It does not update any branch or combine the two reviews with one another.
+For the split review, use `python3 tools/check_docs.py --migration` with full Git history, the two inspected review commits and Git supporting `merge-tree --write-tree`. This compares the original tables, prose, worksheet contents, retained Chinese texts and their link destinations and checks each review independently in a temporary index. It does not update any branch or combine the two reviews with one another.
 
 ## Retained integration paths
 

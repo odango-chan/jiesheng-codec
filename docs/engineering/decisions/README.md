@@ -1,5 +1,7 @@
 # Decision records
 
+[Edition source map](edition-sources.md) · 55 studies by question, with the four comparisons that reuse A/B/C separated.
+
 Use a record to explain the engineering choice. The linked contract determines its current effect. Always identify the question, revision, decision maker or review status, competing mechanisms, common assumptions, evidence, counterexamples, trade-offs and reopening conditions. Retain negative results and the strongest alternative. If a decision changes, append its successor and explain the difference.
 
 | Question | Evidence and competing approaches | Disposition to check |
