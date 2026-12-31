@@ -75,10 +75,14 @@ def readListTerm (a : Operands.Site) (depth minimum : Nat) (t : Term) :=
     (ListOptions.loadList a depth minimum cs).map (Intent.mk e)
   | _ => none
 
+def messageArm : Option (Element × Use Tree) → Option Nat
+  | some (.message id,.tableArm) => some id
+  | _ => none
+
 def readWrapper (a : Operands.Site) (depth minimum : Nat) (w : Wrapper) :=
   if w.arm.role = .arm w.group ∧
-      decode depth w.outer = some (.message w.child,.tableArm) ∧
-      body [w.item] [] [] w.marker [] = some (.product [.field w.item] []) then
+      messageArm (decode depth w.outer) = some w.child ∧
+      (body [w.item] [] [] w.marker []).isSome = true then
     readListTerm a depth minimum w.inner
   else none
 
@@ -91,11 +95,21 @@ theorem recover (s : Scope) (g : Nat) (types : List Names.Word)
     (x : Intent) (h : Valid a ns depth minimum x) (f : Field) (role : f.role = .arm g) :
     readWrapper a depth minimum (wrap s g types ns f x) = some x := by
   have arm (id : Nat) : decode depth (emit (.message id) .tableArm) =
-      some (.message id,.tableArm) := by rfl
+      some (.message id,.tableArm) := by
+    apply slot_round _ _ _ rfl rfl
+    intro x hx
+    change x ∈ ([] : List PrimitiveOptions.SyntaxItem) at hx
+    contradiction
   have item := slot_round depth x.element (repeatUse ns x) h.element rfl h.limits
   have policy := ListAuthor.accepted a ns x.policy depth minimum h.progress h.stop h.refs h.extent
   unfold readWrapper
-  rw [if_pos ⟨role,arm _,child_body _⟩]
+  have checkedArm (id : Nat) :
+      messageArm (decode depth (emit (.message id) .tableArm)) = some id := by
+    rw [arm] <;> rfl
+  have checkedBody (id : Nat) :
+      (body [itemField id] [] [] (some true) []).isSome = true := by
+    rw [child_body] <;> rfl
+  rw [if_pos ⟨role,checkedArm _,checkedBody _⟩]
   change readListTerm a depth minimum (emit x.element (repeatUse ns x)) = some x
   unfold readListTerm
   rw [item]

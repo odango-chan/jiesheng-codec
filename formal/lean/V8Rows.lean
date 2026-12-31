@@ -161,7 +161,8 @@ theorem row_exact (g : Book) (s : Position) (c : Call) (y : Full) :
     obtain ⟨rfl,rfl,rfl,one,found,rfl,positive,marked,hf,unit,hp,hr⟩ := h
     have hd := (pick_exact g _ _ d).mpr ⟨one,found⟩
     have cond := (ConditionsV8.exact_binding _ _ _ _).mpr hp
-    simp [hd,marked,hf,positive,unit,cond,hr]
+    simp [hd,marked,hf,positive,cond,hr]
+    exact unit
 
 theorem intrinsic {g : Book} {s : Position} {c : Call} {y : Full}
     (h : row g s c = some y) :

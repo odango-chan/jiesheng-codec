@@ -95,11 +95,11 @@ theorem decreases (lim : Vector) (c u : Config S D) (xs : List Tick)
     | waitFor a z =>
       obtain ⟨rfl,rfl⟩ := Lifting.Action.next.inj h
       apply Pop.replace (front := [rank a,rank z]) (rest := rest.map rank)
-      simp [Less,rank,height]
+      simp [Less,rank,height] <;> omega
     | route branch a z =>
       obtain ⟨rfl,rfl⟩ := Lifting.Action.next.inj h
       apply Pop.replace (front := [rank (if branch s then a else z)]) (rest := rest.map rank)
-      cases test : branch s <;> simp [Less,rank,height]
+      cases test : branch s <;> simp [Less,rank,height] <;> omega
     | repeatN n a =>
       cases n with
       | zero =>

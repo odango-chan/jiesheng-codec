@@ -105,7 +105,7 @@ theorem agrees (site : Site) (cap : Nat) (x : Emission.Plan) (s t : Output) (xs 
         rw [h] at join ok
         exact ⟨u,_,_,(ha _ _ _).mp (Prod.ext rfl h),(hb _ _ _).mp (Prod.ext rfl ok),join.symm⟩
     · rintro ⟨u,ys,zs,h,k,rfl⟩
-      rw [(ha _ _ _).mpr h,(hb _ _ _).mpr k]
+      simp only [(ha _ _ _).mpr h,(hb _ _ _).mpr k]
       exact ⟨rfl,rfl⟩
 
 theorem content (site : Site) (cap : Nat) (x : Emission.Plan)

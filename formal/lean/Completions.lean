@@ -24,6 +24,7 @@ theorem factor (valid : World → Prop) (observe : World → Obs) (goal : World 
     refine ⟨fun o => if h : existsAt o then some (goal (Classical.choose h)) else none,?_⟩
     intro x hx
     have hit : existsAt (observe x) := ⟨x,hx,rfl⟩
+    dsimp only
     rw [dif_pos hit]
     obtain ⟨ok,eq⟩ := Classical.choose_spec hit
     exact congrArg some (agree _ _ ok hx eq)
@@ -57,7 +58,8 @@ theorem uniform (view : World → Target) (xs : List World) (t : Target) :
       · contradiction
     · rintro ⟨_,ok⟩
       obtain ⟨first,rest⟩ := List.forall_mem_cons.mp ok
-      simp [resolve,List.all_eq_true,first,rest]
+      rw [resolve,if_pos _,first]
+      exact List.all_eq_true.mpr fun y hy => decide_eq_true ((rest y hy).trans first.symm)
 
 theorem ambiguous (view : World → Target) (xs : List World) (x y : World)
     (hx : x ∈ xs) (hy : y ∈ xs) (diff : view x ≠ view y) :
