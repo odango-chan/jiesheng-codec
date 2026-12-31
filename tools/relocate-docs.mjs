@@ -21,7 +21,11 @@ const routes = [
   ['examples', 'tests/fixtures/upstream']
 ];
 
+// Keep later draft translations separate from the 9db1eaff manuscripts.
+const draftCopies = new Map();
+
 function move(path) {
+  if (draftCopies.has(path)) return draftCopies.get(path);
   if (path.startsWith('docs/templates/')) return path;
   if (/^docs\/(?!engineering\/archive\/|assets\/).*\.zh-CN\.md$/.test(path)
       && !path.startsWith('docs/verification/formal/report/'))
@@ -39,6 +43,11 @@ function link(source, target) {
     else if (part && part !== '.') pieces.push(part);
   }
   const original = pieces.join('/');
+  // Both language editions cite the same #33 sources. A live English
+  // contract and an archived Chinese translation are different revisions.
+  if (/^docs\/verification\/formal\/report\/README(?:\.zh-CN)?\.md$/.test(source)
+      && /^(docs\/design\/schema\/semantic-contracts|docs\/verification\/formal\/(formal-verification|reviews\/PROOF-OUTLINE-2026-12-30|traceability\/TRACEABILITY))(\.zh-CN)?\.md$/.test(original))
+    return 'https://github.com/odango-chan/jiesheng-codec/blob/9b60882eb8e0475085da7514f666e724c1bd5b1a/' + original + (suffix || '');
   const to = move(original.replace(/^docs\/design\/generic-codec\/semantic-contracts\.md$/,
                                    'docs/design/schema/semantic-contracts.md')).split('/');
   const from = move(source).split('/').slice(0, -1);
@@ -79,7 +88,22 @@ function render(p, s) {
   if (p === 'docs/design/repository/repository-architecture.md')
     s = s.replace('bilingual document parity', 'engineering source integrity and bilingual parity for publication editions');
   if (p === 'docs/design/repository/repository-architecture.md')
-    s = s.replace(/├── docs\/\n[^]*?\n├── experiments\//, [
+  {
+    const prior = [
+      '├── docs/',
+      '│   ├── design/',
+      '│   │   ├── generic-codec/          # Normative generic Codec engineering design',
+      '│   │   └── repository/             # This repository/package/tooling design',
+      '│   ├── experiments/poc/            # POC reports and benchmark records',
+      '│   ├── validation/                 # NAS, NEWNAS, PFCP and runtime validation',
+      '│   └── verification/formal/        # Formal proof plan and proof instructions',
+      '├── examples/',
+      '│   ├── NAS/                        # Pinned NAS Schema snapshot',
+      '│   └── NEWNAS/                     # Pinned NEWNAS Schema snapshot',
+      '├── experiments/'].join('\n');
+    if (!s.includes(prior)) throw new Error('Review the changed repository plan before relocation');
+    s = s.replace('changes to `examples/**`, generator', 'changes to `examples/**`, `tests/fixtures/upstream/**`, `tests/fixtures/language/**`, generator')
+         .replace(prior, [
       '├── docs/',
       '│   ├── engineering/                # Contracts, decisions, profiles and assurance',
       '│   ├── publications/               # Bilingual LaTeX editions',
@@ -90,6 +114,7 @@ function render(p, s) {
       '│   └── NEWNAS/                     # Separate import root',
       '├── experiments/'].join('\n'))
       .replace('├── tests/\n', '├── tests/\n│   ├── fixtures/                   # Upstream snapshots and language witnesses\n');
+  }
   if (!historical)
     s = s.replaceAll('the pinned local NAS and NEWNAS Schema snapshots under `examples/`', 'the Jiesheng sources under `examples/` and the pinned inputs under `tests/fixtures/upstream/`')
          .replaceAll('../generic-codec/semantic-contracts.md', '../language/semantic-contracts.md')
@@ -100,6 +125,14 @@ function render(p, s) {
 
 import { readFileSync } from "node:fs";
 const input = JSON.parse(readFileSync(0, "utf8"));
+const edition = process.argv[2];
+if (edition) {
+  if (!/^(38|44)-[a-f0-9]{40}$/.test(edition)) throw new Error('Invalid review revision');
+  for (const p of Object.keys(input)) {
+    if (move(p).startsWith('docs/archive/zh-CN/') && p.endsWith('.zh-CN.md'))
+      draftCopies.set(p, 'docs/archive/zh-CN/reviews/' + edition + '/' + p.slice(5));
+  }
+}
 for (const [p, body] of Object.entries(input)) {
   input[p] = [move(p), body === null ? null : render(p, body)];
 }

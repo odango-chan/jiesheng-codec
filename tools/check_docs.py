@@ -1,5 +1,6 @@
 """Run from repository root with Python 3.10+ in a Git checkout. Migration mode uses temporary indexes and writes unreferenced objects."""
 import csv
+import hashlib
 import json
 from collections import Counter
 import os
@@ -17,7 +18,7 @@ ARCHIVE = ROOT / "docs/archive"
 
 
 def git(*args):
-    return subprocess.check_output(["git", *args], text=True).splitlines()
+    return subprocess.check_output(["git", "-c", "core.quotePath=false", *args], text=True).splitlines()
 
 
 def rows(name):
@@ -251,10 +252,76 @@ def check_consolidation(base):
     print("Verified 5 archived derivation ranges and 7 language owners")
 
 
+ROUND4 = "7f63ecfad013fb0c762dc9b3e0eb0693a5dc878a"
+REPORT_BASE = "9b60882eb8e0475085da7514f666e724c1bd5b1a"
+HISTORY_BASE = "ca37b3e7852258c8ec4e16432fc5b0bbcca28a77"
+REPORT = "docs/verification/formal/report/"
+HISTORY = "docs/assets/verification/formal/history/2026-12-30/"
+
+
+def report_revision():
+    # In the full Actions checkout resolve the branch again on every rerun.
+    # Offline reproduction can specify the recorded full commit explicitly.
+    head = os.environ.get("REPORT_HEAD", ROUND4)
+    require(re.fullmatch(r"[0-9a-f]{40}", head), "full report commit required")
+    git("merge-base", "--is-ancestor", ROUND4, head)
+    changes = git("diff", "--name-only", ROUND4, head)
+    unexpected = [p for p in changes if not p.startswith(REPORT) and p not in {
+        ".github/workflows/formal-report-pdf.yml", "docs/verification/formal/README.md",
+        "docs/verification/formal/README.zh-CN.md"}]
+    require(not unexpected, ("review #38 scope before replay", unexpected))
+    print(f"#38 checked commit {head}, {len(changes)} paths changed since round four")
+    if head == ROUND4:
+        print("Round four only. No fifth-round changes available in this checkout.")
+    return head
+
+
+def check_report(tree, incoming, result):
+    # Validate against the original archive, independently of the draft.
+    def blob(spec):
+        return subprocess.check_output(["git", "cat-file", "blob", spec])
+
+    manifest = HISTORY + "SHA256SUMS"
+    source = blob(f"{HISTORY_BASE}:{manifest}")
+    require(blob(f"{tree}:{manifest}") == source, "archive manifest drift")
+    seen = set()
+    for row in source.decode().splitlines():
+        digest, name = row.split("  ", 1)
+        path = HISTORY + name
+        require(path not in seen, name)
+        seen.add(path)
+        require(hashlib.sha256(blob(f"{tree}:{path}")).hexdigest() == digest, path)
+    require(len(seen) == 24, "expected 24 original items")
+
+    # The report reads Markdown speaker notes as input. Do not silently
+    # rewrite the notes, QA, rendered artifacts or either edition's sources.
+    indexes = {REPORT + name for name in ("README.md", "README.zh-CN.md")}
+    protected = [p for p in incoming if p.startswith(REPORT) and p not in indexes]
+    for path in protected:
+        require(result.get(path) == incoming[path], ("report input changed", path))
+    basis = {
+        "docs/design/schema/semantic-contracts.md",
+        "docs/design/schema/semantic-contracts.zh-CN.md",
+        "docs/verification/formal/formal-verification.md",
+        "docs/verification/formal/formal-verification.zh-CN.md",
+        "docs/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.md",
+        "docs/verification/formal/reviews/PROOF-OUTLINE-2026-12-30.zh-CN.md",
+        "docs/verification/formal/traceability/TRACEABILITY.md",
+    }
+    prefix = f"https://github.com/odango-chan/jiesheng-codec/blob/{REPORT_BASE}/"
+    for path in indexes:
+        text = blob(f"{tree}:{path}").decode()
+        for target in basis:
+            require(f"]({prefix}{target})" in text, ("edition source", path, target))
+            git("cat-file", "-e", f"{REPORT_BASE}:{target}")
+    print(f"#37 checked 24 archive digests, {len(protected)} report files unchanged, "
+          "seven pinned sources per edition. Content and rendering remain under #38.")
+
+
 def check_migration():
     # Reproduce the split against the reviewed commits, without updating any ref.
     base = "324353811ead75630206fa61f230cd9049f1f6ea"
-    reviews = {"38": "7f63ecfad013fb0c762dc9b3e0eb0693a5dc878a",
+    reviews = {"38": report_revision(),
                "44": "c3403f21e6af73b58e01c4658f28d7b6fda24fda"}
     check_consolidation(base)
     old = {row["path"]: row["blob"] for row in rows("32435381/files.tsv")}
@@ -357,11 +424,20 @@ def tree_files(tree):
     return files
 
 
-def relocate(tree, paths):
+def relocate(tree, paths, *edition):
     docs = {p: subprocess.check_output(["git", "show", f"{tree}:{p}"]).decode()
             if p.endswith(".md") else None for p in paths}
     return json.loads(subprocess.check_output(
-        ["node", "tools/relocate-docs.mjs"], input=json.dumps(docs).encode()))
+        ["node", "tools/relocate-docs.mjs", *edition], input=json.dumps(docs).encode()))
+
+
+def prose(text):
+    # Independent of the JS rewrite. Compare additions AND removals after
+    # accounting for path names. Keep remote URLs and their fragments.
+    text = re.sub(r"(\]\(|^\[[^\]\n]+\]:\s+)(?![a-z]+:|//)[^\s)]+", r"\1PATH", text, flags=re.M)
+    text = text.replace("../generic-codec/semantic-contracts.md", "../language/semantic-contracts.md")
+    text = re.sub(r"(?<![\w/])(?:docs|tests/fixtures/upstream|examples)/[\w/.-]+", "PATH", text)
+    return Counter(text.rstrip("\n").splitlines())
 
 
 def project_review(number, head, original, old, current, transformed):
@@ -369,7 +445,10 @@ def project_review(number, head, original, old, current, transformed):
     incoming = tree_files(original)
     require(old.keys() <= incoming.keys(), "unexpected deletion")
     changed = [p for p in incoming if incoming[p] != old.get(p)]
-    mapped = relocate(original, changed)
+    edition = f"{number}-{head}"
+    mapped = relocate(original, changed, edition)
+    copies = {}
+    prefix = "docs/archive/zh-CN/"
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
 
@@ -382,9 +461,19 @@ def project_review(number, head, original, old, current, transformed):
             if path in old:
                 # Refuse to overwrite even a navigation edit outside the
                 # shared migration rules on overlapping review paths.
-                require(dest == transformed[path][0] and body is not None, path)
-                require(Path(dest).read_bytes() == transformed[path][1].encode(),
+                prior, base_text = transformed[path]
+                require(body is not None and Path(prior).read_bytes() == base_text.encode(),
                         ("manual reconciliation required", path))
+                if prior.startswith(prefix) and path.endswith(".zh-CN.md"):
+                    require(dest == prefix + "reviews/" + edition + "/" + path[5:]
+                            and dest not in current, dest)
+                    copies[prior] = dest
+                else:
+                    require(dest == prior, path)
+                before = prose("\n".join(git("show", f"{SNAPSHOT}:{path}")))
+                after = prose("\n".join(git("show", f"{original}:{path}")))
+                require(after + prose(base_text) == before + prose(body),
+                        ("draft Markdown delta", path))
             else:
                 require(dest not in current, ("new file collides", dest))
             require(dest not in touched, dest)
@@ -393,15 +482,29 @@ def project_review(number, head, original, old, current, transformed):
             if body is not None:
                 blob = index("hash-object", "-w", "--stdin", data=body.encode())
             index("update-index", "--add", "--cacheinfo", f"{mode},{blob},{dest}")
+        if copies:
+            register = prefix + "README.md"
+            links = [f"\n## Draft #{number} at {head}\n"]
+            for prior, dest in sorted(copies.items()):
+                links.append(f"- [{prior[len(prefix):]}]({dest[len(prefix):]})")
+            content = Path(register).read_bytes() + ("\n".join(links) + "\n").encode()
+            blob = index("hash-object", "-w", "--stdin", data=content)
+            index("update-index", "--cacheinfo", f"100644,{blob},{register}")
+            touched.add(register)
         candidate = index("write-tree")
         require(set(git("diff", "--no-renames", "--name-only", "HEAD", candidate)) == touched,
                 "projected path delta")
         result = tree_files(candidate)
+        for prior in copies:
+            require(result[prior] == current[prior], ("archive overwritten", prior))
+        print(f"#{number} preserved {len(copies)} earlier translations alongside the draft")
+        if number == "38":
+            check_report(candidate, incoming, result)
         unchanged = [p for p in changed if not p.endswith(".md") or p.startswith("docs/templates/")]
         for p in unchanged:
             require(result[mapped[p][0]] == incoming[p], ("changed review input", p))
         print(f"#{number} retained {len(unchanged)} source blobs including templates and data")
-        print(f"#{number} replayed {len(touched)} paths against this checkout")
+        print(f"#{number} replayed {len(changed)} paths, {len(touched)} including index updates")
         for start, label in [(head, "from-draft"), ("HEAD", "from-layout")]:
             patch = subprocess.check_output(["git", "diff", "--binary", "--full-index",
                                              "--no-renames", start, candidate])
@@ -414,7 +517,8 @@ def project_review(number, head, original, old, current, transformed):
                 out.mkdir(exist_ok=True)
                 (out / f"{number}-{label}.patch").write_bytes(patch)
                 (out / f"{number}-{label}.txt").write_text(
-                    f"start {git('rev-parse', start)[0]}\ntree {candidate}\n", encoding="utf-8")
+                    f"start {git('rev-parse', start)[0]}\ntree {candidate}\n"
+                    f"draft {head}\nlayout {git('rev-parse', 'HEAD')[0]}\n", encoding="utf-8")
         return candidate
 
 

@@ -1,5 +1,6 @@
 """Compare the checked-in author tree with an isolated Phase 3 build."""
 import argparse
+import shlex
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -25,6 +26,22 @@ def compare(a, b):
         raise ValueError(f"content differs: {a} vs {b}")
 
 
+def check_guide(root, names, flags, work, expected):
+    # Validate the published command without running shell text from Markdown.
+    lines = (root / "README.md").read_text(encoding="utf-8").splitlines()
+    command, = [shlex.split(line) for line in lines if line.startswith("python -m grpc_tools.protoc ")]
+    output = "AuthenticationRequest.pb" if root.name == "NAS" else "NewNas.pb"
+    prefix = ["python", "-m", "grpc_tools.protoc", f"-I{root.as_posix()}",
+              "--include_imports", f"--descriptor_set_out={output}"]
+    sources = command[len(prefix):]
+    if command[:len(prefix)] != prefix or not sources or not set(sources) <= set(names):
+        raise ValueError(("invalid README command", root))
+    if protoc.main(flags + [f"--descriptor_set_out={work / output}"] + sources):
+        raise ValueError(("README compile", root))
+    compare(work / output, expected)
+    print(root.name, "README descriptor matches", expected.name)
+
+
 def check(profile, rebuilt, work):
     nas = profile == "NAS"
     root = Path("examples") / profile
@@ -42,6 +59,8 @@ def check(profile, rebuilt, work):
     if protoc.main(flags + generators + [output] + inputs):
         raise ValueError(profile)
     compare(work / "compiled.pb", rebuilt / ("python.pb" if nas else "candidate.pb"))
+    expected = rebuilt / ("profiles/AuthenticationRequest.pb" if nas else "candidate.pb")
+    check_guide(root, names, flags, work, expected)
     modules = same(work, bindings, "*_pb2.py")
     if not nas:
         same(work, bindings, "*_pb2.pyi")

@@ -45,4 +45,4 @@ For the split review, use `python3 tools/check_docs.py --migration` with full Gi
 
 ## Review dependencies
 
-Consult the [source and dependency map](../archive/9db1eaff/README.md) for the independent #38 and #44 rehearsals. Recheck live heads before integration. Keep the report build root stable until both editions have been rebuilt.
+Consult the [source and dependency map](../archive/9db1eaff/README.md) for the independent #38 and #44 rehearsals. The active [report revision](../archive/9db1eaff/README.md#issue-37-and-the-fifth-revision) needs a new projection after DSH commits. Recheck live heads before integration. Keep the report build root stable until both editions have been rebuilt.

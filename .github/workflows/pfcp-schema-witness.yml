@@ -3,7 +3,12 @@ on:
   pull_request:
     branches: [dev]
     paths:
-      - 'tests/fixtures/language/**'
+      - 'experiments/poc/phase4/**'
+      - 'experiments/poc/phase3/declaration_image.py'
+      - 'experiments/poc/phase3/prefix_review.py'
+      - 'docs/engineering/profiles/pfcp/**'
+      - 'tests/fixtures/language/layered/core/options.proto'
+      - 'experiments/poc/nas-rc1/requirements.txt'
       - '.github/workflows/pfcp-schema-witness.yml'
   push:
     branches: [dev, validation/phase4-pfcp]
