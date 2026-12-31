@@ -58,34 +58,80 @@ def guard_paths(a, report, types, fields, facts, locate, expressions):
         if order in ("guarded", "deferred"):
             risks[("key", locate(source), "-", tuple(guards))] += 1
     print("Guard", dict(stats), len(risks), flush=True)
-    if risks:
-        owners = {g.split(".")[0] for k in risks for g in k[-1]}
-        relevant = {k[0] for k in risks}
-        for k in sorted(facts):
-            if k.split(".")[0] in owners and (k in {g.split("#")[0] for r in risks for g in r[-1]} or
-                    k.startswith(("SorTransparentContainer.", "ProtocolDescriptionEntry."))):
-                f, d = facts[k], fields[k]
-                if f.condition_rule_id:
-                    relevant.add(f.condition_rule_id)
-                print("Info", k, name(f,"presence"), f.condition_rule_id, d.oneof_index if d.HasField("oneof_index") else "-", d.proto3_optional)
-        for r in sorted(relevant-{"key"}):
-            for b in a.rules[r].condition.bindings:
-                def format_expr(e):
-                    k = e.WhichOneof("node")
-                    if k == "operand":
-                        o = e.operand
-                        return [o.field.field, name(o, "kind"), o.operator, list(o.integer_values), list(o.enum_values)[:4]]
-                    if k == "not":
-                        return [k, format_expr(getattr(e,k))]
-                    return [k, *map(format_expr,getattr(e,k).operands)]
-                print("Shape", r, b.field.field, b.scope, b.presence_relation, format_expr(b.expression))
     return records
+
+
+def dispositions(a, nas, records, locate, facts, expressions):
+    counts = Counter()
+    cases = Counter()
+    def proof(row):
+        rid, idx, node, direction, site, source, order, guards = row
+        if not nas:
+            b = a.rules[rid].condition.bindings[idx]
+            mid, = b.expression.operand.integer_values
+            owner, field = site.split(".")
+            code = a.types[owner].options.Extensions[a.v6.nas_message].message_type_code
+            assert source == owner+".message_id"
+            assert a.directories[code][facts[locate(site)].iei][:2] == (mid, field)
+            return "message_id"
+        if order in ("prior","wire"):
+            return order
+        src, tgt = locate(source), locate(site)
+        if order == "deferred":
+            if tgt.endswith(".payload_container_type"):
+                assert direction == "ENCODE"
+                return "supplied_presence"
+            assert direction == "BOTH"
+            return "iphc_end" if tgt.startswith("IpHeaderCompressionConfiguration.") else "ecs_end"
+        if src == "FiveGsMobileIdentity.supi_format":
+            assert ".suci." in site or ".suci_identity." in site, site
+            assert site.rsplit(".",2)[0] == source.rsplit(".",1)[0]
+            return "identity"
+        b = a.rules[rid].condition.bindings[idx]
+        if src.startswith("SorTransparentContainer."):
+            assert ".update_data." in site and source.rsplit(".",1)[0] == site.split(".update_data.")[0]
+            def guard(key):
+                x, = [x for x in a.rules[facts[key].condition_rule_id].condition.bindings
+                      if x.field.field == key.split(".")[-1]]
+                return x.expression.operand
+            update = guard("SorTransparentContainer.update_data")
+            assert guard(src) == update and update.field.field == "sor_data_type"
+            assert list(update.enum_values) == ["SOR_DATA_TYPE_STEERING_OF_ROAMING_INFORMATION"]
+            return "ack_excluded" if site.startswith("RegistrationComplete.") else "update"
+        if rid == "R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT":
+            assert site.split(".payload_container.")[0] == source.split(".payload_container_type.")[0]
+            return "effective_key"
+        if rid == "R-ECS-OPTIONAL-INFORMATION-PRESENCE":
+            assert source.startswith("EcsAddress.information_indicators.")
+            return "selected_block"
+        # Earlier explicit presence must protect the exact provider, not
+        # another field of the same type or a value from another invocation.
+        first, second = b.expression.all_of.operands
+        assert first.operand.operator == a.v8.NAS_CONDITION_OPERATOR_PRESENT
+        assert node == ".all_of1" and second.HasField("operand")
+        assert source.rsplit(".",1)[0] == site.rsplit(".",1)[0]+"."+first.operand.field.field
+        return "presence_first"
+    for r in records:
+        label = proof(r)
+        counts[label] += 1
+        r.append(label)
+    if not nas:
+        assert counts == {"message_id":5}
+        return counts
+    print("Guard classes", dict(counts), flush=True)
+    assert counts == dict(prior=1439,wire=104,identity=50,ack_excluded=5,update=5,
+                          presence_first=9,effective_key=6,selected_block=2,
+                          supplied_presence=2,iphc_end=4,ecs_end=2)
+    return counts
 
 
 def run(a, nas, report, types, fields, facts, locate, expressions):
     records = guard_paths(a, report, types, fields, facts, locate, expressions)
+    decisions = dispositions(a, nas, records, locate, facts, expressions)
     import declaration_image
     source, plan = declaration_image.image(a, nas, types, facts, report, records)
+    import prefix_review
+    costs = prefix_review.paths(source, plan, report)
     if "PLAN_EVIDENCE" in os.environ:
         dest = Path(os.environ["PLAN_EVIDENCE"])
-        (dest/"directional.json").write_text(json.dumps(records)+"\n", encoding="utf-8")
+        (dest/"directional.json").write_text(json.dumps(dict(guards=records, classes=decisions, paths=costs))+"\n", encoding="utf-8")
