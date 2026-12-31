@@ -99,3 +99,19 @@ For each active path take the single predecessor return as anchor, including the
 ## Joint candidate checks
 
 [Library expansion](../schema/compilation-design.md#protocol-expand) changes authoring obligations. The matrix above still governs every expansion. A tagged occurrence combines C4 selection, C3 content and C2 continuation. A condition binding for process applicability cannot choose its C4 path. A fixed-bit view in a shared half octet adds no extra read. A SEND row contributes a guarded C2 exit check. It cannot choose a receive arm. In a grouped boundary, a child that consumes the correct length but leaves a failed exit check cannot publish a partial parent. Apply the original placement, singleton, first-denial and full-window controls after each rewrite. No new core form follows from a protocol term.
+
+<a id="review-cuts"></a>
+
+### #10 · Targeted recheck
+
+**Proposed clarification before RC1 freeze.** Keep the version string, descriptor numbers and six constructor families. Distinguish semantic and cost baselines by revision. Rebuild affected plans without reusing earlier decisions across revisions. Valid key mappings are unchanged. First faults and charges on bad payloads, receive domains after tail recovery and the stage of unknown option rejection can change. No new transmit format. See the [declarations](fixtures/layered/packet.proto) and [finite checks](fixtures/layered/check_rc1.py).
+
+| Composition | Witness and counterexample | Scope |
+|---|---|---|
+| [A-F1](../schema/semantic-contracts.md#candidate-keys) | Only equal pair values send. An unequal pair still probes four rows. beta.value 8 probes two first. UnitCase value 256 fails in the child. | Compare projected selection and check events at each cut for source rows, logical IR and index. Other costs are funded. |
+| [A-F2](../schema/semantic-contracts.md#measure-span) | SpanCase accepts 03 02 07 FF and rejects 02 02 07 FF. Tail denial never reaches the assertion. Clearing the old assertion emits 02 01 07. | Compare owned span sum, cursor difference and cached length. Also check short prefixes, forbidden tails and bit units. |
+| [A-F3](../schema/compilation-design.md#source-rejection) | Inject unknown field 99 into FRAME in an independent fragment and place zero width before or after it. | Check raw option retention, loss and source order under restricted and ordinary modes. |
+
+Witnesses do not execute production Load or plans.
+
+**Instance impact.** Retain the per-entry ROOT and library bindings of [NAS](../../validation/nas/nas-schema-mapping.md#guarded-review). Key prerequisites must still be available. Inverse lookup cannot advance SUCI ancestor reads, QoS tail checks or TV delegation. In [NEWNAS](../../validation/newnas/newnas-schema-mapping.md#guarded-review), plain distinguishes different codes for the same target by the complete entry key. The ap table uses retained entry_type and the selected member. Reject missing required columns without trial body measurement. In [PFCP](../../validation/pfcp/pfcp-schema-mapping.md#exit-review), association binds the separate zero length to EMPTY. Compatibility of a nonzero key with identifier still requires a later length check. Receive handling of length 5 does not make that assertion writable. None of the four PFCP declarations combines DERIVE.MEASURE and IGNORE_SUFFIX. The inspected NAS and NEWNAS entry generation rules introduce no such combination either. A-F3 covers unknown option negatives across these closures without changing classified valid inputs. Retain the accepted protocol scopes.

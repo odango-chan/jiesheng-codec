@@ -89,6 +89,7 @@ jobs:
               "docs/design/schema/semantic-contracts",
               "docs/design/generic-codec/grammar-coverage",
               "docs/design/schema/language-implementation-proof",
+              "docs/verification/formal/formal-verification",
               "docs/design/generic-codec/schema-contract",
               "docs/design/generic-codec/README",
               "docs/design/generic-codec/architecture",

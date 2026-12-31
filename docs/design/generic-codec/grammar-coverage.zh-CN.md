@@ -99,3 +99,19 @@ A3 数字为[台账](../../verification/formal/traceability/TRACEABILITY.md#assu
 ## 联合候选检查
 
 [库展开](../schema/compilation-design.zh-CN.md#protocol-expand)改变作者声明义务。上面的矩阵仍适用于每次展开。带标签出现项组合 C4 选择、C3 内容和 C2 后继。过程适用条件绑定不能选择 C4 路径。共享半字节的固定位视图不增加读取。SEND 行提供有守卫的 C2 退出检查，不能选择接收分支。在分组边界内，子项消费长度正确但退出检查失败，父项仍不能部分发布。改写后继续应用原有放置、单值、首个拒付和完整窗口检查。协议术语本身不增加核心形式。
+
+<a id="review-cuts"></a>
+
+### #10 · 定向复核
+
+**RC1 冻结前澄清提案。** 保留版本字符串、描述符编号和六类构造。以修订提交区分语义与成本基线，重新建立受影响计划，不能跨修订复用旧判定。原合法键映射不变。非法载荷的首错与费用、尾部恢复后的接收域、未知选项拒绝阶段可能改变。无新增发送格式。见[声明](fixtures/layered/packet.proto)和[有限检查](fixtures/layered/check_rc1.py)。
+
+| 组合 | 见证与反例 | 检查边界 |
+|---|---|---|
+| [A-F1](../schema/semantic-contracts.zh-CN.md#candidate-keys) | pair 相等才可发送，不等也要回查四行。beta.value 为 8 时先回查两行。UnitCase 的值 256 在子项失败。 | 源行、逻辑 IR 和索引的选择与检查事件投影，逐截点比较。其他费用假定充足。 |
+| [A-F2](../schema/semantic-contracts.zh-CN.md#measure-span) | SpanCase 收 03 02 07 FF，拒 02 02 07 FF。尾部拒付时不到断言。去除旧断言后发 02 01 07。 | 比较消费区间和、游标差和缓存长度。另查短前缀、禁止尾部及位单位。 |
+| [A-F3](../schema/compilation-design.zh-CN.md#source-rejection) | 在独立片段的 FRAME 内加入未知字段 99，同时在前或在后放置零位宽。 | 检查原始选项保留、删除差异和源序，覆盖受限与普通模式。 |
+
+见证没有执行生产 Load 或计划。
+
+**实例影响。** 沿用 [NAS](../../validation/nas/nas-schema-mapping.zh-CN.md#guarded-review) 的分入口 ROOT 和协议库绑定。键的先决事实仍须就绪，SUCI 祖先读、QoS 尾检查和 TV 委托不能因逆查而提前执行。[NEWNAS](../../validation/newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 的 plain 表以完整入口键区分同一目标的不同码，ap 表按所保留的 entry_type 和所选成员反查，拒绝缺失键列，不靠试测正文恢复原码。[PFCP](../../validation/pfcp/pfcp-schema-mapping.zh-CN.md#exit-review) 的 association 行把独立长度 0 绑定到 EMPTY，非零键与 identifier 相容仍须另验长度。长度 5 的接收处置不使该断言可重发。四份 PFCP 声明均未组合 DERIVE.MEASURE 与 IGNORE_SUFFIX。NAS 与 NEWNAS 的已核入口生成规则也没有新增该组合。A-F3 覆盖这些闭包的未知选项负例，不改变已分类的合法输入。保留原有协议支持清单。

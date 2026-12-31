@@ -14,6 +14,8 @@ The [support matrix](../generic-codec/grammar-coverage.md#support) connects each
 
 **A5–A8.** Recheck extraction for the explicit RC1 options. Recheck projection, scheduling, sharing and charged failures at both lowering steps. Bind Rust to one preselected policy per input domain. Actual PB objects must preserve explicit defaults, selected arms, repeated order and wrapper presence. Compare each real request and result to the prebound mapping, including exclusions and diagnostics. R cannot restore deleted writable input. Keep [367 candidates, the extra 14 and 638 scalar cases](../../validation/nas/nas-schema-mapping.md#pb-value-review) conditional. No blanket removal, replay or ABI claim.
 
+**#10 recheck.** Check R1 success and R2 candidate scheduling separately. Split field measurement by direction. Option admission precedes lowering. See the [proof cuts](../../verification/formal/formal-verification.md#review-cuts) and [ledger](../../verification/formal/traceability/TRACEABILITY.md#review-cuts).
+
 <a id="rc1-recheck"></a>
 
 ### Local proof obligations for R1–R3 · open
