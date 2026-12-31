@@ -1,9 +1,14 @@
 //! Execute the admitted v1 actions before examining the expected outcome.
-use jiesheng_core::wire::{BitPos, Fault, Region, Scalar, WireError, WriteMap, schema_offset, with_root};
+use jiesheng_core::wire::{
+    BitPos, Fault, Region, Scalar, WireError, WriteMap, schema_offset, with_root,
+};
 use jiesheng_core::{BitOffset, ErrorBit, UseSite};
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
+
+#[path = "records/properties.rs"]
+mod properties;
 
 fn decimal(value: &Value) -> u64 {
     let text = value.as_str().expect("decimal string");
