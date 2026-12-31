@@ -157,6 +157,19 @@ jobs:
       - name: Compare corrected NAS profile with selected A4 obligations
         run: python -B experiments/poc/phase3/a4_delta.py "$RUNNER_TEMP/nas-author"
 
+      - name: Publish the verified NAS author snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: nas-rc1
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/nas-author/src/**/*.proto
+            ${{ runner.temp }}/nas-author/python/**/*.py
+            ${{ runner.temp }}/nas-author/profiles/*.pb
+            ${{ runner.temp }}/nas-author/python.pb
+            ${{ runner.temp }}/nas-author/*.json
+            ${{ runner.temp }}/nas-author/SHA256SUMS
+
   phase3:
     runs-on: ubuntu-latest
     strategy:

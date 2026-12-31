@@ -20,7 +20,9 @@ TV1 = {"R-DELEGATED-" + key for key in (
 PAIR = "R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING"
 DL_INFO = "R-DLNASTRANSPORT-ADDITIONAL-INFORMATION"
 CP_INFO = "R-CPSERVICEREQ-ADDITIONAL-INFORMATION"
-CHANGED = {DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
+CP_ID = "R-CPSERVICEREQ-PDU-SESSION-ID"
+SESSION_IDS = {CP_ID, "R-ULNASTRANSPORT-PDU-SESSION-ID", "R-DLNASTRANSPORT-PDU-SESSION-ID"}
+CHANGED = {*SESSION_IDS, DL_INFO, CP_INFO, PAIR, LAYOUT, SUCI, SD, LENGTH, PRE, QFI, COUNT, SHAPE, GAD, ENTRY, *TV1, *TV3}
 
 
 def profile_types(src):
@@ -39,9 +41,39 @@ def profile_types(src):
         "  NAS_DELEGATION_BOUNDARY_SHAPE_TABLE = 6;")
 
 
+def require_type(b, lib):
+    # The CP request also has a small-data branch. Never read that branch
+    # as an outer selector, and never substitute zero for a missing type.
+    expr = b.expression
+    original = lib.NasConditionExpression()
+    original.CopyFrom(expr)
+    expr.Clear()
+    guard = expr.all_of.operands.add().operand
+    guard.kind = lib.NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE
+    guard.operator = lib.NAS_CONDITION_OPERATOR_PRESENT
+    guard.field.message = b.field.message
+    guard.field.field = "payload_container_type"
+    expr.all_of.operands.add().CopyFrom(original)
+
+
 def amend(original, lib):
     rule = lib.NasRuleDefinition.FromString(original.SerializeToString())
-    if rule.id in (DL_INFO, CP_INFO):
+    if rule.id in SESSION_IDS:
+        # #28 rows 108, 113, 121. Same positive trigger in both directions.
+        # An O field has no missing diagnosis. These three are C.
+        b, = rule.condition.bindings
+        assert b.scope == lib.NAS_CONDITION_SCOPE_BOTH and b.field.field == "pdu_session_id"
+        assert b.presence_relation == lib.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
+        cp = rule.id == CP_ID
+        assert list(b.expression.operand.integer_values) == ([8] if cp else [1, 8])
+        b.presence_relation = lib.NAS_CONDITION_PRESENCE_RELATION_SUFFICIENT_ONLY
+        if cp:
+            require_type(b, lib)
+        rule.summary = (("Effective outer type 8" if cp else "Outer type 1 or 8")
+                        + " requires the PDU session ID on send and receive. "
+                          "A false trigger supplies no static prohibition.")
+        rule.condition.context_description = rule.summary
+    elif rule.id in (DL_INFO, CP_INFO):
         # #28 rows 114/122. O-field transmission constraints never become
         # receive presence errors. Routing endpoints stay outside the Codec.
         b, = rule.condition.bindings
@@ -57,15 +89,7 @@ def amend(original, lib):
         else:
             assert b.presence_relation == lib.NAS_CONDITION_PRESENCE_RELATION_NECESSARY_ONLY
             assert list(expr.operand.integer_values) == [7]
-            original = lib.NasConditionExpression()
-            original.CopyFrom(expr)
-            expr.Clear()
-            guard = expr.all_of.operands.add().operand
-            guard.kind = lib.NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE
-            guard.operator = lib.NAS_CONDITION_OPERATOR_PRESENT
-            guard.field.message = b.field.message
-            guard.field.field = "payload_container_type"
-            expr.all_of.operands.add().CopyFrom(original)
+            require_type(b, lib)
             rule.summary = ("Restricted send: additional information requires an effective type 7. "
                             "Never read a missing optional selector or import the small-data field.")
         rule.condition.context_description = rule.summary
@@ -197,4 +221,4 @@ def verify(source, result, lib):
             assert before.id in CHANGED and after == amend(before, lib), before.id
             changes.add(before.id)
     assert changes == CHANGED
-    print("NAS profile: 812 unchanged payloads, 18 structured corrections and 3 summaries:", sorted(changes))
+    print("NAS profile: 809 unchanged payloads, 21 structured corrections and 3 summaries:", sorted(changes))

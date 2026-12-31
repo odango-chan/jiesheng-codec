@@ -237,8 +237,87 @@ def routing(a):
     print("A4 routing: 14 unbound, 30 semantic, 3 executable sites, 98 send projections, no O-field RX guard")
 
 
+def transport(a):
+    # Check only the pending reverse implications of #28 rows 108/113/121.
+    # Other IE syntax, reserved codes and stateful decisions precede or
+    # follow this projection and are not admitted by it.
+    rc = a.rc
+    kinds = a.enums["PayloadContainerTypeValue"]
+    assert [kinds["PAYLOAD_CONTAINER_TYPE_"+key] for key in (
+        "N1_SM_INFORMATION", "CIOT_USER_DATA_CONTAINER", "UPP_CMI_CONTAINER",
+        "MULTIPLE_PAYLOADS")] == [1, 8, 11, 15]
+    missing, unproved, cp_absent = [], [], []
+    for owner, triggers in (("UlNasTransport", {1, 8}), ("DlNasTransport", {1, 8}),
+                            ("ControlPlaneServiceRequest", {8})):
+        f = a.fact(owner, "pdu_session_id")
+        assert (f.presence, f.iei, f.format) == (3, 0x12, 3)
+        b, = a.rules[f.condition_rule_id].condition.bindings
+        assert b.field.message == "ca.protocol.nas.v1."+owner and b.field.field == "pdu_session_id"
+        assert b.scope == rc.NAS_CONDITION_SCOPE_BOTH
+        assert b.presence_relation == rc.NAS_CONDITION_PRESENCE_RELATION_SUFFICIENT_ONLY
+        cp = owner == "ControlPlaneServiceRequest"
+        assert a.fact(owner, "payload_container_type").presence == (2 if cp else 1)
+        if cp:
+            guard, test = b.expression.all_of.operands
+            assert guard.operand.kind == rc.NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE
+            assert guard.operand.operator == rc.NAS_CONDITION_OPERATOR_PRESENT
+            assert guard.operand.field.message == b.field.message
+            assert guard.operand.field.field == "payload_container_type"
+            assert a.field(owner, "ciot_small_data_container").type_name.endswith(".CiotSmallDataContainer")
+            op = test.operand
+            assert op.operator == rc.NAS_CONDITION_OPERATOR_EQUALS
+        else:
+            op = b.expression.operand
+            assert op.operator == rc.NAS_CONDITION_OPERATOR_IN
+        assert op.kind == rc.NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+        assert op.field.message == "ca.protocol.nas.v1.PayloadContainerType"
+        assert op.field.field == "payload_container_type_value" and set(op.integer_values) == triggers
+        for key in list(range(16))+([None] if cp else []):
+            for present in (False, True):
+                need = key is not None and key in op.integer_values
+                send_reject = need and not present
+                rx_error = "missing" if need and not present else None
+                assert send_reject == (key in triggers and not present)
+                assert rx_error == ("missing" if key in triggers and not present else None)
+                if key is None:
+                    cp_absent.append((send_reject, rx_error))
+                elif rx_error:
+                    missing.append((owner, key))
+                elif present and not need:
+                    unproved.append((owner, key))
+    assert cp_absent == [(False, None)]*2
+    assert len(missing) == 5 and len(unproved) == 43
+    assert sum(k not in (0, 13, 14) for _, k in unproved) == 34
+
+    # TS 24.501 §§8.2.11.3/.4 and 5.4.5.3.2/.3. The cause selects
+    # a procedure outcome, not a reverse O-field presence check.
+    dl = "DlNasTransport"
+    cause = a.fact(dl, "five_gmm_cause")
+    assert (cause.iei, cause.presence, cause.format) == (0x58, 2, 3)
+    assert a.rules[cause.condition_rule_id].readiness == rc.NAS_RULE_READINESS_SEMANTIC_ONLY
+    assert a.enums["FiveGmmCauseValue"]["FIVE_GMM_CAUSE_USER_PLANE_POSITIONING_NOT_AUTHORIZED"] == 94
+    send, = a.rules[a.fact(dl, "additional_information").condition_rule_id].condition.bindings
+    assert send.scope == rc.NAS_CONDITION_SCOPE_ENCODE and 11 in send.expression.operand.integer_values
+
+    def indication(code, route):
+        if code == 94:
+            return "not-authorized"
+        if code is None and route is not None:
+            return "forward", route
+        return "outside-witness"
+
+    route = b"\\x01"
+    assert indication(None, route) == ("forward", route)
+    assert indication(None, None) == "outside-witness"
+    assert indication(94, route) == indication(94, None) == "not-authorized"
+    assert indication(93, route) == "outside-witness"
+    print("A4 transport: three C sites, five missing triggers, 43 unsupported converse inferences,",
+          "two absent outer type cases, UPP-CMI m2/m3")
+
+
 def run(a):
     open_lengths(a)
     selected(a)
     routing(a)
+    transport(a)
     conflicts(a)
