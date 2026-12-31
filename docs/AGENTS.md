@@ -19,6 +19,10 @@ Applies to every file under `docs/**`. This file supplements the repository root
 
 Check the [engineering register](engineering/README.md) for scope before interpreting older status labels. The #10 A ruling applies to the seven listed language boundaries at its pinned revision. A chapter can also contain proposed engineering decisions and unproved claims. Use the original artifact identifier for fixture checks. Use the ledger for proof status. Read the corresponding archived text only for provenance or decisions affected by the task.
 
+## Integration with existing design drafts
+
+The language policy below supersedes the paired Markdown wording in the retained [architecture checklist](design/generic-codec/architecture.md) and the proposed docs-check job in [repository architecture](design/repository/repository-architecture.md). Engineering review checks a single English contract and its dependents. Bilingual parity belongs to the corresponding LaTeX edition. The independent engineering review and Owner implementation decision still apply. Preserve historic bilingual checks in the ledger as evidence of their original revision.
+
 ## Mandatory change protocol
 
 Before editing:

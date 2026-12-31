@@ -23,7 +23,7 @@ The reasoning must run in the opposite direction:
 5. Instantiate concrete message definitions into ProfilePlans.
 6. Independently define and validate the Encode/Decode behavior of those ProfilePlans.
 
-Until sufficiency is established, C1–C4, C6 and C10 are a **candidate constructor set**, not an accepted complete grammar. Completed inventory mapping does not establish grammar sufficiency. Defining each constructor locally does not establish correctness of all compositions.
+[#10 A](https://github.com/odango-chan/jiesheng-codec/issues/10) accepted C1–C4, C6 and C10 for the declared V1 scope. A new profile must justify each use and composition against its own requirements. The existing inventory cannot establish sufficiency for every protocol.
 
 ## 2. Design objects and terminology
 
@@ -373,10 +373,10 @@ The complete design may be submitted for overall acceptance only when all of the
 8. Representative messages have complete Schema-to-CoreSyntax-to-ProfilePlan instantiations.
 9. Load, Encode, Decode, Reject, and Resource contracts are coherent.
 10. PFCP requirements and reuse/gap analysis are independently complete.
-11. English/Chinese documents, terminology, equations, counts, and evidence agree.
+11. The engineering owners agree on terminology, equations, counts and evidence. Each publication checks both languages against its own baseline.
 12. An independent overall review passes and the Owner explicitly accepts the design.
 
-Before this list is met, do not claim C1–C4, C6 and C10 are sufficient, NAS is fully supported, the generic Codec is proved correct, or Rust production implementation may begin.
+These criteria govern the overall engineering review. Language acceptance alone cannot establish complete NAS support, discharge proof obligations or authorize production implementation.
 
 ## 15. Document ownership and dependencies
 

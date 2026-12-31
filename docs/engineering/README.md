@@ -43,4 +43,6 @@ For the split review, use `python3 tools/check_docs.py --migration` with full Gi
 
 ## Retained integration paths
 
+Two earlier bilingual requirements survive in [the architecture checklist](../design/generic-codec/architecture.md) and [the proposed CI plan](../design/repository/repository-architecture.md). Both files are under #44 review. Apply [the current documentation policy](../AGENTS.md) now. Reconcile the two lines when integrating those files. Keep the ledger’s historical check results intact.
+
 Keep the current design, NAS and verification destinations while the reviews depend on them. When the affected reviews settle, recompute the path graph, update fixtures and workflow consumers with their owners, then move the connected documents as a unit. Rebuild the two report editions from their integrated build root before changing its location. Preserve the old commit URLs and keep the translation survey available. Publication authoring may use accepted topics independently of that directory work.
