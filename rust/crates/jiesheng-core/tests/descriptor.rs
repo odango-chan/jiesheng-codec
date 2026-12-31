@@ -7256,3 +7256,47 @@ fn present_leaf_rejects_unknown_or_unconditional_fields_at_load() {
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
+
+#[test]
+fn c2_present_leaf_reads_guarded_bytes_presence() {
+    let source = guarded_bytes_source().replace(
+        "  option (codec.SEQUENCE) = true;",
+        "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = { ID: \"present\" TEST_EXPR: { PRESENT: \"body\" } };",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pgb.GuardedBytes").unwrap();
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0x12, 0x34, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(body),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 38);
+
+    let error = decode_plan(&plan, &[0x03, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.path, "pgb.GuardedBytes.CHECK[present]");
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    let mut present = EncodeInput::new();
+    present.insert(message.fields[0].id, Value::uint(8, 3).unwrap());
+    present.insert(body, Value::bytes_value(vec![0x12, 0x34]));
+    present.insert(message.fields[2].id, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0x12, 0x34, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 38);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(message.fields[0].id, Value::uint(8, 1).unwrap());
+    absent.insert(message.fields[2].id, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &absent, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 26);
+}
