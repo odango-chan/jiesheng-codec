@@ -7,8 +7,17 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation", "Conditional", "Derivation", "Downward", "Exits", "Transaction", "Dynamic", "Ranges", "Anchors", "Metered", "Associations", "Handoff", "Relations", "ScalarCycle", "Funding", "Adjacent", "Basis", "GroupMask", "Templates", "Diagnosis", "Programs", "ObjectRows", "Codebooks", "Objects", "Continuation", "Coverage", "SizeUnits", "Structure", "Vocabulary", "OptionTrees", "Access", "WireLedger", "Retention", "Receivers", "Names", "BasisCases", "TextLookup", "Denotation", "CoveredHandoff", "Operands", "Messages", "EndLoop", "OperatorTypes", "Expressions", "WireCycles", "PrimitiveOptions", "Printable", "ProbeLoop", "Interfaces", "FrameRules", "Aliases", "ListOptions", "TreeWidths", "TreeFields", "ImportRanks", "GuardRules", "MaskMatch", "Dispatch", "InstanceReads", "Emission", "FieldRun", "Dotted", "Envelope", "SharedWord", "DeriveRules", "Decomposition", "LayoutRules", "TypedBody", "Trailers", "Members", "NativeFields", "TableKeys", "ChoiceSources", "RowOptions", "GroupRun", "CheckedWire", "Nesting", "MappedRun", "ObjectSets", "MatchPaths", "ExitInputs", "Phases", "Blocks", "ValueBridge", "ItemSources", "MatchInputs", "ProfileOptions", "MessageSlots", "Spend", "Escrow", "ItemWrites", "Comparisons", "UseSites", "ExitTests", "DelegateRules", "ChildLease", "CheckPlans", "EnumSources", "ItemHeaders", "Inventory", "MessageRules", "Components", "SizedCopy", "FieldGate", "KeySpace", "SchemaOwners", "NestedItems", "StringGate", "Closure", "ClosureProgram", "NestedProof", "Observers", "ChoiceUse", "LinkedSchema", "NestedReplay"]
-REQUIRED = {"NestedReplay.authorized_row", "NestedReplay.permit", "NestedReplay.unfold_site", "NestedReplay.ready", "NestedReplay.extend", "NestedReplay.feasible", "NestedReplay.available",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice", "SliceStep", "Lexical", "Occurrences", "Decision", "Inverse", "ByteSpan", "Recovery", "Forward", "Exhaustion", "Spellings", "Projection", "Headers", "Mapped", "Reserve", "NasPresence", "Guards", "Extents", "Delegate", "Lifting", "Feasibility", "Causal", "ScalarOrder", "Root", "Partitions", "Lookahead", "Scalars", "Matches", "Project", "Pairs", "RoundTrip", "Publication", "Evidence", "Visits", "Witnesses", "Separation", "Conditional", "Derivation", "Downward", "Exits", "Transaction", "Dynamic", "Ranges", "Anchors", "Metered", "Associations", "Handoff", "Relations", "ScalarCycle", "Funding", "Adjacent", "Basis", "GroupMask", "Templates", "Diagnosis", "Programs", "ObjectRows", "Codebooks", "Objects", "Continuation", "Coverage", "SizeUnits", "Structure", "Vocabulary", "OptionTrees", "Access", "WireLedger", "Retention", "Receivers", "Names", "BasisCases", "TextLookup", "Denotation", "CoveredHandoff", "Operands", "Messages", "EndLoop", "OperatorTypes", "Expressions", "WireCycles", "PrimitiveOptions", "Printable", "ProbeLoop", "Interfaces", "FrameRules", "Aliases", "ListOptions", "TreeWidths", "TreeFields", "ImportRanks", "GuardRules", "MaskMatch", "Dispatch", "InstanceReads", "Emission", "FieldRun", "Dotted", "Envelope", "SharedWord", "DeriveRules", "Decomposition", "LayoutRules", "TypedBody", "Trailers", "Members", "NativeFields", "TableKeys", "ChoiceSources", "RowOptions", "GroupRun", "CheckedWire", "Nesting", "MappedRun", "ObjectSets", "MatchPaths", "ExitInputs", "Phases", "Blocks", "ValueBridge", "ItemSources", "MatchInputs", "ProfileOptions", "MessageSlots", "Spend", "Escrow", "ItemWrites", "Comparisons", "UseSites", "ExitTests", "DelegateRules", "ChildLease", "CheckPlans", "EnumSources", "ItemHeaders", "Inventory", "MessageRules", "Components", "SizedCopy", "FieldGate", "KeySpace", "SchemaOwners", "NestedItems", "StringGate", "Closure", "ClosureProgram", "NestedProof", "Observers", "ChoiceUse", "LinkedSchema", "NestedReplay", "SchemaReads", "SchemaEvents", "ClosureExamples", "ProgramSpelling", "CallStack", "Outgoing", "PaidTail", "Endpoint"]
+REQUIRED = {"Endpoint.resolved", "Endpoint.decode", "Endpoint.encode", "Endpoint.controls",
+            "PaidTail.pay", "PaidTail.refused", "PaidTail.saved", "PaidTail.failed", "PaidTail.measured",
+            "Outgoing.measured_items", "Outgoing.cut", "Outgoing.sequence", "Outgoing.admitted", "Outgoing.actual",
+            "CallStack.owned", "CallStack.account", "CallStack.sound", "CallStack.abort", "CallStack.returns", "CallStack.scoped", "CallStack.scope", "CallStack.fails", "CallStack.frozen",
+            "ProgramSpelling.spell_all", "ProgramSpelling.original_names", "ProgramSpelling.reconstruct", "ProgramSpelling.spellable", "ProgramSpelling.print_correct", "ProgramSpelling.existence",
+            "ClosureExamples.positive", "ClosureExamples.recursive", "ClosureExamples.owner_controls", "ClosureExamples.inline_controls",
+            "SchemaEvents.trace", "SchemaEvents.declared_activation", "SchemaEvents.decision_origin", "SchemaEvents.dependency",
+            "SchemaReads.names", "SchemaReads.membership", "SchemaReads.present_in_source", "SchemaReads.promoted", "SchemaReads.ref_origin",
+            "NestedItems.handoff", "NestedItems.instances",
+            "NestedReplay.authorized_row", "NestedReplay.permit", "NestedReplay.unfold_site", "NestedReplay.ready", "NestedReplay.extend", "NestedReplay.feasible", "NestedReplay.available",
             "LinkedSchema.connected", "LinkedSchema.acceptance", "LinkedSchema.unique", "LinkedSchema.no_recursive_type",
             "ChoiceUse.owned_not_empty", "ChoiceUse.only_member", "ChoiceUse.direct", "ChoiceUse.named", "ChoiceUse.check_exact",
             "Observers.off_mask", "Observers.any_origin", "Observers.typed_out", "Observers.typed_in", "Observers.one_bit", "Observers.constrained", "Observers.mutations",
@@ -206,7 +215,7 @@ ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
 def check_environment(temp, env, names):
     """Enumerate compiled declarations, including generated and private proofs."""
-    driver = Path(temp) / "Inventory.lean"
+    driver = Path(temp) / "EnvironmentAudit.lean"
     modules = ", ".join("`" + module for module in MODULES)
     driver.write_text("import Lean\n" + "".join(f"import {m}\n" for m in MODULES)
                       + """
@@ -266,8 +275,8 @@ def check_ledger(names):
         if not references or set(references) - set(names):
             raise SystemExit("Missing sub-obligation evidence in " + row)
         mapped += 1
-    if mapped < 54:
-        raise SystemExit("Missing primitive, repeat or recovery evidence")
+    if mapped < 72:
+        raise SystemExit("Missing primitive, sequence, measurement, repeat or recovery evidence")
     print(f"PASS {mapped} historical evidence rows with checked Lean references")
     history = source.split("### #28 and M", 1)[1].split("## Archive", 1)[0]
     keys = [row.split("|")[1].strip() for row in history.splitlines()

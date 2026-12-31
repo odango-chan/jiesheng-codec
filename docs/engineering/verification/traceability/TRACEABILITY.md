@@ -324,6 +324,37 @@ F08 uses `FieldGate.located`, `FieldGate.transfer`, `SizedCopy.preflight`, `Stri
 
 **A3-COMMON-002/003, 008/009 and A2-COMMON-001/003 (PARTIAL).** The 7732b422 source review accepted the primitive gates within their hypotheses pending compilation. It identified a weaker nested postcondition. Geometry can preserve width one even if a fixed one becomes zero. Closure.interpretation now preserves the declaration relation at each depth, with independent delegate interpretations, and rejects that mutation. [Observers](../../../../formal/lean/Observers.lean) derives key stability from individual in-mask bits, checks the declared BOOLEAN spare at every origin and connects successful members to typed values. [NestedReplay](../../../../formal/lean/NestedReplay.lean) constructs sufficient depth and resources for a physically available parent with functional recovery labels. [ChoiceUse](../../../../formal/lean/ChoiceUse.lean) and [LinkedSchema](../../../../formal/lean/LinkedSchema.lean) link real oneofs, arm membership, named and inline tables and the acyclic type graph under fixed use evidence.
 
+**A3-COMMON-002 and A3-COMMON-003 · REVIEWED at [00108462](https://github.com/odango-chan/jiesheng-codec/commit/0010846250a61b66e11f1592bbf05c257c34a803).** [Lean](https://github.com/odango-chan/jiesheng-codec/actions/runs/52985039911), [documentation](https://github.com/odango-chan/jiesheng-codec/actions/runs/52985040141) and [schema](https://github.com/odango-chan/jiesheng-codec/actions/runs/52985040000) passed. Independent source review confirmed the fixes to address and SIZE gates, whole-word preflight, missing primary and key parts, and the nested fixed-bit counterexample. The primitive entry points use FieldGate, SizedCopy and StringGate at an interpreted legal type and order, a live admitted frame, independently resolved extent, authorized storage and scheduled costs. Ownership assumes the selected finite tree, ordered declarations, fixed binding and checked bounds. Observer invariance concerns positions outside the declared observation intervals. External interpretations enter only on successful private handoffs under independent contracts. This closes the two common mathematical claims. A2 source acceptance, concrete routing, protocol policies, actual external code and machine refinement are separate.
+
+**A2-COMMON-001–003 (PARTIAL).** [SchemaReads](../../../../formal/lean/SchemaReads.lean) and [SchemaEvents](../../../../formal/lean/SchemaEvents.lean) recover typed member references from the loaded closure and trace the event that precedes an expression use. [ClosureExamples](../../../../formal/lean/ClosureExamples.lean) exercises concrete nonempty admission, bad owners and recursive rejection. [ProgramSpelling](../../../../formal/lean/ProgramSpelling.lean) constructs raw requests from bound options with visible names and retained provenance. Arbitrary erased intentions need independent reconstruction.
+
+**A3-COMMON-004/006 and 008/009 (PARTIAL).** [CallStack](../../../../formal/lean/CallStack.lean) distinguishes pre-entry failure from child failure and keeps the logical occurrence and original diagnostic through ancestor unwinding. [Outgoing](../../../../formal/lean/Outgoing.lean) binds the fresh projection, mapped physical count and actual item contents to the emitted outer length. [PaidTail](../../../../formal/lean/PaidTail.lean) connects a successfully parsed prefix and charged discard to the actual measurement journal. [Endpoint](../../../../formal/lean/Endpoint.lean) checks local overrides and suppressed inherited bounds against exact physical reads and measured writes. NestedItems.handoff and instances track paid continuation and attempted work. Further evaluation and review of the full directional schedule remain open.
+
+### A3-COMMON-004/006 · Sequence, boundaries and physical measurement
+
+The selected path supplies the active instances, independent stop evidence, unit and order. T3 and F02 use the mathematical decoded cuts separately from private writes. An explicit child closes with `Sequences.explicit_tail`, a returned span stays with its owner, and an authorized discard has no retained payload. The finite control cases below are regression evidence only.
+
+| Existing source | Mechanized evidence | Boundary |
+|---|---|---|
+| SP-03 | `Dispatch.handoff`, `Phases.before_length`, `Phases.stationary`, `Phases.recursive`, `Frames.guarded_product` | NoLength has no acquisition. An actual zero still has a carrier. |
+| QC-P4 | `Decomposition.complete`, `Decomposition.sound`, `Decomposition.unique`, `Decomposition.external`, `Blocks.physical` | Variable children carry independent prefix evidence. |
+| CS-P2 | `Counted.prefix_reserve`, `Decomposition.sibling`, `Edges.successor`, `Nesting.owned_sequence`, `ProbeLoop.transfer_end` | Each continuation starts at the returned cursor. |
+| OC-P5 (§12.42) | `Trailers.prefix_iff`, `Trailers.truncated`, `Blocks.conservation`, `Blocks.once` | Includes an empty active block. |
+| UB-P4 | `Blocks.owner`, `Phases.independent`, `Phases.parent_consumes`, `ValueBridge.absence` | Inheritance of the remaining bound requires a last active path or independent evidence. |
+| SP-05 | `Inverse.send_key`, `Forward.one_forward`, `Envelope.write_exact`, `Outgoing.actual` | Fix the directional binding. Only the fresh outgoing projection is measured. |
+| QC-P5 | `Emission.measured`, `Emission.exists_write`, `Outgoing.sequence`, `Outgoing.actual`, `ValueBridge.count_first` | Physical count, projected SIZE, prefix representability and measured length are separate gates. |
+| VB-P2 | `Comparisons.history`, `Comparisons.wrong`, `ValueBridge.independent`, `ValueBridge.span`, `ValueBridge.absence` | Derive the endpoints and cardinality before testing assertions. |
+| LC-P3 | `ProbeLoop.earliest_iff`, `ProbeLoop.limiting_miss`, `ProbeLoop.probe_failure`, `EndLoop.advanced`, `Phases.final_peek` | Use a certified stop or a charged marker. |
+| LB-P2 | `Regions.receive_exact`, `Regions.send_exact`, `Frames.length_bridge`, `Envelope.one_measure`, `Envelope.protected_suffix` | Certified preceding coverage is a use-site prerequisite. |
+| IR-P3 | `Dynamic.paid_frame_iff`, `Dynamic.failed_child`, `Decomposition.exact_iff`, `Envelope.read_exact`, `Envelope.feasible` | The narrower ceiling applies before body effects. |
+| CL-P2 | `Dispatch.before_rows`, `Dispatch.frozen_ticket`, `Phases.before_length`, `SharedWord.acquired`, `Inverse.index_exact` | A missing key cannot act as a miss. |
+| EX-P5 | `EndLoop.complete`, `Counted.strict_progress`, `Residuals.no_repair`, `PaidTail.measured`, `Emission.faithful` | No unconditional cross-direction identity. |
+| IH-P3 | `UseSites.local_only`, `UseSites.revalidate`, `UseSites.suppression` | Changing a revision, instance or source invalidates old evidence. |
+| FD-P2 | `Derivation.exact_window`, `Regions.rest_exact`, `UseSites.exact_scope`, `Inventory.ownership` | An unproved remainder cannot become a bound. |
+| ES-P3 | `UseSites.shared_unit`, `Derivation.erase_extent`, `Derivation.mismatch`, `SizeUnits.unique_padding` | Width erasure is conditional on the independent use owner. |
+| NI-P3 | `Decomposition.exact_iff`, `MappedRun.decode_iff`, `MappedRun.send`, `Outgoing.actual`, `Blocks.controls` | A counted zero never synthesizes a child. |
+| NI-P11 | `UseSites.suppression`, `Endpoint.decode`, `Endpoint.encode`, `Endpoint.controls`, `Envelope.read_exact`, `Envelope.write_exact`, `Envelope.feasible` | Check each chosen alternative and the actual unit. |
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 
@@ -334,8 +365,8 @@ One navigation anchor per parent. Each anchor is a subresult. The [original rows
 - `A2-COMMON-003` · PARTIAL · `TextLookup.read_exact`
 - `A2-COMMON-004` · PARTIAL · `Expansion.program_exact`
 - `A3-COMMON-001` · PARTIAL · `Messages.root`
-- `A3-COMMON-002` · PARTIAL · `Scalars.coverage`
-- `A3-COMMON-003` · PARTIAL · `GroupMask.owners`
+- `A3-COMMON-002` · REVIEWED · `Scalars.coverage`
+- `A3-COMMON-003` · REVIEWED · `Closure.interpretation`
 - `A3-COMMON-004` · PARTIAL · `Sequences.scope_ok`
 - `A3-COMMON-005` · PARTIAL · `ObjectRows.payload_after_choice`
 - `A3-COMMON-006` · PARTIAL · `Dynamic.paid_frame_iff`

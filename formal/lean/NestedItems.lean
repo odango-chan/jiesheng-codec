@@ -201,4 +201,40 @@ theorem history (site : Local) (cap a k i p : Nat) (xs : List Entry)
     · simpa only [List.append_assoc,List.singleton_append] using eq
     · exact .step tr (by omega) hist
 
+theorem handoff (site : Local) (cap a k i p q : Nat) (xs : List Entry)
+    (r : Receipt Value Unit) (lim : Vector) (b t : Book)
+    (ceiling : Counted.ceiling p cap 0 k a = some q) (room : a ≤ q-p)
+    (tr : Transition site i p q ⟨xs,()⟩ r) (progress : p + a ≤ r.item.stop)
+    (paid : Prefixes.execute lim b (charge i p ::
+      (Funding.reference (request site i p q ⟨xs,()⟩)).1) = .success t) :
+    Funding.actual lim b (repeatList site cap a (k+1) i p xs) =
+      Funding.actual lim t (repeatList site cap a k (i+1) r.item.stop (xs ++ [r.item])) := by
+  have ret := (transition_iff _ _ _ _ _ _).mpr tr
+  rw [Funding.simulation,Funding.simulation]
+  simp only [repeatList,ceiling,if_pos room,Funding.reference,follow_ref,ret,if_pos progress]
+  rw [← List.cons_append,Prefixes.append_run,paid] <;> rfl
+
+theorem instances (site : Local) (cap a k i p : Nat) (xs : List Entry)
+    (out : ResultList) (es : List Prefixes.Event) (walk : Walk site cap a k i p xs out es)
+    (b : Book) :
+    b.current .instances + k ≤ (Prefixes.finish b es).current .instances := by
+  have prefixPaid : ∀ (s : Book) (us vs : List Prefixes.Event),
+      ∃ u : Book, s.current .instances ≤ u.current .instances ∧
+        Prefixes.finish s (us ++ vs) = Prefixes.finish u vs := by
+    intro s us vs
+    induction us generalizing s with
+    | nil => exact ⟨s,Nat.le_refl _,rfl⟩
+    | cons event tail ih =>
+      obtain ⟨u,lo,same⟩ := ih (Prefixes.next s event)
+      exact ⟨u,Nat.le_trans (((Transaction.preserve s event).2 .instances).1 rfl) lo,same⟩
+  induction walk generalizing b with
+  | done => exact Nat.le_refl _
+  | @step k i p q xs out tail r _ _ _ _ _ ih =>
+    let req := request site i p q ⟨xs,()⟩
+    obtain ⟨u,lo,same⟩ :=
+      prefixPaid (Prefixes.next b (charge i p)) (Funding.reference req).1 tail
+    change b.current .instances + 1 ≤ u.current .instances at lo
+    rw [Prefixes.finish,same]
+    exact Nat.le_trans (by omega) (ih u)
+
 end NestedItems
