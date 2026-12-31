@@ -148,6 +148,6 @@ theorem checked_handoff (bad : D) (r : Rule Q D E) (wire : List Bool)
 
 theorem empty_window_control (bad : D) (r : Rule Q D E) (x : Staged V) (b : Q) :
     checked bad r [] (fun s => .ok s []) ⟨0,1,x,b⟩ = .fail bad b [] := by
-  exact truncated _ _ _ _ _ (by decide)
+  exact truncated _ _ _ _ _ (show 0 < 1 by decide)
 
 end Residuals
