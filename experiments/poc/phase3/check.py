@@ -1,0 +1,204 @@
+"""Phase 3 descriptor probes. Run one snapshot per process. No Codec runtime."""
+import csv
+import sys
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import grpc_tools
+import google.protobuf
+from google.protobuf import descriptor_pb2 as pb
+from google.protobuf.unknown_fields import UnknownFieldSet
+from grpc_tools import protoc
+
+ROOT = Path(__file__).resolve().parents[3]
+OPTIONS = "nascodec/v1/nas_options.proto"
+PINS = {"NAS": ("2.4.0", 8, 833), "NEWNAS": ("2.2.0", 6, 496)}
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def build(which, out):
+    base = ROOT / "examples" / which
+    src = base / "schema"
+    inputs = [OPTIONS, *sorted(p.name for p in src.glob("*.proto"))]
+    path = out / "schema.pb"
+    for name in inputs:
+        data = ((base if name == OPTIONS else src) / name).read_bytes()
+        print("source", which, name, digest(data))
+    args = ["protoc", "-I" + str(base), "-I" + str(src),
+            "-I" + str(Path(grpc_tools.__file__).parent / "_proto"),
+            "--include_imports", "--descriptor_set_out=" + str(path),
+            "--python_out=" + str(out), *inputs]
+    if protoc.main(args):
+        raise ValueError("descriptor generation failed")
+    blob = path.read_bytes()
+    print("FDS", which, digest(blob), "protobuf", google.protobuf.__version__)
+    files = pb.FileDescriptorSet.FromString(blob).file
+    assert sorted(f.name for f in files) == sorted(inputs + ["google/protobuf/descriptor.proto"])
+    return blob
+
+
+def hosts(blob):
+    def walk(m, prefix):
+        key = prefix + "." + m.name
+        yield key, m.options
+        for f in m.field:
+            yield key + "." + f.name, f.options
+        for child in m.nested_type:
+            yield from walk(child, key)
+    for f in pb.FileDescriptorSet.FromString(blob).file:
+        if f.name in (OPTIONS, "google/protobuf/descriptor.proto"):
+            continue
+        yield f.name, f.options
+        for m in f.message_type:
+            yield from walk(m, f.name)
+
+
+def raw_extensions(blob):
+    # No schema extensions are registered yet. Check each occurrence and payload.
+    found = {}
+    for path, options in hosts(blob):
+        raw = [(x.field_number, x.wire_type, x.data) for x in UnknownFieldSet(options)]
+        if not raw:
+            continue
+        assert all(t == 2 and 52210 <= n <= 52215 for n, t, _ in raw)
+        assert path not in found
+        found[path] = raw
+    return found
+
+
+def preservation(blob, out):
+    before = raw_extensions(blob)
+    blind = pb.FileDescriptorSet.FromString(blob)
+    saved = blind.SerializeToString()
+    assert before and raw_extensions(saved) == before
+    blind.DiscardUnknownFields()
+    assert not raw_extensions(blind.SerializeToString())
+    sys.path.insert(0, str(out))
+    from nascodec.v1 import nas_options_pb2 as opt
+    restored = {}
+    for path, options in hosts(saved):
+        assert not list(UnknownFieldSet(options))
+        known = [(f.number, 2, v.SerializeToString()) for f, v in options.ListFields()
+                 if f.is_extension]
+        if known:
+            restored[path] = sorted(known)
+    assert restored == {p: sorted(items) for p, items in before.items()}
+    # A future length-delimited field extension with non-text payload.
+    marker = b"\xfa\xb5\x19\x04\x00\xff\x80\x01"  # 52063, wire type 2
+    sample = next(o for _, o in hosts(saved) if isinstance(o, pb.FieldOptions)
+                  and o.HasExtension(opt.nas))
+    test = pb.FieldOptions.FromString(sample.SerializeToString() + marker)
+    assert test.ListFields() == sample.ListFields()
+    unknown, = UnknownFieldSet(test)
+    assert unknown.field_number == 52063 and unknown.data == marker[-4:]
+    assert test.SerializeToString().endswith(marker)
+    print("retained", len(before), "hosts", sum(map(len, before.values())),
+          "extensions; discard loss and hidden future field observed")
+    return opt
+
+
+def table(stem):
+    with (ROOT / "docs/validation/nas" / ("schema-" + stem + "-v8.csv")).open(
+            encoding="utf-8-sig", newline="") as src:
+        return list(csv.DictReader(src))
+
+
+def verify_nas(files, rules, opt):
+    inventory = table("rules")
+    assert len(inventory) == len(rules) and {r["rule_id"] for r in inventory} == rules.keys()
+    for row in inventory:
+        rule = rules[row["rule_id"]]
+        for attr in ("kind", "readiness"):
+            enum = rule.DESCRIPTOR.fields_by_name[attr].enum_type
+            label = enum.values_by_number[getattr(rule, attr)].name
+            assert label == "NAS_RULE_" + attr.upper() + "_" + row[attr], (rule.id, label, row[attr])
+    roots = {(m.name + "." + f.name, str(f.number), "examples/NAS/schema/" + file.name):
+             f.options.Extensions[opt.nas]
+             for file in files.values() for m in file.message_type
+             if m.options.HasExtension(opt.nas_message) or m.options.HasExtension(opt.nas_envelope)
+             for f in m.field}
+    rows = table("fields")
+    keys = {(r["field_path"], r["field_number"], r["source"]) for r in rows}
+    assert len(keys) == len(rows) == 669 and keys <= roots.keys(), sorted(keys - roots.keys())[:3]
+    extra, = roots.keys() - keys
+    print("v8 bidirectional identity", len(keys), "table rows", len(rules), "rules; outside table", extra)
+    abba = next(v for k, v in roots.items() if k[0] == "AuthenticationRequest.abba")
+    assert (abba.format, abba.value_min_octets, abba.value_max_octets) == (opt.NAS_IE_FORMAT_LV, 2, 255)
+    relay = next(v for k, v in roots.items() if k[0] == "RelayKeyRequest.relay_key_request_parameters")
+    assert (relay.format, relay.value_min_octets, relay.value_max_octets) == (opt.NAS_IE_FORMAT_LV, 21, 65536)
+    def lv_end(view, start, stop, lo, hi):
+        if not 0 <= start < stop <= len(view):
+            return None
+        count = view[start]
+        end = start + 1 + count
+        return end if lo <= count <= hi and end <= stop else None
+
+    for m, lo in [(abba, 2), (relay, 21)]:
+        # Structural LV witness. Compare a declared limit with physical capacity.
+        hi = min(255, m.value_max_octets)
+        for n, ok in [(lo - 1, False), (lo, True), (255, True), (256, False)]:
+            assert (m.value_min_octets <= n <= hi) == ok
+        for n in (lo, hi):
+            data = bytes([0, n]) + bytes(n) + b"\x21"
+            assert lv_end(data, 1, n + 2, lo, hi) == n + 2
+            assert lv_end(data, 1, n + 1, lo, hi) is None
+            assert lv_end(data, 1, len(data), lo, hi) == n + 2
+        assert lv_end(bytes([lo - 1]) + bytes(lo), 0, lo + 1, lo, hi) is None
+    print("LV structural limits checked; no protocol domain inference")
+
+
+def verify_new(files, rules, opt):
+    file = files["nas_newnas.proto"]
+    fields = {m.name + "." + f.name: f.options.Extensions[opt.nas]
+              for m in file.message_type for f in m.field}
+    assert len(fields) == 28
+    uses = [(p, m.condition_rule_id) for p, m in fields.items() if m.condition_rule_id]
+    assert len(uses) == 5
+    seen = set()
+    for p, rid in uses:
+        owner, leaf = p.split(".")
+        b, = [x for x in rules[rid].condition.bindings if x.field.field == leaf and
+              x.field.message == file.package + "." + owner]
+        op = b.expression.operand
+        assert op.field.message == b.field.message and op.field.field == "message_id"
+        assert op.operator == opt.NAS_CONDITION_OPERATOR_EQUALS and b.scope == opt.NAS_CONDITION_SCOPE_BOTH
+        assert list(op.integer_values) == [2 if leaf == "ap_container" else 1]
+        assert fields[p].presence == opt.NAS_IE_PRESENCE_OPTIONAL
+        seen.add(rid)
+    ie, = [m for m in file.message_type if m.name == "NewNasApContainer"]
+    layout = ie.options.Extensions[opt.nas_ie].value_layout_rule_id
+    step = rules[layout].element_layout.steps[0]
+    entry = fields["NewNasApContainer.entries"].element_layout_rule_id
+    assert step.element_layout_rule_id == entry and step.termination == opt.NAS_LAYOUT_TERMINATION_CONTAINER_END
+    length = fields["NewNasApContainerEntry.entry_length"].length_derivation_rule_id
+    assert rules[entry].element_layout.steps[1].length_derivation_rule_id == length
+    assert rules[length].length_derivation.default_measure == opt.NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+    payload = fields["NewNasApContainerEntryBody.payload"].delegation_rule_id
+    assert rules[payload].delegated.boundary == opt.NAS_DELEGATION_BOUNDARY_ENCLOSING_REMAINING
+    assert rules[payload].delegated.boundary_known
+    seen.update((layout, entry, length, payload))
+    assert len(seen) == 8 and seen == {r for r in rules if r.startswith("R-NEWNAS-")}
+    print("v6 NewNAS", len(fields), "fields", len(uses), "guard targets", len(seen), "rules")
+
+
+def run(which, out):
+    blob = build(which, out)
+    opt = preservation(blob, out)
+    files = {f.name: f for f in pb.FileDescriptorSet.FromString(blob).file}
+    reg = files["nas_rules.proto"].options.Extensions[opt.nas_file]
+    assert (reg.schema_version, reg.rules_registry_version, len(reg.rules)) == PINS[which]
+    rules = {r.id: r for r in reg.rules}
+    assert len(rules) == len(reg.rules) and "" not in rules
+    print("registry option", digest(reg.SerializeToString()))
+    (verify_nas if which == "NAS" else verify_new)(files, rules, opt)
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("checks require assertions")
+    with TemporaryDirectory() as tmp:
+        run(sys.argv[1], Path(tmp))

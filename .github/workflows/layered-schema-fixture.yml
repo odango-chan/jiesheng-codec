@@ -1,8 +1,13 @@
 name: Layered schema fixture
 on:
   push:
-    branches: [dev, design/language-v1-rc1]
+    branches: [dev, design/language-v1-rc1, validation/phase3-schema-mapping]
     paths:
+      - 'experiments/poc/phase3/**'
+      - 'examples/NAS/**'
+      - 'examples/NEWNAS/**'
+      - 'docs/validation/newnas/**'
+      - 'docs/validation/nas/schema-*-v8.csv'
       - 'experiments/poc/nas-rc1/**'
       - 'docs/design/schema/**'
       - 'docs/validation/nas/nas-schema-mapping*.md'
@@ -138,3 +143,18 @@ jobs:
       - run: python -m pip install -r experiments/poc/nas-rc1/requirements.txt
       - run: python -m grpc_tools.protoc --version
       - run: python -B experiments/poc/nas-rc1/check.py "$RUNNER_TEMP/nas-author"
+
+  phase3:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        snapshot: [NAS, NEWNAS]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - run: python -m grpc_tools.protoc --version
+      - run: python -B experiments/poc/phase3/check.py ${{ matrix.snapshot }}
