@@ -23,7 +23,7 @@ theorem off_mask (a b : List Bool) (cs : List Column)
       · simp only [List.getElem?_take,h,if_true,List.getElem?_drop]
         exact same (p+i) ⟨p,w,mem,by omega,by omega⟩
       · simp [List.getElem?_take,h]
-    simp only [get,Atomic.view,len,eq]
+    simp only [Components.get,Atomic.view,len,eq]
 
 theorem any_origin (a b : List Bool) (cols : List Column)
     (len : a.length = b.length) (same : ∀ i, uses cols i → a[i]? = b[i]?) :
@@ -78,7 +78,7 @@ theorem constrained (lim : Budget.Vector) (m : Nat) (d : Direction)
   have eq : Atomic.view (a ++ [b] :: c).flatten (width pre) 1 = some [b] := by
     rw [List.flatten_append,List.flatten_cons,← List.append_assoc,← size]
     exact SharedWord.subword _ [b] _
-  exact ⟨eq,by rw [get,if_pos (by decide),eq]; rfl⟩
+  exact ⟨eq,by rw [Components.get,if_pos (by decide),eq]; rfl⟩
 
 theorem mutations (a : FieldRun.Site) :
     part (.read [true]) (spare a false) 0 = none ∧

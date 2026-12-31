@@ -158,6 +158,7 @@ theorem check_exact (i : ClosureProgram.Input) (p : ClosureProgram.Program) (a :
     · contradiction
   · rintro ⟨hq,xs,ok,hm,every⟩
     have hl := (CheckPlans.aligned (arm a p.items) g.choice.arms b.labels).mpr ⟨xs,ok⟩
-    simp [hq,hl,hm,every]
+    simp [hq,hl,hm]
+    exact every
 
 end ChoiceUse

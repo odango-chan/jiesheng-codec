@@ -76,7 +76,8 @@ theorem ready (d : Family) (wire : TypedBody.Bits) (path : Path) (p cap k : Nat)
   have same : ItemHeaders.observed fmt (wire.take q) p = h := by
     unfold ItemHeaders.observed
     rw [ItemHeaders.clipped _ _ _ _ key,ItemHeaders.clipped _ _ _ _ len]
-  refine ⟨by rw [List.length_take,Nat.min_eq_left phys],?_,same.symm⟩
+    rfl
+  refine ⟨by rw [List.length_take,Nat.min_eq_left phys]; exact Nat.le_refl _,?_,same.symm⟩
   exact Nat.le_trans (Nat.le_of_eq (congrArg Header.stop same)) last
 
 theorem extend (d : Family) (wire : TypedBody.Bits) (path : Path)
