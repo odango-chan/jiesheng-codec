@@ -1,0 +1,12 @@
+syntax = "proto3";
+package nascodec.v1;
+enum NasIeFormat {
+  NAS_IE_FORMAT_UNSPECIFIED = 0;
+  NAS_IE_FORMAT_V = 1;      // value only (imperative part)
+  NAS_IE_FORMAT_T = 2;      // type only
+  NAS_IE_FORMAT_TV = 3;     // type and value
+  NAS_IE_FORMAT_LV = 4;     // length and value
+  NAS_IE_FORMAT_TLV = 5;    // type, length and value
+  NAS_IE_FORMAT_LV_E = 6;   // length and value, 2-octet length
+  NAS_IE_FORMAT_TLV_E = 7;  // type, length and value, 2-octet length
+}
