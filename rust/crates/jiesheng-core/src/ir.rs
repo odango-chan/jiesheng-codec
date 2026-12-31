@@ -50,12 +50,18 @@ pub struct OctetStringSpec {
     pub octets: u64,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RepeatTermination {
+    CountPrefix { prefix_bits: u64 },
+    Marker { width_bits: u64, value: u64 },
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RepeatedScalarSpec {
     pub field: crate::value::FieldId,
     pub name: String,
-    pub count_prefix_bits: u64,
     pub max_physical: u64,
+    pub termination: RepeatTermination,
     pub element: PrimitiveSpec,
 }
 

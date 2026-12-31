@@ -5017,7 +5017,7 @@ fn c6_repeated_scalar_rejects_unsupported_forms_at_load() {
         (
             base.replace(
                 "COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4",
-                "MARKER: { WIDTH: 8 VALUE: 255 } MAX_PHYSICAL: 4",
+                "MARKER: { WIDTH: 8 VALUE: 255 PARENT: true } MAX_PHYSICAL: 4",
             ),
             Code::UnsupportedRequiredConstruct,
         ),
@@ -5033,6 +5033,149 @@ fn c6_repeated_scalar_rejects_unsupported_forms_at_load() {
                 "repeated uint32 values = 1 [(codec.BITS) = 8,",
                 "repeated uint32 values = 1 [",
             ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (source, expected) in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "bad.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}
+
+fn marker_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package prm;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prm.MarkerCase" };
+message MarkerCase {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    MARKER: { WIDTH: 16 VALUE: 65535 } MAX_PHYSICAL: 3
+  }];
+}
+"#
+}
+
+#[test]
+fn c6_marker_windows_terminate_and_guard_against_early_matches() {
+    let (bytes, plan) = authoring_plan(marker_scalar_source());
+    let message = plan.contract.message("prm.MarkerCase").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x11, 0x22, 0xFF, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 87);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let decoded = decode_plan(&plan, &[0xFF, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: Vec::new()
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 37);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 0);
+
+    let error = decode_plan(&plan, &[0x11, 0x22, 0x33, 0xAA, 0xBB], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 95);
+    assert_eq!(error.budget.usage().get(Dimension::RepeatInstances), 3);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x11, 0x22, 0xFF, 0xFF]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 87);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let mut empty = EncodeInput::new();
+    empty.insert(values, Value::repeated(values, Vec::new()));
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xFF, 0xFF]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 37);
+
+    let mut early = EncodeInput::new();
+    early.insert(
+        values,
+        Value::repeated(values, vec![Value::uint(8, 0xFF).unwrap()]),
+    );
+    let error = encode_plan(&plan, &early, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 20);
+
+    let mut late = EncodeInput::new();
+    late.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0xFF).unwrap()],
+        ),
+    );
+    let error = encode_plan(&plan, &late, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 36);
+}
+
+#[test]
+fn c6_marker_rejects_parent_and_bad_marker_shapes_at_load() {
+    let base = marker_scalar_source();
+    let cases = [
+        (
+            base.replace(
+                "WIDTH: 16 VALUE: 65535",
+                "WIDTH: 16 VALUE: 65535 PARENT: true",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("WIDTH: 16 VALUE: 65535", "VALUE: 65535"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("WIDTH: 16 VALUE: 65535", "WIDTH: 16"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace("WIDTH: 16 VALUE: 65535", "WIDTH: 16 VALUE: 65536"),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(" MAX_PHYSICAL: 3", ""),
             Code::UnsupportedRequiredConstruct,
         ),
     ];

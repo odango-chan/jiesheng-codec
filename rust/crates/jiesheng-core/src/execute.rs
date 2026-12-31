@@ -13,8 +13,8 @@ use crate::budget::{Budget, Limits};
 use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
-    CheckOperand, CheckTest, ExitCheck, ExitCheckOp, GuardExpr, PrimitiveType, ScalarConstraint,
-    SequenceTail,
+    CheckOperand, CheckTest, ExitCheck, ExitCheckOp, GuardExpr, PrimitiveType, RepeatTermination,
+    RepeatedScalarSpec, ScalarConstraint, SequenceTail,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
@@ -186,6 +186,37 @@ fn charge_check_test<'root, 'p>(
         return Err(exec_error(&diagnostic, budget));
     }
     Ok(())
+}
+
+fn repeat_window_bits(
+    items: &[Value],
+    spec: &RepeatedScalarSpec,
+    start_index: u64,
+    marker_width: u64,
+    marker_value: u64,
+) -> Option<u64> {
+    let total_item_bits = u64::try_from(items.len())
+        .ok()?
+        .checked_mul(spec.element.width)?;
+    let start_bit = start_index.checked_mul(spec.element.width)?;
+    let mut window = 0u64;
+    for offset in 0..marker_width {
+        let bit = start_bit.checked_add(offset)?;
+        let value_bit = if bit < total_item_bits {
+            let index = usize::try_from(bit / spec.element.width).ok()?;
+            let within = bit % spec.element.width;
+            let raw = encode_raw(&spec.element, items.get(index)?)?;
+            (raw >> (spec.element.width - 1 - within)) & 1
+        } else {
+            let marker_bit = bit - total_item_bits;
+            if marker_bit >= marker_width {
+                return None;
+            }
+            (marker_value >> (marker_width - 1 - marker_bit)) & 1
+        };
+        window = (window << 1) | value_bit;
+    }
+    Some(window)
 }
 
 fn decode_guard_expr<'root, 'p>(
@@ -542,10 +573,13 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
         }
         PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
         PlanNode::GuardedNode { child, .. } => node_bits(plan, *child),
-        PlanNode::RepeatedScalar(spec) => spec
-            .max_physical
-            .checked_mul(spec.element.width)?
-            .checked_add(spec.count_prefix_bits),
+        PlanNode::RepeatedScalar(spec) => {
+            let body = spec.max_physical.checked_mul(spec.element.width)?;
+            match spec.termination {
+                RepeatTermination::CountPrefix { prefix_bits } => body.checked_add(prefix_bits),
+                RepeatTermination::Marker { width_bits, .. } => body.checked_add(width_bits),
+            }
+        }
         PlanNode::Sequence { children, .. } => {
             let mut total = 0u64;
             for child in children {
@@ -1277,45 +1311,113 @@ fn decode_node<'p, 'root>(
         PlanNode::RepeatedScalar(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
             let field_start = call.cursor_pos();
-            let count = match call.read_bits(frame, site, spec.count_prefix_bits) {
-                Ok(count) => count,
-                Err(diagnostic) => {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
-                }
-            };
-            if count > spec.max_physical {
-                return Err(fail(call, &site, Code::InvalidCount, Some(field_start)));
-            }
             let mut items = Vec::new();
-            for _ in 0..count {
-                let item_site = named_site(plan, &spec.name, next_event(event));
-                if let Err(diagnostic) = call.charge_repeat_step(item_site) {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
+            match spec.termination {
+                RepeatTermination::CountPrefix { prefix_bits } => {
+                    let count = match call.read_bits(frame, site, prefix_bits) {
+                        Ok(count) => count,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    if count > spec.max_physical {
+                        return Err(fail(call, &site, Code::InvalidCount, Some(field_start)));
+                    }
+                    for _ in 0..count {
+                        let item_site = named_site(plan, &spec.name, next_event(event));
+                        if let Err(diagnostic) = call.charge_repeat_step(item_site) {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                        let item_start = call.cursor_pos();
+                        let scalar = Scalar {
+                            width: spec.element.width,
+                            bytes: spec.element.byte_order,
+                            bits: spec.element.bit_order,
+                        };
+                        let raw = match call.read_scalar(frame, item_site, scalar) {
+                            Ok(raw) => raw,
+                            Err(diagnostic) => {
+                                let budget = call.budget();
+                                return Err(exec_error(&diagnostic, budget));
+                            }
+                        };
+                        let value = value_from_raw(&spec.element, raw).ok_or_else(|| {
+                            fail(
+                                call,
+                                &item_site,
+                                Code::InvalidStructuredValue,
+                                Some(item_start),
+                            )
+                        })?;
+                        items.push(value);
+                    }
                 }
-                let item_start = call.cursor_pos();
-                let scalar = Scalar {
-                    width: spec.element.width,
-                    bytes: spec.element.byte_order,
-                    bits: spec.element.bit_order,
-                };
-                let raw = match call.read_scalar(frame, item_site, scalar) {
-                    Ok(raw) => raw,
-                    Err(diagnostic) => {
+                RepeatTermination::Marker { width_bits, value } => loop {
+                    let marker_site = named_site(plan, &spec.name, next_event(event));
+                    let pos = call.cursor_pos();
+                    let relative = match frame.relative_position(pos) {
+                        Ok(relative) => relative,
+                        Err(_) => {
+                            return Err(fail(
+                                call,
+                                &marker_site,
+                                Code::InternalInvariantViolation,
+                                Some(pos),
+                            ));
+                        }
+                    };
+                    let window = match call.peek_scalar(
+                        frame,
+                        marker_site,
+                        frame.relative(relative),
+                        Scalar::unsigned(width_bits),
+                    ) {
+                        Ok(window) => window,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    if window == value {
+                        if let Err(diagnostic) = call.read_bits(frame, marker_site, width_bits) {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                        break;
+                    }
+                    if u64::try_from(items.len()).unwrap_or(u64::MAX) >= spec.max_physical {
+                        return Err(fail(call, &marker_site, Code::InvalidCount, Some(pos)));
+                    }
+                    let item_site = named_site(plan, &spec.name, next_event(event));
+                    if let Err(diagnostic) = call.charge_repeat_step(item_site) {
                         let budget = call.budget();
                         return Err(exec_error(&diagnostic, budget));
                     }
-                };
-                let value = value_from_raw(&spec.element, raw).ok_or_else(|| {
-                    fail(
-                        call,
-                        &item_site,
-                        Code::InvalidStructuredValue,
-                        Some(item_start),
-                    )
-                })?;
-                items.push(value);
+                    let item_start = call.cursor_pos();
+                    let scalar = Scalar {
+                        width: spec.element.width,
+                        bytes: spec.element.byte_order,
+                        bits: spec.element.bit_order,
+                    };
+                    let raw = match call.read_scalar(frame, item_site, scalar) {
+                        Ok(raw) => raw,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    let value = value_from_raw(&spec.element, raw).ok_or_else(|| {
+                        fail(
+                            call,
+                            &item_site,
+                            Code::InvalidStructuredValue,
+                            Some(item_start),
+                        )
+                    })?;
+                    items.push(value);
+                },
             }
             fields.insert(
                 spec.field,
@@ -2743,7 +2845,9 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             };
-            if *field != spec.field || items.len() as u64 > spec.max_physical {
+            if *field != spec.field
+                || u64::try_from(items.len()).map_or(true, |count| count > spec.max_physical)
+            {
                 return Err(fail(
                     call,
                     &site,
@@ -2762,35 +2866,86 @@ fn encode_node<'p, 'root>(
                     ));
                 }
             };
-            if spec.count_prefix_bits < 64 && count >= (1u64 << spec.count_prefix_bits) {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::InvalidStructuredValue,
-                    Some(BitOffset(start)),
-                ));
-            }
-            if let Err(diagnostic) = call.write_bits(
-                frame,
-                site,
-                frame.relative(start),
-                spec.count_prefix_bits,
-                count,
-            ) {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
-            }
-            let mut item_offset = match start.checked_add(spec.count_prefix_bits) {
-                Some(offset) => offset,
-                None => {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::ArithmeticOverflow,
-                        Some(BitOffset(start)),
-                    ));
+            let mut item_offset = start;
+            match spec.termination {
+                RepeatTermination::CountPrefix { prefix_bits } => {
+                    if prefix_bits < 64 && count >= (1u64 << prefix_bits) {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidStructuredValue,
+                            Some(BitOffset(start)),
+                        ));
+                    }
+                    if let Err(diagnostic) =
+                        call.write_bits(frame, site, frame.relative(start), prefix_bits, count)
+                    {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    item_offset = match start.checked_add(prefix_bits) {
+                        Some(offset) => offset,
+                        None => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::ArithmeticOverflow,
+                                Some(BitOffset(start)),
+                            ));
+                        }
+                    };
                 }
-            };
+                RepeatTermination::Marker { width_bits, value } => {
+                    for index in 0..=items.len() {
+                        let window_site = named_site(plan, &spec.name, next_event(event));
+                        let window_start = match u64::try_from(index)
+                            .ok()
+                            .and_then(|index| index.checked_mul(spec.element.width))
+                            .and_then(|bits| start.checked_add(bits))
+                        {
+                            Some(offset) => offset,
+                            None => {
+                                return Err(fail(
+                                    call,
+                                    &window_site,
+                                    Code::ArithmeticOverflow,
+                                    Some(BitOffset(start)),
+                                ));
+                            }
+                        };
+                        if let Err(diagnostic) = call.charge_steps(window_site, width_bits) {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                        let Some(window) = u64::try_from(index).ok().and_then(|index| {
+                            repeat_window_bits(items, spec, index, width_bits, value)
+                        }) else {
+                            return Err(fail(
+                                call,
+                                &window_site,
+                                Code::InvalidStructuredValue,
+                                Some(BitOffset(window_start)),
+                            ));
+                        };
+                        if index < items.len() && window == value {
+                            return Err(fail(
+                                call,
+                                &window_site,
+                                Code::InvalidStructuredValue,
+                                Some(BitOffset(window_start)),
+                            ));
+                        }
+                        if index == items.len() && window != value {
+                            return Err(fail(
+                                call,
+                                &window_site,
+                                Code::InternalInvariantViolation,
+                                Some(BitOffset(window_start)),
+                            ));
+                        }
+                    }
+                }
+            }
             for item in items {
                 let item_site = named_site(plan, &spec.name, next_event(event));
                 if let Err(diagnostic) = call.charge_repeat_step(item_site) {
@@ -2824,6 +2979,26 @@ fn encode_node<'p, 'root>(
                             &item_site,
                             Code::ArithmeticOverflow,
                             Some(BitOffset(item_offset)),
+                        ));
+                    }
+                };
+            }
+            if let RepeatTermination::Marker { width_bits, value } = spec.termination {
+                let marker_start = item_offset;
+                if let Err(diagnostic) =
+                    call.write_bits(frame, site, frame.relative(marker_start), width_bits, value)
+                {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                item_offset = match marker_start.checked_add(width_bits) {
+                    Some(offset) => offset,
+                    None => {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(marker_start)),
                         ));
                     }
                 };

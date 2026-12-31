@@ -14,8 +14,8 @@ use crate::error::{Code, Phase};
 use crate::ir::{
     BitStringSpec, CheckOperand, CheckTest, CheckedIr, CheckedMessage, CheckedNode, ChoiceArm,
     ExitCheck, ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec, OctetStringSpec,
-    PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatedScalarSpec, ScalarConstraint,
-    SequenceTail, TableChoiceArm, TableChoiceSpec,
+    PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatTermination, RepeatedScalarSpec,
+    ScalarConstraint, SequenceTail, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -3766,6 +3766,9 @@ fn lower_repeated_scalar(
     }
     let mut width = None;
     let mut count_prefix_bits = None;
+    let mut marker_width_bits = None;
+    let mut marker_value = None;
+    let mut marker_parent = None;
     let mut max_physical = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
@@ -3835,6 +3838,80 @@ fn lower_repeated_scalar(
                                 count_prefix_bits = Some(u64::from(value));
                             }
                         }
+                        "MARKER" => {
+                            let DecodedValue::Message { fields, .. } = &field.value else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.SEQUENCE_OF.MARKER", contract_field.full_name),
+                                ));
+                            };
+                            for marker_field in fields {
+                                match marker_field.name.as_str() {
+                                    "WIDTH" => match marker_field.value {
+                                        DecodedValue::Uint32(value) => {
+                                            marker_width_bits = Some(u64::from(value));
+                                        }
+                                        _ => {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                format!(
+                                                    "{}.SEQUENCE_OF.MARKER.WIDTH",
+                                                    contract_field.full_name
+                                                ),
+                                            ));
+                                        }
+                                    },
+                                    "VALUE" => match marker_field.value {
+                                        DecodedValue::Uint64(value) => marker_value = Some(value),
+                                        _ => {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                format!(
+                                                    "{}.SEQUENCE_OF.MARKER.VALUE",
+                                                    contract_field.full_name
+                                                ),
+                                            ));
+                                        }
+                                    },
+                                    "PARENT" => match marker_field.value {
+                                        DecodedValue::Bool(value) => marker_parent = Some(value),
+                                        _ => {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                format!(
+                                                    "{}.SEQUENCE_OF.MARKER.PARENT",
+                                                    contract_field.full_name
+                                                ),
+                                            ));
+                                        }
+                                    },
+                                    other => {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::UnsupportedRequiredConstruct,
+                                            format!(
+                                                "{}.SEQUENCE_OF.MARKER.{other}",
+                                                contract_field.full_name
+                                            ),
+                                        ));
+                                    }
+                                }
+                            }
+                        }
                         "MAX_PHYSICAL" => match field.value {
                             DecodedValue::Uint64(value) => max_physical = Some(value),
                             _ => {
@@ -3882,15 +3959,6 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         )
     })?;
-    let count_prefix_bits = count_prefix_bits.ok_or_else(|| {
-        plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            contract_field.full_name.clone(),
-        )
-    })?;
     let max_physical = max_physical.ok_or_else(|| {
         plan_error(
             artifact,
@@ -3900,7 +3968,28 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         )
     })?;
-    if width == 0 || width > 64 || count_prefix_bits == 0 || count_prefix_bits > 64 {
+    let termination = match (count_prefix_bits, marker_width_bits, marker_value) {
+        (Some(prefix_bits), None, None) if (1..=64).contains(&prefix_bits) => {
+            RepeatTermination::CountPrefix { prefix_bits }
+        }
+        (None, Some(width_bits), Some(value))
+            if (1..=64).contains(&width_bits)
+                && marker_parent != Some(true)
+                && (width_bits == 64 || value < (1u64 << width_bits)) =>
+        {
+            RepeatTermination::Marker { width_bits, value }
+        }
+        _ => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+    };
+    if width == 0 || width > 64 {
         return Err(plan_error(
             artifact,
             budget,
@@ -3912,8 +4001,8 @@ fn lower_repeated_scalar(
     Ok(Some(RepeatedScalarSpec {
         field: contract_field.id,
         name: contract_field.full_name.clone(),
-        count_prefix_bits,
         max_physical,
+        termination,
         element: PrimitiveSpec {
             field: contract_field.id,
             name: contract_field.full_name.clone(),
