@@ -180,7 +180,7 @@ def endpoint_delta():
 
 
 def prior(name):
-    path = Path(__file__).resolve().parents[3] / "docs/validation/nas" / name
+    path = Path(__file__).resolve().parents[3] / "docs/engineering/profiles/nas" / name
     with path.open(encoding="utf-8-sig", newline="") as stream:
         return list(csv.DictReader(stream))
 

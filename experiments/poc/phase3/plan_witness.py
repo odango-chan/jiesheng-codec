@@ -159,7 +159,7 @@ def export(record):
 
 def placement_p03(a):
     # Retain the historical source IDs. Project the TAI call boundary only.
-    path = Path(__file__).resolve().parents[3] / "docs/validation/nas/placement-vectors.json"
+    path = Path(__file__).resolve().parents[3] / "docs/engineering/profiles/nas/placement-vectors.json"
     suite = json.loads(path.read_text(encoding="utf-8"))
     row, = [r for r in suite["rows"] if r["id"] == "P03"]
     owner = row["owner"].split(".")[-1]

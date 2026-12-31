@@ -135,7 +135,7 @@ def preservation(blob, out):
 
 
 def table(stem):
-    with (ROOT / "docs/validation/nas" / ("schema-" + stem + "-v8.csv")).open(
+    with (ROOT / "docs/engineering/profiles/nas" / ("schema-" + stem + "-v8.csv")).open(
             encoding="utf-8-sig", newline="") as src:
         return list(csv.DictReader(src))
 

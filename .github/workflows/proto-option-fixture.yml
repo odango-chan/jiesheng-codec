@@ -1,10 +1,17 @@
 name: Proto option fixture
 on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'tests/fixtures/language/**'
+      - '.github/workflows/proto-option-fixture.yml'
   push:
     branches: [dev]
     paths:
-      - 'docs/design/generic-codec/fixtures/**'
+      - 'tests/fixtures/language/**'
       - '.github/workflows/proto-option-fixture.yml'
+permissions:
+  contents: read
 jobs:
   compile:
     runs-on: ubuntu-latest
@@ -14,7 +21,7 @@ jobs:
       - run: |
           set -eu
           protoc --version
-          cd docs/design/generic-codec/fixtures
+          cd tests/fixtures/language
           mkdir -p /tmp/nas-fixture
           protoc -I. -I/usr/include --python_out=/tmp/nas-fixture --descriptor_set_out=/tmp/nas-fixture/schema.pb --include_imports nas_options.proto nas_examples.proto
           cd /tmp/nas-fixture

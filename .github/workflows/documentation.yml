@@ -4,6 +4,9 @@ on:
     branches: [dev]
     paths:
       - 'docs/**'
+      - 'tests/**'
+      - 'examples/**'
+      - 'tools/relocate-docs.mjs'
       - 'README.md'
       - 'AGENTS.md'
       - 'tools/check_docs.py'
@@ -17,9 +20,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event.pull_request.number == 51 && '0' || '1' }}
+          fetch-depth: ${{ github.event.pull_request.number == 52 && '0' || '1' }}
       - name: Check engineering and publication navigation
         run: python3 tools/check_docs.py
-      - name: Verify original evidence and independent review integrations for the split
-        if: github.event.pull_request.number == 51
+      - name: Verify original evidence and independent review integrations for the layout
+        if: github.event.pull_request.number == 52
         run: python3 tools/check_docs.py --migration
+      - name: Save independent integration previews
+        if: github.event.pull_request.number == 52
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-patches
+          path: ${{ runner.temp }}/review-patches
+          if-no-files-found: error
+          retention-days: 14

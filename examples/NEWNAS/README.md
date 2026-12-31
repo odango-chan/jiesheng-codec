@@ -8,6 +8,6 @@ From the repository root with the [pinned tools](../../experiments/poc/nas-rc1/r
 python -m grpc_tools.protoc -Iexamples/NEWNAS --include_imports --descriptor_set_out=NewNas.pb nas_newnas.proto
 ```
 
-[Scope and source revision](../README.md) · [Reviewed boundaries](../../docs/validation/newnas/newnas-schema-mapping.md#phase3-exit) · [Original v6 test input](../../tests/fixtures/upstream/NEWNAS/README.md)
+[Scope and source revision](../README.md) · [Reviewed boundaries](../../docs/engineering/profiles/newnas/newnas-schema-mapping.md#phase3-exit) · [Original v6 test input](../../tests/fixtures/upstream/NEWNAS/README.md)
 
 The seven draft issues remain open at the protocol level. Fragment reassembly and live end-to-end behavior are outside this example.

@@ -576,7 +576,7 @@ def main(home):
     study(home)
     import re
     body = (home/'src/nas_5gmm.proto').read_text(encoding='utf8')
-    for stem in ('design/schema/language-design', 'validation/nas/nas-schema-mapping'):
+    for stem in ('engineering/language/language-design', 'engineering/profiles/nas/nas-schema-mapping'):
         doc = (HERE.parents[2]/'docs'/(stem+'.md')).read_text(encoding='utf8')
         blocks = re.findall(r'```proto\n(.*?)```', doc.split('<a id="joint-')[-1], re.S)
         assert blocks

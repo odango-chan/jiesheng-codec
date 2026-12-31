@@ -1,5 +1,10 @@
 name: PFCP schema witnesses
 on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'tests/fixtures/language/**'
+      - '.github/workflows/pfcp-schema-witness.yml'
   push:
     branches: [dev, validation/phase4-pfcp]
     paths:
@@ -7,7 +12,7 @@ on:
       - 'experiments/poc/phase3/declaration_image.py'
       - 'experiments/poc/phase3/prefix_review.py'
       - 'docs/engineering/profiles/pfcp/**'
-      - 'docs/design/generic-codec/fixtures/layered/core/options.proto'
+      - 'tests/fixtures/language/layered/core/options.proto'
       - 'experiments/poc/nas-rc1/requirements.txt'
       - '.github/workflows/pfcp-schema-witness.yml'
   workflow_dispatch:
@@ -44,13 +49,13 @@ jobs:
           mkdir -p "$out"
           for name in heartbeat pdr update session; do
             python -m grpc_tools.protoc -Iexperiments/poc/phase4 \
-              -Idocs/design/generic-codec/fixtures/layered \
+              -Itests/fixtures/language/layered \
               --include_imports --descriptor_set_out="$out/$name.pb" \
               --python_out="$out" core/options.proto "$name.proto"
           done
           PYTHONPATH="$out" python -B experiments/poc/phase4/check.py "$out"
           PYTHONPATH="$out" python -B experiments/poc/phase4/exit_review.py "$out"
-          sha256sum experiments/poc/phase4/*.py experiments/poc/phase3/{declaration_image,prefix_review}.py experiments/poc/phase4/*.proto docs/design/generic-codec/fixtures/layered/core/options.proto > "$out/INPUTS"
+          sha256sum experiments/poc/phase4/*.py experiments/poc/phase3/{declaration_image,prefix_review}.py experiments/poc/phase4/*.proto tests/fixtures/language/layered/core/options.proto > "$out/INPUTS"
           cd "$out"
           sha256sum *.pb *.json > SHA256SUMS
       - uses: actions/upload-artifact@v4

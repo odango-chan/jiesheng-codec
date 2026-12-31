@@ -12,7 +12,7 @@ from grpc_tools import protoc
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE = ROOT / "tests/fixtures/upstream/NEWNAS"
-CORE = ROOT / "docs/design/generic-codec/fixtures/layered"
+CORE = ROOT / "tests/fixtures/language/layered"
 INPUT = "nas_newnas.proto"
 PROFILE = """
 import "core/options.proto";

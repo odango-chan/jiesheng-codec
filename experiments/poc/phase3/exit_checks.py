@@ -7,7 +7,7 @@ from prefix_review import arguments, get_fields as fields
 
 
 def p07(a, args, rules):
-    suite = Path(__file__).resolve().parents[3]/"docs/validation/nas/placement-vectors.json"
+    suite = Path(__file__).resolve().parents[3]/"docs/engineering/profiles/nas/placement-vectors.json"
     row, = [r for r in json.loads(suite.read_text(encoding="utf8"))["rows"] if r["id"] == "P07"]
     owner = row["owner"].split(".")[-1]
     assert a.messages[owner].options.Extensions[a.rc.STRUCTURE].layout_rule_id == row["layout"]

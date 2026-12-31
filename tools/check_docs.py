@@ -1,4 +1,4 @@
-"""Run from repository root with Python 3.10+ in a Git checkout. Read-only."""
+"""Run from repository root with Python 3.10+ in a Git checkout. Migration mode uses temporary indexes and writes unreferenced objects."""
 import csv
 import json
 from collections import Counter
@@ -12,7 +12,8 @@ from pathlib import Path
 from urllib.parse import unquote
 
 ROOT = Path.cwd()
-ARCHIVE = ROOT / "docs/engineering/archive"
+SNAPSHOT = "9db1eaffd852e8167213223cb20b388e1d3dcca5"
+ARCHIVE = ROOT / "docs/archive"
 
 
 def git(*args):
@@ -76,11 +77,11 @@ def inherited_templates():
 
 def check_examples(test_mutations):
     """Cross-check the English examples independently of archived translations."""
-    design = Path("docs/design")
-    generic = design / "generic-codec"
+    design = Path("docs/engineering")
+    generic = design / "architecture"
     grammar = (generic / "grammar-coverage.md").read_text(encoding="utf-8")
-    fixture = (generic / "fixtures/layered/check_rc1.py").read_text(encoding="utf-8")
-    types = (design / "schema/type-system.md").read_text(encoding="utf-8")
+    fixture = Path("tests/fixtures/language/layered/check_rc1.py").read_text(encoding="utf-8")
+    types = (design / "language/type-system.md").read_text(encoding="utf-8")
     verify_examples(grammar, fixture, types)
     print("Verified joint receive and send examples and signed field range")
     if test_mutations:
@@ -148,6 +149,13 @@ def check_workbook(blobs):
         name = f"{index:02}.md"
         path = (ARCHIVE / "nas-workbook" / name).relative_to(ROOT).as_posix()
         expected = relinked.get(name, original["docs/validation/nas/inventory/" + name])
+        if name in relinked:
+            previous = Path(path).read_bytes().replace(
+                b"](../../engineering/profiles/nas/inventory/", b"](../../../validation/nas/inventory/")
+            require(subprocess.check_output(["git", "hash-object", "--stdin"],
+                                            input=previous).decode().strip() == expected, path)
+            require(blobs.get(path) == git("hash-object", path)[0], path)
+            continue
         require(blobs.get(path) == expected, ("changed worksheet", path))
 
 
@@ -213,7 +221,7 @@ def check_consolidation(base):
                r"`[^\n`]+`", r"A\d-(?:COMMON|NAS)-\d{3}")
     for name in owners:
         prior = "\n".join(git("show", f"{base}:{name}"))
-        current = Path(name).read_text(encoding="utf-8")
+        current = "\n".join(git("show", f"{SNAPSHOT}:{name}"))
         require("Language V1 · FROZEN" in current[:200] and
                 f"/blob/{base}/{name}" in current[:400], ("freeze scope", name))
         for pattern in signals:
@@ -236,7 +244,7 @@ def check_migration():
     require(len(old) == 292, "survey")
     for path, blob in old.items():
         require(git("rev-parse", f"{base}:{path}") == [blob], path)
-        require(Path(moved.get(path, path)).is_file(), path)
+        require(git("rev-parse", f"{SNAPSHOT}:{moved.get(path, path)}"), path)
     local = {}
     for row in rows("tables.tsv"):
         require(git("rev-parse", row["revision"] + ":" + row["source"]) == [row["blob"]],
@@ -267,22 +275,116 @@ def check_migration():
         if re.search(r"/inventory/\d\d\.md$", before):
             original = "\n".join(git("show", f"{base}:{before}"))
             for target in ("framing.md", "docs.md#registration"):
-                original = original.replace(f"]({target})", f"](../../../validation/nas/inventory/{target})")
-            require(original.rstrip("\n") == Path(after).read_text(encoding="utf-8").rstrip("\n"), before)
+                original = original.replace(f"]({target})", f"](../../engineering/profiles/nas/inventory/{target})")
+            require(original.rstrip("\n") == Path(after.replace("docs/engineering/archive/", "docs/archive/")).read_text(encoding="utf-8").rstrip("\n"), before)
     print("Verified baseline paths, original tables, study and workbook contents and destinations")
-    changed = set(git("diff", "--name-only", base, "HEAD"))
+    snapshot = {row["before"]: row for row in rows("9db1eaff/files.tsv")}
+    require(len(snapshot) == 498, "incomplete snapshot")
+    old_tree = tree_files(SNAPSHOT)
+    current = tree_files("HEAD")
+    require(set(snapshot) == set(old_tree), "snapshot files")
+    transformed = relocate(SNAPSHOT, snapshot)
+    for source, row in snapshot.items():
+        dest, data = transformed[source]
+        require(old_tree[source][1] == row["blob"] and dest == row["after"], source)
+        require(dest in current, ("absent", dest))
+        if source != dest:
+            require(source not in current or source.startswith("examples/"), source)
+        if source.endswith(".md"):
+            # Check reviewed contracts and translations against a mechanical
+            # replay. Navigation and governance have separate editorial edits.
+            if (source.endswith(".zh-CN.md") or source in owners_for_replay(snapshot)
+                    or source in {"docs/design/generic-codec/derivation-and-instantiation.md",
+                                  "docs/verification/formal/formal-verification.md",
+                                  "docs/verification/formal/traceability/TRACEABILITY.md"}):
+                require(Path(dest).read_bytes() == data.encode(), ("replay", source))
+        elif source.endswith((".proto", ".csv", ".svg", ".json")):
+            require(current[dest] == old_tree[source], ("altered input", source))
+
     for number, head in reviews.items():
-        incoming = set(git("diff", "--name-only", f"{base}...{head}"))
-        require(not changed.intersection(incoming), (number, changed.intersection(incoming)))
-        original = git("merge-tree", "--write-tree", base, head)[0]
-        candidate = git("merge-tree", "--write-tree", "HEAD", head)[0]
+        original = git("merge-tree", "--write-tree", SNAPSHOT, head)[0]
+        raw = subprocess.run(["git", "merge-tree", "--write-tree", "HEAD", head],
+                             capture_output=True, text=True)
+        require(raw.returncode in (0, 1), raw.stderr)
+        print(f"#{number} raw Git merge clean: {raw.returncode == 0}")
+        candidate = project_review(number, head, original, old_tree, current, transformed)
         before = project_links(original)
         after = project_links(candidate)
         require(before == after, (number, "added", after - before, "removed", before - after))
-        print(f"#{number} at {head}: no overlap, clean tree {candidate}, "
+        print(f"#{number} at {head}, projected tree {candidate}, "
               f"{sum(after.values())} inherited unresolved references, zero delta")
-        for (source, value), count in sorted(after.items()):
-            print(f"  {count} x {source} -> {value}")
+
+
+def owners_for_replay(snapshot):
+    return {p for p in snapshot if p.startswith("docs/design/schema/")} | {
+        "docs/design/generic-codec/grammar-coverage.md",
+        "docs/design/generic-codec/schema-contract.md",
+    }
+
+
+def tree_files(tree):
+    files = {}
+    for line in git("ls-tree", "-r", tree):
+        mode, kind, blob, path = line.split(None, 3)
+        require(kind == "blob" and mode in ("100644", "100755"), (kind, mode))
+        files[path] = (mode, blob)
+    return files
+
+
+def relocate(tree, paths):
+    docs = {p: subprocess.check_output(["git", "show", f"{tree}:{p}"]).decode()
+            if p.endswith(".md") else None for p in paths}
+    return json.loads(subprocess.check_output(
+        ["node", "tools/relocate-docs.mjs"], input=json.dumps(docs).encode()))
+
+
+def project_review(number, head, original, old, current, transformed):
+    """Replay the delta already merged with the last dev, never a draft script."""
+    incoming = tree_files(original)
+    require(old.keys() <= incoming.keys(), "unexpected deletion")
+    changed = [p for p in incoming if incoming[p] != old.get(p)]
+    mapped = relocate(original, changed)
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
+
+        def index(*args, data=None):
+            return subprocess.check_output(["git", *args], input=data, env=env).decode().strip()
+
+        index("read-tree", "HEAD")
+        touched = set()
+        for path, (dest, body) in mapped.items():
+            if path in old:
+                # Refuse to overwrite even a navigation edit outside the
+                # shared migration rules on overlapping review paths.
+                require(dest == transformed[path][0] and body is not None, path)
+                require(Path(dest).read_bytes() == transformed[path][1].encode(),
+                        ("manual reconciliation required", path))
+            else:
+                require(dest not in current, ("new file collides", dest))
+            require(dest not in touched, dest)
+            touched.add(dest)
+            mode, blob = incoming[path]
+            if body is not None:
+                blob = index("hash-object", "-w", "--stdin", data=body.encode())
+            index("update-index", "--add", "--cacheinfo", f"{mode},{blob},{dest}")
+        candidate = index("write-tree")
+        require(set(git("diff", "--no-renames", "--name-only", "HEAD", candidate)) == touched,
+                "projected path delta")
+        print(f"#{number} replayed {len(touched)} paths against this checkout")
+        for start, label in [(head, "from-draft"), ("HEAD", "from-layout")]:
+            patch = subprocess.check_output(["git", "diff", "--binary", "--full-index",
+                                             "--no-renames", start, candidate])
+            index("read-tree", start)
+            index("apply", "--cached", "--check", data=patch)
+            index("apply", "--cached", data=patch)
+            require(index("write-tree") == candidate, ("patch replay", number, label))
+            if os.environ.get("RUNNER_TEMP"):
+                out = Path(os.environ["RUNNER_TEMP"]) / "review-patches"
+                out.mkdir(exist_ok=True)
+                (out / f"{number}-{label}.patch").write_bytes(patch)
+                (out / f"{number}-{label}.txt").write_text(
+                    f"start {git('rev-parse', start)[0]}\ntree {candidate}\n", encoding="utf-8")
+        return candidate
 
 
 def project_links(tree):
@@ -299,7 +401,7 @@ def project_links(tree):
             env=env, cwd=work, text=True)
         # Report the full set to the differential comparison, even for
         # historical template files. Also exercise the normal candidate gate.
-        if (work / "docs/engineering/archive/sections.tsv").exists():
+        if (work / "docs/archive/sections.tsv").exists():
             subprocess.run([sys.executable, "-I", str(Path(__file__).resolve())],
                            env=env, cwd=work, check=True)
         return Counter(map(tuple, json.loads(data)))
