@@ -8,7 +8,7 @@
 |---|---|---|
 | NAS | 固定 Schema 映射、外框事实、规则就绪状态和协议符合性证据 | [nas/](nas/README.zh-CN.md) |
 | NEWNAS | 独立 Schema 合同、Lowering 和符合性检查 | [newnas/](newnas/README.zh-CN.md) · 固定快照与 v0.5 RC1 候选分开验证，已按单消息结构验收 |
-| PFCP | 独立的第二协议清单及通用能力复用/差异分析 | [pfcp/](pfcp/README.zh-CN.md) · [#8 进行中](pfcp/pfcp-schema-mapping.zh-CN.md) |
+| PFCP | 独立的第二协议清单及通用能力复用/差异分析 | [pfcp/](pfcp/README.zh-CN.md) · [#8 技术评审通过，待验收](pfcp/pfcp-schema-mapping.zh-CN.md#exit-review) |
 | Runtime | 获准实施后开展 Rust Runtime 测试、资源行为和性能验证 | [runtime/](runtime/README.zh-CN.md) · 当前没有生产 Runtime |
 
 <a id="phase3-review"></a>
@@ -33,15 +33,15 @@
 
 **评审边界。** 本次以 M–U1、#28 和 #39 已审条文及反例为独立依据，仅补关联差集。未把真实执行、委托语义或跨消息过程算作通过。后续只在版本、绑定、支持范围改变或出现反例时复核受影响项。
 
-**设计定稿前。** #7 核对 A5 准入及 A6 两步保持的设计和代表性见证。守卫可用性、边界、错误次序、恢复、计费及失败原子性必须有确定合同。[NAS](nas/nas-schema-mapping.zh-CN.md#guarded-review) 与 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 的 18,075 条结构轨迹和 192,264 个拒付阈值仅支持相应投影。#7 验收后已启动 #8 PFCP。整体定稿还需 #9 工程合同、#10 独立评审和 Owner 明确确认。#9 提前授权仅覆盖架构、Value Model 和 #43 输出数据模型设计。实施另需 Owner 授权。
+**设计定稿前。** #7 核对 A5 准入及 A6 两步保持的设计和代表性见证。守卫可用性、边界、错误次序、恢复、计费及失败原子性必须有确定合同。[NAS](nas/nas-schema-mapping.zh-CN.md#guarded-review) 与 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 的 18,075 条结构轨迹和 192,264 个拒付阈值仅支持相应投影。#7 验收后已启动 #8 PFCP。[#10](https://github.com/odango-chan/jiesheng-codec/issues/10) 分开裁决语言冻结和工程准备度。语言独立评审无需等待 #9 全部完成。语言冻结需独立 ACCEPT 和 Owner 明确接受，生产实施另需授权。
 
 **后续验收。** 实现阶段验证选定解析器、实际编译和执行、任意重数和嵌套下的恢复、重读、委托预留与核账、诊断、首错及所有预算前缀。按 #31 跟踪 A7 Rust 与 A8 Python。互通阶段验证对端、外部值域和过程。若证据改变已声明的可接受字节或结果，回到受影响的 A4–A6，不能沿用原结论。
 
 ## 职责边界
 
 - 协议输入快照放在 `examples/`。
-- 协议专属验证计划、矩阵、报告和结果放在本目录。
+- 协议专属验证计划、矩阵、报告和结果放在本目录。已迁入的 NAS 清单和语法记录分别位于 `docs/validation/nas/inventory/` 和 `docs/validation/nas/grammar/`。
 - 通用构造器语义放在 `docs/design/generic-codec/`。
-- 数学证明目标和项目自产证明证据统一放在 `docs/verification/formal/`，包括定理清单、追溯台账、评审和设计历史。
+- 数学证明目标和项目自产证明证据统一放在 `docs/verification/formal/`，包括定理清单、追溯台账、评审和设计历史。NAS 专有清单与语法映射属于 `docs/validation/nas/` 下的验证输入。
 
 Schema 结构检查、Runtime 测试和形式化证明是不同类型的证据，不能相互替代。

@@ -4,9 +4,9 @@
 
 ## Goal and inputs
 
-[Current findings and declarations](#delta) · [Cross-protocol evidence](#reuse). The first pass below is retained at its original revision.
+[Final exit review](#exit-review) · [Second pass findings and declarations](#delta) · [Cross-protocol evidence](#reuse). The first pass below is retained at its original revision.
 
-[Phase 4 #8](https://github.com/odango-chan/jiesheng-codec/issues/8) · **In progress**. Can the existing language express two PFCP structures directly? Which receive policies need protocol-specific bindings?
+[Phase 4 #8](https://github.com/odango-chan/jiesheng-codec/issues/8) · **First pass record**. Can the existing language express two PFCP structures directly? Which receive policies need protocol-specific bindings?
 
 [TS 29.244 V19.5.0](https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf) · Release 19 · ETSI TS 129 244 V19.5.0 (2026-03) · N4 · [RC1 a3561bf5](https://github.com/odango-chan/jiesheng-codec/commit/a3561bf5e01bfa77fcb71779a4722d547c0aeb0c)
 
@@ -114,8 +114,43 @@ The same N4 edition supplies the challenges. Deletion tests explicit presence, r
 | CHOICE, Selector and conditions | NAS directional selection, AP retained key | Nulls, bit positions, CH and CHID. External procedure state | Reference only |
 | SEQUENCE OF, repetition and count | NAS lists, AP counts | END, physical rank and capped MATCH. Independent wire COUNT prefix untested | Reference only |
 | Unknown items and recovery | NAS local recovery, AP restricted stop | Selected SKIP, FIRST and two checks. Not all overlapping errors | Unverified |
-| Delegation and encoding rules | NAS bounded interface, restricted external domains | Enterprise envelope and raw value. C10 specified without a PFCP delegate witness | Unverified |
+| Delegation and encoding rules | NAS bounded interface, restricted external domains | Enterprise envelope and raw value. Isolated C10 controls only, no actual PFCP delegate | Unverified |
 
 Each reviewed family uses native wire rules. NGAP provides a structural reference only. BER and PER are neither validated nor implemented here. Reuse existing contracts first, then assess site parameters. Assign procedure state and external interpretation to adapters or delegates. Stop explicitly if reliable expression is unavailable. Consider a V1 extension or V2 only after independent review of a reproducible cross-protocol counterexample, impact and compatibility analysis.
 
-**Open** · Follow the [current layers](../../verification/formal/formal-verification.md#assurance-layers) for scoped A4 and A5–A6, especially actual bidirectional IR and plan traces, combined failures and delegation refusal. Task labels in #8 do not renumber the overall plan. No Generic Gap requiring NAS or NEWNAS revision was found. #8 remains open.
+<a id="exit-review"></a>
+
+## #8 exit review
+
+**Technical review passed. Recommend exit within the current scope.** The four restricted declarations are unchanged. No generic counterexample requires changing Language V1 or the Semantic Contracts. Inputs to [#10](https://github.com/odango-chan/jiesheng-codec/issues/10) are the [independent clauses and mapping](#matrix), [additional decisions](#delta), [capability matrix and extension rules](#reuse) and the bounded evidence below. Full PFCP, NGAP, BER/PER and actual interoperability remain outside the verdict.
+
+[67838f2c](https://github.com/odango-chan/jiesheng-codec/commit/67838f2c7c14db596d9900946bf0dfd1a067f7e1) · [Actions 52917430047](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917430047/job/163829232735) · [pfcp-descriptors](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917430047/artifacts/18309667527) · [exit_review.py](../../../experiments/poc/phase4/exit_review.py)
+
+### Compilation and reverse tracing
+
+Apply [compilation §§1–5](../../design/schema/compilation-design.md#ld-v) and [observable equivalence §16.4](../../design/schema/semantic-contracts.md#compilation-equivalence). Reuse the typed option and budget prefix tools from [NAS](../nas/nas-schema-mapping.md#guarded-review) and [NEWNAS](../newnas/newnas-schema-mapping.md#guarded-review). Retain M–U1, #28 and [#7 scope](../README.md#phase3-review) without repeating the protocol audit.
+
+| Trace entry | Correspondence in the artifacts | Failure conditions and decision |
+|---|---|---|
+| Declarations → CoreSyntax | In each of four `*-trace.json` files, source records fields, explicit presence, real groups, synthetic groups and ordered options by descriptor owner. From the root, core expands C1, C2, C3, C4, C6, guards and exit checks at call sites. Rows carry table ordinals and clause references. | 19 types, 59 fields, 61 field paths, 6 guards and 19 checks. Independently expand paths from the type graph, check declaration reachability and reject lost shared calls. |
+| CoreSyntax → IR → Plan | ir.ops uses child-first indices and ordered edges. In plan.code, ir points back to the original node, arg selects a parameter pool entry and next contains ordered relative offsets. phases identifies receive, measure and write responsibilities. | 160 review instructions. Physical addresses do not define logical order. Check bounds, orphans, extra nodes, misdirection and duplicate use. This count does not estimate production plan size. |
+| Plan → declarations | Follow next from entry to rows, members and calls. Recover IR and core. Use site to distinguish occurrences and source to reach the owner. Rebuild field frames, options, checks and rows independently from the plan and compare with the fixed descriptors. | Rejected 508 structural and parameter mutations. Additionally, substitute a second prefix for the URR and QER length references independently. Detect both faults. |
+| Key domain and inverse selection | 7 tables and 22 original row sites. Two uses of association give 8 selection sites overall. Enumerate all 16-bit keys per site. Compare linear and indexed row identity, action, probe depth and writable member or EMPTY. | 524,288 site/key pairs. A miss retains all ordinary probes. No extra charge for the complement itself. Receive-only and restricted stops have no send inverse. This checks the key/member relation. Payload validity is separate. |
+
+**Two failures retained.** The reverse checker at [9fb4e5aa](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917228373) merged the two Association uses by definition before completing their frames. It now reconstructs each source row and use path separately. The recovery check at [1fe435d3](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917309392) read PDI rows 20, 21 in physical order. C4 must follow declaration order, 21 then 20. A hit on 21 would otherwise pay one extra probe. The correction retains a negative control swapping the ordered edges. Both findings affected validation tools. Existing common contracts already specify the required behavior.
+
+### Combined recovery and delegation
+
+- **Receive.** 10 PDI scenarios with child regions, lengths and local events supplied by the enclosing projection. A framed invalid first occurrence rolls back locally and consumes rank. Excess still needs verified bounds. A subsequent Source Interface can survive. A new parent resets ranks. If a second parent lacks a required member, even the first parent's staged values remain unpublished. Short bodies, overruns, foreign checks and tails stop separately.
+- **Send.** 6 Update PDR identifier list projections. Missing keys fail first. Inverse lookup validates explicit nulls or valued members. Private writing starts only after all measurements succeed. A second-item return mismatch delivers no first item. Retained length five still conflicts with a four-octet value.
+- **Budget.** 16 projections and 242 events. The [prefix checker](../../../experiments/poc/phase3/prefix_review.py) replayed 417 increases at one below the required limit. Compare the first refused action, path, dimension and previously paid prefix. Costs are illustrative. Arbitrary nesting, full parser access and actual allocations are untested.
+- **Delegate.** The four declarations have zero actual C10 sites. session.vendor_probe retains bounded raw bytes. A private Vendor.opaque options copy uses a test interface to isolate [§4.11](../../design/schema/semantic-contracts.md#v1-active). Missing binding, wrong version, non-private output, incomplete operations and missing reservation cap all reject. 40 bounded controls cover receive, measure and write including insufficient credit, short or excess return, wrong type, child error, unverifiable reporting and ancestor rollback. Settle trusted reports once. Retain the reservation as an upper bound for unverifiable usage. Controls supply interface reports and a single work dimension. No vendor implementation ran and no delegate was added to a Profile.
+
+### Disposition
+
+Keep the [overall layers](../../verification/formal/formal-verification.md#assurance-layers) unchanged. A0–A4 remain scoped to the existing clauses, four declarations and restricted instances. A5–A6 gain the admission counterexamples and bidirectional structural and event projections above. The artifacts start at protoc descriptors. Full source checks, production Load, all-error equivalence and formal proof remain separate. A7–A8 were not run.
+
+- **#8** meets technical exit criteria for the scoped challenges, support classifications, bidirectional evidence and extension rules. Zero unresolved Generic Gaps in scope. Delegate providers, session state, all vendor types and independent wire COUNT prefixes remain unverified or excluded per the [matrix](#reuse).
+- **[#9](https://github.com/odango-chan/jiesheng-codec/issues/9)** should preserve ordered edges, site bindings, first failure and rollback, and verify real resource accounting and selected delegates. **#10** may review the language independently before all of #9 completes. Freeze requires an independent language ACCEPT and explicit Owner acceptance. Engineering implementation needs separate authorization.
+
+Reproduce with the four pinned protoc invocations and one temporary directory in the [workflow](../../../.github/workflows/pfcp-schema-witness.yml). After generation run `PYTHONPATH="$out" python -B experiments/poc/phase4/exit_review.py "$out"`. Input/descriptor mismatch, reverse discrepancies, escaped mutations or budget prefix mismatches fail the check. Inspect INPUTS, SHA256SUMS, sites.json and exit.json. Reuse the [verified edition fingerprint](#delta).

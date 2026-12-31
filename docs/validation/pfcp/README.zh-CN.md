@@ -1,9 +1,10 @@
 # PFCP 验证
 
-**进行中** · [#8](https://github.com/odango-chan/jiesheng-codec/issues/8) · [Draft #45](https://github.com/odango-chan/jiesheng-codec/pull/45) · [第三阶段验收](../README.zh-CN.md#phase3-review)
+**限定技术评审通过，待验收** · [#8](https://github.com/odango-chan/jiesheng-codec/issues/8) · [Draft #45](https://github.com/odango-chan/jiesheng-codec/pull/45) · [第三阶段验收](../README.zh-CN.md#phase3-review)
 
 [PFCP Schema 映射](pfcp-schema-mapping.zh-CN.md)是本协议的验证记录，维护版本、独立条文、声明、跨协议复用判断与未决项。
 
+- [#8 退出评审与编译反查](pfcp-schema-mapping.zh-CN.md#exit-review)
 - [空项、恢复与特殊编码](pfcp-schema-mapping.zh-CN.md#delta)
 - [跨协议能力矩阵](pfcp-schema-mapping.zh-CN.md#reuse)
 - [首轮范围与来源](pfcp-schema-mapping.zh-CN.md#inputs)

@@ -4,9 +4,9 @@
 
 ## 目标与输入
 
-[当前裁决与新增声明](#delta) · [跨协议证据](#reuse)。以下首轮记录按原提交保留。
+[最终退出评审](#exit-review) · [第二轮裁决与声明](#delta) · [跨协议证据](#reuse)。以下首轮记录按原提交保留。
 
-[第四阶段 #8](https://github.com/odango-chan/jiesheng-codec/issues/8) · **进行中**。首轮检查两种结构能否由现有语言直接声明，以及哪些接收策略必须按协议重新绑定。
+[第四阶段 #8](https://github.com/odango-chan/jiesheng-codec/issues/8) · **首轮记录**。首轮检查两种结构能否由现有语言直接声明，以及哪些接收策略必须按协议重新绑定。
 
 [TS 29.244 V19.5.0](https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf) · Release 19 · ETSI TS 129 244 V19.5.0 (2026-03) · N4 · [RC1 a3561bf5](https://github.com/odango-chan/jiesheng-codec/commit/a3561bf5e01bfa77fcb71779a4722d547c0aeb0c)
 
@@ -114,8 +114,43 @@
 | CHOICE、Selector、条件 | NAS 方向选择、AP 保留键 | 空项、位序、CH 与 CHID。过程状态在外层 | 仅参考 |
 | SEQUENCE OF、重复与计数 | NAS 列表、AP 数量 | END、物理排名与 MATCH 封顶计数。未见证独立线上 COUNT 前缀 | 仅参考 |
 | 未知项与恢复 | NAS 局部恢复、AP 受限停止 | 选定 SKIP、FIRST 与两项检查。未覆盖所有重叠错误 | 未验证 |
-| 委托与编码规则 | NAS 有界接口，外部值域受限 | 企业外框和原样值。C10 有合同，尚无 PFCP 委托见证 | 未验证 |
+| 委托与编码规则 | NAS 有界接口，外部值域受限 | 企业外框和原样值。C10 仅有隔离合同对照，无实际 PFCP 委托 | 未验证 |
 
 两种已审协议族各自使用原生线缆规则。NGAP 只有结构参考。BER 与 PER 均未在此验证或实现。新增协议先复用现有合同，再核使用位置参数。协议状态和外部解释归适配层或委托。无法可靠表达时显式停止。只有可重现的跨协议通用反例、影响及兼容性分析经独立评审后，才考虑 V1 扩展或 V2。
 
-**仍开放** · 按[现行分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)继续核对有限 A4 及 A5–A6，特别是实际 IR 与计划双向追踪、组合失败及委托拒绝。#8 的工作项编号不替换总计划编号。未发现必须回改 NAS 或 NEWNAS 的 Generic Gap。#8 未退出。
+<a id="exit-review"></a>
+
+## #8 退出评审
+
+**技术评审通过，建议按现有范围退出。** 四份受限声明未改动。未发现需要修改 Language V1 或 Semantic Contracts 的通用反例。交给 [#10](https://github.com/odango-chan/jiesheng-codec/issues/10) 的输入是[独立条文与映射](#matrix)、[补充裁决](#delta)、[能力矩阵和扩展规则](#reuse)及下列有限证据。完整 PFCP、NGAP、BER/PER 和真实互通不在结论内。
+
+[67838f2c](https://github.com/odango-chan/jiesheng-codec/commit/67838f2c7c14db596d9900946bf0dfd1a067f7e1) · [Actions 52917430047](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917430047/job/163829232735) · [pfcp-descriptors](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917430047/artifacts/18309667527) · [exit_review.py](../../../experiments/poc/phase4/exit_review.py)
+
+### 编译链与反查
+
+按[编译设计 §§1–5](../../design/schema/compilation-design.zh-CN.md#ld-v)和[可观察等价 §16.4](../../design/schema/semantic-contracts.zh-CN.md#compilation-equivalence)核对。沿用 [NAS](../nas/nas-schema-mapping.zh-CN.md#guarded-review) 和 [NEWNAS](../newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 的类型化选项与预算前缀工具。M–U1、#28 和 [#7 支持范围](../README.zh-CN.md#phase3-review)保持原结论，不重做协议审计。
+
+| 反查入口 | 公开工件中的对应关系 | 失败条件与裁决 |
+|---|---|---|
+| 声明 → CoreSyntax | 四个 `*-trace.json` 中 source 按描述符宿主保存字段、显式存在、真实组、合成组和有序选项。core 从根沿调用位置展开 C1、C2、C3、C4、C6、守卫与退出检查。行带表内下标及条款。 | 19 个类型、59 个字段、61 条字段路径、6 个守卫、19 个检查。独立按类型图展开路径，核对可达声明，禁止丢失共享调用。 |
+| CoreSyntax → IR → Plan | ir.ops 以子项在前的索引记录有序边。plan.code 的 ir 回指原节点，arg 指向参数池，next 是有序相对偏移。phases 分别记录接收、测量、写出责任。 | 160 条检查器指令。禁止用物理地址排列逻辑顺序。检查越界、孤项、多余节点、错误指向和重复使用。此数不估算生产计划规模。 |
+| Plan → 声明 | 从 entry 沿 next 取表行、选中成员与调用，反解 IR 和 core。以 site 区分实例，以 source 回到宿主。独立从计划拼回字段外框、选项、检查和行，与固定描述符核对。 | 508 个结构和参数变异均被拒绝。另将 URR、QER 的长度引用分别换为第二个前缀，两个错误都能独立检出。 |
+| 键域和反向选择 | 7 张表、22 个原行位置。association 在两个位置实例化，合计 8 个选择位置。逐位置遍历全部 16 位键，比较线性查询与索引的原行、动作、探测深度和可写成员或 EMPTY。 | 524,288 个位置与键组合。无匹配普通行时保留全部探测。补集本身不额外收费。仅接收与受限停止没有发送逆像。这里只核键和成员关系，载荷合法性另查。 |
+
+**保留两个失败记录。** [9fb4e5aa](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917228373) 的反查器按定义合并了尚未补齐外框的两处 Association。现按来源行和使用路径分别完成还原。[1fe435d3](https://github.com/odango-chan/jiesheng-codec/actions/runs/52917309392) 的恢复检查按物理地址读出 PDI 行 20、21。C4 必须按声明先查 21 再查 20。命中 21 时错误顺序会多付一次探测。修正后保留调换两条有序边的负控。两项均为验证工具问题。既有通用合同已规定正确行为。
+
+### 组合恢复与委托
+
+- **接收。** 10 组 PDI 场景。假设外层已给定子区、长度和局部事件。完整的错误首项撤销本项并占用排名，超额项仍须先定界。随后可保留 Source Interface。新父实例重置排名。如果第二个父实例缺必选项，前一个的暂存值也不发布。短体、越界、未知检查和残尾分别停止。
+- **发送。** 6 组 Update PDR 标识列表投影。缺键先失败，逆查询验证显式空项或有值成员。计量全部成功后才写私有缓冲。第二项返回长度不符时不交付第一项。原长度 5 与四字节值冲突仍拒绝。
+- **预算。** 16 条投影共 242 个事件。[前缀检查](../../../experiments/poc/phase3/prefix_review.py)在 417 个需求上升处以所需额度减一回放，比较首次拒付的动作、路径、维度和此前已付前缀。采用示例成本。未覆盖任意嵌套、完整解析器访问或实际内存分配。
+- **委托。** 四份声明实际 C10 调用点为零。session.vendor_probe 保留有界原样值。在 Vendor.opaque 私有选项副本上以测试接口隔离检查[§4.11](../../design/schema/semantic-contracts.zh-CN.md#v1-active)。缺绑定、版本不符、非私有输出、操作不全及无预留上限均拒绝。40 个有限对照覆盖收、测、写，含不足额、短返、超返、错误类型、子错误、不可核账和祖先撤销。可信报告只结算一次，不可核账保留预留上界。测试只给定接口报告与单维工作额度，没有调用厂商实现，也未把委托加入 Profile。
+
+### 交付判断
+
+[总分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)保持不变。A0–A4 以既有条文、四份声明和受限实例为界。A5–A6 增加了上述准入反例与双向结构、事件投影。工件从 protoc 描述符开始，不等同完整源码检查、生产 Load、全错误域等价或形式化证明。A7–A8 未执行。
+
+- **#8** 的限定挑战、支持分类、双向证据及扩展规则满足技术退出条件。未解决的 Generic Gap 为零。委托提供方、会话状态、所有厂商类型及独立线上 COUNT 前缀仍按[矩阵](#reuse)列为未验证或排除。
+- **[#9](https://github.com/odango-chan/jiesheng-codec/issues/9)** 应保留有序边、位置级绑定、首错与回滚，验证真实资源记账和已选委托。**#10** 可独立评审语言，无需等待 #9 全部完成。只有独立语言裁决 ACCEPT 且 Owner 明确接受后才能冻结。工程实施另行授权。
+
+复核使用[工作流](../../../.github/workflows/pfcp-schema-witness.yml)中固定的四次 protoc 命令和同一临时目录。生成后运行 `PYTHONPATH="$out" python -B experiments/poc/phase4/exit_review.py "$out"`。输入与描述符不一致、反解差异、负控漏检或预算前缀不符均使检查失败。核对 INPUTS、SHA256SUMS、sites.json 和 exit.json。标准版次沿用[已核摘要](#delta)。
