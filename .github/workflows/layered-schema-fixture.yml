@@ -15,6 +15,7 @@ on:
       - 'docs/engineering/profiles/nas/incomplete-rule-impact-audit*.md'
       - 'docs/engineering/profiles/nas/README*.md'
       - 'experiments/poc/nas-rc1/**'
+      - 'experiments/poc/editions-53/**'
       - 'docs/engineering/language/**'
       - 'docs/engineering/profiles/nas/nas-schema-mapping*.md'
       - 'docs/engineering/profiles/nas/nas-framing*.md'
@@ -31,6 +32,7 @@ on:
       - 'docs/engineering/**'
       - 'tests/fixtures/upstream/**'
       - 'experiments/poc/nas-rc1/**'
+      - 'experiments/poc/editions-53/**'
       - 'experiments/poc/phase3/**'
   workflow_dispatch:
 permissions:
@@ -170,8 +172,10 @@ jobs:
       - run: python -m grpc_tools.protoc --version
       - run: python -B experiments/poc/nas-rc1/check.py "$RUNNER_TEMP/nas-author"
 
+      - name: Regenerate the Edition 2023 examples with the legacy compiler control
+        run: python -B experiments/poc/editions-53/nas.py "$RUNNER_TEMP/nas-author" "$RUNNER_TEMP/editions" --grpc
       - name: Recompile all tracked NAS entries
-        run: python -B tools/check_examples.py NAS "$RUNNER_TEMP/nas-author"
+        run: python -B tools/check_examples.py NAS "$RUNNER_TEMP/editions/C"
       - name: Compare corrected NAS profile with selected A4 obligations
         env:
           PLAN_EVIDENCE: ${{ runner.temp }}/phase3/NAS-RC1
@@ -182,7 +186,7 @@ jobs:
           name: phase3-NAS-RC1
           path: ${{ runner.temp }}/phase3/NAS-RC1/
           if-no-files-found: error
-      - name: Publish the verified NAS author snapshot
+      - name: Publish the original proto3 control for the historical A4 checks
         uses: actions/upload-artifact@v4
         with:
           name: nas-rc1

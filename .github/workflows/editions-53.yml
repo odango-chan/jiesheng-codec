@@ -28,7 +28,7 @@ jobs:
           echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
           echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
-          python -m pip install protobuf==7.37.1
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
           rustup toolchain install 1.101.0 --profile minimal
       - name: Read raw option envelopes and compare generated Python objects
         working-directory: experiments/poc/editions-53
@@ -36,3 +36,16 @@ jobs:
           protoc --version
           cargo +1.101.0 build --quiet
           python -B witness.py
+      - name: Regenerate RC1 then compare all three NAS carriers with protoc 37.1
+        run: |
+          python -B experiments/poc/nas-rc1/build.py "$RUNNER_TEMP/rc1"
+          python -B experiments/poc/editions-53/nas.py "$RUNNER_TEMP/rc1" "$RUNNER_TEMP/nas"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-edition-2023
+          path: |
+            ${{ runner.temp }}/nas/promoted.json
+            ${{ runner.temp }}/nas/C/python/
+            ${{ runner.temp }}/nas/C/profiles/
+            ${{ runner.temp }}/nas/C/python.pb
+          if-no-files-found: error

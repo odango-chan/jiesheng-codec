@@ -9,7 +9,7 @@
 // date and the internal snapshot date are recorded separately in
 // evidence/toolchain.json.
 
-syntax = "proto3";
+edition = "2023";
 
 package ca.protocol.nas.v1;
 

@@ -15,7 +15,7 @@
 //     across decode/encode and the comment states the normative receiver
 //     behaviour where TS 24.501 defines one.
 
-syntax = "proto3";
+edition = "2023";
 
 package ca.protocol.nas.v1;
 
