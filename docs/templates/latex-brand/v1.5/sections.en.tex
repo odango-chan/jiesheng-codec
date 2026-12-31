@@ -1,0 +1,213 @@
+
+\JSgroup{Specification and proof goals}
+\Needspace{7\baselineskip}
+\section{Objective}
+Prove generic Codec semantics once, then show that source descriptors are faithfully represented by normalized plans, supported constructs implement independent semantics, composition preserves properties, Rust refines the model, and NAS/\allowbreak{}PFCP descriptors satisfy generic and protocol-specific conformance obligations.\par
+Go is a reference and differential-test target only. It is not the formal specification and does not define Lean semantics.\par
+\Needspace{7\baselineskip}
+\section{Independent specifications}
+Fix the following notation for the \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/schema/semantic-contracts.md}{\textcolor{jshaiqing}{semantic contracts}} and \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/generic-codec/rust-runtime.md}{\textcolor{jshaiqing}{Rust runtime design}}.
+\begin{description}[leftmargin=3.7em,labelwidth=3em,align=left,font=\color{jscangdai}]
+\item[$P,Q$] The language and Profile versions, constructors, value domains, call rules and charging rules are fixed by $P$. Each call has a budget $Q$.
+\item[$S,I,D$] Source DescriptorSet $S$ includes typed options and protocol metadata. Lowering produces CoreSyntax IR $I$. Instantiation produces immutable ProfilePlan $D$.
+\item[$x,b$] A structured value $x$ and bounded wire bytes $b$. The exact end $k$ uses the declared unit. Record retained or reported information $r$.
+\item[$c$] The engine derives facts $c$ from source, plan, input and progress. V1 has no caller-supplied Context. The base codec retains SEMANTIC\_ONLY metadata without evaluating it.
+\end{description}
+\hd{Send}\quad $\mathrm{EncSpec}(P,S,c,x,b)$ permits sending $x$ as $b$.\par
+\hd{Receive}\quad $\mathrm{DecSpec}(P,S,c,b,x,k,r)$ permits receiving $b$ as $x$ with end position $k$ and retained or reported information $r$.\par
+Derive each relation from the Schema and protocol semantics independently of Rust and Go. Neither implementation control flow nor observed output defines the expected result. A receive rule may permit a representation that the sender cannot generate. $Q$ bounds execution and the completeness claim.\par
+\plate{contract}{Here $r$ denotes retained information. In Appendix B it denotes the bytes left.}
+\hd{Reading the diagram}\quad A receiver may ignore an unknown field even when the sender is prohibited from generating it. For fixed bytes and a fixed value, ask both questions separately. Without $k$, a successful read can conceal an overrun into the next field. Appendix B compares two parent regions over the same buffer.
+\clearpage
+\section{Proof obligations T0–T8}
+\begingroup\JStable\small\renewcommand{\arraystretch}{1.02}\setlength\LTpre{2pt}\setlength\LTpost{5pt}
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{P{7mm}P{34mm}P{\dimexpr\linewidth-41mm-6\tabcolsep\relax}}
+\caption{Acceptance conditions for the nine obligations}\label{tab:tasks}\\
+\hline\rowcolor{jsyuebai}\JSth{ID}&\JSth{Obligation}&\JSth{Required conclusion}\\\hline\endfirsthead
+\multicolumn{3}{@{}l}{\small\JSth{T0–T8 continued}}\\\hline\rowcolor{jsyuebai}\JSth{ID}&\JSth{Obligation}&\JSth{Required conclusion}\\\hline\endhead
+\multicolumn{3}{r@{}}{\footnotesize Continued on next page}\\\endfoot\endlastfoot
+\JSlabel{T0}&\textbf{Load fidelity and completeness}&Every well-formed supported source must yield $I$ and then $D$. Each stage preserves semantics and required metadata.\strut\\[1pt]\hline
+\JSlabel{T1}&\textbf{Well-formedness and rejection}&Invalid references, ambiguous boundaries, contradictory layouts, and unsupported required semantics are rejected at the specified point.\strut\\[1pt]\hline
+\JSlabel{T2}&\textbf{Primitive reads/\allowbreak{}writes}&Bit/\allowbreak{}byte operations have correct endian/\allowbreak{}bit-order interpretation, checked bounds, non-overlapping write preservation, and explicit cursor movement.\strut\\[1pt]\hline
+\JSlabel{T3}&\textbf{Layout composition}&Sequence, choice, shared bits, repeated and nested layouts preserve regions, order, scope, boundaries, and progress.\strut\\[1pt]\hline
+\JSlabel{T4}&\textbf{Rule interpretation}&Conditions, presence, references, lengths, counts, and consistency rules follow independent contracts; unknown facts fail closed.\strut\\[1pt]\hline
+\JSlabel{T5}&\textbf{Decode correctness and completeness}&Every successful Decode satisfies DecSpec; every input required to be accepted within budget is accepted; required-invalid inputs are rejected.\strut\\[1pt]\hline
+\JSlabel{T6}&\textbf{Encode correctness and completeness}&Every successful Encode satisfies EncSpec; every admissible value with a permitted representation is encoded within budget; prohibited values are rejected.\strut\\[1pt]\hline
+\JSlabel{T7}&\textbf{Conditional round-trip and canonicalization}&Prove only round-trip properties justified by send/\allowbreak{}receive domain compatibility; define canonicalization independently where byte identity is not guaranteed.\strut\\[1pt]\hline
+\JSlabel{T8}&\textbf{Rust refinement, safety, and termination}&Every Rust entry point and reachable branch corresponds to the model; all paths terminate within the stated resource contract and remain memory/\allowbreak{}bounds safe.\strut\\[1pt]\hline
+\end{longtable}\endgroup
+\Needspace{4\baselineskip}
+
+Prove faithful lowering and a well-formed $I$ first. Then prove valid Profile and message bindings and a valid $D$. Both steps preserve each direction. Under T1, a lost required option or an ambiguous binding must fail at the specified stage. Never publish a partial plan.\par
+\plate{network}{Grouped dependencies. Record the exact premises for each constructor in the ledger.}
+\clearpage
+\section{Correctness is not only round-trip}
+Separate Decode soundness, Decode completeness, Encode soundness, Encode completeness, conditional round-trip, canonicalization, safety, and termination.\par
+Do not claim $\mathrm{Encode}(\mathrm{Decode}(b))=b$ for non-unique encodings or where receive-side skipping loses information. Do not claim $\mathrm{Decode}(\mathrm{Encode}(x))=x$ without defining value normalization and presence/\allowbreak{}default semantics.\par
+For each input and direction, independently define $A(u)$, permitted successful observations, and $E(u)$, permitted failures. Must-succeed inputs cannot be rejected because the current implementation fails; must-reject inputs cannot be accepted. Observations include contract-visible values/\allowbreak{}bytes, consumption boundary, retained information, error category, and permitted side effects.\par
+Resource budgets are contract inputs, not post-hoc descriptions. Specify input/\allowbreak{}output size, nesting depth, repeated count, and intermediate allocation limits.\par
+\begin{JScounterexample}[Compensating errors]\label{bad:shift}
+Suppose the specification assigns each integer from 0 through 254 the single byte of equal value. An encoder adds one. Its decoder subtracts one from each nonzero byte. Every value returns unchanged even though the encoder emits the wrong byte for every input.
+\end{JScounterexample}
+\plate{twoway}{The final values agree. The intermediate bytes expose the error.}
+The faulty decoder rejects the valid byte \texttt{00} and accepts the prohibited byte \texttt{FF}. Testing these endpoints exposes both errors.
+\tabstart{Four checks against a common independent specification}
+\begin{tabularx}{\linewidth}{lYY}
+\hrow\JSth{Check}&\JSth{Decode}&\JSth{Encode}\rowend
+Success&Value, extent and retention belong to $A(u)$.&Bytes belong to $A(u)$.\rowend
+Required input&Read every mandatory input within budget.&Write every required representable value.\rowend
+Rejection&Reject prohibited inputs.&Exclude forbidden forms.\rowend
+Failure&Errors and effects lie in $E(u)$.&Errors and effects lie in $E(u)$.\rowend
+\end{tabularx}\tabend
+\hd{Canonicalization}\quad In Appendix A, \texttt{AB} and \texttt{0B} have equal low nibbles. A decoder that retains only those bits returns the same value twice. Clearing the high nibble produces one representative. Byte identity requires retaining or recovering the missing bits.
+
+\JSgroup{Construction, composition and refinement}
+\clearpage
+\section{Construct-level proof strategy}
+Prove each generic constructor and its composition rule:\par\nopagebreak[4]
+\begingroup
+\begin{multicols}{2}
+\begin{enumerate}[label=\textcolor{jschenzhe}{\arabic*.}]
+\item fixed bit/\allowbreak{}octet fields;
+\item bounded variable-length fields;
+\item ordered sequence;
+\item shared-octet/\allowbreak{}disjoint bit regions;
+\item discriminator/\allowbreak{}oneof;
+\item condition/\allowbreak{}presence;
+\item length/\allowbreak{}count derivation;
+\item repeated elements;
+\item nested layouts/\allowbreak{}lexical scope;
+\item Placement/\allowbreak{}anchor segments;
+\item message dispatch;
+\item bounded delegated payload.
+\end{enumerate}
+\end{multicols}
+\endgroup
+
+Each proof states preconditions, success relation, cursor/\allowbreak{}region effect, value-environment effect, failure behavior, progress/\allowbreak{}resource measure, Encode theorem, Decode theorem, composition theorem, and unsupported cases.\par
+A theorem about abstract list append is reusable only after the concrete plan constructor and Rust execution path are connected to that abstraction.\par
+\plate{shared}{Constructor 4 changes \texttt{A0} to \texttt{AB} without altering the upper nibble. Appendix A proves the corresponding read property.}
+\Needspace{7\baselineskip}
+\section{Composition and induction}
+Use structural induction over the normalized plan and explicit decreasing measures for recursion/\allowbreak{}repetition. Where Layout and Rule evaluation mutually depend, use a lexicographic measure such as remaining plan depth and remaining finite work.\par
+Prove that predecessor outputs satisfy successor preconditions; the successor starts at the exact predecessor boundary; regions do not corrupt other owners; parent boundary/\allowbreak{}scope are restored; every branch progresses, terminates, or returns a permitted error.\par
+Forward references require specified pre-read, shadow-value, or deferred-check semantics. Otherwise T1 rejects the plan.\par
+\hd{Intervals}\quad The outer region runs from $s$ to $e$. The inner region runs from $i$ to $k$ with a split at $j$. The widths indicate containment and order. If the second item crosses $k$, it cannot use bytes from the successor even if it remains below $e$.
+\plate{scope}{The two items cover $[i,k)$ exactly. The successor starts at $k$ in the restored parent scope.}
+\begin{JSinvariant}[Sequential composition without padding]
+If the two items consume exactly $[i,j)$ and $[j,k)$ with $i\le j\le k$, then
+\begin{equation}
+(j-i)+(k-j)=k-i,\qquad [i,j)\cap[j,k)=\varnothing .
+\end{equation}
+\end{JSinvariant}
+These equalities establish coverage. If a step can consume zero bytes, a separate measure such as the remaining count must decrease. Appendix B treats a loop that consumes at least two bytes per successful step.
+\begin{JSexample}[Count and boundary]
+A list declares two items and the first exhausts the parent. If every item requires two header bytes, the input is truncated. If an empty item is legal, a decreasing count can still prove progress.
+\end{JSexample}
+\JSforwardcase
+\Needspace{7\baselineskip}
+\clearpage
+\section{Source-to-plan and Rust refinement}
+For operation input $u$, distinguish source, IR and plan semantics from Rust observations.
+\plate{refine}{T0 covers both Load steps. T8 relates Rust observations to the plan.}
+T1 covers rejection. T2–T7 establish model properties. T8 also requires safety and termination.\par
+Identify trusted components explicitly, including Protobuf DescriptorSet parsing and Lean/\allowbreak{}Rust interchange if outside the proved core. Do not silently assume generated Protobuf code preserves custom options.\par
+\hd{Checking an option}\quad Pick a nondefault bit width. Check that the parser retains it and that the plan reads exactly that width. Faithful execution cannot recover an option lost before the plan was built.
+\JSloadcase\JSapicase
+\Needspace{7\baselineskip}
+\clearpage\section{Reuse existing Lean work}
+Existing Lean modules and theorem PRs are proof assets, not a completed top-level proof:\par\nopagebreak[4]
+\begingroup
+\begin{itemize}[leftmargin=1.6em]
+\item bit/\allowbreak{}byte, fixed-width field, shared-buffer, length-prefix, and sequence-append lemmas may be reusable;
+\item PR \#150 sequential Core append results are candidate composition lemmas;
+\item CodecModel.lean in PR \#151/\allowbreak{}\#152 is a contract/\allowbreak{}type skeleton, not a discharged semantic model;
+\item abstract lemmas must be mapped to normalized constructors and Rust execution sites before counting toward T0–T8.
+\end{itemize}
+\endgroup
+
+Maintain a theorem ledger: theorem, exact source commit, assumptions, construct, T0–T8 target, used-by theorem, Rust function, tests, status, and counterexamples. Optimize for closing the dependency graph, not theorem count.\par
+\tabstart{Questions to ask before reusing a local result}
+\begin{tabularx}{\linewidth}{lYY}
+\hrow\JSth{Candidate}&\JSth{Required agreement}&\JSth{Observable behavior}\rowend
+Fixed-width read&Order, width and start&Mask excludes adjacent bits.\rowend
+Length prefix&Unit and parent end&Reject truncation before slicing.\rowend
+Concatenation&Exact handoff point&No gaps or duplicate writes.\rowend
+\end{tabularx}\tabend
+
+\JSgroup{Protocol instances and audit}
+\Needspace{7\baselineskip}
+\section{Protocol instance obligations}
+For each NAS/\allowbreak{}PFCP descriptor, independently map standard clauses to metadata, establish well-formedness/\allowbreak{}support, show required paths are represented, and verify legal/\allowbreak{}illegal examples. Corpus replay and field assertions are conformance evidence, not substitutes for proofs.\par
+A new message using existing constructors does not require reproving the engine. A new constructor or changed constructor semantics does.\par
+\plate{instance}{Each protocol supplies its own evidence. A shared proof requires identical constructor semantics.}
+Check the constructor ID, premises and instance parameters. For a length prefix, identify the unit, inclusion of headers, maximum length and behavior on truncation.
+\Needspace{14\baselineskip}
+\clearpage
+\begin{JSexample}[What does a correct length establish?]
+An NAS Authentication Reject has a three-byte mandatory header in this example. The optional field has a one-byte tag, two length bytes and four value bytes. Verify the tag position, length coverage and final cursor separately.
+\end{JSexample}
+\JSsequencecase
+\plate{lengths}{The length \texttt{00 04} covers the value. The optional field occupies seven bytes.}
+Keep \texttt{7E 00 58 78 00 04} and append only three bytes. The decoder must detect the short value before reading four bytes.
+\Needspace{7\baselineskip}
+\clearpage
+\section{Current status and next formal gate}
+Useful local Lean proofs exist, but the generic top-level model, complete constructor semantics, source-to-plan theorem, and Rust refinement are not closed. PR \#152 is a consolidation Draft and explicitly marks CodecModel.lean as a skeleton.\par
+Issues \#5–\#10 track engineering design. Derive obligations and counterexamples during design. Section 16 distinguishes this work from formal proof development and production implementation.\par
+No Rust implementation is formally verified until T8 is discharged for the declared supported scope.\par
+\Needspace{7\baselineskip}
+\section{Dedicated audit and working instructions}
+Proof planning and proof-specific instructions are maintained under {\ttfamily\small docs/\allowbreak{}verification/\allowbreak{}formal/\allowbreak{}}. The migrated theorem inventories, traceability ledger, reviews, and historical proposals are maintained in this directory's {\ttfamily\small inventories/\allowbreak{}}, {\ttfamily\small traceability/\allowbreak{}}, {\ttfamily\small reviews/\allowbreak{}}, and {\ttfamily\small history/\allowbreak{}} subdirectories:\par\nopagebreak[4]
+\begingroup
+\begin{itemize}[leftmargin=1.6em]
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/AGENTS.md}{\textcolor{jshaiqing}{Formal proof instructions}} define the scope and evidence rules for this proof-plan area.
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/generic-codec/AGENTS.md}{\textcolor{jshaiqing}{Generic design instructions}} define the engineering semantic-owner hierarchy and the project-wide implementation gate.
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/reviews/AUDIT-2026-12-28.md}{\textcolor{jshaiqing}{AUDIT-2026-12-28.md}} records the dedicated review of the current design and NAS proof baseline.
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/traceability/TRACEABILITY.md}{\textcolor{jshaiqing}{traceability ledger}} records T0–T8, provisional F01–F08 mappings, abstract evidence, missing Rust implementations and audit closure criteria.
+\end{itemize}
+\endgroup
+
+The 2026-12-28 audit decision is \textbf{NOT READY FOR FORMAL-DESIGN FREEZE — MAJOR CHANGES REQUIRED}. The key blocker is that the consolidated {\ttfamily\small CodecModel.lean} remains a type/\allowbreak{}contract skeleton: important semantics, support predicates, costs, and Rust refinement relations are placeholders. Existing kernel-checked Lean theorems remain valid evidence for their stated abstract models, but they do not close the whole Codec proof.\par
+The audit also identifies the missing source DescriptorSet $\rightarrow$ normalized-plan preservation proof, insufficient value-domain typing, missing rejection/\allowbreak{}resource contracts, incomplete constructor semantics, and the missing T0–T8 $\leftrightarrow$ F01–F08 crosswalk. These are design/\allowbreak{}proof gaps, not failures of the existing Lean CI.\par
+No proof source or runtime implementation is changed by this audit.\par\JSauditcase
+\Needspace{7\baselineskip}
+\clearpage
+\section{Synchronizing design, Schema, proofs, Rust, and tests}
+For each stable requirement or constructor ID, use one \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/traceability/TRACEABILITY.md}{\textcolor{jshaiqing}{traceability row}}. Link the protocol version and clause, DescriptorSet option, design section, CoreSyntax constructor, independent Load, Encode, Decode, rejection and resource contracts, Lean claims and assumptions, Rust module and function, and test IDs.\par
+After a proposal and a compatibility decision, iterate on the \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/schema/language-implementation-proof.md}{\textcolor{jshaiqing}{Language, semantics, Rust design and proof obligations}} together. Derive preconditions, postconditions and invariants from representations, ownership, transitions, errors and resource limits. Feed counterexamples back into all affected designs.\par
+For example, a slice can extend past its parent region. A valid slice index alone cannot justify a read. Record the parent end, the check before access, the failure cursor and a truncated test case under the same ID.\par
+Apply §16 before implementation. Then test the authorized change, run CI on the exact commit, review all artifacts and update the ledger. If Lean is used, synchronize the independent model and affected obligations. Unrelated Lean work does not block an authorized change.\par
+If artifacts disagree, stop and classify the discrepancy. Resolve it against the applicable standard and accepted Schema contract. Update all affected artifacts. Passing tests or matching Go cannot settle a conflict. A refactor must preserve observations.\par
+Follow \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/generic-codec/AGENTS.md}{\textcolor{jshaiqing}{the synchronization rules}} §12 for authority, ownership, compatibility and PR checks. The ledger extends the theorem register. Its T0–T8 baseline records provisional F01–F08 links, scoped evidence, NOT\_IMPLEMENTED Rust mappings and closure criteria. A link alone establishes no proof.\par
+\plate{trace}{One identifier links six kinds of evidence. A link alone cannot establish completeness.}
+\JSboundarycheck
+\clearpage\JSledgercase
+
+\JSgroup{Historical evidence and proof scope}
+\Needspace{7\baselineskip}
+\section{Historical Core model proposal (superseded)}
+The archived \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/history/core-model-design-2026-12-28.md}{\textcolor{jshaiqing}{Core Model proposal}} is retained for history only. The current normative typed-domain and independent-semantics design is \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/schema/semantic-contracts.md}{\textcolor{jshaiqing}{semantic-contracts.md}}. This proof-plan document must be reconciled against that current owner, not the archived proposal.\par
+This is a review proposal, not frozen Lean semantics. The reconciled legacy proof crosswalk is maintained in \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/traceability/TRACEABILITY.md}{\textcolor{jshaiqing}{formal-verification/\allowbreak{}TRACEABILITY.md}}; the F01–F08 assets are reusable only within their explicitly proved abstract domains.\par
+\Needspace{7\baselineskip}
+\section{Exact Lean inventory and second-pass review}
+\begingroup
+\begin{itemize}[leftmargin=1.6em]
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/inventories/LEAN-THEOREM-INVENTORY.md}{\textcolor{jshaiqing}{LEAN-THEOREM-INVENTORY.md}} records all 375 theorem declarations in 88 modules at the exact NAS consolidated commit, compares them with the 357-entry explicit axiom-audit list, and identifies the 18 omissions.
+\item \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/verification/formal/reviews/REVIEW-2026-12-28.md}{\textcolor{jshaiqing}{REVIEW-2026-12-28.md}} records the second-pass findings on byte-domain soundness, generic/\allowbreak{}protocol dependency direction, descriptor-to-Load evidence, CoreSyntax closure, generic no-per-message theorem scope, Rust refinement method and audit coverage.
+\end{itemize}
+\endgroup
+
+The review is author-side, not an independent third-party review. The CoreSyntax design remains CHANGES REQUIRED.\par
+\plate{inventory}{Bar lengths encode declaration counts. The 4.8\% gap measures inventory omissions, not failed proofs.}
+\Needspace{7\baselineskip}
+\section{Link to the normative mathematical semantic contracts}
+The normative mathematical definitions are owned by \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/schema/semantic-contracts.md}{\textcolor{jshaiqing}{semantic-contracts.md}}. This document derives proof obligations from those definitions; it does not reproduce their domains, constructor rules, or operational semantics. Any semantic change must trigger an explicit impact review of the affected T0–T8 obligations and assumptions.\par
+\Needspace{7\baselineskip}
+\section{Proof and implementation-design boundary}
+This proof plan grants no implementation authority. Follow the \href{https://github.com/odango-chan/jiesheng-codec/blob/7571f84ce755e4ef913ff89332dc7cd06dcecf6a/docs/design/generic-codec/README.md}{\textcolor{jshaiqing}{generic design index}}, repository instructions and the Owner’s explicit decisions.\par
+\hd{Design.} Develop the Language, independent semantics, Rust design and feature-level obligations in parallel under shared IDs. Neither code nor a proof model may silently settle a specification ambiguity.\par
+\hd{Formal proof.} Formal proof development normally follows Owner acceptance of the complete design. Earlier bounded assurance experiments need separate explicit approval and the label \hd{PROTOTYPE — NOT CONTRACT}. Experimental behavior cannot define the contract. Reuse Lean evidence only after matching its assumptions and domain to the accepted semantics.\par
+\hd{Production.} Even a small production slice requires reconciliation of the complete generic design, independent review, explicit Owner acceptance and explicit authorization to implement. Lean completion is optional for design acceptance. Acceptance alone proves neither T0–T8 nor Rust refinement.\par
+\plate{evidence}{Each conclusion needs its own evidence. Read each row independently.}

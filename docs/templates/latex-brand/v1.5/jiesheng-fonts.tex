@@ -1,0 +1,21 @@
+% All fonts are resolved from the document directory, not system font names.
+\RequirePackage{unicode-math}
+\setmainfont{SourceSerif4}[
+ Path=fonts/,Extension=.otf,UprightFont=*-Regular,BoldFont=*-Semibold,
+ ItalicFont=*-It,BoldItalicFont=*-SemiboldIt,Numbers=Lining]
+\setsansfont{SourceSans3}[
+ Path=fonts/,Extension=.otf,UprightFont=*-Regular,BoldFont=*-Semibold,
+ ItalicFont=*-It,BoldItalicFont=*-SemiboldIt,Numbers=Lining]
+\setmonofont{lmmono10-regular.otf}[
+ Path=fonts/,BoldFont=lmmonolt10-bold.otf,ItalicFont=lmmono10-italic.otf,
+ BoldItalicFont=lmmonolt10-boldoblique.otf,Ligatures=NoCommon,Scale=1.065]
+\setCJKmainfont{SourceHanSerifCN}[
+ Path=fonts/,Extension=.otf,UprightFont=*-Regular,BoldFont=*-SemiBold,
+ ItalicFont=*-Regular,BoldItalicFont=*-SemiBold]
+\setCJKsansfont{SourceHanSansCN}[
+ Path=fonts/,Extension=.otf,UprightFont=*-Regular,BoldFont=*-Medium,
+ ItalicFont=*-Regular,BoldItalicFont=*-Medium]
+\setCJKmonofont{SourceHanSansCN}[
+ Path=fonts/,Extension=.otf,UprightFont=*-Regular,BoldFont=*-Medium,
+ ItalicFont=*-Regular,BoldItalicFont=*-Medium]
+\setmathfont{STIXTwoMath-Regular.otf}[Path=fonts/]

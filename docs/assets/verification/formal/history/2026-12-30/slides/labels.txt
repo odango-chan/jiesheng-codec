@@ -1,0 +1,87 @@
+west|jscangdai|24|26|27|\bfseries 如何证明结绳 Codec 符合协议？
+east|jscangdai|10|934|28|\bfseries 结绳\hspace {0.62em}01\hspace {0.62em}正确性证明
+west|jsmose|11|26|70|先从协议独立确定要求，再用同一份 Schema 证明语言能表达这些要求，并核对交付包的行为。
+west|jschenzhe|10.5|663.0|70|\bfseries \lab 
+west|jshaiqing|10.5|769.0|70|\bfseries \lab 
+west|jssonglv|10.5|875.0|70|\bfseries \lab 
+west|jschenzhe|12|36.0|107.0|\bfseries A0\quad 协议需求提取
+west|jsmose|10.5|36.0|134.0|TS 24.501、TS 24.007 …
+west|jschenzhe|10|36.0|152.0|追踪引用，核对表注与例外
+east|jschenzhe|8.5|192.0|107.0|\bfseries 人工
+west|jshaiqing|12|239.0|107.0|\bfseries A1\quad 协议数学规格
+west|jsmose|10.5|239.0|134.0|人工确定适用条件与收发要求
+west|jshaiqing|10|239.0|152.0|机器检查覆盖、冲突与可实现性
+east|jshaiqing|8.5|406.0|107.0|\bfseries 人工+机器
+west|jshaiqing|12|36.0|214.0|\bfseries A2\quad 声明解释
+west|jsmose|10.5|36.0|241.0|Schema 中的 TV、TLV …
+west|jshaiqing|10|36.0|259.0|选项与引用有唯一解释
+east|jshaiqing|8.5|192.0|214.0|\bfseries 机器
+west|jshaiqing|12|239.0|214.0|\bfseries A3\quad 构造与组合
+west|jsmose|10.5|239.0|241.0|顺序、选择、重复、嵌套 …
+west|jshaiqing|10|239.0|259.0|逐层证明边界正确、循环终止
+east|jshaiqing|8.5|406.0|214.0|\bfseries 机器
+west|jswhite|13|478|107|\bfseries A4\quad 协议符合性与表达完备性
+west|jshaiqing|11|481|140|\bfseries 固定一份良构 Schema
+west|jsmose|10.5|481|159|对协议域内全部输入，分别核对收发
+west|jshaiqing|11|481|184|\bfseries 只产生允许的结果
+west|jsmose|10.5|481|202|不得误收、误拒或越过边界
+west|jshaiqing|11|481|225|\bfseries 覆盖全部必需行为
+west|jsmose|10.5|481|244|包括规定的拒绝、忽略和局部恢复
+center|jscangdai|9|441|119|要求
+center|jscangdai|9|441|173|声明
+center|jscangdai|9|441|226|行为
+west|jswhite|13|758|107|\bfseries 交付包何时符合协议？
+center|jshaiqing|11|840.5|142|\bfseries A4\quad 声明符合协议
+center|jsmose|10|840.5|160|该范围内，语言能表达全部要求
+center|jscangdai|11|840.5|189|\bfseries 核对同一份 Schema
+center|jsmose|10|840.5|206|版本、方向、预算及假设一致
+center|jssonglv|11|840.5|238|\bfseries A8\quad 制品对应已验证实现
+center|jsmose|10|840.5|255|逐平台验证绑定和安装包
+center|jscangdai|9|721|140|规格
+west|jshaiqing|12|36.0|321.0|\bfseries A5\quad 解析与准入
+west|jsmose|10.5|36.0|348.0|源码与 DescriptorSet 对照
+west|jshaiqing|10|36.0|366.0|保留选项，按约定拒绝非法声明
+east|jshaiqing|8.5|192.0|321.0|\bfseries 核验+证明
+west|jshaiqing|12|239.0|321.0|\bfseries A6\quad 编译保持
+west|jsmose|10.5|239.0|348.0|源模型、IR 与 ProfilePlan
+west|jshaiqing|10|239.0|366.0|优化前后可观察行为等价
+east|jshaiqing|8.5|406.0|321.0|\bfseries 机器
+west|jshaiqing|12|477.0|321.0|\bfseries A7\quad Rust 实现精化
+west|jsmose|10.5|477.0|348.0|执行结果符合计划，履行全部必需行为
+west|jshaiqing|10|477.0|366.0|预算可满足，执行终止，失败不提交
+east|jshaiqing|8.5|686.0|321.0|\bfseries 机器
+west|jssonglv|12|757.0|321.0|\bfseries A8\quad Python 交付
+west|jsmose|10.5|757.0|348.0|核对 PyO3 值与异常映射
+west|jssonglv|10|757.0|366.0|追溯 wheel 来源，逐平台安装测试
+east|jssonglv|8.5|925.0|321.0|\bfseries 工程
+west|jscangdai|9|81|289|解释规则
+center|jscangdai|9|204|281|静态前提
+west|jscangdai|9|356|289|预期行为
+center|jscangdai|9|441|332|计划
+center|jscangdai|9|721|332|绑定
+west|jscangdai|9|848|289|制品证据
+west|jscangdai|13|26|401|\bfseries TLV 示例\quad 下一项从哪里开始？
+east|jssmoke|9.5|408|401|十六进制，偏移从 0 开始
+center|jswhite|12|50.0|432|\ttfamily \bfseries 2A
+center|jsmose|12|98.0|432|\ttfamily \bfseries 02
+center|jswhite|12|146.0|432|\ttfamily \bfseries 11
+center|jswhite|12|194.0|432|\ttfamily \bfseries 22
+center|jswhite|12|242.0|432|\ttfamily \bfseries 3B
+center|jsmose|12|290.0|432|\ttfamily \bfseries 01
+center|jswhite|12|338.0|432|\ttfamily \bfseries 7F
+center|jssmoke|12|386.0|432|\ttfamily \bfseries ...
+center|jschenzhe|9.5|50.0|463|\bfseries T
+center|jsmose|9.5|98.0|463|\bfseries L = 2
+center|jshaiqing|9.5|170.0|463|\bfseries V\quad [2, 4)
+center|jscangdai|9.5|290.0|463|\bfseries 下一项\quad [4, 7)
+west|jschenzhe|10.5|26|483|\bfseries A0\quad 人工确认：本例中 L 只计 V 的字节数，T 和 L 各占 1 字节。
+west|jscangdai|13|467|401|\bfseries 机器怎样发现边界错误？
+west|jshaiqing|10.5|467|426|\bfseries A1\quad 协议要求
+west|jsmose|10.5|563|426|下一项起点为 1 + 1 + 2 = 4，应读到 3B。
+west|jshaiqing|10.5|467|449|\bfseries A3\quad 组合语义
+west|jsmose|10.5|563|449|由声明计算消费终点，作为下一项的起点。
+west|jszhusha|10.5|467|472|\bfseries A4\quad 反例
+west|jsmose|10.5|563|472|若从偏移 3 读到 22，即使返回成功也不符合协议。
+west|jssmoke|8.5|26|516|证明方法定稿\quad 2026-12-30\qquad 图中列出待证目标。人工评审确认条文含义，机器证明以此为前提，安装包另做工程验证。
+east|jssmoke|8.5|899|516|结绳\quad /\quad v0.9
+east|jscangdai|9|934|516|\bfseries 01

@@ -1,0 +1,80 @@
+\section{共享八位组的取位与证明}\label{sec:example}
+在一个简化的 NAS 布局中，相邻字段与密钥集标识符共用一个字节。假设发送方只改写了相邻字段，接收方读到的密钥集标识符会改变吗？本例从位布局出发，证明读取结果只取决于低四位。
+
+\plate{ksi}{从高位到低位读取 \texttt{0xAB}。第 4 位为 1，低三位表示 3。}
+
+\subsection*{位域的分解与重构}
+\begin{JSdefinition}[读取函数]\label{def:read}
+设 $b\in\{0,\ldots,255\}$，记 $r=b\bmod 16$。用 $t$ 表示安全上下文类型位，用 $k$ 表示密钥集编号。读取函数定义为
+\begin{equation}\label{eq:read}
+ R(b)=(t,k)=\left(\left\lfloor\frac{r}{8}\right\rfloor,\ r\bmod 8\right).
+\end{equation}
+\end{JSdefinition}
+
+\begin{JSlemma}[低四位的唯一分解]\label{lem:split}
+对于任意整数 $0\le r<16$，在所有满足 $t\in\{0,1\}$ 且 $k\in\{0,\ldots,7\}$ 的数对中，恰有一组满足 $r=8t+k$。
+\end{JSlemma}
+\begin{JSproof}
+将 $r$ 除以 8。商至多为 1，余数小于 8，故所求分解存在。若 $8t+k=8t'+k'$，则 $8(t-t')=k'-k$。右侧绝对值小于 8，左侧是 8 的整数倍，故两侧都为零。
+\end{JSproof}
+
+\begin{JStheorem}[相邻字段的独立性]\label{thm:independence}
+对任意两个字节 $b$ 和 $b'$，有
+\begin{equation}\label{eq:iff}
+ R(b)=R(b')\quad\Longleftrightarrow\quad b\bmod 16=b'\bmod 16 .
+\end{equation}
+\end{JStheorem}
+\begin{JSproof}
+若两次读取都得到 $(t,k)$，由式~\eqref{eq:read} 可还原出相同的余数 $8t+k$。反过来，若两个余数相同，根据引理~\ref{lem:split}，它们分解出的商和余数分别相等，故读取结果一致。
+\end{JSproof}
+
+\begin{JScorollary}[等价类的大小]
+每个合法的 $(t,k)$ 恰好对应 16 个字节。
+\end{JScorollary}
+\begin{JSproof}
+固定低四位 $8t+k$ 后，所有原像都是 $16h+8t+k$，其中 $h$ 从 0 到 15 任取。不同的 $h$ 给出不同的字节，且由定理~\ref{thm:independence} 可知这些取值已穷尽所有可能。
+\end{JSproof}
+
+\Needspace{17\baselineskip}
+\subsection*{结构值与读取实现}
+下面的 Protobuf 消息描述读取结果。字段号用来识别成员。图~\ref{fig:ksi} 中的位位置由读取函数确定。布尔值 \texttt{true} 对应式~\eqref{eq:read} 中的 $t=1$。
+
+\begin{JSCode}[morekeywords={syntax,message,bool,uint32},alsoletter={0123456789},morestring={[b]"},emph={NasKeySetIdentifier}]{Protobuf\quad 读取结果}
+syntax = "proto3";
+
+message NasKeySetIdentifier {
+  bool tsc = 1;
+  uint32 key_set_identifier = 2;
+}
+\end{JSCode}
+
+在 Rust 中，掩码 \texttt{0x08} 只保留第 4 位，掩码 \texttt{0x07} 只保留低三位。下面的测试遍历 256 个输入字节，用除法和取余计算预期结果。
+\begin{JSCode}[morekeywords={fn,let,bool,u8,for,in},alsoletter={0123456789},emph={read_ksi,all_octets,assert_eq,test}]{Rust\quad 按位读取与穷举检查}
+fn read_ksi(b: u8) -> (bool, u8) {
+    (b & 0x08 != 0, b & 0x07)
+}
+
+#[test]
+fn all_octets() {
+    for b in 0..=255u8 {
+        let r = b % 16;
+        assert_eq!(read_ksi(b), (r / 8 == 1, r % 8));
+    }
+}
+\end{JSCode}
+
+\begin{table}[htbp]
+\centering\JStable
+\caption{共享字节的四个测试向量}\label{tab:vectors}
+\begin{tabularx}{\linewidth}{llccX}
+\hline\rowcolor{jsyuebai}\JSth{输入}&\JSth{二进制}&\JSth{TSC}&\JSth{KSI}&\JSth{与首行比较}\\\hline
+\texttt{0xAB}&\texttt{1010 1011}&1&3&基准字节\\\hline
+\texttt{0x0B}&\texttt{0000 1011}&1&3&高四位改变，读取结果相同\\\hline
+\texttt{0xA3}&\texttt{1010 0011}&0&3&仅翻转第 4 位\\\hline
+\texttt{0xAC}&\texttt{1010 1100}&1&4&仅低三位改变\\\hline
+\end{tabularx}
+\end{table}
+
+\begin{JScounterexample}[从读取结果恢复原字节]
+表~\ref{tab:vectors} 的前两行都得到 $(1,3)$，却有不同的高四位。仅保留这两个成员时，无法唯一还原整个字节。这里若要恢复原字节，还需另存高四位。
+\end{JScounterexample}

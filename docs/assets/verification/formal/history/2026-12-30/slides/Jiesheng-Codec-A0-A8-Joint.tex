@@ -1,0 +1,225 @@
+\documentclass{article}
+\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}
+\usetikzlibrary{arrows.meta}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}}{}
+\hypersetup{pdftitle={结绳 Codec 正确性证明路线},pdfauthor={Jiesheng Codec}}
+
+% Coordinates in bp, measured from the upper left, as in the v0.9 guide.
+\newcommand{\txt}[6]{\node[anchor=#1,text=#4] at (#2,#3) {\fontsize{#5bp}{15bp}\selectfont #6};}
+\newcommand{\leftt}[5]{\txt{west}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\cent}[5]{\txt{center}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\rightt}[5]{\txt{east}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\arr}[1]{\draw[draw=jscangdai,line width=1bp,-{Stealth[length=5.2bp,width=4.5bp]}] #1;}
+\newcommand{\frameboxjs}[5]{\path[draw=#5,fill=jswhite,line width=.85bp](#1,#2) rectangle (#3,#4);}
+
+\newcommand{\inside}[1]{\draw[draw=jssmoke,line width=.68bp,-{Stealth[length=4bp,width=3.4bp]}] #1;}
+\newcommand{\edge}[1]{\draw[draw=jscangdai,line width=1.6bp,-{Stealth[length=6bp,width=6.2bp]}] #1;}
+\newcommand{\edgecap}[3]{\node[fill=white,inner sep=1.4bp,text=jscangdai] at (#1,#2) {\bfseries\fontsize{9bp}{11bp}\selectfont #3};}
+
+% Page ground is white. Only parts of the diagram use local paper tints.
+\newcommand{\panel}[9]{%
+\path[fill=#5,draw=jsqinghui,line width=.65bp,rounded corners=4bp] (#1,#2) rectangle (#3,#4);
+\leftt{#1+10}{#2+14}{#6}{14.5}{\bfseries #7}
+\leftt{#1+38}{#2+14}{jscangdai}{11.8}{\bfseries #8}
+\rightt{#3-10}{#2+14}{#6}{8.5}{\bfseries #9}}
+\newcommand{\band}[6]{\path[fill=#5] (#1,#2) rectangle (#1+#3,#2+16);\cent{{#1+#3/2}}{#2+8}{#6}{9.5}{\bfseries #4}}
+\newcommand{\tkn}[5]{\draw[draw=#5,line width=.7bp,rounded corners=1.6bp,fill=jswhite] (#1,#2) rectangle (#1+#3,#2+17);\cent{{#1+#3/2}}{#2+8.5}{#5}{9}{\bfseries #4}}
+\newcommand{\rulejs}[3]{\draw[jsqinghui,line width=.65bp] (#1,#2)--(#3,#2);}
+\newcommand{\dotjs}[3]{\fill[#3] (#1,#2) circle (1.9bp);}
+\newcommand{\book}[3]{
+\begin{scope}[shift={(#1,#2)}]
+\path[fill=jswhite,draw=jschenzhe,line width=.65bp,rounded corners=1.4bp] (0,2) rectangle (62,19.6);
+\draw[jschenzhe,line width=.35bp] (4,18.1)--(60,18.1);
+\path[fill=jswhite,draw=jschenzhe,line width=.7bp] (0,0) rectangle (62,16.8);
+\fill[jschenzhe] (0,0) rectangle (4,16.8);
+\draw[white,line width=.6bp] (.7,3)--(3.3,3) (.7,13)--(3.3,13);
+\cent{32}{8.6}{jschenzhe}{8.5}{\bfseries #3}
+\end{scope}}
+\begin{document}
+\pdfbookmark[1]{结绳 Codec 正确性证明路线}{proof}
+\null\begin{textblock*}{960bp}(0bp,0bp)\noindent\begin{tikzpicture}[x=1bp,y=-1bp,inner sep=0pt,outer sep=0pt,line join=round]
+\path[use as bounding box] (0,0) rectangle (960,540);
+\leftt{26}{27}{jscangdai}{24}{\bfseries 如何证明结绳 Codec 符合协议？}
+% Original knot mark from the archived Jiesheng v0.9 master.
+\path[fill=jszhuqing,draw=none] (799.269,39.587) -- (796.660,32.236) -- (794.098,31.327) -- (796.707,38.678) -- cycle;
+\path[fill=jszhuqing,draw=none] (795.311,28.433) -- (795.330,28.486) -- (801.106,29.449) -- (801.234,29.462) -- (801.352,29.458) -- (801.458,29.436) -- (801.550,29.396) -- (801.627,29.340) -- (801.688,29.267) -- (801.732,29.179) -- (801.759,29.077) -- (801.768,28.963) -- (801.760,28.837) -- (801.733,28.701) -- (801.690,28.558) -- (801.336,27.561) -- (798.774,26.652) -- (798.755,26.599) -- (792.979,25.636) -- (792.850,25.622) -- (792.732,25.627) -- (792.627,25.649) -- (792.535,25.688) -- (792.458,25.745) -- (792.397,25.817) -- (792.353,25.905) -- (792.326,26.007) -- (792.317,26.122) -- (792.325,26.248) -- (792.351,26.383) -- (792.395,26.527) -- (792.749,27.524) -- cycle;
+\path[fill=jszhuqing,draw=none] (799.986,23.758) -- (797.378,16.406) -- (794.816,15.497) -- (797.424,22.848) -- cycle;
+\path[fill=jscangdai,draw=none] (785.906,27.878) -- (798.058,32.190) -- (798.201,32.233) -- (798.337,32.260) -- (798.463,32.268) -- (798.577,32.259) -- (798.679,32.232) -- (798.767,32.188) -- (798.840,32.127) -- (798.896,32.050) -- (798.936,31.958) -- (798.958,31.852) -- (798.962,31.735) -- (798.949,31.606) -- (798.619,29.630) -- (796.091,29.208) -- (796.099,29.255) -- (784.997,25.316) -- cycle;
+\path[fill=jscangdai,draw=none] (797.994,25.876) -- (797.986,25.830) -- (809.087,29.769) -- (808.178,27.207) -- (796.027,22.895) -- (795.884,22.851) -- (795.748,22.825) -- (795.622,22.817) -- (795.507,22.826) -- (795.405,22.853) -- (795.318,22.897) -- (795.245,22.958) -- (795.189,23.035) -- (795.149,23.127) -- (795.127,23.232) -- (795.123,23.350) -- (795.136,23.479) -- (795.465,25.455) -- cycle;
+\rightt{934}{28}{jscangdai}{10}{\bfseries 结绳\hspace{0.62em}01\hspace{0.62em}正确性证明}
+\draw[draw=jsqingci,line width=.7bp] (26,50)--(934,50);
+
+\leftt{26}{65}{jsmose}{10.5}{以 NAS 为例，先独立核对协议要求，再证明同一份 Schema 能表达这些要求，并由交付包正确执行。}
+\foreach \x/\col/\lab in {676/jschenzhe/人工评审,768/jshaiqing/机器证明,860/jssonglv/工程验证}{
+  \fill[\col] (\x,65) circle (3bp);
+  \leftt{\x+8}{65}{\col}{9.5}{\bfseries\lab}}
+
+% A0. Each item belongs to the source inventory before mapping to Schema.
+\panel{26}{81}{279}{244}{jsyuebai}{jschenzhe}{A0}{协议需求如何查全？}{人工评审}
+\book{35}{116}{TS 24.501}
+\book{35}{142}{TS 24.007}
+\draw[jszheshi,line width=.8bp](97,125)--(103,125)--(103,151)--(97,151);
+\inside{(103,138)--(111,138)}
+\cent{154.5}{113}{jschenzhe}{9.3}{\bfseries 逐节清点}
+\cent{234}{113}{jschenzhe}{9.3}{\bfseries 追踪引用}
+\foreach \x/\y/\l in {112/122/消息表,156/122/IE 定义,112/143/表注,156/143/例外…}{
+ \tkn{\x}{\y}{41}{\l}{jschenzhe}}
+\inside{(198,141)--(208,141)}
+\tkn{209}{122}{45}{条款}{jschenzhe}
+\tkn{209}{143}{45}{TS、RFC}{jschenzhe}
+\draw[draw=jszheshi,line width=.9bp,-{Stealth[length=4bp,width=4bp]}](254,151)..controls(272,151)and(272,130)..(254,130);
+\draw[jszheshi,line width=.85bp] (154,161)--(154,180) (231,161)--(231,166)--(154,166);
+\leftt{166}{174}{jschenzhe}{8.3}{直到引用无新增}
+\draw[jszheshi,line width=.8bp](72,180)--(234,180);
+\foreach \x in {72,154,234}{\inside{(\x,180)--(\x,187)}}
+\tkn{38}{188}{68}{纳入要求}{jsshenzhu}
+\tkn{119}{188}{69}{标明委托}{jshaiqing}
+\tkn{200}{188}{69}{注明排除依据}{jsqiuzong}
+\cent{153}{218}{jsmose}{9.5}{逐条核对去向，逐项回查依据。}
+\cent{153}{232}{jschenzhe}{9.5}{\bfseries 独立复核遗漏和歧义，待决项不算覆盖}
+
+% A1. The specification is independent of the language and its implementation.
+\panel{26}{267}{279}{451}{jssuzhi}{jshaiqing}{A1}{独立协议规格}{人工裁决，机器检查}
+\leftt{37}{298}{jsmose}{9.5}{按版本和方向界定输入，包含异常与容错报文。}
+\cent{63}{317}{jschenzhe}{9.5}{\bfseries 适用条件}
+\inside{(88,317)--(101,317)}
+\band{104}{309}{47}{必须}{jsqingci!47!white}{jsshenzhu}
+\band{153}{309}{47}{允许}{jsshilan!14!white}{jshaiqing}
+\band{202}{309}{62}{禁止}{jszhusha!9!white}{jszhusha}
+\foreach \y/\l/\m in {339/覆盖/每个输入都有规则或有依据的例外,355/一致/同时适用的要求能共同满足,371/可行/判断所需的信息在决策时可得}{
+ \leftt{38}{\y}{jshaiqing}{9.5}{\bfseries\l}
+ \leftt{68}{\y}{jsmose}{9.5}{\m}}
+\rulejs{37}{382}{268}
+\leftt{38}{394}{jschenzhe}{9.5}{\bfseries 示例规格\quad 值区长度 L（字节）}
+\leftt{38}{411}{jsmose}{9.3}{计数 N 占 1 字节，每项 2 字节。标志 F}
+\leftt{38}{425}{jsmose}{9.3}{为 0 时无尾字段，为 1 时追加 1 字节。}
+\cent{153}{440}{jscangdai}{10}{\bfseries 协议要求\quad L = 1 + 2N + F}
+\edge{(153,244)--(153,267)}
+\edgecap{207}{255.5}{条款与裁决}
+
+% A2. A small, syntax-highlighted sample is the sole dark background.
+\panel{310}{81}{640}{192}{jssuzhi}{jshaiqing}{A2}{具体语法与声明解释}{机器证明}
+\path[fill=jsmose,rounded corners=1.8bp] (322,109) rectangle (523,131);
+\cent{422.5}{120}{jswhite}{10.5}{\ttfamily\textcolor{jstianqing}{uint32} count = \textcolor{jsxingse}{1} [(\textcolor{jsqianyu}{BITS}) = \textcolor{jsxingse}{8}];}
+\inside{(528,120)--(547,120)}
+\foreach \i in {0,...,7}{\path[fill=jsshilan!14!white,draw=jsshilan,line width=.55bp] (552+9*\i,112) rectangle (561+9*\i,128);}
+\foreach \i/\j in {0/7,1/6,2/5,3/4,4/3,5/2,6/1,7/0}{\cent{556.5+9*\i}{120}{jshaiqing}{8.5}{\ttfamily\bfseries\j}}
+\leftt{323}{149}{jsmose}{9.5}{\bfseries TV}
+\band{346}{141}{24}{T}{jszheshi!22!white}{jschenzhe}
+\band{371}{141}{66}{V}{jsshilan!17!white}{jshaiqing}
+\leftt{461}{149}{jsmose}{9.5}{\bfseries TLV}
+\band{489}{141}{24}{T}{jszheshi!22!white}{jschenzhe}
+\band{514}{141}{24}{L}{jsqingci!53!white}{jscangdai}
+\band{539}{141}{64}{V}{jsshilan!17!white}{jshaiqing}
+\cent{619}{149}{jssmoke}{10}{…}
+\cent{475}{176}{jscangdai}{10}{\bfseries 承诺支持的构造均可写出，合法声明含义唯一}
+
+% A3. Induction: leaf facts and composition rules.
+\panel{664}{81}{934}{192}{jssuzhi}{jshaiqing}{A3}{抽象构造与组合}{机器证明}
+\cent{698}{134}{jscangdai}{10}{\bfseries 基本字段}
+\cent{698}{149}{jssmoke}{8.5}{值与边界}
+\draw[jszhuqing,line width=.85bp](724,136)--(731,136) (731,117)--(731,155);
+\foreach \y/\lab in {117/SEQUENCE,136/CHOICE,155/SEQUENCE OF}{
+ \inside{(731,\y)--(741,\y)}
+ \tkn{742}{\y-8.5}{91}{\lab}{jshaiqing}
+ \draw[jszhuqing,line width=.75bp](833,\y)--(843,\y);}
+\draw[jszhuqing,line width=.8bp](843,117)--(843,155);
+\inside{(843,136)--(854,136)}
+\cent{890}{127}{jscangdai}{10}{\bfseries 复合 IE}
+\cent{890}{143}{jscangdai}{10}{\bfseries 完整消息}
+\draw[draw=jszhuqing,line width=.85bp,-{Stealth[length=4bp,width=4bp]}](896,118)--(896,109)--(838,109)--(838,117);
+\cent{799}{176}{jscangdai}{9.5}{\bfseries 逐层证明：子项满足前提，组合就不越界、重复能终止}
+
+% A4. Prove the fixed Schema over every entry and all reachable compositions.
+\panel{310}{220}{640}{451}{jsqingci!21!white}{jshaiqing}{A4}{一份 Schema 能覆盖全部要求吗？}{机器证明}
+\leftt{322}{251}{jshaiqing}{10}{\bfseries 1\quad 固定一份良构 Schema，按协议清单核对全部入口}
+\tkn{323}{262}{57}{消息甲}{jscangdai}
+\tkn{323}{283}{57}{消息乙}{jscangdai}
+\inside{(380,270.5)--(394,270.5)}
+\inside{(380,291.5)--(394,291.5)}
+\band{396}{262.5}{32}{LV}{jswhite}{jshaiqing}
+\band{396}{283.5}{32}{TLV}{jswhite}{jshaiqing}
+\draw[jszhuqing,line width=.9bp](428,270.5)--(440,270.5)--(440,291.5)--(428,291.5);
+\inside{(440,281)--(453,281)}
+\tkn{454}{272.5}{63}{共享值结构}{jshaiqing}
+\cent{579}{272}{jscangdai}{9.3}{\bfseries 消息、独立 IE…}
+\cent{579}{289}{jsmose}{8.8}{逐个使用位置验前提}
+\rulejs{322}{307}{628}
+\leftt{322}{319}{jshaiqing}{10}{\bfseries 2\quad 从子结构推到整条消息，验证所有可达组合}
+\band{324}{329}{51}{计数}{jswhite}{jscangdai}
+\band{376}{329}{111}{重复 N 项}{jsshilan!19!white}{jshaiqing}
+\band{488}{329}{64}{可选尾字段}{jszheshi!22!white}{jschenzhe}
+\cent{349.5}{353}{jscangdai}{9.5}{\bfseries 1}
+\cent{376}{353}{jssmoke}{9.5}{+}
+\cent{431}{353}{jshaiqing}{9.5}{\bfseries 2N}
+\cent{487}{353}{jssmoke}{9.5}{+}
+\cent{520}{353}{jschenzhe}{9.5}{\bfseries F}
+\inside{(555,353)--(568,353)}
+\cent{597}{353}{jssonglv}{9.5}{\bfseries 与 L 相等}
+\cent{592}{337}{jschenzhe}{9.5}{\bfseries 声明推导}
+\leftt{323}{369}{jszhusha}{9.5}{\bfseries 反例}
+\leftt{352}{369}{jsmose}{9.5}{若只算 1 + 2N，F = 1 时即使列表正确，总长仍少 1 字节。}
+\rulejs{322}{379}{628}
+\leftt{322}{390}{jshaiqing}{10}{\bfseries 3\quad 逐入口核对所有输入，分别验证发送与接收}
+\cent{475}{405}{jsmose}{9.5}{逐项验证必需行为，排除禁止结果，含拒绝、忽略与恢复。}
+\path[fill=jswhite,rounded corners=2bp] (321,414) rectangle (629,443);
+\cent{475}{428.5}{jscangdai}{10}{\bfseries 同一份声明满足全部要求，即证明语言在该范围内表达完备。}
+\edge{(279,332)--(310,332)}
+\edge{(454,192)--(454,220)}
+\edgecap{409}{206}{声明含义}
+\edge{(679,192)--(679,209)--(564,209)--(564,220)}
+\edgecap{521}{209}{组合行为}
+
+% A5-A8. Product side. No new public API.
+\panel{677}{220}{916}{270}{jssuzhi}{jshaiqing}{A5}{解析与准入}{工件核验与证明}
+\leftt{687}{255}{jscangdai}{9.5}{\bfseries .proto}
+\inside{(719,255)--(732,255)}
+\cent{774}{255}{jshaiqing}{9.5}{\bfseries DescriptorSet}
+\inside{(815,255)--(829,255)}
+\cent{868}{255}{jsmose}{9.5}{选项保真与准入}
+\draw[draw=white,line width=5bp] (671,199)--(687,199);
+\edge{(618,192)--(618,199)--(674,199) .. controls(674,194)and(684,194)..(684,199)--(732,199)--(732,220)}
+\edge{(840,192)--(840,220)}
+\edgecap{771}{207}{解释规则}
+\edgecap{879}{207}{静态前提}
+
+\panel{677}{281}{916}{331}{jssuzhi}{jshaiqing}{A6}{编译与计划保持}{机器证明}
+\leftt{687}{316}{jsmose}{9.5}{源模型}
+\inside{(723,316)--(738,316)}
+\cent{752}{316}{jshaiqing}{10}{\bfseries IR}
+\inside{(765,316)--(778,316)}
+\leftt{784}{316}{jshaiqing}{9.5}{\bfseries ProfilePlan}
+\rightt{907}{316}{jsshenzhu}{9}{行为等价}
+\edge{(796,270)--(796,281)}
+\edge{(926,192)--(926,306)--(916,306)}
+
+\panel{677}{342}{916}{392}{jssuzhi}{jshaiqing}{A7}{Rust 实现精化}{机器证明}
+\leftt{687}{377}{jsmose}{9.5}{按计划执行，保证终止}
+\draw[jssmoke,line width=.7bp](787,377)--(797,377) (797,370)--(797,384);
+\inside{(797,370)--(808,370)}
+\inside{(797,384)--(808,384)}
+\leftt{813}{370}{jssonglv}{9.5}{成功提交结果}
+\leftt{813}{384}{jszhusha}{9.5}{失败不留部分结果}
+\edge{(796,331)--(796,342)}
+
+\panel{677}{403}{916}{451}{jsqingci!18!white}{jssonglv}{A8}{Python 绑定与交付}{工程验证}
+\leftt{687}{436}{jsmose}{9.5}{PyO3 映射}
+\inside{(741,436)--(756,436)}
+\leftt{762}{436}{jssonglv}{9.5}{\bfseries wheel}
+\inside{(799,436)--(812,436)}
+\rightt{905}{436}{jsmose}{9.5}{按平台安装与验证}
+\edge{(796,392)--(796,403)}
+
+\edge{(465,451)--(465,474)}
+\edgecap{392}{462.5}{同一声明符合协议}
+\edge{(796,451)--(796,474)}
+\edgecap{737}{462.5}{交付制品保持声明行为}
+\path[fill=jsyuebai,rounded corners=3bp] (26,474) rectangle (934,500);
+\leftt{38}{487}{jscangdai}{12}{\bfseries 交付包何时符合协议？}
+\leftt{202}{487}{jsmose}{10.5}{声明满足协议要求，制品保持声明行为。两条路径须使用同一份 Schema，且版本、方向、预算和外部假设一致。}
+\draw[draw=jsqingci,line width=.65bp] (26,507)--(934,507);
+\leftt{26}{520}{jssmoke}{8.5}{A0–A8 证明方法\quad 2026-12-30\qquad 条款提取依赖人工评审。机器证明为待证目标，列表与尾字段为假设示例。工程验证仅覆盖受测制品。}
+\rightt{899}{520}{jssmoke}{8.5}{结绳\quad /\quad v0.9}
+\rightt{934}{520}{jscangdai}{9}{\bfseries 01}
+\end{tikzpicture}\end{textblock*}
+\end{document}

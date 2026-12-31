@@ -8,6 +8,13 @@ This directory owns the method for proving properties of the generic Codec desig
 
 [Final proof outline](reviews/PROOF-OUTLINE-2026-12-30.md) · [A0–A8 proof plan](formal-verification.md#assurance-layers) · [Input coverage](formal-verification.md#coverage-proof) · [Compilation and refinement](formal-verification.md#choice-proof) · [Existing obligations](traceability/TRACEABILITY.md#assurance-map) · [End-to-end checks](formal-verification.md#delivery-audit)
 
+## Technical report
+
+- [From Messages to Proofs](report/README.md): [Chinese PDF](report/out/jiesheng-codec-formal-verification.zh-CN.pdf), [English PDF](report/out/jiesheng-codec-formal-verification.en.pdf), and [build and maintenance notes](report/README.md).
+- [Quality record](report/QA-2026-12-31.md) for the reviewed edition.
+
+The report is an explanatory publication of the accepted method, not a new source of obligations or proof status.
+
 ## Reading order
 
 1. [Formal model and proof obligations](formal-verification.md)

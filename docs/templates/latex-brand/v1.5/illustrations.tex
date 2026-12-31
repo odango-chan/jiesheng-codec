@@ -1,0 +1,42 @@
+\newcommand{\lead}[1]{\par\medskip\noindent{\sffamily\bfseries\color{jscangdai}#1}\quad}
+\clearpage
+\JSgroup{\JSL{架构与消息时序}{Architecture and sequences}}
+\section{\JSL{组件架构与调用入口}{Two entry points, one codec core}}
+\JSL{一份 Python 绑定需要承担多少协议逻辑？先画出两个调用方，再找它们共用的接口。图中将语言适配留在上层，把计划的构建和执行放在同一个 Rust 核心里。}{How much protocol logic belongs in the Python bindings? Trace both callers to their first shared interface. The proposed split keeps language conversion in the adapter and gives one Rust core responsibility for building and running plans.}
+\plate{components}{\JSL{组件职责示意。箭头从调用方指向被调用方，浅底标出模块边界。}{Component view. Arrows point from callers to callees. Pale regions mark module boundaries.}}
+\subsection*{\JSL{如何判断一条规则应该放在哪一层？}{Which layer owns a rule?}}
+\JSL{假设一段输入的长度字段超过父容器边界。无论调用方使用哪种语言，执行器都应依据同一条边界规则处理。Python 绑定负责把结果和错误转换成调用方熟悉的对象。若绑定还要重新解释长度，就可能产生两套行为。}{Suppose a length would exceed the parent boundary. The runtime applies the same rule for both callers. The Python bindings convert the result or error into Python objects. Reinterpreting the length in the bindings could give the two callers different answers.}
+\lead{\JSL{读图边界}{Scope}}\JSL{这是职责划分示例。方框不代表独立进程，也不规定 crate 的数量。要看各组件处理哪些数据，请看下一页。}{This view proposes responsibilities. Boxes place no constraints on processes or crate counts. The next page follows the data.}
+\clearpage
+\section{\JSL{数据流与计划复用}{One plan for both directions}}
+\JSL{画架构图时，先找出跨越阶段的对象。这里是 \texttt{ProfilePlan}。上层说明计划从何而来，下层说明解码和编码各自怎样使用它。沿赭色箭头可以直接找到两层之间唯一传递的对象。}{Start with the object shared across phases. Here, \texttt{ProfilePlan} connects the loading pipeline to both runtime operations. Follow the ochre arrow from the bound plan to the two functions that reuse it.}
+\plate{dataflow}{\JSL{编解码器的逻辑架构。两条水平路径可独立调用，箭头指向数据的去处。}{Logical architecture. The horizontal paths are independent. Arrows show data flow.}}
+\subsection*{\JSL{什么时候要重新加载？}{When does the plan change?}}
+\JSL{同一版本、同一组绑定下，换一条输入消息即可再次执行。若字段位宽、类型约束或消息绑定发生变化，应重新检查源描述符并构建对应计划。加载失败时，不把未完成的计划交给执行层。}{A new input can reuse the plan under the same version and bindings. A change in field width, type constraints or message binding calls for a new check and a new plan. A failed load cannot supply a partial plan to the runtime.}
+\lead{\JSL{画法}{Drawing rule}}\JSL{浅底分区表示阶段，直角框表示对象或操作。加载阶段从左向右读，执行阶段按每条箭头单独读。图宽 144 mm，相邻加载节点净距 10 mm。}{Use pale regions for phases and square corners for objects and operations. Read each runtime lane in its own direction. The figure spans 144 mm with 10 mm gaps between load nodes.}
+\lead{\JSL{评审问题}{Review question}}\JSL{能否只执行解码？可以。图中的上下两条路径共用计划，调用方不必为了得到结构值而先执行一次编码。}{Can a caller decode without first encoding? Yes. Both paths use the same plan, and either can run independently.}
+\clearpage
+\section{\JSL{跨端消息时序}{One message across two endpoints}}
+\JSL{沿用规范中的 5GMM 鉴权拒绝样本。先看中间横跨两端的下行消息，再看它前后的本地调用。编码器和解码器都在各自端内工作。图中省略传输层和安全封装。}{The 5GMM sample carries an Authentication Reject from the AMF to the UE. The encoder and decoder are local to their respective endpoints. Transport and security wrapping are omitted.}
+\plate{sequence}{\JSL{时间向下。中间只有一条 NAS 消息。下方字节带按偏移量定位其内容。}{Time runs down. The byte strip expands the single NAS message sent over the link.}}
+\subsection*{\JSL{为什么这条拒绝消息用赭色？}{Why is the reject message ochre?}}
+\JSL{“拒绝”是本条消息的业务含义。编解码器仍可成功处理它。赭色突出跨端消息，朱砂留给实际发生的处理错误。若把本地函数返回也画成跨端消息，读者容易误以为终端还回送了一条响应。}{Rejection is the protocol outcome. The codec can process this message successfully. Ochre marks the transfer between peers. Cinnabar is reserved for processing errors. The final return stays inside the UE.}
+\lead{\JSL{核对长度}{Length check}}\JSL{必选头 3 字节，标签 1 字节，长度 2 字节，值 4 字节。外层 \texttt{00 04} 只覆盖偏移量 6 至 9 的四个字节。}{Three header bytes, one tag, two length bytes and four value bytes make ten. The outer \texttt{00 04} counts only offsets 6 through 9.}
+\clearpage
+\section{\JSL{调用时序与互斥分支}{Same bytes, two outcomes}}
+\JSL{沿用简化 TLV 算例。类型、长度各占一字节。输入为 \mbox{\texttt{01 00 02}}，入口为 0，只改变父区间 $[0,e)$ 的右端点。}{In the simplified TLV model, each item starts with one type byte and one length byte. Keep \texttt{01 00 02} and entry zero fixed. Only the end of the parent interval $[0,e)$ changes.}
+\plate{alternative}{\JSL{两个分支共用首次读取。每次只走一个分支。竖条表示局部处理区间。}{The first read is shared. Exactly one branch runs. Narrow bars mark local work.}}
+\plate{windows}{\JSL{竖线标出右端点。斜纹中的字节在本次读取范围之外。}{The rule marks the right boundary. Hatching marks a byte outside the input range.}}
+\JSL{$e=2$ 时，第一项合法且值为空，正好读完。$e=3$ 时，类型 \texttt{02} 已在区间内，却没有长度字节。列表解码器丢弃第一项，调用方看到的游标仍为 0。}{At $e=2$ the empty first item completes the list. At $e=3$ the next type \texttt{02} has no length byte. The decoder discards the staged item and restores the caller's cursor to zero.}
+\clearpage
+\input{new-chapters.tex}
+\clearpage
+\section{\JSL{配色与黑白校样}{Colour and grayscale proof}}
+\JSL{沿用既有的二十色色谱。日常图用苍黛和烟灰组织主次，竹青画辅助线。需要强调时再加赭石，用沉赭写小字。只在确实发生错误的路径上使用朱砂。}{Use the existing palette. Pine and smoke carry the main structure. Bamboo supports lifelines. Use ochre for focus, umber for small labels and cinnabar for errors.}
+\plate{tones}{\JSL{上排是原色，下排是等亮度灰色。数值为各色与白底的对比度。}{Colour above, equivalent luminance below. Ratios are measured against white.}}
+\subsection*{\JSL{时序图的五种线型}{Five marks for sequence diagrams}}
+\plate{strokes}{\JSL{返回与错误返回使用相同的箭头，必须在文字中说明错误。}{Error replies retain the return arrow. Name the failure explicitly.}}
+\lead{\JSL{尺寸}{Dimensions}}\JSL{\JSfig{fig:sequence} 宽 144 mm，四条生命线的中心距为 38 mm。调用线 0.8 pt，返回线 0.7 pt，协议消息线 1.05 pt。箭头旁的文字离线 1.25 mm。}{\JSfig{fig:sequence} spans 144 mm. Four lifelines sit 38 mm apart. Calls use 0.8 pt, replies 0.7 pt and protocol transfers 1.05 pt. Labels sit 1.25 mm above the line.}
+\lead{\JSL{灰度检查}{Grayscale check}}\JSL{竹青和赭石转灰后非常接近。即使去掉颜色，读者仍应能靠箭头、线宽和消息名找到跨端传输，靠条件和错误文字区分两个返回分支。}{Bamboo and ochre have similar luminance. Check that line weight and the message name identify the transfer in grayscale. Guards and explicit error text must distinguish the two outcomes.}
+\lead{\JSL{状态与依赖}{States and dependencies}}\JSL{状态转移、前提到结论均用实心箭头。状态机的失败路径加虚线和条件，证明依赖图的箭头只说明依据，不表示时间。}{Transitions and proof dependencies take filled tips. A failed transition has a dashed line and a guard. Proof edges express justification, independent of timing.}
+\input{review-diagrams.tex}

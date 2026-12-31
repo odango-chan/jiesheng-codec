@@ -1,0 +1,113 @@
+\section{From Plan to Rust and Python: What Must Be Proved for Delivery?}
+
+A plan that permits a behaviour in mathematics does not by itself show that a program on a particular platform behaves that way. A Rust executor may choose the wrong permitted branch, stop one step too late under a scarce budget, or leave partial output after failure; a Python binding may convert a value twice; an installed package may contain a library not compiled from the verified revision. A7 and A8 attach these concrete objects back to the earlier abstract models: A7 specifies how to prove that a fixed Rust implementation refines a plan, and A8 specifies how to prove that the module, wheel, and platform configuration actually imported by the user route calls to that implementation.
+
+\subsection{A7: execution after fixing revision, configuration, and policy}
+
+A7 concerns an actual call at a fixed revision, build option set, runtime environment, and cost version. A4 and A6 compare the protocol-permitted set with the declaration and the declaration with the plan, respectively; when the corresponding conclusions hold, A7 neither re-judges whether the plan's results conform to the protocol nor re-decides whether the plan lost a permitted result. It compares what Rust observes for the same input, budget, and fixed policy with what the plan semantics gives. A plan relation may retain several legal results for one input, and one encoded value may correspond to several spellings the protocol permits. Only after fixing a policy $\sigma$ and a delegation environment $e$ does that relation become the observation this call is required to reach. An executor may not wait for the result and then select an interpretation, nor switch to another legal branch after a failure to hide the first failure; if the interface authorises the caller to choose, that choice belongs to the input and cannot be overridden by the policy. Online ambiguity must already have been removed by the declaration rules or rejected as specified; a fixed policy may not be used to guess an online branch.
+
+Under that fixed policy, A7 must establish a three-part relation for every implementation path: at initialization, Rust's buffers, cursors, regions, and facts agree with the plan's initial state; at each execution step, it performs only an action the plan permits under that policy and preserves the corresponding values, bounds, write ownership, and budget records; at termination, the successful value, error, recovery, exact endpoint, and observable usage belong to the outcomes the plan semantics permits under the same policy. Normal termination, denial, recovery, and failed recovery are all included; simulation of “successful sample paths'' alone is not enough.
+
+\Needspace{82mm}
+\reportfigure{\FigRefinement}{A4 compares the protocol-permitted results with all results of the same declaration; A6 requires the plan to preserve all results of the source declaration in both directions, without deleting a legal choice; A7 compares execution observations only under a fixed policy, environment, and budget. A choice specified by the caller enters input $u$ and is not overridden by the fixed policy.}{fig:refinement}
+
+To realise this simulation, each abstract object in the plan must have a definite counterpart in Rust: bytes and buffers correspond to bounded slices, positions and regions to checked cursors, values and field identities to structures that preserve presence, plan rules and conditions to concrete branches, and budgets to per-dimension counters. Loops must also provide a strictly decreasing measure, or another justified progress argument, to show that no infinite execution exists. Mutable state of concurrent calls must be independent; a shared plan or cache may not become a hidden source of facts. Rust-specific memory safety, integer overflow, array bounds, allocation failure, and panic boundaries must also be checked as implementation obligations, because such faults change whether an invocation returns a result or has no result at all.
+
+\subsection{Budget: from “it will eventually fail'' to the exact step}
+
+\label{sec:budget}
+Chapter 6 used a simplified example of two reads to show that, under an insufficient budget, the stopping point and the amount already used are also part of the result. Here is the accounting form usable for A4 service and A7 execution. Fix a source model, policy, and delegation environment, and take a finite execution trace $t$ that is not truncated, with its actions numbered $1,\ldots,f$ in order. Before action $i$, let $\operatorname{Used}_{i-1}$ be cumulative usage, $\operatorname{Occ}_{i-1}$ current occupancy, and $\operatorname{Peak}_{i-1}$ the historical peak; under the fixed cost version and policy, action $i$ adds usage $a_i$ and a concurrent occupancy increment $d_i$. For $1\le i\le f$, define
+\begin{equation}
+\label{eq:need-full}
+\begin{aligned}
+\operatorname{Need}(t,0)&=0,\\
+\operatorname{Need}(t,i)&=\max\!\left(
+  \operatorname{Need}(t,i-1),\
+  \bigl(\operatorname{Used}_{i-1}+a_i,\
+        \max(\operatorname{Peak}_{i-1},\operatorname{Occ}_{i-1}+d_i)\bigr)
+\right).
+\end{aligned}
+\end{equation}
+The maximum is componentwise over resource dimensions. $\operatorname{Need}(t,i)$ is the budget vector needed to complete the first $i$ actions: considering only what one step requires is insufficient; it must also include cumulative usage so far and the peak ever reached. If every dimension is at most budget $Q$, write $\operatorname{Need}(t,i)\le Q$; otherwise the bound is not met. Let
+\begin{equation}
+\label{eq:denial}
+\operatorname{Den}(t,Q)=\{\,i\in\{1,\ldots,f\}\mid \operatorname{Need}(t,i)\not\le Q\,\}.
+\end{equation}
+If $\operatorname{Den}(t,Q)$ is empty, the whole trace can complete within $Q$; write its full result as $\operatorname{full}(t)$, including exit, final usage, and publication effects. Otherwise let $j=\min\operatorname{Den}(t,Q)$; action $j$ is not executed, and the result records \texttt{ResourceExhausted} at that site, the first insufficient dimension under the fixed diagnostic order, cumulative usage before the action, and an empty publication result. Combining the two cases gives $\operatorname{Cut}(t,Q)$:
+\begin{equation}
+\label{eq:cut-multi}
+\operatorname{Cut}(t,Q)=
+\begin{cases}
+\operatorname{full}(t), & \operatorname{Den}(t,Q)=\emptyset,\\
+\left(\begin{aligned}
+&\operatorname{ResourceExhausted},\operatorname{site}(t,j),\\
+&\operatorname{dim}(t,j,Q),\operatorname{usage}(t,j-1),\emptyset
+\end{aligned}\right), & \text{otherwise}.
+\end{cases}
+\end{equation}
+Here $\operatorname{site}(t,j)$ is the stage, path, and offset before action $j$, and $\operatorname{usage}(t,j-1)$ is the cumulative usage and peak before it. If several resource dimensions are insufficient at once, the first in the pre-agreed order is reported; shortages in different dimensions cannot be collapsed into one denial observation. Equation~\eqref{eq:cut} in Chapter 6 retains only the simplified single-resource, no-peak summary; the $\operatorname{Need}$ here is the multi-dimensional cumulative and peak form.
+
+\Needspace{82mm}
+\reportfigure{\FigBudgetCut}{The two-dimensional cumulative demands $(2,4,6)$ and $(1,3,6)$ both exceed $Q=(5,5)$ before the third step; action 3 is not executed, and the previously paid usage $(4,3)$, the first insufficient dimension, and the denial site must be retained, with an empty publication result.}{fig:budget-cut}
+
+With this cut defined, Budget compares two derivations. Fix the source model, protocol scope, mapping, cost version, policy, and environment, and take a required call $\xi$ with budget $Q$. Let $\operatorname{Runs}_S(q,\xi)$ be the set of maximal source derivations obtained from the root entry of $\xi$ under budget $q$, and define totality by
+\[
+  \operatorname{Total}(q,\xi)\ \equiv\
+  \operatorname{Runs}_S(q,\xi)\ne\emptyset
+  \ \land\
+  \forall\rho\in\operatorname{Runs}_S(q,\xi).\
+  \bigl(\operatorname{Finite}(\rho)\land\operatorname{Terminal}(\rho)\bigr).
+\]
+The first pass sets no budget limit and $\operatorname{Tr}(\xi)$ collects all finite and terminating traces; the second pass executes under $Q$, and $\operatorname{Obs}_S(\sigma,e,\xi,Q)$ is the set of results actually observed under the same policy and environment. Both passes require $\operatorname{Total}(\infty,\xi)$ and $\operatorname{Total}(Q,\xi)$, together with $\operatorname{Tr}(\xi)\ne\emptyset$. Truncation cannot replace these conditions, nor may one count only paths that happen to have terminated. Then require that the budget-limited observations equal exactly the results obtained by truncating every untruncated trace at $Q$, and that every observation satisfy the usage limits, region isolation, and result mapping. The key set equality is
+\begin{equation}
+\label{eq:budget-obs}
+\operatorname{Obs}_S(\sigma,e,\xi,Q)
+=
+\bigl\{\operatorname{Cut}(t,Q)\mid t\in\operatorname{Tr}(\xi)\bigr\}.
+\end{equation}
+This equality compares not only successful outputs but also failure sites, accumulated usage, peaks, rollback, and “the next step that has not yet run''. If an implementation moves a budget check from before an action to after it, it may still produce the same final successful value, but it will charge for an action that should not have executed or move the first shortage to a later site; the observations on the two sides are then no longer equal.
+
+If these conditions hold under every supported budget, the call conforms to its budget under that policy and environment. If all untruncated maximal executions of a call terminate and complete within $Q$, then $Q$ is \textbf{sufficient} for that call. Formally,
+\begin{equation}
+\label{eq:enough}
+\operatorname{Enough}_{\sigma,e}(\xi,Q)
+\ \equiv\
+\operatorname{Total}(\infty,\xi)\ \land\
+\operatorname{Tr}(\xi)\ne\emptyset\ \land\
+\forall t\in\operatorname{Tr}(\xi).\
+\operatorname{Need}\bigl(t,\operatorname{final}(t)\bigr)\le Q,
+\end{equation}
+where $\operatorname{final}(t)=|t|$ is the index of the last action of the trace. This is stronger than “at least one execution can complete'': every execution possible under the same policy must complete, and a divergent or stalled maximal execution cannot simply be excluded from the count. If a platform promises to provide a budget $Q$ for a call, it must prove that such a $Q$ exists and covers all required paths; when the budget actually supplied by the caller is insufficient to complete that call, execution must still terminate safely and, by \eqref{eq:budget-obs}, expose the first denial, the first insufficient dimension, and the preceding usage. Insufficient budget never removes a protocol input that must be handled. \texttt{A7-COMMON-011} rechecks this against the platform's actual required-call and budget tables, including Load and prescribed rejection.
+
+\subsection{How a request reaches Rust and a result returns to Python}
+
+Python is the public interface. When a user calls \texttt{load}, \texttt{decode}, or \texttt{encode}, the call may actually pass through Python objects, binding-layer argument conversion, the Rust entry, dynamic Protobuf messages, and result construction. A8 must prove that these conversions do not change requests or observable results. A simple counterexample: the binding layer swaps 1 and 2 when reading a value and swaps them again when writing it back; a local round trip still returns the original value, but when the user asks to encode 1, Rust has already received 2. Round-trip agreement cannot detect an error made simultaneously in both directions; each conversion must be checked separately against input mapping $M$ and result mapping $\pi$.
+
+For Load, A8 checks that the descriptors, options, and limits passed down from Python are exactly the inputs verified by A5, and that the loading result or exception is delivered under contract. For Decode, it checks that the user-supplied bytes, region, and budget arrive intact; that the returned structured value preserves field presence, branches, order, multiplicity, exact endpoint, and retained information; and that errors preserve class, stage, and offset. For Encode, it checks that the caller's field values, explicit choices, and presence enter the correct Schema input, that the emitted bytes come from the verified plan, and that on failure no partial bytes are published to the user. If one plan has several message entries, A8 must also state which entry the actual call binds to, or which wire bits determine the entry; if neither can be done, no complete guarantee can be given for that entry.
+
+Let $x$ be a structured effective value in the agreed range and $p$ a Python-side Protobuf object conforming to the interface contract. Let $\operatorname{write}\colon X\to PB$ map a structured value to the bound Python representation, and $\operatorname{read}\colon PB\to X$ map a Python object back to a structured value. When allowing only representational differences explicitly licensed by the interface contract, check both
+\begin{equation}
+\label{eq:round-read-write}
+\operatorname{read}(\operatorname{write}(x))\equiv_X x,
+\qquad
+\operatorname{write}(\operatorname{read}(p))\equiv p.
+\end{equation}
+The first equation checks that the structured value still retains every choice after passing through the Python representation, where $\equiv_X$ is the equivalence relation declared in advance by the interface contract on $X$; the second checks that a user-visible object remains equivalent to the original after the Rust/structured round trip. Both equations must be understood within the stated range: absence of a field versus an explicit default, empty byte strings versus an empty message, an unselected list versus a selected empty list, oneof branches, and caller-specified choices may not be merged under an undeclared equivalence relation. An equivalence symbol may be used only when two objects agree in every observation the protocol cares about and differ only in representation irrelevant to those observations; they may not be merged merely because they look the same under some Python serialization function.
+
+\Needspace{88mm}
+\reportfigure{\FigPythonChain}{A8 must check both the read/write mappings between Python and Rust and that the wheel, PyO3 module, Rust build, and executed plan belong to the same artifact. Swapping two values on both read and write lets a local round trip pass while changing the value Encode actually emits.}{fig:python-chain}
+
+\subsection{Installed packages and the final composite claim}
+
+A Python call may also take a machine-determined path before it reaches the verified Rust library. A8 requires checking, platform by platform, the wheel's sources, dependencies, ABI, build settings, and bundled generated modules, and tracing them to the Rust build and loaded artifact that were actually verified. If the wheel for platform A used a different compiler or dependency version, the tests and proofs for platform B cannot substitute for it. Interpreter version, FFI lifetimes, ownership, exception conversion, early rejection, resource limits, concurrent calls, and failure atomicity must all be checked at the real entry. If the actual module changes a value or accepts input not covered by the plan before entering the core, an error can still occur even when the core implementation is fully correct.
+
+At this point the composite claim at the delivery layer can be stated. It places A4's conclusion about the declaration together with A5–A8's conclusions about loading, compilation, execution, and delivery in the same installed package, platform, and configuration.
+
+\begin{JSobligation}[A8-COMMON-004: the delivery claim (to be proved)]
+\label{obl:delivery}
+Fix one installed package, target platform, and call configuration, and require that the declaration $S$ verified by A4 and the supported declaration traced by A8 be one and the same, with the same versions, direction, input domain, budget, policy, cost version, and external assumptions. If, under those conditions, A4's conformance conclusion and all obligations of A5, A6, A7, and A8 hold, then for every agreed call and every supported budget: execution terminates safely; with sufficient budget, Load publishes or rejects according to admission, Encode and Decode return results in the corresponding permitted set, and a pre-entry rejection follows its contract; with insufficient budget, the first denial site and previously paid usage are preserved, and no partial result is published.
+\end{JSobligation}
+
+This claim is a synthetic target still to be proved, not work completed by this report. Its proof direction is: start from an actual Python call, pass through A8's input mapping into the policy fixed by A7, follow A7's simulation step by step to the actual plan, use A6's two-way preservation and A5's source-model binding to return to the same $S$ verified by A4, and finally use A4's permitted set to obtain the protocol conclusion. If any step is missing, the conclusion can stop only at the last object for which there is evidence: a plan proved correct without the actual loader, a Rust core proved correct without the wheel, or a source proved to conform without the generated artifact.
+
+A8 also does not automatically extend all earlier results to arbitrary protocols, platforms, or implementations. Changing the protocol scope, language version, Profile, direction, input mapping, cost rules, build configuration, or platform changes the relevant quantifiers and assumptions; before reusing old evidence, the premises must be proved to still hold, or the affected part must be proved again. Only after these conditions are discharged item by item is there a scoped conclusion about a real installed package; this chapter has not proved that any program is already correct.

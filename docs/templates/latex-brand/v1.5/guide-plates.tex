@@ -1,0 +1,343 @@
+\NewPlate{lead}{
+\begin{tikzpicture}[plate]
+\foreach \x/\w/\cl/\t in {0/24/jscangdai/协议标识,33/27/jscangdai/备用与安全头,69/25/jschenzhe/消息类型,103/33/jssmoke/可选 EAP}{
+ \ifnum\x=103\draw[\cl,dashed,line width=.75pt] (\x,42) rectangle ++(\w,11);\else\draw[\cl,line width=.75pt] (\x,42) rectangle ++(\w,11);\fi
+ \node[ttl,text=\cl] at (\x+\w/2,47.5){\t};}
+\foreach \x in {24,60,94}\draw[arr] (\x,47.5)--++(9,0);
+\draw[gridline] (0,36)--(136,36) (0,15)--(136,15);
+\node[anchor=west,ttl] at (0,29){第 2 字节};
+\node[anchor=west,lbl] at (0,22){两组各占 4 位};
+\fill[jsyuebai] (43,20) rectangle (89,31);
+\fill[jsqingci!34] (89,20) rectangle (135,31);
+\draw[jscangdai] (43,20) rectangle (135,31) (89,20)--(89,31);
+\node at (66,25.5){备用位\quad\texttt{0000}};
+\node at (112,25.5){安全头类型\quad\texttt{0000}};
+\foreach \x/\w/\cl/\t/\v in {0/3/jscangdai/头部/{7E 00 58},3/1/jsshenzhu/T/78,4/2/jsshenzhu/L/{00 04},6/4/jschenzhe/V/{04 01 00 04}}{
+ \fill[\cl] (\x*13.6,0) rectangle ++(\w*13.6,9);
+ \node[font=\ttfamily\small,text=white] at ({(\x+\w/2)*13.6},4.5) {\v};
+ \node[ttl,text=\cl] at ({(\x+\w/2)*13.6},-4) {\t\enspace\w};}
+\draw[white] (54.4,0)--(54.4,9);
+\end{tikzpicture}}
+\NewPlate{pagegrid}{
+\begin{tikzpicture}[plate]
+\filldraw[draw=jsqingci,fill=white] (0,0) rectangle (84,118.8);
+\fill[jssuzhi] (12.37,9.6) rectangle (71.63,107.6);
+\draw[jszhuqing,dashed] (12.37,5)--(12.37,114) (71.63,5)--(71.63,114);
+\node[anchor=west] at (12.37,112){\includegraphics[height=3.6mm]{brand-assets/lockup.pdf}};
+\draw[gridline] (12.37,110)--(71.63,110);
+\foreach \y in {96,93,90,87,61,58,55,52,49,46,19,16,13}
+ \draw[jsqingci,line width=.8pt] (12.37,\y)--(71.63,\y);
+\draw[jscangdai,line width=1.9pt] (33,102)--(51,102);
+\fill[jsqinghui] (12.37,67) rectangle (71.63,82);
+\foreach \x/\w/\cl in {16/12/jscangdai,29/15/jszhuqing,45/22/jszheshi}\fill[\cl] (\x,72) rectangle ++(\w,5);
+\draw[jscangdai] (12.37,23) rectangle (71.63,41);
+\foreach \y in {27,31,35,39}\draw[jssmoke] (16,\y)--++(26,0);
+\draw[gridline] (12.37,5.2)--(35,5.2) (67,5.2)--(71.63,5.2);
+\draw[dim] (0,77)--(12.37,77);
+\draw[dim] (12.37,64)--node[tag]{148.2 mm}(71.63,64);
+\foreach \y/\x/\a/\b in {112/72/页眉/标志与短标题,103/53/正文起点/距页顶 28 mm,77/72/图表宽度/与正文共用两条边线,46/72/中文行宽/40 个全角字,30/72/代码框/内边距计入总宽,9.6/72/正文终点/距页底 24 mm}{
+ \draw[jszhuqing,thin] (\x,\y)--(91,\y);
+ \fill[jszheshi] (\x,\y) circle (.65);
+ \node[ttl,anchor=west] at (94,\y){\a};
+ \node[lbl,anchor=west] at (94,\y-5){\b};}
+\end{tikzpicture}}
+\NewPlate{spacing}{
+\begin{tikzpicture}[plate]
+\draw[jsqingci,line width=.75pt] (0,0) rectangle (105,52);
+\draw[jscangdai,line width=1.3pt] (16,10) rectangle (89,42);
+\fill[jsyuebai] (28,18) rectangle (77,34);
+\node[ttl] at (52.5,26){消息类型\quad\texttt{58}};
+\draw[dim] (0,26)--node[above=2pt,lbl]{16 px}(16,26);
+\draw[dim] (16,26)--node[above=2pt,lbl]{12}(28,26);
+\draw[dim] (52,34)--(52,42) (52,10)--(52,18);
+\node[lbl,anchor=west] at (55,38){8 px};
+\node[lbl,anchor=west] at (55,14){8 px};
+\foreach \x/\y/\a in {105/48/图框内沿,89/38/节点内沿,77/20/文字行框}{
+ \draw[jszhuqing] (\x,\y)--(112,\y);
+ \fill[jschenzhe] (\x,\y) circle(.55);
+ \node[anchor=west,ttl] at (114,\y){\a};}
+\end{tikzpicture}}
+\NewPlate{corners}{
+\begin{tikzpicture}[plate]
+\foreach \x/\r/\a in {0/0/直角 · 采用,48/4/微圆角 · 对照,96/8/圆角 · 对照}{
+\draw[jscangdai,rounded corners=\r pt,line width=.75pt] (\x,0) rectangle ++(41,11);
+\node at (\x+20.5,5.5){\a};}
+\end{tikzpicture}}
+\NewPlate{breaks}{
+\begin{tikzpicture}[plate]
+\foreach \x/\title in {0/整表后移,48/分行续排,96/图注跟随}{
+ \node[ttl] at (\x+21,57){\title};
+ \foreach \u in {0,22}{
+ \draw[gridline] (\x+\u,16) rectangle ++(19,35);}
+ \foreach \y in {48,46,44,42,40}\draw[jsqingci] (\x+2,\y)--++(15,0);}
+\fill[jsyuebai] (2,18) rectangle (17,37);
+\foreach \x/\top/\n in {24/48/6,50/36/3,72/48/3}{
+ \fill[jscangdai] (\x,\top) rectangle ++(15,-3);
+ \foreach \i in {1,...,\n}\draw[jszhuqing] (\x,\top-3-\i*3.7)--++(15,0);}
+\foreach \y in {29,26,23,20}\draw[jsqingci] (72,\y)--++(15,0);
+\foreach \y in {37,35,33,31,29,27}\draw[jsqingci] (98,\y)--++(15,0);
+\fill[jsyuebai] (120,35) rectangle ++(15,13);
+\foreach \i/\h/\c in {0/4/jscangdai,1/8/jszheshi,2/6/jszhuqing}\fill[\c] (122+\i*4,37) rectangle ++(3,\h);
+\draw[jschenzhe,line width=.8pt] (121,32)--++(13,0);
+\foreach \x/\t in {0/出现大块空白,48/续页重复表头,96/图与说明同页}\node[lbl] at (\x+21,10){\t};
+\end{tikzpicture}}
+\NewPlate{chain}{
+\begin{tikzpicture}[plate]
+\foreach \x/\a/\b/\c in {0/源描述/SourceContract/T0 与 T1,50/计划语义/Plan/T2 至 T7,100/执行结果/Rust/T8}{
+ \draw[jscangdai,line width=.75pt] (\x,10) rectangle ++(38,17);
+ \node[ttl] at (\x+19,21.5){\a};
+ \node[val] at (\x+19,15){\b};
+ \draw[jszhuqing] (\x+19,10)--++(0,-4);
+ \node[font=\sffamily\small\bfseries,text=jschenzhe] at (\x+19,2){\c};}
+\draw[arr] (38,18.5)--(50,18.5) (88,18.5)--(100,18.5);
+\node[lbl] at (19,-5){保持语义或明确拒绝};
+\node[lbl] at (69,-5){读写、组合与往返};
+\node[lbl] at (119,-5){精化、安全与终止};
+\end{tikzpicture}}
+\input{palettes.tex}
+\NewPlate{ramps}{
+\begin{tikzpicture}[plate]
+\node[anchor=west,ttl] at (0,17){顺序色阶};
+\node[anchor=west,ttl] at (0,-9){发散色阶};
+\foreach \x/\col/\ink/\val/\co/\inva/\valb in {0/jsyuebai/jsmose/0/jschenzhe/white/{−2},1/jsqinghui/jsmose/25/jsxingse/jsmose/{−1},2/jsqingci/jsmose/50/jsyuebai/jsmose/0,3/jsshenzhu/white/75/jsqingci/jsmose/{+1},4/jscangdai/white/100/jscangdai/white/{+2}}{
+ \fill[\col] (\x*28.5,0) rectangle ++(27.9,12);
+ \node[font=\small\ttfamily,text=\ink] at (\x*28.5+14,6){\val};
+ \fill[\co] (\x*28.5,-26) rectangle ++(27.9,12);
+ \node[font=\small\ttfamily,text=\inva] at (\x*28.5+14,-20){\valb};}
+\end{tikzpicture}}
+\NewPlate{lines}{
+\begin{tikzpicture}[plate]
+\foreach \y/\c/\ls/\txt in {0/jscangdai/solid/主系列,1/jszheshi/dashed/比较组,2/jszhuqing/dotted/辅助组,3/jsshilan/dashdotted/备用组}{
+ \begin{scope}[shift={({mod(\y,2)*73},{-floor(\y/2)*12})}]
+ \draw[\c,\ls,line width=1.15pt](0,0)--(36,0);
+ \ifcase\y \fill[\c] (18,0)circle(1.6);\or\fill[\c](16.5,-1.5)rectangle ++(3,3);\or\fill[\c](18,2)--(16,-1.4)--(20,-1.4)--cycle;\or\fill[\c](18,2)--(20,0)--(18,-2)--(16,0)--cycle;\fi
+ \node[anchor=west]at(40,0){\txt};\end{scope}}
+\end{tikzpicture}}
+\NewPlate{counts}{
+\begin{tikzpicture}[formal]
+\node[ttl] at(7,73){\JSL{字节}{Bytes}};
+\foreach \x/\h in {34/\JSL{成功}{Parsed},55/\JSL{拒绝}{Rejected},76/\JSL{总数}{Total},144/\JSL{成功率}{Rate}}\node[ttl,anchor=east] at(\x,73){\h};
+\foreach \x/\w in {83/0,102.5/50,122/100} \node[lbl]at(\x,73){\w\%};
+\foreach \x in {83,102.5,122}{\draw[jsqinghui,line width=.5pt] (\x,0)--(\x,69);}
+\foreach \y/\u/\v/\n/\r in {0/1/0/1/100.0,1/0/3/3/0.0,2/3/6/9/33.3,3/9/18/27/33.3,4/36/45/81/44.4,5/54/189/243/22.2,6/270/459/729/37.0,7/729/1458/2187/33.3}{
+ \pgfmathsetmacro{\mid}{65-\y*8.5}
+ \draw[jsqinghui,line width=.4pt](0,\mid+4.25)--(144,\mid+4.25);
+ \node[val]at(7,\mid){\y};
+ \foreach \x/\c in {34/\u,55/\v,76/\n}\node[val,anchor=east]at(\x,\mid){\c};
+ \fill[jsqinghui!52](83,\mid-1.65)rectangle(122,\mid+1.65);
+ \fill[jscangdai](83,\mid-1.65)rectangle({83+39*(\u/\n)},\mid+1.65);
+ \node[val,anchor=east]at(144,\mid){\r\%};}
+ \draw[gridline](0,1.25)--(144,1.25);
+\end{tikzpicture}}
+\NewPlate{direction}{
+\begin{tikzpicture}[plate]
+\node[box,minimum width=26mm,minimum height=11mm](n)at(13,0){网络};
+\node[box,minimum width=26mm,minimum height=11mm](u)at(127,0){终端};
+\draw[arr](n.east)--node[above=2mm,ttl]{AUTHENTICATION REJECT}node[below=2mm,val]{7E 00 58} (u.west);
+\end{tikzpicture}}
+\NewPlate{fields}{
+\begin{tikzpicture}[plate]
+\foreach \x/\sty/\h/\v in {0/box/协议鉴别符/7E,37/box/备用与安全头/00,74/key/消息类型/58,111/opt/可选 EAP/{78 · TLV-E}}{
+ \node[\sty,minimum width=30mm,minimum height=16mm]at(\x+15,0){\h\\[1.2mm]\ttfamily\v};}
+\foreach \x in {30,67,104}\draw[arr] (\x,0)--++(7,0);
+\end{tikzpicture}}
+\NewPlate{bits}{
+\begin{tikzpicture}[plate]
+\fill[jsyuebai](0,0)rectangle(142,9);
+\node[ttl]at(9,4.5){字节};
+\foreach \i in {0,...,7}{\node[ttl] at(25+14*\i,4.5){\the\numexpr8-\i\relax};\draw[jsqingci](18+14*\i,9)--++(0,-9);}
+\node[ttl]at(136,4.5){值};
+\fill[jssuzhi] (18,-22)rectangle(74,-11);
+\fill[jsqingci!30] (74,-22)rectangle(130,-11);
+\draw[jscangdai,line width=.6pt](0,9)rectangle(142,-33) (18,9)--(18,-33) (130,9)--(130,-33) (74,-11)--(74,-22);
+\foreach \i/\v in {1/7E,2/00,3/58}{
+ \draw[jszhuqing](0,{11-11*\i})--(142,{11-11*\i});
+ \node[val]at(9,{5.5-11*\i}){\i};\node[val]at(136,{5.5-11*\i}){\v};}
+\node[ttl]at(74,-5.5){扩展协议鉴别符\quad 5GMM};
+\node at(46,-16.5){备用位\quad\texttt{0000}};
+\node at(102,-16.5){安全头类型\quad\texttt{0000}};
+\node[ttl,text=jschenzhe]at(74,-27.5){消息类型\quad Authentication Reject};
+\end{tikzpicture}}
+\NewPlate{lengths}{
+\begin{tikzpicture}[plate]
+\foreach \i/\v in {0/7E,1/00,2/58,3/78,4/00,5/04,6/04,7/01,8/00,9/04}{
+ \node[lbl] at(7+14*\i,37){\the\numexpr\i+1\relax};
+ \ifnum\i<3 \fill[jscangdai] (\i*14,21)rectangle ++(13.7,11);
+ \node[val,text=white] at(6.9+14*\i,26.5){\v};\fi
+ \ifnum\i<3\def\cc{jscangdai}\else\ifnum\i<6\def\cc{jsshenzhu}\else\def\cc{jschenzhe}\fi\fi
+ \fill[\cc](\i*14,0)rectangle ++(13.7,11);
+ \node[val,text=white]at(6.9+14*\i,5.5){\v};}
+\node[anchor=west,ttl]at(47,26.5){\JSL{只有必选头部，合计 3 字节}{Header only, 3 bytes}};
+\node[anchor=west,ttl]at(0,16){\JSL{加入 EAP-Failure，合计 10 字节}{With EAP-Failure, 10 bytes}};
+\foreach \x/\w/\h in {0/42/\JSL{必选头部}{Header},42/14/T,56/28/L,84/56/V}{
+ \draw[jssmoke](\x+.5,-1.5)--++(0,-2)--++(\w-1,0)--++(0,2);
+ \node[ttl]at(\x+\w/2,-7.5){\h};}
+\end{tikzpicture}}
+\NewPlate{envelope}{
+\begin{tikzpicture}[plate]
+\draw[jscangdai,line width=1pt] (0,0) rectangle (141,59);
+\node[anchor=west,ttl] at (4,53){NAS 可选信息元素\quad 7 字节};
+\foreach \x/\w/\a/\b in {4/18/标签/78,25/26/外层长度/{00 04}}{
+\fill[jssuzhi](\x,6)rectangle ++(\w,38);
+\draw[jszhuqing] (\x,6)rectangle ++(\w,38);
+\node[ttl] at(\x+\w/2,28){\a};
+\node[val] at(\x+\w/2,21){\b};}
+\filldraw[fill=jsyuebai,draw=jszheshi,line width=1pt] (55,6)rectangle(137,44);
+\node[anchor=west,ttl,text=jschenzhe]at(59,38){EAP 值区\quad 4 字节};
+\foreach \x/\w/\a/\b in {59/17/Code/04,78/23/Identifier/01,103/30/Length/{00 04}}{
+ \fill[white](\x,10)rectangle ++(\w,21);
+ \node[ttl]at(\x+\w/2,24){\a};\node[val]at(\x+\w/2,16){\b};}
+\draw[dim](55,48)--node[tag]{外层长度覆盖的范围}(137,48);
+\end{tikzpicture}}
+\NewPlate{constraints}{
+\begin{tikzpicture}[plate]
+\node[anchor=west,ttl]at(0,33){值域约束\quad SIZE(4)};
+\foreach \x/\v in {0/04,1/01,2/00,3/04}{
+ \fill[jsqingci!30] (55+21*\x,27) rectangle ++(20.5,12);
+ \node[val]at(65+21*\x,33){\v};}
+\node[anchor=west,ttl]at(0,9){线上长度};
+\node[anchor=west,lbl]at(0,3){LENGTH};
+\fill[jscangdai](37,0)rectangle(70,13);\node[val,text=white]at(53.5,6.5){00 04};
+\fill[jsyuebai](71,0)rectangle (138.5,13);\node[val]at(105,6.5){04 01 00 04};
+\draw[arr](53.5,13)--(53.5,20)--(105,20)--(105,13);
+\end{tikzpicture}}
+\NewPlate{asn}{
+\begin{tikzpicture}[plate]
+\foreach \x/\t in {0/源描述,50/抽象结构,100/需要回答的问题}\node[ttl]at(\x+20,9){\t};
+\foreach \y/\l/\m/\r in {0/message/SEQUENCE/字段怎样排序,1/oneof/CHOICE/选择哪一支,2/repeated/SEQUENCE OF/序列在哪里结束,3/bytes/OCTET STRING/字节范围有多大}{
+ \begin{scope}[shift={(0,{-14*\y})}]
+ \node[box,minimum width=40mm,minimum height=10mm,fill=jssuzhi,font=\small\ttfamily] (a) at (20,0){\l};
+ \node[box,minimum width=40mm,minimum height=10mm] (b) at (70,0){\m};
+ \draw[arr](a.east)--(b.west);
+ \draw[arr](b.east)--(100,0);
+ \node[anchor=west] at(103,0){\r};\end{scope}}
+\end{tikzpicture}}
+\NewPlate{layers}{
+\begin{tikzpicture}[plate]
+\foreach \n/\a/\b/\c in {3/协议类型与消息/{NasKeySetIdentifier、RegistrationRequest}/jscangdai,2/可复用的类型/{Boolean、UInt3、Spare4}/jsshenzhu,1/基础语义与约束/{INTEGER、BITS、SIZE、RANGE}/jschenzhe,0/原生 Protobuf/{bool、uint32、bytes、message、oneof}/jssmoke}{
+ \fill[\c] (0,\n*14) rectangle ++(13,12);
+ \node[val,text=white]at(6.5,\n*14+6){L\n};
+ \fill[jssuzhi] (13,\n*14)rectangle ++(128,12);
+ \node[anchor=west,ttl]at(17,\n*14+6){\a};
+ \node[anchor=west,font=\small]at(57,\n*14+6){\b};}
+\end{tikzpicture}}
+\NewPlate{options}{
+\begin{tikzpicture}[plate]
+\node[box,minimum width=50mm,minimum height=10mm](t) at(70,35){字段声明};
+\foreach \x/\h/\first/\second/\c in {22/公共约束/{VALUE · RANGE · SIZE}/值的合法范围/box,70/编码参数/{BITS · LENGTH · COUNT}/{SELECTOR · BOUNDARY}/box,118/协议配置/{M · C · O}/{T · L · V}/key}{
+\node[\c,minimum width=44mm,minimum height=23mm] (a) at(\x,0){\h\\[1.7mm]\footnotesize\first\\[1mm]\footnotesize\second};
+\draw[arr](t.south)--(70,21)-|(a.north);}
+\end{tikzpicture}}
+\NewPlate{choice}{
+\begin{tikzpicture}[plate]
+\node[box,minimum width=25mm,minimum height=12mm](a)at(13,0){选择值};
+\node[box,minimum width=35mm,minimum height=10mm](b)at(58,11){分支 0\quad 定长};
+\node[key,minimum width=35mm,minimum height=10mm](c)at(58,-11){分支 1\quad 列表};
+\draw[arr](a.east)--(32,0)|-(b.west);
+\draw[arr](a.east)--(32,0)|-(c.west);
+\draw[arr](c.east)--(88,-11);
+\foreach \x/\t in {88/1,105/2,122/$n$}{\draw[jscangdai](\x,-16)rectangle ++(15,10);\node at(\x+7.5,-11){项 \t};}
+\draw[jschenzhe,line width=1.15pt](139,-19)--(139,0);
+\node[anchor=east,lbl] at(139,4){父区间终点};
+\draw[arr](b.east)--(91,11)node[anchor=west,xshift=2mm,ttl]{读取固定宽度};
+\end{tikzpicture}}
+\input{tokens.tex}
+\NewPlate{decode}{
+\begin{tikzpicture}[plate]
+\node[box,minimum width=32mm,minimum height=9mm](start)at(46,0){\JSL{检查游标 $x$}{Check cursor $x$}};
+\foreach \y/\q/\name in {-18/{$x=e$}/end,-41/{$e-x\ge 2$}/hdr,-64/{$\ell\le e-x-2$}/val}{
+\node[diamond,draw=jscangdai,aspect=3.2,minimum height=15mm,minimum width=45mm,fill=jssuzhi,font=\small] (\name) at(46,\y){\q};}
+\node[box,minimum width=41mm,minimum height=11mm](ok)at(115,-18){\JSL{提交列表，返回 $e$}{Commit and return $e$}};
+\node[box,dashed,draw=jszhusha,minimum width=41mm,minimum height=18mm,text=jszhusha](err)at(115,-52.5){\JSL{丢弃临时列表}{Discard staged list}\\[1.2mm]\JSL{返回错误与 $s$}{Return error and $s$}};
+\node[key,minimum width=51mm,minimum height=10mm](step) at (46,-84){\JSL{暂存当前项，}{Stage item, }$x\gets q$};
+\draw[arr](start)--(end);
+\draw[arr](end)--node[tag]{\JSL{是}{Yes}}(ok);
+\draw[arr](end)--node[tag]{\JSL{否}{No}}(hdr);
+\draw[arr](hdr)--node[tag]{\JSL{是，读取长度}{Yes, read length}}(val);
+\draw[arr](val)--node[tag]{\JSL{是}{Yes}}(step);
+\draw[arr](hdr.east)--node[tag]{\JSL{否}{No}}(83,-41)|-([yshift=4mm]err.west);
+\draw[arr](val.east)--node[tag]{\JSL{否}{No}}(83,-64)|-([yshift=-4mm]err.west);
+\draw[arr](step.west)--(3,-84)--node[tag,rotate=90]{\JSL{回到循环头}{Repeat}}(3,0)--(start.west);
+\end{tikzpicture}}
+\NewPlate{counter}{
+\begin{tikzpicture}[plate]
+\foreach \x/\v/\a/\c in {0/01/\JSL{类型 T}{Type T}/jssuzhi,1/02/\JSL{长度 L}{Length L}/jssuzhi,2/AA/\JSL{值区内}{In value}/jsyuebai,3/BB/\JSL{容器外}{Outside}/jsqinghui}{
+ \filldraw[fill=\c,draw=jszhuqing] (16+27*\x,0) rectangle ++(27,12);
+ \node[val]at(29.5+27*\x,6){\v};
+ \node[lbl]at(29.5+27*\x,17){\x\quad\a};}
+\draw[jschenzhe,line width=1.3pt](97,-4)--(97,22)node[above=3pt,ttl,text=jschenzhe]{$e=3$};
+\draw[dim](70,-7)--node[tag]{\JSL{声明 2 字节}{2 bytes declared}}(124,-7);
+\node[lbl,anchor=east]at(14,6){$s=0$};
+\node[lbl,anchor=west]at(126,6){$|b|=4$};
+\end{tikzpicture}}
+\NewPlate{advance}{
+\begin{tikzpicture}[plate]
+\foreach \y/\k/\xx/\lab in {0/0/0/\JSL{初始}{Start},1/1/3/\JSL{暂存第一项}{Item 1 staged},2/2/5/\JSL{可以提交}{Commit}}{
+\begin{scope}[shift={(0,{-17*\y})}]
+\node[anchor=west,ttl]at(0,0){\lab};
+\foreach \i/\b in {0/01,1/01,2/7F,3/02,4/00}{
+ \ifnum\i<\xx\def\bg{jsqingci!45}\else\def\bg{jssuzhi}\fi
+ \filldraw[fill=\bg,draw=jszhuqing] (33+17*\i,-4.5)rectangle ++(17,9);
+ \node[val]at(41.5+17*\i,0){\b};}
+ \draw[jschenzhe,line width=1.35pt](33+17*\xx,-6)--++(0,12);
+ \node[anchor=west,text=jschenzhe] at(123,0){$x=\xx$};
+\end{scope}}
+\end{tikzpicture}}
+
+\NewPlate{ksi}{
+\begin{tikzpicture}[x=.1247\linewidth,y=1mm]
+\foreach \i in {0,...,7}{\node[font=\small\sffamily,text=jssmoke] at (\i+.5,16){\the\numexpr8-\i\relax};}
+\fill[jssuzhi] (0,0) rectangle (4,12);
+\fill[jsyuebai] (4,0) rectangle (5,12);
+\fill[jsqingci!32!white] (5,0) rectangle (8,12);
+\draw[jscangdai,line width=.75pt] (0,0) rectangle (8,12) (4,0)--(4,12) (5,0)--(5,12);
+\node[font=\small\sffamily\bfseries,text=jssmoke] at (2,6){\JSL{相邻字段}{Adjacent field}};
+\node[font=\small\sffamily\bfseries,text=jschenzhe] at (4.5,6){TSC};
+\node[font=\small\sffamily\bfseries,text=jscangdai] at (6.5,6){\JSL{密钥集编号（KSI）}{Key set ID (KSI)}};
+\foreach \i/\v in {0/1,1/0,2/1,3/0,4/1,5/0,6/1,7/1}{\node[font=\ttfamily\small,text=jsmose] at (\i+.5,-4){\v};}
+\end{tikzpicture}}
+\NewPlate{experiment}{
+\begin{tikzpicture}[plate]
+\node[box,minimum width=29mm,minimum height=15mm](input)at(15,0){\JSL{输入串}{Inputs}\\[1mm]\JSL{3\,280 个}{3\,280}};
+\node[box,minimum width=45mm,minimum height=13mm](ref)at(68,15){\JSL{独立切分}{Partition oracle}\\[1mm]\JSL{检查每段实际长度}{Check segment sizes}};
+\node[box,minimum width=45mm,minimum height=13mm](run)at(68,-15){\JSL{两种布局}{Two layouts}\\[1mm]\JSL{执行 6\,560 次}{6\,560 executions}};
+\node[key,minimum width=36mm,minimum height=15mm](out)at(123,0){\JSL{逐项比较}{Compare}\\[1mm]\JSL{字段与游标}{fields and cursor}};
+\draw[arr](input.east)--(37,0)|-(ref.west);
+\draw[arr](input.east)--(37,0)|-(run.west);
+\draw[arr](ref.east)-|(out.north);
+\draw[arr](run.east)-|(out.south);
+\end{tikzpicture}}
+\NewPlate{window}{
+\begin{tikzpicture}[plate]
+\foreach \a/\b/\c/\w in {4/35/jsqinghui/\JSL{已读前缀}{Read prefix},35/49/jsyuebai/T,49/63/jsyuebai/L,63/99/jssuzhi/\JSL{值区 V}{Value V},99/119/jswhite/\JSL{后续项}{Rest},119/141/jsqinghui/\JSL{容器外}{Outside}}{
+\draw[fill=\c,draw=jszhuqing,line width=.55pt](\a,0)rectangle(\b,11);
+\node[ttl]at({(\a+\b)/2},5.5){\w};}
+\foreach \a/\b in {4/s,35/x,63/x+2,99/q,119/e,141/{|b|}}{\node at(\a,15){$\b$};}
+\draw[jschenzhe,line width=1pt](119,-2)--(119,12);
+\draw[dim](35,22)--node[tag]{$r=e-x$}(119,22);
+\draw[dim](63,-6)--node[tag]{$\ell$}(99,-6);
+\draw[dim](35,-6)--node[tag]{\JSL{2 字节}{2 bytes}}(63,-6);
+\end{tikzpicture}}
+\NewPlate{rollback}{
+\begin{tikzpicture}[plate]
+\foreach \x/\w in {8/\JSL{输入字节}{Bytes},47/\JSL{局部操作}{Local action},91/\JSL{暂存列表}{Staged list},128/\JSL{调用方可见}{Visible state}}{\node[ttl] at(\x,8){\w};}
+\foreach \y/\a/\b/\c/\d in {0/{01 00}/\JSL{读完第一项}{Finish item 1}/{[(1,\varepsilon)]}/\JSL{入口 0}{Entry 0},-13/{02}/\JSL{缺少长度字节}{Length missing}/{[(1,\varepsilon)]}/\JSL{入口 0}{Entry 0},-26/{--}/\JSL{丢弃暂存列表}{Discard list}/{\varnothing}/\JSL{错误，位置 0}{Error at 0}}{
+\node[val] at(8,\y){\a};
+\node at(47,\y){\b};
+\node at(91,\y){$\c$};
+\node[text=jschenzhe] at(128,\y){\d};
+\draw[gridline](0,\y-5)--(143,\y-5);}
+\draw[gridline](0,4.5)--(143,4.5);
+\draw[arr](24,0)--(24,-13);
+\draw[arr](24,-13)--(24,-26);
+\draw[jssmoke,dashed](108,5)--(108,-31);
+\end{tikzpicture}}
+\NewPlate{deps}{
+\begin{tikzpicture}[plate]
+\node[box,minimum width=32mm,minimum height=12mm](l)at(17,0){\JSL{引理}{Lemma} \ProofLemma\\\JSL{单步边界}{Step bound}};
+\node[box,minimum width=43mm,minimum height=10mm](a)at(70,8){\JSL{不变量}{Invariant} \ProofInv{} \JSL{保持}{holds}};
+\node[box,minimum width=43mm,minimum height=10mm](b)at(70,-8){\JSL{剩余长度严格递减}{Less input left}};
+\node[key,minimum width=35mm,minimum height=14mm](t)at(125,0){\JSL{定理}{Theorem} \ProofTotal\\\JSL{精确解码与终止}{Exact result}};
+\draw[arr](l.east)--(41,0)|-(a.west);\draw[arr](41,0)|-(b.west);
+\draw[arr](a.east)--(100,8)|-([yshift=2mm]t.west);\draw[arr](b.east)--(100,-8)|-([yshift=-2mm]t.west);
+\end{tikzpicture}}

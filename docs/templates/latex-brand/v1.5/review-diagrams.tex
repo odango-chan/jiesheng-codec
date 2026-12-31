@@ -1,0 +1,20 @@
+\clearpage
+\section{\JSL{选图与出版前复核}{Choosing and reviewing a diagram}}
+\JSL{同一条规则可以有几种画法。先写下读者希望回答的问题，再决定把空间留给参与者、状态还是前提。下面的表按问题索引插图。}{Choose the question first. A diagram can give space to participants, states or premises. The table maps each question to a view and a concrete check.}
+\tabstart{\JSL{七种技术插图的阅读方向与检查方法}{Reading order and review checks for seven technical views}}
+\begin{tabularx}{\linewidth}{P{31mm}Y Y}
+\hrow\JSth{\JSL{图型}{View}}&\JSth{\JSL{要回答的问题}{Question}}&\JSth{\JSL{怎样复核}{Check}}\rowend
+\JSL{组件架构}{Components}&\JSL{哪个模块拥有规则？}{Who owns the rule?}&\JSL{从调用方找到共同接口。}{Trace both callers to the API.}\rowend
+\JSL{数据流}{Data flow}&\JSL{计划在哪里复用？}{Where is the plan reused?}&\JSL{分别追踪收发方向。}{Follow both directions.}\rowend
+\JSL{协议时序}{Wire sequence}&\JSL{哪条消息真正跨端？}{What crosses the link?}&\JSL{核对端点和字节带。}{Check peers and bytes.}\rowend
+\JSL{调用时序}{Call sequence}&\JSL{何时向外提交？}{When is output visible?}&\JSL{每次只读一个分支。}{Take one alternative.}\rowend
+\JSL{状态机}{State machine}&\JSL{每种输入走向哪里？}{Which guard applies?}&\JSL{检查互斥、完备和进展。}{Check guards and progress.}\rowend
+\JSL{泳道流程}{Swimlanes}&\JSL{谁恢复入口游标？}{Who restores the cursor?}&\JSL{跟踪错误跨栏的方向。}{Follow the error handoff.}\rowend
+\JSL{证明依赖}{Proof graph}&\JSL{缺哪项依据会失效？}{Which premise matters?}&\JSL{从结论逆查所有入边。}{Trace all incoming edges.}\rowend
+\end{tabularx}\tabend
+\topic{\JSL{本次校阅与取舍}{Editorial decisions}}
+\lead{\JSL{层级}{Hierarchy}}\JSL{统一采用直角框。架构图用浅底标出组件边界，时序图仅在跨端消息上铺一条浅底。状态机以双框标出终态，避免把任意高亮节点误认成出口。}{Use square corners throughout. A light region groups components or a single transfer. Only double frames mean terminal states, so an emphasized state remains distinct from an exit.}
+\lead{\JSL{线条}{Lines}}\JSL{保留两种箭头端点。实心表示正向动作，开口表示返回。状态机上的错误转移仍用实心箭头，泳道里的错误返回沿用开口箭头。}{Use filled tips for forward actions and open tips for replies. An error transition in the state machine keeps the filled tip. An error reply in a swimlane keeps the open one.}
+\lead{\JSL{文字}{Labels}}\JSL{同一节点的中英文共用坐标。英文过长时，先改短动作名称，再把输入域和例外放入图注。避免整图缩放造成同页两张图字号不同。}{Both languages share coordinates. Shorten long verbs first, then move assumptions and exceptions into the caption. Scaling a whole figure changes its type size.}
+\lead{\JSL{灰度}{Grayscale}}\JSL{竹青与赭石转灰后约为 142 和 135，差值只有 7。使用点线、粗实线和文字保留区别。朱砂也须配上错误条件或结果。}{Bamboo and ochre map to 142 and 135 on a 0–255 gray scale. Preserve their distinction with dots, heavier solid lines and labels. Add an error condition or result to every cinnabar path.}
+\strip{\JSL{发布前}{Before release}}{\JSL{在单栏原尺寸和灰度下各读一遍。遮住图注后，应能指出主体、方向和结果。恢复图注后，应能找到假设与适用范围。}{Read the figure at column width and in gray. Cover the caption and identify the actors, direction and outcome. Restore it and locate the assumptions.}}

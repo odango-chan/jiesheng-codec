@@ -1,0 +1,35 @@
+\JSfront{Abstract}{abstract}
+
+Jiesheng Codec turns protocol requirements into a Schema, loads and compiles that Schema into an executable plan, runs the plan in Rust, and exposes it through Python. Engineering practice often judges such a codec by a local round trip, but an encoder and decoder can share the same mistaken convention, and locally correct fields can still compose incorrectly at a cursor handoff, a shared bit, a count boundary, or a budget charge. The question is therefore not merely whether one input survives a round trip. Under a fixed protocol scope, language version, runtime profile, and interface contract, which results does the protocol permit, which results does the Schema produce, why can the two be compared by one mathematical standard, and what makes the actual load, compilation, execution, and delivery chain preserve that declaration?
+
+This report organises the argument around that question. The protocol side derives an independent specification $\Gamma$ from clauses, identifying inputs that must succeed, must be rejected, admit recovery, or are excluded with justification. The Schema side independently derives all results of a declaration. For a fixed $S$, input representation mappings $M$ and a result projection $\pi$ support single-request conformance; MapOK, Reverse, and conformance over every direction, entry, and input complete the statement. Structural composition uses a well-founded measure and a one-step lifting argument to carry local guarantees over arbitrary finite structures. Universal conformance uses finite partitions, coverage proofs, and reconstruction from local proofs to show how a finite proof structure covers parameterised inputs. A single witness binds all applicable requirements to the same $S$. A5--A8 then carry the declaration's meaning through load, compilation, Rust execution, the Python interface, and the installed package. The report separates two compositions: A4 first composes protocol requirements and Schema meaning for one declaration; a delivery claim then composes A4 with the preservation properties of the tool chain under the same supported declaration and shared assumptions.
+
+The report establishes a proof method, mathematical objects, derivations, and evidence boundaries, not a proved claim about a product or a protocol instance. Its technical baseline is the proof plan, semantic contracts, and unique traceability ledger merged into \texttt{dev} on 30 December 2026; Language V1 is not frozen. On the current ledger, A0 is manual evidence only, A1--A6 remain to be proved, A7--A8 are deferred, and \texttt{A4-NAS-008}--\texttt{A4-NAS-010} remain undecided. The six-byte QoS Rules example illustrates local structural derivation and proof organisation; it does not establish that the whole QoS Rules element, all of NAS, or any installed package is correct.
+
+\medskip
+\noindent\textcolor{jscangdai}{\bfseries Keywords}\quad Jiesheng Codec, Schema, protocol specification, structural induction, protocol conformance, Rust, formal verification
+
+\subsection*{Scope and status}
+
+This report explains the finalised proof plan and the current semantic contracts. It does not redefine the specification or add a protocol audit, machine-checked proof, or product implementation. Symbols and definitions in the text serve the argument. The semantic contracts remain the normative owner of mathematical definitions, and the proof plan and traceability ledger remain the owners of A0--A8 tasks, obligation identifiers, and evidence status.
+
+\medskip
+\begingroup\JStable\small\noindent
+\begin{tabularx}{\linewidth}{L{35mm}Z}
+\hline
+\JSth{Document}&Technical report, English edition, fourth-round revision\\\hline
+\JSth{Technical baseline}&30 December 2026 \texttt{dev}, commit \texttt{9b60882e}\\\hline
+\JSth{Method baseline}&A0--A8 proof plan, semantic contracts, and traceability ledger finalized on 30 December 2026\\\hline
+\JSth{Typesetting baseline}&Jiesheng technical documents v1.5, A4\\\hline
+\JSth{Proof status}&Method and obligation identifiers are final; this report adds no proved theorem\\\hline
+\end{tabularx}\par\endgroup
+
+\clearpage
+
+\JSfront{Argument Structure}{structure}
+
+The report follows dependencies rather than numerical order. Chapter 1 uses a flag-bit counterexample to expose the blind spot of local round trips and distinguishes protocol requirements, Schema meaning, and the delivered artifact. Chapter 2 places a declaration in the load, compile, execute, and delivery chain. Chapter 3 separates the object, scope, premises, observations, requirements, and evidence kinds that the word ``correct'' can conceal. Together these chapters establish the research question and explain why A0--A8 are distinct verification objects.
+
+Chapters 4 and 5 obtain the protocol specification from clauses and the independent meaning of a declaration from the Schema. Chapter 6 follows cursor handoff, shared bits, and budget failure to show how local guarantees reach arbitrary finite messages by structural induction. Chapter 7 uses the six \QCfour{} octets as the same running instance to move from concrete values to parameterised structure, from one input to a class of inputs, and from local proofs to a global claim; it states the first of the two compositions. Chapters 8 and 9 cover preservation through loading and compilation, Rust execution refinement, and Python/artifact delivery, supplying the evidence required by the second composition. Chapter 10 re-examines \QCfour{} across A0--A8, marking at each layer what is checked, what is conditionally derived, and what evidence is still missing. Chapter 11 closes with design principles, open obligations, undecided parameters, and missing evidence.
+
+Every conclusion carries its premises and status. Solid arrows denote derivation under the rules, dashed arrows denote independent protocol requirements or preservation relations still to be established, and dash-dotted lines mark the scope of one $S$. A target marked as pending does not become proved merely because the argument is complete. Appendices give symbols, terminology, the obligation index, correspondences to the owner documents, and fixed-version maintenance rules.

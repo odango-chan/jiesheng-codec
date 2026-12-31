@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage[paperwidth=420mm,paperheight=297mm,margin=0pt]{geometry}
+\usepackage{graphicx,xcolor}
+\usepackage[unicode,hidelinks,pdftitle={Jiesheng | Formal Model and Proof Obligations | ZH and EN}]{hyperref}
+\addtolength{\textheight}{2mm}\pagestyle{empty}\setlength{\topskip}{0pt}\setlength{\parskip}{0pt}\setlength{\lineskip}{0pt}
+\newcommand{\pair}[3]{\clearpage\noindent\pdfbookmark[1]{#3}{pair#2}%
+\noindent\makebox[0pt][l]{\hspace{.5\paperwidth}\textcolor[HTML]{D5DFD9}{\rule{.35pt}{297mm}}}%
+\includegraphics[page=#1,width=.5\paperwidth,height=297mm]{report.pdf}%
+\includegraphics[page=#2,width=.5\paperwidth,height=297mm]{report.en.pdf}\par}
+\begin{document}
+\newcount\spreadnumber
+\spreadnumber=1
+\loop
+  \edef\renderpair{\noexpand\pair{\the\spreadnumber}{\the\spreadnumber}{\the\spreadnumber}}
+  \renderpair
+  \advance\spreadnumber by 1
+\ifnum\spreadnumber<29
+\repeat
+\end{document}

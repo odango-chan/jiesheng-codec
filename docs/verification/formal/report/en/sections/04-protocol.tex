@@ -1,0 +1,82 @@
+\section{Deriving an Independent Specification from Protocol Clauses}
+
+Chapter 3 placed the protocol side on an independent branch. Its question is not what a particular Schema reads, but what the protocol requires a conforming implementation to read when the Schema is not consulted. If this basis is wrong, every later comparison is made against the wrong reference. A0 and A1 divide the work: A0 finds the applicable requirements in the standard and records decisions and provenance; A1 turns them into checkable inputs, conditions, and permitted results. Both depend primarily on human reading, and both must leave enough evidence for another reader to verify the interpretation.
+
+\subsection{A0: find all requirements, then record the reason for each}
+
+In a NAS example, fixing the protocol is more than naming TS 24.501. It includes the applicable edition, clauses, roles, procedures, message entries, and the boundary of this layer's responsibility. Whether a field is mandatory can depend on direction or procedure stage. A table note may hand receive-side handling to another specification. A length error may require rejection at an information-element boundary, or may allow the element to be ignored while parsing continues. Copying field names from a message table finds none of these distinctions.
+
+A0 therefore starts from the applicable edition and follows the message and procedure to the information-element definitions, then checks encoding formats, table notes, exceptions, references, and malformed-input handling. A reference is followed across specifications; when references form a cycle, the record keeps the relation and deduplicates by edition, clause, and applicability. The process stops when no new applicable requirement appears, or at a responsibility boundary with an explicit basis. Each requirement keeps its source, applicability conditions, owner, decision, and unresolved doubt. An exclusion needs a reason. It cannot be justified merely because the current Schema does not express the case.
+
+The easiest thing to miss at this step is a qualifier. For example, a requirement that a sender fill a fixed value in a particular procedure constrains conforming sends; it does not by itself reduce the receive domain to that value. A project audit of an authentication-request field had to keep a procedure-level send constraint apart from the receiver's admissible values. Being able to produce the required value does not prove receive correctness. Such distinctions must return to the clauses, not to a test or an implementation's current behaviour.
+
+\begin{reporttable}{Typical matters an A0 review must cover}{tab:a0}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{35mm}Z}
+\hline
+\JSth{Area}&\JSth{Questions to record}\\\hline
+Message and element framing&Message headers, information-element identities, length forms, optional nesting, and outer boundaries.\\\hline
+Values and composition&Bit fields, shared octets, enumerations, byte strings; order, choice, repetition, and conditional presence.\\\hline
+Bounds and dependencies&Fixed lengths, length prefixes, counts, parent-region ends, selectors, and cross-field constraints.\\\hline
+Receive handling&Ignore, reject, or local recovery for unknown or duplicated items; whether an error belongs inside an element or to its wrapper.\\\hline
+Direction and procedure&Whether the same structure permits different values, tails, or handling when sent, received, or used at another procedure stage.\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
+
+Automation can check that a reference exists, that an exclusion has a recorded reason, or that one inventory omits no already-entered item from the other. It cannot decide for a person whether an unread table note matters. Nor can it prove that a cited file is the edition required by the standard. The deliverable of A0 is therefore reviewed evidence and decisions, not a program-generated badge saying “coverage passed''.
+
+\subsection{A1: write inputs, premises, and permitted outcomes}
+
+A0 has found many statements; A1 has to make them a consistent specification. For each direction, first distinguish all inputs that can arise for this role and entry point, denoted $U_\Gamma(d)$, from those this layer must handle, denoted $I_\Gamma(d)$. The first set is used to detect omissions; the second is used to check each required input. Reporting only $I_\Gamma(d)$ can permanently hide an input that was wrongly excluded. The specification must state both: which inputs this layer handles, which another entry handles, and which are outside scope, unregulated, excluded with a basis, or still undecided.
+
+For each $u\in I_\Gamma(d)$, first write the condition $H_i(u)$ under which a rule applies. Several rules may apply together. An exception may alter another rule, and a priority may exclude some results. After these are applied, let $E_\Gamma(d,u)$ be the set of effective rules and $\operatorname{Allowed}_i(d,u)$ the observations each rule permits. An independent specification requires
+\begin{equation}
+\label{eq:allow-intersection}
+\forall d,\ \forall u\in I_\Gamma(d):\
+E_\Gamma(d,u)\ne\emptyset,\quad
+\operatorname{Allow}_\Gamma(d,u)
+=\bigcap_{i\in E_\Gamma(d,u)}\operatorname{Allowed}_i(d,u)
+\ne\emptyset.
+\end{equation}
+The three clauses answer different questions. $E_\Gamma(d,u)\ne\emptyset$ is \textbf{coverage}: no input falls outside all rules. The intersection is \textbf{composition}: all effective constraints must hold at once. Non-emptiness is \textbf{consistency}: no input has contradictory requirements that no implementation could satisfy. The permitted set may contain a single result; if a protocol requires success with one particular value, another successful implementation that returns a different value does not belong to the permitted set.
+
+Two short rules show why a witness for each rule is not enough. Suppose the first rule says “if bit one is 0, the input must be accepted'', and the second says “if bit two is 0, the input must be rejected''. The four inputs behave as in Table~\ref{tab:tworules}.
+
+\begin{reporttable}{Two rules that neither cover nor consistently combine all inputs}{tab:tworules}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{18mm}L{35mm}L{35mm}Z}
+\hline
+\JSth{Input}&\JSth{First rule}&\JSth{Second rule}&\JSth{Consequence}\\\hline
+\rbytes{00}&applies: must accept&applies: must reject&incompatible effective rules; empty intersection.\\\hline
+\rbytes{11}&does not apply&does not apply&no effective rule; coverage gap.\\\hline
+\rbytes{01}&applies: must accept&does not apply&accept.\\\hline
+\rbytes{10}&does not apply&applies: must reject&reject.\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
+
+No Schema appears in the table. The problem is already in the requirements: \rbytes{00} satisfies both rule conditions and has an empty permitted set, while \rbytes{11} has no applicable rule. The first case must return to A0 to settle priority or exceptions; the second must be checked for a missing rule. Asking a Schema to “choose a result'' in either case would let the implementation invent a protocol decision.
+
+\Needspace{72mm}
+\reportfigure{\FigAllow}{Each rule has its own applicable instances, yet \rbytes{00} triggers mutually incompatible requirements and leaves an empty intersection, while \rbytes{11} triggers no rule and creates a coverage gap. Checking an instance of each rule separately does not establish coverage or consistency.}{fig:allow}
+
+\subsection{Can the decision be made with the available information?}
+
+Coverage and consistency ask what results are permitted. A1 also asks whether an implementation can determine a permitted decision at the time it must act. Suppose the same bytes at the same entry require acceptance in one external procedure state and rejection in another, while the public Codec receives only the bytes. Returning accept violates one state, and returning reject violates the other. If the procedure state is held by a higher layer, responsibility may be assigned across that interface. If the obligation remains at this layer, either the interface must be extended or the inability must be recorded; the dependency cannot simply be hidden.
+
+Here “realizable'' does not mean that code already exists. It means that a decision exists using only information available at that point. When several cases cannot be distinguished then, there must be at least one common permitted disposition. If a protocol allows multiple encodings and the caller can choose one, that choice becomes part of the input. If the implementation may choose freely, the specification states the permitted set; one tested output cannot be made the unique answer.
+
+\subsection{An example: ignoring a bad value is not the same as rejecting the message}
+
+Summarizing the protocol as “reject illegal input'' misses another, more common kind of requirement: the receiver may ignore a bad value but must continue at the correct position. The conditional example below shows how to organize the clauses into a specification with applicability premises and permitted outcomes. Fix the direction, budget, and protocol scope. Assume that a message $B$ has exactly one information element with an illegal value, that the protocol independently determines that element's ending offset $e$, that a well-formed information element follows it, that the message ends at $b$, and that the budget is sufficient.
+
+Under those premises, A1 requires successful decoding; the anomalous value does not enter the effective result; the value of the subsequent information element agrees with what protocol parsing from offset $e$ yields; the exact endpoint is $K=b$; and the information retained or reported is determined by another rule with a stated basis. An implementation that returns success but loses the subsequent element still violates the specification. If an input's length crosses its parent-region boundary, the premise fails and another rule for boundary errors applies; the conclusion “continue from $e$'' cannot be reused.
+
+The example shows why an A1 record cannot contain only an error code. It needs the applicability premise, required behaviour, allowed handling, precise result, and a counterexample. It also requires $e$ to be determined from the protocol independently; taking it from the Schema under test would let both sides share the same calculation error and appear to agree.
+
+\subsection{What independence means in practice}
+
+To test whether the protocol side is truly independent, a reverse check can be performed: fix the protocol, interface contract, and support scope, and alter one length, condition, or selector in a Schema. The protocol-side input domain, rule conditions, and permitted outcomes must remain unchanged. If they follow the Schema, the two “answers'' probably share an unverified extraction or calculation. Automation can turn this into a regression check, but the primary judgment remains comparison with the source clauses: does the clause really state this condition, does it apply in this direction, and have the exceptions been handled?
+
+The protocol side now has three products: traceable requirements and decisions, an explicit input domain and applicability conditions, and permitted outcomes for every input that must be handled. None of this says that some Schema language can express every protocol. The next chapter turns to the other side and asks what a Schema declaration actually specifies, and which structures the language allows authors to express.

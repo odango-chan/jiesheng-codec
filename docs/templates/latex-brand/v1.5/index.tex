@@ -1,0 +1,37 @@
+\clearpage\JSfront{\JSL{插图索引}{List of figures}}{listplates}
+\begingroup
+\newcommand{\blockof}[1]{\par\addvspace{7pt}\noindent{\sffamily\small\bfseries\color{jschenzhe}#1}\hspace{1em}{\color{jsqinghui}\leaders\hrule height 3.6pt depth -3.05pt\hfill\kern0pt}\par\smallskip}
+\newcommand{\entryof}[3]{\par\noindent\hyperref[fig:#1]{\makebox[2.8em][l]{\sffamily\bfseries\color{jscangdai}\ref*{fig:#1}}\JSL{#2}{#3}\hfill{\color{jscangdai}\pageref*{fig:#1}}}\par}
+\setlength{\parskip}{0pt}\setlength{\parindent}{0pt}\linespread{1}\fontsize{10bp}{17.4bp}\selectfont
+\blockof{\JSL{规格、组合与实现}{Specifications, composition and implementation}}
+\entryof{contract}{收发方向的独立规格}{Independent send and receive contracts}
+\entryof{network}{九项证明义务及依赖}{Dependencies among the nine obligations}
+\entryof{twoway}{相互抵消的编解码错误}{Compensating errors in a round trip}
+\entryof{shared}{共享字节中的不相交写入}{Disjoint writes within a shared byte}
+\entryof{scope}{嵌套区域与后继边界}{Nested region and successor boundary}
+\entryof{forward}{后置计数与独立定界}{A trailing count and an independent end}
+\entryof{refine}{源合同、中间表示、计划与 Rust}{Source contract, IR, plan and Rust}
+\entryof{dataflow}{从描述符到双向执行}{From descriptor to execution in both directions}
+\entryof{components}{Python 绑定与 Rust 核心的职责}{Python bindings and the Rust core}
+\blockof{\JSL{协议实例与审计证据}{Protocol instances and audit evidence}}
+\entryof{instance}{协议实例的证据归属}{Evidence for each protocol instance}
+\entryof{sequence}{鉴权拒绝消息的跨端时序}{Authentication Reject across endpoints}
+\entryof{lengths}{可选字段与长度的覆盖范围}{Optional field and length coverage}
+\entryof{trace}{从需求编号到验证证据}{Linking requirements to evidence}
+\entryof{drift}{父区间改变时的长度判定}{A fixed length under two parent bounds}
+\entryof{inventory}{Lean 声明清单与遗漏}{Lean declarations and inventory omissions}
+\entryof{evidence}{设计接受、模型证明与实现精化}{Design acceptance, proof and refinement}
+\blockof{\JSL{附录 A、B\quad 取位、回滚与归纳证明}{Appendices A and B\quad Bit extraction, rollback and induction}}
+\entryof{ksi}{共享八位组的逐位解释}{Bit assignments in a shared octet}
+\entryof{window}{单项读取的可用空间}{Available space at an item boundary}
+\entryof{states}{有界解码器的状态转移}{State machine for bounded decoding}
+\entryof{alternative}{同一输入的两条调用路径}{Two call paths over the same input}
+\entryof{windows}{决定提交的父区间终点}{Parent boundaries and the commit decision}
+\entryof{premises}{终止与精确解码的证明依赖}{Proof dependencies for termination and exact decoding}
+\entryof{advance}{游标推进与前缀覆盖}{Cursor progress and prefix coverage}
+\entryof{rollback}{暂存与可见状态的逐步对照}{Staged and observable state at each step}
+\entryof{lanes}{失败路径上的职责交接}{Responsibility for rollback across lanes}
+\entryof{counter}{把缓冲区末尾误作父边界}{Using the buffer end as the parent bound}
+\entryof{experiment}{独立切分与差分检验}{Independent partitioning and differential checks}
+\entryof{counts}{按输入长度统计的检验结果}{Finite checks grouped by input length}
+\endgroup

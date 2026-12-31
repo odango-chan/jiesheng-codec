@@ -1,0 +1,127 @@
+\documentclass{article}
+\usepackage[template=jiesheng,scheme=jiesheng]{ppt-slides}
+\usetikzlibrary{arrows.meta}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}}{}
+\hypersetup{pdftitle={结绳 Codec 正确性证明路线},pdfauthor={Jiesheng Codec}}
+
+% Coordinates in bp, measured from the upper left, as in the v0.9 guide.
+\newcommand{\txt}[6]{\node[anchor=#1,text=#4] at (#2,#3) {\fontsize{#5bp}{15bp}\selectfont #6};}
+\newcommand{\leftt}[5]{\txt{west}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\cent}[5]{\txt{center}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\rightt}[5]{\txt{east}{#1}{#2}{#3}{#4}{#5}}
+\newcommand{\arr}[1]{\draw[draw=jscangdai,line width=1bp,-{Stealth[length=5.2bp,width=4.5bp]}] #1;}
+\newcommand{\frameboxjs}[5]{\path[draw=#5,fill=jswhite,line width=.85bp](#1,#2) rectangle (#3,#4);}
+\newcommand{\stepjs}[8]{%
+  \frameboxjs{#1}{#2}{#3}{#2+73}{#4}
+  \leftt{#1+10}{#2+15}{#4}{12}{\bfseries #5}
+  \draw[draw=jsqinghui,line width=.6bp] (#1+10,#2+28) -- (#3-10,#2+28);
+  \leftt{#1+10}{#2+42}{jsmose}{10.5}{#6}
+  \leftt{#1+10}{#2+60}{#4}{10}{#7}
+  \rightt{#3-9}{#2+15}{#4}{8.5}{\bfseries #8}}
+\newcommand{\octet}[4]{%
+  \path[fill=#3,draw=jswhite,line width=.8bp] (#1,419) rectangle (#1+48,445);
+  \cent{#1+24}{432}{#4}{12}{\ttfamily\bfseries #2}}
+\newcommand{\underjs}[4]{%
+  \draw[draw=#3,line width=.8bp](#1,448)--(#1,452)--(#2,452)--(#2,448);
+  \cent{{(#1+#2)/2}}{463}{#3}{9.5}{\bfseries #4}}
+\begin{document}
+\pdfbookmark[1]{结绳 Codec 正确性证明路线}{proof}
+\null\begin{textblock*}{960bp}(0bp,0bp)\noindent\begin{tikzpicture}[x=1bp,y=-1bp,inner sep=0pt,outer sep=0pt,line join=round]
+\path[use as bounding box] (0,0) rectangle (960,540);
+\leftt{26}{27}{jscangdai}{24}{\bfseries 如何证明结绳 Codec 符合协议？}
+% Original knot mark from the archived Jiesheng v0.9 master.
+\path[fill=jszhuqing,draw=none] (799.269,39.587) -- (796.660,32.236) -- (794.098,31.327) -- (796.707,38.678) -- cycle;
+\path[fill=jszhuqing,draw=none] (795.311,28.433) -- (795.330,28.486) -- (801.106,29.449) -- (801.234,29.462) -- (801.352,29.458) -- (801.458,29.436) -- (801.550,29.396) -- (801.627,29.340) -- (801.688,29.267) -- (801.732,29.179) -- (801.759,29.077) -- (801.768,28.963) -- (801.760,28.837) -- (801.733,28.701) -- (801.690,28.558) -- (801.336,27.561) -- (798.774,26.652) -- (798.755,26.599) -- (792.979,25.636) -- (792.850,25.622) -- (792.732,25.627) -- (792.627,25.649) -- (792.535,25.688) -- (792.458,25.745) -- (792.397,25.817) -- (792.353,25.905) -- (792.326,26.007) -- (792.317,26.122) -- (792.325,26.248) -- (792.351,26.383) -- (792.395,26.527) -- (792.749,27.524) -- cycle;
+\path[fill=jszhuqing,draw=none] (799.986,23.758) -- (797.378,16.406) -- (794.816,15.497) -- (797.424,22.848) -- cycle;
+\path[fill=jscangdai,draw=none] (785.906,27.878) -- (798.058,32.190) -- (798.201,32.233) -- (798.337,32.260) -- (798.463,32.268) -- (798.577,32.259) -- (798.679,32.232) -- (798.767,32.188) -- (798.840,32.127) -- (798.896,32.050) -- (798.936,31.958) -- (798.958,31.852) -- (798.962,31.735) -- (798.949,31.606) -- (798.619,29.630) -- (796.091,29.208) -- (796.099,29.255) -- (784.997,25.316) -- cycle;
+\path[fill=jscangdai,draw=none] (797.994,25.876) -- (797.986,25.830) -- (809.087,29.769) -- (808.178,27.207) -- (796.027,22.895) -- (795.884,22.851) -- (795.748,22.825) -- (795.622,22.817) -- (795.507,22.826) -- (795.405,22.853) -- (795.318,22.897) -- (795.245,22.958) -- (795.189,23.035) -- (795.149,23.127) -- (795.127,23.232) -- (795.123,23.350) -- (795.136,23.479) -- (795.465,25.455) -- cycle;
+\rightt{934}{28}{jscangdai}{10}{\bfseries 结绳\hspace{0.62em}01\hspace{0.62em}正确性证明}
+\draw[draw=jsqingci,line width=.7bp] (26,50)--(934,50);
+\leftt{26}{70}{jsmose}{11}{先从协议独立确定要求，再用同一份 Schema 证明语言能表达这些要求，并核对交付包的行为。}
+\foreach \x/\col/\lab in {647/jschenzhe/人工评审,753/jshaiqing/机器证明,859/jssonglv/工程验证}{
+  \path[fill=\col] (\x,65) rectangle (\x+10,75);
+  \leftt{\x+16}{70}{\col}{10.5}{\bfseries\lab}}
+% The 12 edges mirror the approved A0-A8 proof outline.
+\stepjs{26}{92}{201}{jschenzhe}{A0\quad 协议需求提取}{TS 24.501、TS 24.007 …}{追踪引用，核对表注与例外}{人工}
+\stepjs{229}{92}{415}{jshaiqing}{A1\quad 协议数学规格}{人工确定适用条件与收发要求}{机器检查覆盖、冲突与可实现性}{人工+机器}
+\stepjs{26}{199}{201}{jshaiqing}{A2\quad 声明解释}{Schema 中的 TV、TLV …}{选项与引用有唯一解释}{机器}
+\stepjs{229}{199}{415}{jshaiqing}{A3\quad 构造与组合}{顺序、选择、重复、嵌套 …}{逐层证明边界正确、循环终止}{机器}
+\arr{(201,128.5)--(229,128.5)}
+% A4 checks the entire observable relation, not merely round trips.
+\path[fill=jssuzhi,draw=jshaiqing,line width=.85bp] (467,92) rectangle (695,272);
+\path[fill=jshaiqing] (467,92) rectangle (695,122);
+\leftt{478}{107}{jswhite}{13}{\bfseries A4\quad 协议符合性与表达完备性}
+\leftt{481}{140}{jshaiqing}{11}{\bfseries 固定一份良构 Schema}
+\leftt{481}{159}{jsmose}{10.5}{对协议域内全部输入，分别核对收发}
+\leftt{481}{184}{jshaiqing}{11}{\bfseries 只产生允许的结果}
+\leftt{481}{202}{jsmose}{10.5}{不得误收、误拒或越过边界}
+\leftt{481}{225}{jshaiqing}{11}{\bfseries 覆盖全部必需行为}
+\leftt{481}{244}{jsmose}{10.5}{包括规定的拒绝、忽略和局部恢复}
+\draw[draw=jsqingci,line width=.6bp](479,169)--(683,169);
+\arr{(415,128.5)--(467,128.5)}
+\arr{(113,199)--(113,182)--(467,182)}
+\arr{(415,235.5)--(467,235.5)}
+\cent{441}{119}{jscangdai}{9}{要求}
+\cent{441}{173}{jscangdai}{9}{声明}
+\cent{441}{226}{jscangdai}{9}{行为}
+% Both paths must apply to the same declaration and supported scope.
+\path[draw=jscangdai,fill=jssuzhi,line width=.85bp] (747,92) rectangle (934,272);
+\path[fill=jscangdai] (747,92) rectangle (934,122);
+\leftt{758}{107}{jswhite}{13}{\bfseries 交付包何时符合协议？}
+\cent{840.5}{142}{jshaiqing}{11}{\bfseries A4\quad 声明符合协议}
+\cent{840.5}{160}{jsmose}{10}{该范围内，语言能表达全部要求}
+\draw[draw=jsqingci,line width=.65bp](760,172)--(921,172);
+\cent{840.5}{189}{jscangdai}{11}{\bfseries 核对同一份 Schema}
+\cent{840.5}{206}{jsmose}{10}{版本、方向、预算及假设一致}
+\draw[draw=jsqingci,line width=.65bp](760,220)--(921,220);
+\cent{840.5}{238}{jssonglv}{11}{\bfseries A8\quad 制品对应已验证实现}
+\cent{840.5}{255}{jsmose}{10}{逐平台验证绑定和安装包}
+\arr{(695,150)--(747,150)}
+\cent{721}{140}{jscangdai}{9}{规格}
+% Implementation path, including source/descriptor correspondence.
+\stepjs{26}{306}{201}{jshaiqing}{A5\quad 解析与准入}{源码与 DescriptorSet 对照}{保留选项，按约定拒绝非法声明}{核验+证明}
+\stepjs{229}{306}{415}{jshaiqing}{A6\quad 编译保持}{源模型、IR 与 ProfilePlan}{优化前后可观察行为等价}{机器}
+\stepjs{467}{306}{695}{jshaiqing}{A7\quad Rust 实现精化}{执行结果符合计划，履行全部必需行为}{预算可满足，执行终止，失败不提交}{机器}
+\stepjs{747}{306}{934}{jssonglv}{A8\quad Python 交付}{核对 PyO3 值与异常映射}{追溯 wheel 来源，逐平台安装测试}{工程}
+\arr{(75,272)--(75,306)}
+\arr{(252,272)--(252,289)--(159,289)--(159,306)}
+\arr{(350,272)--(350,306)}
+\arr{(201,342)--(229,342)}
+\arr{(415,342)--(467,342)}
+\arr{(695,342)--(747,342)}
+\arr{(841,306)--(841,272)}
+\leftt{81}{289}{jscangdai}{9}{解释规则}
+\cent{204}{281}{jscangdai}{9}{静态前提}
+\leftt{356}{289}{jscangdai}{9}{预期行为}
+\cent{441}{332}{jscangdai}{9}{计划}
+\cent{721}{332}{jscangdai}{9}{绑定}
+\leftt{848}{289}{jscangdai}{9}{制品证据}
+% Example only. Tags are illustrative. Offsets start at zero.
+\leftt{26}{401}{jscangdai}{13}{\bfseries TLV 示例\quad 下一项从哪里开始？}
+\rightt{408}{401}{jssmoke}{9.5}{十六进制，偏移从 0 开始}
+\octet{26}{2A}{jschenzhe}{jswhite}
+\octet{74}{02}{jsyuebai}{jsmose}
+\octet{122}{11}{jshaiqing}{jswhite}
+\octet{170}{22}{jshaiqing}{jswhite}
+\octet{218}{3B}{jscangdai}{jswhite}
+\octet{266}{01}{jsyuebai}{jsmose}
+\octet{314}{7F}{jscangdai}{jswhite}
+\octet{362}{...}{jssuzhi}{jssmoke}
+\underjs{26}{74}{jschenzhe}{T}
+\underjs{74}{122}{jsmose}{L = 2}
+\underjs{122}{218}{jshaiqing}{V\quad [2, 4)}
+\underjs{218}{362}{jscangdai}{下一项\quad [4, 7)}
+\leftt{26}{483}{jschenzhe}{10.5}{\bfseries A0\quad 人工确认：本例中 L 只计 V 的字节数，T 和 L 各占 1 字节。}
+\leftt{467}{401}{jscangdai}{13}{\bfseries 机器怎样发现边界错误？}
+\leftt{467}{426}{jshaiqing}{10.5}{\bfseries A1\quad 协议要求}
+\leftt{563}{426}{jsmose}{10.5}{下一项起点为 1 + 1 + 2 = 4，应读到 3B。}
+\leftt{467}{449}{jshaiqing}{10.5}{\bfseries A3\quad 组合语义}
+\leftt{563}{449}{jsmose}{10.5}{由声明计算消费终点，作为下一项的起点。}
+\leftt{467}{472}{jszhusha}{10.5}{\bfseries A4\quad 反例}
+\leftt{563}{472}{jsmose}{10.5}{若从偏移 3 读到 22，即使返回成功也不符合协议。}
+\draw[draw=jsqingci,line width=.65bp] (26,500)--(934,500);
+\leftt{26}{516}{jssmoke}{8.5}{证明方法定稿\quad 2026-12-30\qquad 图中列出待证目标。人工评审确认条文含义，机器证明以此为前提，安装包另做工程验证。}
+\rightt{899}{516}{jssmoke}{8.5}{结绳\quad /\quad v0.9}
+\rightt{934}{516}{jscangdai}{9}{\bfseries 01}
+\end{tikzpicture}\end{textblock*}
+\end{document}

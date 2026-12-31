@@ -1,0 +1,455 @@
+\section{怎样证明一份 Schema 符合协议}
+
+第六章从一份 Schema 推出了它在各个输入上的全部可能结果。这些结果是否正是协议允许的，还没有回答。本章先把一个具体输入上的协议要求、接口表示和 Schema 结果分开确定，再把这些对象推广到一类参数化输入、全部约定表示和全部结果，最后用有限的分区与证明树把局部结论重建为全称符合性。\QCfour{} 的六个字节承担贯穿实例：同一组字节先用于说明边界，再用于手算 `Conforms`，随后进入条件分区与证明重建。
+
+\subsection{QC-04：六个字节的边界与归属}
+
+取 NAS 中 QoS Rules 信息元素的一个片段。用例 \QCfour{} 记录了下面六个字节：
+\[
+  \rbytes{01}\quad\rbytes{00 03}\quad\rbytes{0xA1}\quad\rbytes{03}\quad\rbytes{09}.
+\]
+下面的结构解释沿用定稿方案和原审计记录中已经核对过的局部结论；本章不重新审计 3GPP 原文，也不由此给出整条 QoS Rules 或整个消息的证明。为区别验证层 A1，控制字节写作 \rbytes{0xA1}。
+
+偏移 0 的 \rbytes{01} 是 QoS 规则标识（QoS Rule Identifier，QRI）。偏移 1、2 的 \rbytes{00 03} 是两字节大端的长度字段，给出 $L=3$；它只限定这段规则的正文范围，并不说明正文里各个字段怎样分界。偏移 3 的 \rbytes{0xA1} 是控制字节。把它写成二进制 \rbytes{1010 0001}：最高三位 \rbytes{101} 是操作码 5，表示这里是一个过滤器标识列表；第 4 位是默认 QoS 规则标志 DQR，本例为 0；低四位 \rbytes{0001} 是列表的计数 $n=1$。
+
+于是有两个不同的边界需要确定：长度在哪里结束正文，计数在哪里结束列表。\rfigref{fig:qos} 把这两个边界与每个字节的位置画在一起：上方偏移确定各字节位置，长度括线标出正文范围，列表括线标出计数限定的列表项。
+
+\Needspace{96mm}
+\reportfigure{\FigQoS}{六个字节的位置与归属。偏移从 0 计；长度 $L=3$ 的正文覆盖偏移 3、4、5，终止于位置 6。偏移 2 和偏移 4 的两个 \rbytes{03} 属于不同字段。}{fig:qos}
+
+从图中可以逐项读出：偏移 4 的 \rbytes{03} 是唯一的过滤器标识，列表在位置 5 结束；位置 5 到正文终点 6 之间还剩一个字节 \rbytes{09}，它因此不属于列表，而按当前局部结构和表注读作优先级字段 $\mathrm{Prio}=9$。当前这个尾部分支没有 \rbytes{QFI}（QoS 流标识，QoS Flow Identifier），精确终点为 $K=6$。按正确读法，解码结果应包含规则标识 \rbytes{01}、过滤器标识 \rbytes{03}、优先级 9，不出现 \rbytes{QFI}，终点为 6。
+
+现在比较另一种读法：如果实现把列表写成“一直读到外层正文终点”，它会在读满一项后继续。\rfigref{fig:qos-readings} 把两种读法左右并排画出：左边按计数收住列表，右边读到正文终点；斜线格标出第二种读法多读的 \rbytes{09}。
+
+\Needspace{56mm}
+\reportfigure{\FigQoSReadings}{偏移 4、5 的两种读法：列表分别在位置 5 和位置 6 停止。两者都在正文终点 6 以内；斜线格是第二种读法多读的 \rbytes{09}。}{fig:qos-readings}
+
+从图中可以看到，左边读满一项后停在位置 5，右边把 \rbytes{09} 也当作列表项，直到位置 6。两者都没有越过正文终点 6，但右边读了两项，违反 $n=1$，并使 $\mathrm{Prio}$ 无字节可读。
+
+这里还有两个值都是 \rbytes{03} 的字节，不能混同。偏移 2 的 \rbytes{03} 是长度字段 \rbytes{00 03} 的低字节；偏移 4 的 \rbytes{03} 才是列表中的过滤器标识。规则标识则是偏移 0 的 \rbytes{01}。这些区别看似琐碎，但它们决定了某个结果究竟是结构解释不同，还是仅仅把字段名写错。
+
+更形式地看列表的局部终止条件。设第 $j$ 个列表项占 $w_j$ 个字节，读完前 $i$ 项后的位置为 $p_i$，从该位置读完这条规则剩下的必需内容至少还需要 $r_i$ 个字节。要对每个合法前缀检查
+\begin{equation}
+\label{eq:qos-boundary}
+p_i=4+\sum_{j=1}^{i}w_j,\qquad
+p_i+r_i\le 3+L,\qquad
+0\le i\le n.
+\end{equation}
+第一项是位置推进：列表从偏移 4 开始，每读一项只前进该项的宽度。第二项为后面的必需内容保留空间：当前位置加上至少还要的字节数，不能越过正文终点。第三项是计数约束：只检查从 0 到 $n$ 项的前缀。
+
+代入本例，$L=3$、$n=1$、每项 $w_j=1$，列表之后至少还要一个字节来读优先级字段。$i=0$ 时 $p_0=4$，还至少要读一项和一个优先级字段，故 $r_0=2$，$p_0+r_0=6$；读完一项后 $i=1$，$p_1=5$，只剩优先级字段的 $r_1=1$，仍有 $p_1+r_1=6$。$i=1$ 已经达到计数上界，列表必须在这里停止。若形式上继续尝试 $i=2$，先已超出计数上界；即使只看空间，$p_2=6$，仍需一个字节容纳优先级字段，于是 $p_2+r_2=7>6$。所以无论按计数还是按尾部空间，都不能把 \rbytes{09} 当成第二项。反过来，如果连 $n$ 个标识都放不下，就应在越界读取之前拒绝，不能借下一条规则或下一个区域的字节来补足。
+
+同一个推导不能只对 $n=1,L=3$ 成立。固定操作码 5、每项一字节且尾部规则已核对的这一分支：设该分支在读完列表后还需 $t$ 个尾部字节；把 $w_j=1$ 代入第一式，得到列表终点 $p_i=4+i$；读完 $i$ 项后剩余 $n-i$ 项，正文终点仍是 $3+L$，至少还需保留 $r_i=(n-i)+t$ 个必需字节。于是任意合法前缀都要满足
+\[
+  4+i+r_i\le 3+L,\qquad 0\le i\le n.
+\]
+对固定 $n$ 作归纳：$i=0$ 时先核对基础空间；若第 $i$ 项已经读完且上式成立，则先检查下一项的宽度与必需后缀，再推进到 $i+1$，同时剩余项数从 $n-i$ 减到 $n-i-1$。计数上界与严格下降的剩余项数共同保证过程中止，空间条件保证任何一次读取都不越过正文终点。\QCfour{} 只是这个参数化命题在 $(L,n)=(3,1)$ 的取值；一般结论覆盖同一分支内所有合法 $n,L$，但不覆盖其他操作码、未裁决尾部或恢复策略，也不等于已经完成了该功能的证明义务。
+
+在 P-only 分支里 $t=1$（只读一个优先级字节），因此 $i=1$ 时 $r_1=1$，条件 $p_1+r_1\le 3+L$ 即 $5+1\le 3+L$，给出 $n\le L-2$；\QCfour{} 的 $(3,1)$ 恰好落在边界上。其他已按表核对的尾部分支只需换成对应的 $t$，不能把 $t=1$ 的结论直接套到 $r=0$ 或 $r>1$ 的分支。
+
+这里的参数还受字段宽度约束：控制字节的低四位计数给出 $0\le n\le 15$，两字节大端长度给出 $0\le L\le 65535$（并且先要求 $L\ge1$）。参数化命题只在原方案允许的域内使用；域外输入属于长度或计数编码本身的拒绝条件，不能用本图的分支代替。
+
+\Needspace{86mm}
+\reportfigure{\FigQosParam}{从 \QCfour{} 的具体取值推广到参数化条件：$p_i=4+i$、剩余项数 $n-i$ 与尾部保留空间 $r_i$ 同时约束每一步；右侧只画出固定操作码、固定尾部规则下的 $(L,n)$ 分支。}{fig:qos-param}
+
+对任意已完成列表前缀，若还需读下一项，先核对 $p_i+r_i\le 3+L$；读完该项后位置变为 $p_{i+1}=p_i+1$，剩余必需字节为 $r_{i+1}=r_i-1$，不等式保持。若 $i=n$，则只读剩余尾部。由此，\QCfour{} 的“列表在 5 结束、优先级在 5 读到 6”是完整参数化论证的一个实例，而不是从单次手算外推的结论。
+
+这个例子说明了三件事。长度约束和计数约束回答不同的问题：前者划定正文，后者限定列表项数；没有越界只说明前一个问题过了关。能够成功解码也只说明实现按自己的规则给出了结果，不说明这个结果符合协议。要判断后者，必须先有一份不依赖待检查 Schema 的协议要求，否则 Schema 把列表定义成“读到容器终点”时，就会用自己证明自己。式~\eqref{eq:qos-boundary} 与上述参数化命题同时提示了尚未完成的义务：定稿方案把“QoS 计数和尾部对应”列为 \texttt{A4-NAS-003}，把“接收方向的划分和同级隔离”列为 \texttt{A4-NAS-005}；发送方向另有 \texttt{A4-NAS-004}。本章只说明这个条件分支应怎样读，没有完成这些义务。
+
+\subsection{先把协议要求独立地确定下来}
+
+上面这个例子把一组更大的对象摆在面前：协议对本层哪些输入作出规定，接口能够提交哪些输入，同一个请求有哪些约定写法，Schema 对每种写法会给出哪些结果，这些结果是否都在协议允许的范围内，以及接口是否多接受协议并未要求的输入。它们分别属于协议侧、接口侧和 Schema 侧，下面依次定义。
+
+\subsubsection{协议侧：哪些输入要处理，哪些观察获准}
+
+先固定协议范围 $\Gamma$：协议版本、相关条款和裁决、角色、入口、方向、支持承诺、接口和委托边界。固定 $\Gamma$ 之后再评估候选 Schema；改动 Schema 不应当改变 $\Gamma$ 下的判断。对方向 $d$（Encode 或 Decode），把这一角色和入口下所有可能出现的输入记为 $U_\Gamma(d)$，其中协议要求本层作出处置的部分记为 $I_\Gamma(d)$。后一类既包括必须接受的输入，也包括必须拒绝的输入。只报告 $I_\Gamma(d)$ 是不够的：报告结论时还要交代 $U_\Gamma(d)$ 中哪些属于 $I_\Gamma(d)$，哪些是规范未规定、尚未裁决或有依据排除的。$I_\Gamma(d)$ 再分为交给声明的 $J_\Gamma(d)$ 与交给具名入口的 $B_r(d)$。未裁决项保留为未决，不计入覆盖；交给 $B_r$ 的条目还需要该入口的独立处置证据，不能只在登记表中出现就视为完成。
+
+对每个 $u\in I_\Gamma(d)$，条文用适用条件 $H_i(u)$ 决定哪些规则生效。规则可能重叠，例外和优先级会把某些规则排除。处理之后得到生效规则集 $E_\Gamma(d,u)$；第 $i$ 条规则允许的观察记为 $\operatorname{Allowed}_i(d,u)$，协议允许集就是所有生效规则允许集的交集。第 4 章的式~\eqref{eq:allow-intersection} 已经写出了这一步的要求：生效规则不能为空，交集也不能为空。若某个输入没有任何规则命中，问题在协议要求的整理；若交集为空，则要回到条文处理互相排斥的规则。两者都不能交给 Schema 去“选一个结果”。
+
+交给 Schema 的那一部分记作 $J_\Gamma(d)\subseteq I_\Gamma(d)$；其余由具名入口负责，分组记为 $B_r(d)$。这样划分是因为 Conforms 只对交给声明的输入量化，而 MapOK 要证明本层输入恰好被 Schema 与具名入口覆盖一次，不得遗漏或重复计数。在 QoS 片段的例子里，记 $H_{\mathrm{QC}}^{\mathrm{fam}}$ 为固定版本、过程、角色与接收方向并使尾部规则按表分支的条件族；其中“列表后仅有 $\mathrm{Prio}$ 且 $\mathrm{Prio}$ 必需”的 P-only 分支记为 $H_{\mathrm{QC}}^{\mathrm{P}}$，它在 $r=1$ 时覆盖 \QCfour{} 的示范点。固定这些条件后，令 $u$ 由六个字节、允许区域与接口可见的过程条件 $C_{\mathrm{QC}}$ 组成；如果 $C_{\mathrm{QC}}$ 不能由接口传入，也不属于固定 $\Gamma$ 的同一个子范围，就应作为 A1 的可实现性或接口缺口记录，而不能把它隐藏在 $u$ 之外。假设这些条件已固定并且该输入必须处理，则 $I_\Gamma(d)$ 包含它，$\operatorname{Allow}_\Gamma(d,u)$ 应包含按上面正确读法得到的观察。这个判断来自条款、已有审计与接口合同，不来自待检查的 Schema。
+
+\subsubsection{接口与 Schema 侧：请求怎样表示，结果怎样观察}
+
+固定接口合同和语言版本后，Schema 侧还有三个输入域。$U_S(d)$ 是按声明的类型、存在性和输入合同可以交给语言规则的候选输入；$V_S(d)$ 是接口按合同实际可提交给 $S$ 的输入；$X_S(d)$ 是其中经独立分类、已经落在本次协议主张之外并且另有处置依据的输入。它们满足 $X_S(d)\subseteq V_S(d)\subseteq U_S(d)$。这个包含关系不是摆设：接口不能提交声明无法表示的东西，排除项也不能凭空消失。
+
+协议请求 $u$ 与 Schema 输入 $v$ 之间的对应由映射 $M(d,u)$ 给出。$M(d,u)$ 是接口和字段对应关系事先约定的全部表示；$M_d=\{(u,v)\mid v\in M(d,u)\}$ 是相应的关系。同一个请求可以对应多种写法，例如允许的别名、缺席与显式零等约定。调用方有权指定的选择则先决定输入 $u$：例如“指定 A”和“指定 B”是两个不同的 $u$，然后各自通过 $M(d,u)$ 得到写法。一个 Schema 输入也可能同时对应多个协议请求。$M$ 必须在查看执行结果之前固定下来，不能在看到哪个结果方便之后再补上或删去某种写法。
+
+对具体的表示 $v$，$\operatorname{Out}_S(d,v)$ 是按语言规则从 $v$ 得到的全部结果，包括成功、拒绝、局部恢复以及明确的不支持结果，也可能是空集。空集表示这份声明对这个输入没有给出任何结果，不能解释为“成功地返回了空值”。还要把 Schema 的结果转成协议能够比较的观察：结果映射 $\pi$ 必须保留协议关心的字段值、存在性、分支、顺序、重数、精确终点、保留信息、错误类别、阶段、偏移和用量，只能抹去有依据的表示差异。$\pi$ 不能替 Schema 补出它没有读出的结构，也不能在事后丢掉错误。
+
+在 7.2.5 节，将为同一输入固定一个仅用于手算的示范接口与示范候选 $S^\star$，明确 $M$ 与 $\pi$ 并逐条代入三条条件。它用于说明公式怎样落到字节和观察上，不是对真实 NAS Schema 的核对：真实快照的位宽、计数选项与尾部处理仍需由 A2、A3 和 A4 分别证明。
+
+\subsubsection{一个请求的符合性}
+
+现在处理一个固定的请求 $u$ 和一份候选 Schema $S$。符合性同时要求三件事：接口至少有一种约定写法把 $u$ 交给 $S$；每一种约定写法都有结果；每一种写法的每一个结果都获准。写成公式即：
+\begin{equation}
+\label{eq:conform}
+\begin{aligned}
+\operatorname{Conforms}(S,\Gamma,M,\pi,d,u)\ \equiv\
+& M(d,u)\ne\emptyset\\
+&{}\land\ \forall v\in M(d,u).\
+   \operatorname{Out}_S(d,v)\ne\emptyset\\
+&{}\land\ \forall v\in M(d,u).\
+   \pi\bigl[\operatorname{Out}_S(d,v)\bigr]\subseteq
+   \operatorname{Allow}_\Gamma(d,u).
+\end{aligned}
+\end{equation}
+这里 $\pi[\cdot]$ 表示把集合中的每个结果逐个转换后得到的像集。\rtabref{tab:conform-parts} 把三条分开列出；它们的量词不同，缺了哪一条都会放过一种错误。
+
+\begin{reporttable}{Conforms 的三个条件分别回答什么}{tab:conform-parts}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{45mm}Z}
+\hline
+\JSth{条件}&\JSth{回答的问题；缺少时会漏掉什么}\\\hline
+$M(d,u)\ne\emptyset$&接口至少有一种约定写法把 $u$ 交给 Schema。若为空，接口声称支持的请求在 Schema 输入里没有位置，用户无法提交。\\\hline
+$\forall v\in M(d,u).\ \operatorname{Out}_S(d,v)\ne\emptyset$&每一种约定写法都有结果。若某种写法对应空集，Schema 对这条路径没有规则可用，不能把它当作成功。\\\hline
+$\forall v\in M(d,u).\ \pi[\operatorname{Out}_S(d,v)]\subseteq\operatorname{Allow}_\Gamma(d,u)$&每一种写法下的每一个结果都在协议允许集内。若只看“存在一个成功结果”，一个越出范围的分支就可能被漏掉。\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
+
+第三条要求的是\textbf{每一个}结果都获准，并且它同时约束成功、拒绝、恢复和明确的不支持结果。如果协议要求某输入成功，而 Schema 只能给出拒绝，那么拒绝结果不在 $\operatorname{Allow}_\Gamma(d,u)$ 中，符合性不成立；如果协议要求拒绝，成功同样不行。若协议允许两种结果，两种都可以出现在 $\operatorname{Out}_S(d,v)$ 中，但每一种都必须属于允许集。
+
+这里需要特别澄清“多个结果”的含义。一般关系中的 $\operatorname{Out}_S(d,v)$ 可以包含多个候选结果：可能有两个不同的值，也可能既有成功又有错误。A4 之所以对它们全称检查，是为了让任何一个不符合协议的分支都暴露出来；它并不授权实现在这些候选之间随意挑选。当前语义合同中的 V1（Language V1，尚未冻结）对执行另有要求：固定输入、调用参数和已获授权的确定性策略之后，一次调用必须恰有一个终止观察。线上存在的歧义要由报文本身的字段和声明中已定义的判别规则消除；如果这段输入在声明的编码规则下不能唯一确定解释，解码器必须以歧义错误拒绝，不能自行猜测一个分支。调用方也不能用一个额外的上下文或选择参数，替解码阶段消除线上歧义。
+
+协议明确允许的多种编码方式则属于另一种情形。假设协议允许把同一个值写成 A 或 B，Schema 也保留了这两种写法。若接口承诺调用方可以指定其中一种，那么“指定 A”和“指定 B”是两个不同的输入 $u$：选择是输入的一部分，$M$ 不能丢掉它，结果也必须与所指定的写法相符。若接口没有给调用方选择权，Schema 仍可以保留 A、B 两个允许结果；实现可以事先固定一个只产生 A 的确定性策略，但这不改变 A6 必须保留源声明全部允许结果的要求，也不改变 A7 必须在固定策略下精化执行的要求。反过来，如果解码时同一段字节在没有判别字段的情况下能被读成两个不同的值，实现不能从中挑一个“看起来合法”的结果返回；它必须按 §16.5 的规定拒绝。拒绝是否获准，仍要由 $\operatorname{Allow}_\Gamma(d,u)$ 判断。若协议要求必须成功，那么这条拒绝就不在允许集内，说明声明或协议要求仍存在缺口。
+
+\textbf{适用前提。}上面说 $\operatorname{Out}_S$ 可以列出多个候选结果，是对一般源关系的描述。V1 对源端另有一条纪律：若协议允许重叠解释，SourceContract 必须定义可从线上数据推导的确定性判别字段或明确的适配规则，使解释域互斥；若输入在声明的规则下仍不能唯一确定解释，源端必须以歧义错误拒绝（§16.5）。这条纪律约束的是声明的源端语义，应由 A2/A3 的良构和源端推导保证，不由式~\eqref{eq:conform} 的第三条推出。本章使用 $F(S)$ 时，把“声明满足 §16.5 的源端歧义纪律”作为共同前提；若当前语言的良构定义尚未纳入这条要求，就必须把它作为 $F(S)$ 之外的显式前提单独证明。A6 和 A7 再分别检查计划的保持和固定策略下的执行精化；固定策略不能被用来猜线上歧义。
+
+\subsubsection{接口层面的条件：MapOK 与 Reverse}
+
+式~\eqref{eq:conform} 只检查固定请求 $u$ 上的三条条件。它不说明接口有没有漏记合法写法，不说明协议输入和具名入口之间的责任怎样划分，也不说明结果映射是否对每种退出都有定义并保持全部观察坐标。为此还需要一组作用于整个接口的条件。
+
+先把记号补齐。协议侧的责任输入分成交给 Schema 的 $J_\Gamma(d)$ 和交给若干具名入口的 $B_r(d)$，后者互不相交；$\operatorname{disp}_d$ 是记录排除项和具名入口处置的登记表。$\operatorname{Alias}_d$ 是接口允许的别名对应，包含调用方可以指定的选择；$\operatorname{Rep}_\Gamma(d,u,v)$ 是独立复核后“$u$ 与 $v$ 是同一请求的合法表示”的关系。$\mathcal F(d)$ 是必须比较的观察坐标。$\operatorname{Exits}_S(d)$ 由所有约定写法产生的全部退出组成：
+\[
+  \operatorname{Exits}_S(d)=\bigcup\{\operatorname{Out}_S(d,v)\mid (u,v)\in M_d\}.
+\]
+它包含成功、拒绝、恢复和明确的不支持结果等每一种逻辑出口，而不只是成功结果。$\operatorname{in}$ 表示两侧从输入读出的坐标，例如字节、起点、上界或结构值；$\operatorname{out}$ 表示在某个观察坐标 $f$ 上的取值。于是别名正确性为
+\[
+\begin{aligned}
+\operatorname{AliasOK}(d)\ \equiv\
+&\forall u\in J_\Gamma(d),\ v\in V_S(d).\\
+& \bigl((u,v)\in\operatorname{Alias}_d
+   \iff \operatorname{Rep}_\Gamma(d,u,v)\bigr).
+\end{aligned}
+\]
+这个等价要两个方向都成立：接口列出的每对写法必须确实是合法表示，每一种合法表示也必须被列出。只看其中一个方向，别名表就可能漏掉写法或多出写法。$\operatorname{AliasOK}$ 对比的是独立复核过的 $\operatorname{Rep}_\Gamma$，不是接口自己声明的结果。
+
+在这些记号下，接口的正向条件为
+\begin{equation}
+\label{eq:mapok}
+\begin{aligned}
+\operatorname{MapOK}(S,\Gamma,M,\pi)\equiv
+\forall d.\ \bigl(
+& I_\Gamma(d)=J_\Gamma(d)\uplus\bigsqcup_r B_r(d)\\
+&\land X_S(d)\subseteq V_S(d)\subseteq U_S(d)\\
+&\land
+  \bigl(\forall z\in X_S(d)\cup\bigcup_r B_r(d).\
+  z\in\operatorname{dom}(\operatorname{disp}_d)\bigr)\\
+&\land \operatorname{AliasOK}(d)\land M_d=\operatorname{Alias}_d\\
+&\land M_d\subseteq J_\Gamma(d)\times(V_S(d)\setminus X_S(d))\\
+&\land \forall(u,v)\in M_d.\
+  \operatorname{in}_\Gamma(d,u)=\operatorname{in}_S(d,v)\\
+&\land \forall o\in\operatorname{Exits}_S(d).\
+  \exists! y.\ \bigl(\pi_d(o)=y\\
+&\qquad\land \forall f\in\mathcal F(d).\
+  \operatorname{out}_\Gamma(f,y)=\operatorname{out}_S(f,o)\bigr)
+\bigr).
+\end{aligned}
+\end{equation}
+\rtabref{tab:mapok-parts} 解释了每一行要防止的错误。读公式时可以先对照表，再回到符号。
+
+\begin{reporttable}{MapOK 的每一行在检查什么}{tab:mapok-parts}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{27mm}L{59mm}Z}
+\hline
+\JSth{条件}&\JSth{要求}&\JSth{缺少时会怎样}\\\hline
+输入分区&每个本层输入恰由 Schema 或一个具名入口承担。&协议输入无人处理。\\\hline
+输入域&接口只提交候选域内的输入。&可能提交声明无法表示的值。\\\hline
+处置登记&每个排除项和移交项都有处置。&可用“不列入 $M$”把输入放过。\\\hline
+别名&别名表与独立复核的合法表示关系双向相等。&漏记或多认写法。\\\hline
+映射范围&映射只落到未排除的可提交输入。&排除项仍被送入 Schema。\\\hline
+输入坐标&一对写法读取同一个请求。&不同字节或值被当成同一种写法。\\\hline
+退出投影&每个退出恰有一个观察，各坐标一致。&错误退出从比较中消失。\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
+
+公式中的 $\uplus$ 和 $\bigsqcup$ 表示互不相交的并；这一点保证了分区是“恰好一次”，而不是可以重复计数。$\pi_d(o)=y$ 的唯一性使每个退出都有确定的观察；后面全称的观察坐标一致则防止只比较一个返回值而漏掉终点、错误或用量。这里比较的是 $\operatorname{out}_\Gamma(f,y)$ 与 $\operatorname{out}_S(f,o)$；若契约允许表示差异，应先让 $\pi$ 或观察坐标返回约定的等价类，再比较等价类是否相同，不能等公式写完后再补一个未定义的“等价”。接口的实际入口是否真的履行了 $M$ 和 $\pi$，属于 A8 的义务；A4 先核实这两张对应关系本身是否忠实、是否覆盖完整。
+
+只做正向检查还会漏掉另一类问题：接口可能接受协议没有要求的请求。这样的请求不在 $M_d$ 里，因而不会被式~\eqref{eq:conform} 比较，但它仍可能产生协议不允许的行为。反向条件要求接口实际可提交、且未被独立排除的每个输入，都能追溯到某个协议请求：
+\begin{equation}
+\label{eq:reverse}
+\operatorname{Reverse}(S,\Gamma,M)\equiv
+\forall d.\quad
+V_S(d)\setminus X_S(d)\subseteq\operatorname{range}(M_d).
+\end{equation}
+这里 $\operatorname{range}(M_d)$ 是关系 $M_d$ 的值域，即所有出现在某个 $(u,v)\in M_d$ 中的 $v$。正向条件检查协议请求是否有约定写法，反向条件检查接口是否多出没有协议依据的输入；两者不能互相替代。
+
+\subsubsection{固定一个示范候选，手算同一输入上的三条条件}
+
+前面的对象可以全部落在同一个输入上。为避免把示范模型误认为真实 Schema，下面用 $S^\star$ 表示一个局部行为模型。它只覆盖接收方向、操作码 5 与固定尾部规则，并以计数作为列表停止条件：读 QRI 8 位；读两字节大端长度 $L$；读正文区 $[3,3+L)$；读控制字节并取操作码、DQR 与计数 $n$；当操作码为 5 时，按每项一字节读满 $n$ 个过滤器标识，随后仅按已核对的尾部分支读取 $\mathrm{Prio}$ 或 $\mathrm{Prio}$ 与 QFI。这里 $S^\star$ 只是这一分支的参数化行为说明，不是一份 \texttt{.proto}，也没有声称存在可加载的合法写法；真实快照与候选改写仍是另一回事。
+
+固定 $H_{\mathrm{QC}}^{\mathrm{P}}$：协议版本、过程、角色与接收方向已核对；外框与区域足以包含本片段；尾部规则为“列表后仅有 $\mathrm{Prio}$”且 $\mathrm{Prio}$ 必需；协议要求该输入成功。在这个分支里 $t=1$，因此 $r=1$ 且 $L=3+n$；\QCfour{} 的 $(L,n)=(3,1)$ 正落在该分支。令 $d=\mathrm{Decode}$，$u$ 为六个字节、区域 $[0,6)$ 与可观察过程条件 $C_{\mathrm{QC}}$ 组成的请求。若过程条件不由接口传入，也不属于固定 $\Gamma$ 的同一子范围，则它不能成为这个 $u$ 的固定条件，而是 A1 的可实现性或接口缺口。这里先假设 $C_{\mathrm{QC}}$ 已固定并可由接口区分。
+
+接口合同只约定一种表示，故 $M(d,u)=\{v^\star\}$，$v^\star$ 就是同一组字节与 $[0,6)$。结果投影 $\pi$ 保留六个坐标：结果类别、QRI、过滤器列表、优先级、QFI 是否出现与精确终点 $K$。本例没有需要抹去的别名或默认值差异，所以 $\pi$ 在这组坐标上是恒等。由 $H_{\mathrm{QC}}^{\mathrm{P}}$，协议要求成功，且允许集为单点集
+\[
+\operatorname{Allow}_\Gamma(d,u)=\{y^\star\},\qquad
+y^\star=(\mathrm{ok},1,[3],9,\mathrm{absent},6).
+\]
+这里把 $y^\star$ 写成观察元组，而不是只写“返回值 1”；终点、列表和优先级都属于比较对象。
+
+若 $S^\star$ 在 A2 中确实被解释为上述结构，并在 A3 中满足长度、计数、空间与尾部前提，则按第 7.1 节的推导，它对 $v^\star$ 产生的全部结果是
+\[
+\operatorname{Out}_{S^\star}(d,v^\star)=\{o^\star\},\qquad
+o^\star=(\mathrm{ok},1,[3],9,\mathrm{absent},6).
+\]
+在 A3 中，偏移 0 读 QRI，偏移 1--2 得 $L=3$，偏移 3 得操作码 5 与 $n=1$，列表从偏移 4 读一项并在 5 停止，余下正文终点为 6，按已核对尾部分支在 5 读出 $\mathrm{Prio}=9$。每一步都在 $[0,6)$ 内，计数在 $n=1$ 停止。这个推导仍是条件性的：若 $S^\star$ 的位宽、计数或尾部选项不同，$o^\star$ 的计算就不再适用。
+
+代入式~\eqref{eq:conform}：第一条要求 $M(d,u)\ne\varnothing$，这里有唯一表示 $v^\star$；第二条对每个 $v\in M(d,u)$ 要求 $\operatorname{Out}\ne\varnothing$，这里为 $\{o^\star\}$；第三条要求 $\pi[\operatorname{Out}]\subseteq\operatorname{Allow}_\Gamma(d,u)$，而 $\pi(o^\star)=y^\star\in\{y^\star\}$。三条均成立，因此在这个 $u$、这个映射和这一条件分支上，$\operatorname{Conforms}(S^\star,\Gamma,M,\pi,d,u)$ 为真。
+
+若把列表的停止条件改成“读到正文终点”并同时允许尾部 $\mathrm{Prio}$ 缺席，其他局部结构不变，得到另一示范模型 $S_{\mathrm{end}}$。它对该输入仍能在 $K=6$ 成功停止，却会把 \rbytes{09} 收作第二个标识：
+\[
+\operatorname{Out}_{S_{\mathrm{end}}}(d,v^\star)=\{o_{\mathrm{end}}\},\qquad
+o_{\mathrm{end}}=(\mathrm{ok},1,[3,9],\mathrm{absent},\mathrm{absent},6).
+\]
+$\pi(o_{\mathrm{end}})\ne y^\star$，且不在单点允许集内，所以第三条失败；即使前两条成立，也不能说符合。若 $S_{\mathrm{end}}$ 仍强制要求 $\mathrm{Prio}$，它会在读完列表后因无字节可读而拒绝；协议要求成功时，这个拒绝同样不在允许集内，仍由第三条排除。若候选没有操作码 5 或 $n=1$ 的分支，则 $\operatorname{Out}=\varnothing$，失败的是第二条而非第三条。若接口根本没有把该 $u$ 列为约定写法，则 $M=\varnothing$，失败的是第一条。三种失败分别对应缺失表示、没有结果和存在未许可结果，不能互相替代。
+
+\Needspace{84mm}
+\reportfigure{\FigCandidates}{固定输入 $u$、映射 $M(d,u)=\{v^\star\}$ 与投影 $\pi$ 后，四种示范情况分别触发不同条件：按计数停止的 $S^\star$ 通过单输入检查；读到容器终点的模型产生未许可结果；无匹配分支的模型没有结果；遗漏表示的接口没有约定写法。}{fig:candidates}
+
+这只回答了“这一个输入、这一种表示、这一个分支”。单条输入的 Conforms 仍不足以推出 $F(S)$：后者还要求 WF、MapOK、Reverse 以及全部方向与输入上的 Conforms；别名表是否双向完整、接口是否多收协议之外的输入、其他操作码、尾部、零计数、恢复与畸形输入是否覆盖，都要另行核对。映射 $M$ 与投影 $\pi$ 只把协议请求和 Schema 结果放到同一坐标上比较，不能替 Schema 解析字段，也不能从协议允许集反推出某个结果。
+
+还要强调证据边界：$S^\star$ 与 $S_{\mathrm{end}}$ 都是数学示范模型，不是 \texttt{examples/NAS} 中的 Schema，也不是已经提交的候选改写。本小节没有固定任何真实 NAS Schema，因此这里的“成立”不构成 \texttt{A4-NAS} 证据，也没有解除 \texttt{A4-NAS-003}、\texttt{A4-NAS-004} 或 \texttt{A4-NAS-005} 的待证状态。
+
+\subsubsection{各个对象在六字节例子里出现到哪里}
+
+把新引入的对象放回开头的例子，可以看清哪些已经确定，哪些仍待具体实例。\rtabref{tab:qos-objects} 是一张状态表，而不是又一份推导。
+
+\begin{reporttable}{本章的主要对象在 QoS 片段中的状态}{tab:qos-objects}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{32mm}Z}
+\hline
+\JSth{对象}&\JSth{在本例中的状态}\\\hline
+协议范围 $\Gamma$ 与输入 $u$&固定 $H_{\mathrm{QC}}^{\mathrm{P}}$ 与接口可见过程条件后，$u$ 是六个字节、区域与 $C_{\mathrm{QC}}$；若过程条件不可见，则记录为 A1 可实现性/接口缺口。\\\hline
+允许观察 $\operatorname{Allow}_\Gamma$&含规则标识 \rbytes{01}、过滤器标识 \rbytes{03}、优先级 9、无 \rbytes{QFI}、终点 $K=6$；这是协议侧应给出的观察。\\\hline
+$M$ 与 $\pi$&在 7.2.5 的示范中固定为单表示 $M=\{v^\star\}$ 与保留六个观察坐标的投影；这不是对真实 NAS 接口的固定。\\\hline
+$\operatorname{Out}_S$ 与 $\operatorname{Conforms}$&在示范中对 $S^\star$ 手算为真；对真实 Schema 仍待固定。若某结果把 \rbytes{09} 读成第二项，它就不在允许集内。\\\hline
+$\operatorname{MapOK}$ 与 $\operatorname{Reverse}$&约束整个接口和全部输入；示范只检查单个输入，不证明任何真实接口通过，也不关闭 A4 的全域义务。\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
+
+这张表也说明为什么不能把一个例子当作 A4 的全部工作。单个输入上的允许观察与三条条件可以手算；但 $M$ 的别名完整性、接口是否多收请求、每个声明的全部结果是否获准，以及别的方向和别的输入，仍需按相应条件逐一核对。
+
+为了不让这些条件只停在符号上，考虑一个与 QoS 无关的最小接口。假设协议请求 $u_A$ 只有写法 $v_1$，$u_B$ 只有写法 $v_2$，独立复核的 $\operatorname{Rep}_\Gamma$ 认可这两对写法。接口还能提交 $v_3$，但 $v_3$ 没有对应的协议请求，也不在排除集 $X_S$ 中。若 $\operatorname{Alias}$ 漏掉 $(u_B,v_2)$，则 $\operatorname{AliasOK}$ 失败；若 $v_3\in V_S\setminus X_S$ 但 $v_3\notin\operatorname{range}(M_d)$，则 $\operatorname{Reverse}$ 失败；若 $\operatorname{Out}_S(d,v_1)=\emptyset$，则 $\operatorname{Conforms}$ 的第二条失败；若 $\operatorname{Out}_S(d,v_1)$ 只有一个拒绝结果而协议要求成功，则第三条失败。若调用方指定请求 $u_B$（因而选择它唯一的写法 $v_2$），接口却把这一选择当作 $u_A$ 的别名，那么违背接口约定的是 $M$ 与 $\operatorname{Alias}$ 的固定方式；不能因为存在某个结果就认定符合。这个例子不声称任何真实 Schema 通过，只说明四种条件分别排除什么。
+
+\subsection{同一份 Schema 要同时满足全部要求}
+
+以上检查的是一个固定请求 $u$ 上的符合性。协议不会只提出一个请求，也不会只要求一件事。常见的错误推理是：对每一项要求都能找到一份满足它的 Schema，于是认为有一份 Schema 能满足全部要求。下面说明为什么这个推理不成立。
+
+假设有两条接收要求。要求 $\mathcal R_1$ 是普通报文必须正确解析；要求 $\mathcal R_2$ 规定接收方怎样保留或忽略重复的信息元素，不能误拒整条消息。现在有两份候选：甲能处理 $\mathcal R_1$，却把应当允许的重复项拒绝了；乙能处理 $\mathcal R_2$，却读错了普通报文的字段。测试时，对 $\mathcal R_1$ 使用甲，对 $\mathcal R_2$ 使用乙，两项都能通过。用户拿到的却只能是一份 Schema。\rtabref{tab:twoschema} 列出了这组关系。
+
+\begin{reporttable}{两份候选各自只通过一条要求}{tab:twoschema}
+\begin{tabularx}{\linewidth}{L{22mm}ZZ}
+\hline
+& $\mathcal R_1$：普通报文 & $\mathcal R_2$：重复项接收\\\hline
+甲 & 通过 & 失败\\\hline
+乙 & 失败 & 通过\\\hline
+\end{tabularx}
+\end{reporttable}
+
+把要求集合记作 $\mathcal R$，可选 Schema 的集合记作 $\mathcal S$，用 $\operatorname{Sat}(s,r)$ 表示“Schema $s$ 满足要求 $r$”。下面两个命题看起来只差量词的顺序：
+\begin{equation}
+\label{eq:quant}
+\forall r\in\mathcal R,\ \exists s\in\mathcal S,\ \operatorname{Sat}(s,r)
+\qquad\text{与}\qquad
+\exists s\in\mathcal S,\ \forall r\in\mathcal R,\ \operatorname{Sat}(s,r).
+\end{equation}
+左边说：对每一条要求，都能找到某一份 Schema 去满足它；不同的要求允许选不同的 Schema。右边说：先选出一份 Schema，它对全部要求都满足。在\rtabref{tab:twoschema} 的小例子里，要求恰好是两条，候选恰好是甲、乙两份；此时左边成立，右边不成立。量词顺序改变了谁可以选择什么：左边允许见证 $s$ 依赖当前的要求 $r$，右边要求同一个见证同时承担所有要求。
+
+这里的“见证”是一个实际的候选对象。证明一个存在命题为真，找到一个满足条件的对象即可；要否定它，则须证明该范围内不存在任何满足条件的对象，而不只是暂时没找到。\rtabref{tab:twoschema} 是由真值表构造的数学反例，不来自任何实际 Schema 测试；它只反驳“从左边自动推出右边”的推理，并不证明某种语言无法表达某类协议。要证明“语言不能表达”，必须排除固定语言版本下的全部良构写法。本项目的 A4 要把这两件事分开：一份实际 Schema 失败只排除这份候选；一份实际 Schema 对全部范围成立，才给出存在性证据。
+
+\Needspace{76mm}
+\reportfigure{\FigQuant}{左式允许不同要求分别由不同候选见证；右式要求同一行候选同时满足全部要求。两者不是同一个命题，不能用多个局部见证拼接出一份共同声明。}{fig:quant}
+
+记 Schema $S$ 在语言版本 $\mathcal L$ 下是否良构为 $\operatorname{WF}(\mathcal L,S)$。在固定 $\mathcal L,\Gamma,M,\pi$ 后，定义
+\begin{equation}
+\label{eq:F}
+\begin{aligned}
+F(S)\ \equiv\ 
+&\operatorname{WF}(\mathcal L,S)
+\ \land\ \operatorname{MapOK}(S,\Gamma,M,\pi)\\
+&\land\ \operatorname{Reverse}(S,\Gamma,M)\\
+&\land\ \forall d.\ \forall u\in J_\Gamma(d).\
+  \operatorname{Conforms}(S,\Gamma,M,\pi,d,u).
+\end{aligned}
+\end{equation}
+$F(S)$ 包含四件事：这份 $S$ 本身合法（WF）；接口的输入、输出和观察条件成立（MapOK）；接口没有多出未被覆盖的请求（Reverse）；在两个方向上，每个交给它的协议输入都满足式~\eqref{eq:conform}。四件事里的 $S$ 是同一个对象。式~\eqref{eq:conform} 是单请求的条件；MapOK 和 Reverse 是接口条件；WF、MapOK、Reverse 与全称 Conforms 不能互相替代，也不能因为其中一个成立就自动成立。特别地，$F(S)$ 并不只检查“结果是否包含在允许集中”：它同时包含良构、输入与输出映射、反向覆盖和全部方向与输入上的符合性；结果包含只是单个请求的第三条。这些条件都以 §7.2.3 的适用前提为共同前提；式~\eqref{eq:F} 本身不推出 V1 的源端歧义纪律。
+
+\Needspace{86mm}
+\reportfigure{\FigAStack}{$F(S)$ 的四项合取全部指向同一份声明；良构、映射、反向覆盖与全称符合性任缺一项都不能关结，V1 源端歧义纪律则是另外的共同前提。}{fig:F-stack}
+
+由此定义语言在这个固定范围里的\textbf{相对表达能力}（定稿方案也称表达完备性）以及受支持性：
+\begin{align}
+\operatorname{Expressible}(\Gamma,\mathcal L)
+  &\iff \exists S.\ F(S),\label{eq:expressible}\\
+\operatorname{Supported}(\Gamma,\mathcal L,P,T)
+  &\iff \exists S.\ \bigl(F(S)\land\operatorname{SourceWF}(P,S)
+  \land\operatorname{Service}(S,\Gamma,T)\bigr).\label{eq:supported}
+\end{align}
+这里 $P$ 是 Runtime Profile，$T$ 是服务承诺。$\operatorname{SourceWF}(P,S)$ 要求 Profile $P$ 支持这份声明；$\operatorname{Service}(S,\Gamma,T)$ 把预算、策略和所需的进度保证计入同一份声明，下一小节再说明其中的量词。两式都是各自独立的存在命题：在式~\eqref{eq:expressible} 内，$F(S)$ 和存在量词绑定的是同一个见证；在式~\eqref{eq:supported} 内，$F(S)$、$\operatorname{SourceWF}(P,S)$ 和 $\operatorname{Service}(S,\Gamma,T)$ 必须由同一个 $S$ 同时满足。不能把两个不同存在命题的见证拼接起来。
+
+式~\eqref{eq:expressible} 为真，只需要给出一份合法的 $S$ 并证明 $F(S)$；这并不表示语言能表达所有协议。某个范围内找不到候选，只能说明这些候选失败；要得出“不存在”，还需排除该范围内的全部写法。式~\eqref{eq:supported} 更不能看成两个存在命题各自成立：声明甲可能符合协议但不受 $P$ 支持，声明乙可能受 $P$ 支持却不符合协议。把两个见证并在一起，推不出用户需要的那一份声明。单一见证的义务落在 \texttt{A4-COMMON-006}；即便 $F(S)$ 成立，也还没有证明实际加载器读到的正是这份 $S$，那属于 A5。
+
+还要注意适用范围。$F(S)$ 已经把规范化后的语言语义固定为 $\mathcal L$，把协议范围固定为 $\Gamma$，把表示和比较固定为 $M,\pi$。其中任何一项改变，都要重新核对受影响的式子。实际运行是否有足够预算，也不是单靠集合关系就能看出来的事实。
+
+\subsection{预算与服务承诺}
+
+前一小节检查的是逻辑上的结果。用户真正调用时还受有限预算约束。对固定策略 $\sigma$ 和委托环境 $e$，记 $\xi$ 为一次必需的调用。若这次调用至少有一条极大执行，所有极大执行都终止，而且每条终止执行所需的额度都不超过 $Q$，称 $Q$ 对这条调用\textbf{足够}，记作 $\operatorname{Enough}_{\sigma,e}(\xi,Q)$。这里不能只统计已经结束的轨迹：还必须要求至少有一条极大执行、所有极大执行都终止，并排除停滞或发散的路径。完整定义连同 $\operatorname{Need}$、$\operatorname{Cut}$ 和 $\operatorname{Total}$ 放在第~\ref{sec:budget}~节；这里先用这个谓词说明服务承诺中的两种量词。
+
+设 $R_s$ 是必需调用集，$\mathcal B$ 是平台支持的预算配置或预算向量集。若每条必需调用至少有一个够用的预算，称为\textbf{可达性}：
+\begin{equation}
+\label{eq:reach}
+\operatorname{Reach}(\sigma,e,R_s,\mathcal B)
+\ \equiv\
+R_s\ne\emptyset\ \land\ \mathcal B\ne\emptyset\ \land\
+\forall \xi\in R_s.\ \exists Q\in\mathcal B.\
+\operatorname{Enough}_{\sigma,e}(\xi,Q).
+\end{equation}
+若还存在同一个预算同时对全部必需调用都足够，称为\textbf{统一性}：
+\begin{equation}
+\label{eq:uniform}
+\operatorname{Uniform}(\sigma,e,R_s,\mathcal B)
+\ \equiv\
+\operatorname{Reach}(\sigma,e,R_s,\mathcal B)\ \land\
+\exists Q\in\mathcal B.\ \forall \xi\in R_s.\
+\operatorname{Enough}_{\sigma,e}(\xi,Q).
+\end{equation}
+两者只差量词的顺序。举一个两种资源的例子：系统同时限制执行步数和内存用量，取 $R_s=\{\xi_1,\xi_2\}$，两次调用分别需要 $(2,1)$ 和 $(1,2)$，平台的支持预算集 $\mathcal B$ 恰好也只有这两种配置。\rtabref{tab:reach-uniform} 列出每一种配置对两次调用的结果。对 $\xi_1$ 可以选第一种，对 $\xi_2$ 可以选第二种，所以可达性成立；却没有任何一种配置能同时覆盖两次调用，所以统一性不成立。
+
+\begin{reporttable}{两种资源下的可达性与统一性}{tab:reach-uniform}
+\begingroup\footnotesize
+\begin{tabularx}{\linewidth}{L{35mm}L{42mm}Z}
+\hline
+\JSth{预算配置}&\JSth{对 $\xi_1$（需要 $(2,1)$）}&\JSth{对 $\xi_2$（需要 $(1,2)$）}\\\hline
+$(2,1)$&足够。&第一维够，第二维不够。\\\hline
+$(1,2)$&第一维不够。&足够。\\\hline
+\end{tabularx}
+\endgroup
+\end{reporttable}
+
+服务承诺还要说明共享的范围。语义合同用 \texttt{mode} 区分四种方式。下面的四行只写预算共享的量词子式；每种方式都另外要求对约定的策略和环境检查可达性与逐调用履职，区别在于统一性的范围。把 $c$ 写为一次必需的调用，四式为：
+\begin{align*}
+\texttt{call:}\quad
+  & \forall \sigma\in\Sigma,\ e\in E,\ c\in R_s.\
+    \exists Q\in\mathcal B.\ \operatorname{Enough}_{\sigma,e}(c,Q)\\
+\texttt{pair:}\quad
+  & \forall \sigma\in\Sigma,\ e\in E.\
+    \exists Q\in\mathcal B.\ \forall c\in R_s.\
+    \operatorname{Enough}_{\sigma,e}(c,Q)\\
+\texttt{policy:}\quad
+  & \forall \sigma\in\Sigma.\
+    \exists Q\in\mathcal B.\ \forall e\in E,\ c\in R_s.\
+    \operatorname{Enough}_{\sigma,e}(c,Q)\\
+\texttt{global:}\quad
+  & \exists Q\in\mathcal B.\
+    \forall \sigma\in\Sigma,\ e\in E,\ c\in R_s.\
+    \operatorname{Enough}_{\sigma,e}(c,Q)
+\end{align*}
+\texttt{call} 允许每次调用各选预算；\texttt{pair} 要求固定策略和环境之后，所有调用共用一个配置；\texttt{policy} 要求同一策略在不同环境中也共用一个配置；\texttt{global} 还要求不同策略共用配置。服务合同必须写明承诺到哪一层，没有写明的共享不能在结论中补出来。特别地，\texttt{call} 不要求 $\operatorname{Uniform}$。
+
+本项目把服务承诺记为 $T$，其中包含策略集 $\Sigma$、环境集 $E$、支持预算集 $\mathcal B$、成本版本 $\kappa$、共享方式 \texttt{mode}，以及已承诺的调用—预算对集合 $A$。完整的 $\operatorname{Service}(S,\Gamma,T)$ 还要求 $\Sigma$、$E$、$R_s$、$\mathcal B$ 非空，且 $A\subseteq R_s\times\mathcal B$；没有承诺对时 $A$ 可以为空。它还要对每个约定的策略和环境检查 $\operatorname{Reach}$，按 \texttt{mode} 施加相应的统一性：\texttt{pair} 对每个 $(\sigma,e)$ 要求 $\operatorname{Uniform}$，\texttt{policy} 进一步要求每个策略有一个预算覆盖所有环境和调用，\texttt{global} 要求一个预算覆盖所有策略、环境和调用。对每个 $c\in R_s$、$Q\in\mathcal B$ 还要检查 $\operatorname{Budget}$（不截断轨迹与预算内观察按 $\operatorname{Cut}$ 对应，用量、区域和结果满足约束），对 $A$ 中的每一对 $(c,Q)$ 要求 $Q$ 确实足够。因此，式~\eqref{eq:supported} 里的同一份 $S$ 不能只符合协议逻辑，还要在它声明的预算范围内满足这些承诺。预算不足时应当在哪里停止、报告哪个首个不足维度、保留多少已扣用量、怎样回退，是执行层必须给出的观察；它们由第 9 章所述的执行义务检查，不能由可达性或统一性代替。A7-COMMON-011 还要把实际平台上的必需调用和预算配置纳入同一对比；A4-COMMON-010 只检查声明层的源预算范围。
+
+\subsection{把整体主张拆成可以逐项证明的义务}
+
+式~\eqref{eq:F} 的整体主张包含两个方向和所有交给 Schema 的输入。它不能靠逐个枚举无限输入，也不能在拆分时悄悄丢掉某个失败分支。覆盖来自两层相互独立的工作：第一层从语言语法、声明结构和协议责任生成一个覆盖整个输入域的有限分区规则实例，例如 \QCfour{} 所在分支的条件树；第二层把每个叶子上仍然是全称或参数化的命题，用参数化归纳、结构归纳或良基证明消去。生成分区并不自动证明分区完备，所以 A4-COMMON-003 还要求逐项检查分支之并与缺失情形。
+
+\Needspace{90mm}
+\reportfigure{\FigQosTree}{固定 $H_{\mathrm{QC}}^{\mathrm{fam}}$ 后的有限条件分区：长度不足、列表空间不足、列表填满正文与留出尾部等分支必须覆盖其适用域；删去 $n>L-1$ 一支而没有不可达或替代覆盖证明，父目标保持未决。P-only 示范是其中 $r=1$ 的分支。}{fig:qos-tree}
+
+树上的每个叶子都不是“抽到这个输入所以正确”，而是一个带变量的子命题：例如 $r\ge1$ 的叶子断言“对固定操作码与尾部规则下任意满足 $0\le n\le L-2$ 的 $(n,L)$，读满 $n$ 项后仍有尾部空间，且其结果符合允许观察”；P-only 示范是其中 $r=1$ 的进一步特化。它由第 7.1 节的参数化推导证明；其他叶子可以再由成员、选择或存在性拆分继续展开。若某支被删去，必须证明它在当前前提下不可达，或已由另一支的覆盖范围包含；仅凭“暂时没遇到”不成立。
+
+定稿方案用两类规则组织拆分本身：第一类说明怎样把整体目标拆成子目标，第二类记录拆分为何没有改变原目标。前者是生成义务的结构，后者检查每次拆分的覆盖与还原。
+
+考虑一次有限拆分。设 $H$ 是一组共同前提，$G$ 是待证结论；把当前情形分成有限个分支，每个分支的附加条件记作 $H_i$，在该分支下要证明的局部结论记作 $G_i$。把这些分支的集合记作 $\mathcal D=((H_i,G_i))_{i\in I}$。定义
+\begin{equation}
+\label{eq:split}
+\begin{aligned}
+\operatorname{Split}(H,G,\mathcal D)\ \equiv\
+&\Bigl(H\Rightarrow\bigvee_{i\in I}H_i\Bigr)\\
+&{}\land\
+\bigwedge_{i\in I}
+  \Bigl((H\land H_i\land G_i)\Rightarrow G\Bigr).
+\end{aligned}
+\end{equation}
+第一项说：只要 $H$ 成立，至少有一个分支条件成立，没有任何适用情形落在分支之外。第二项说：对每一个分支，只要当前前提和该分支的局部结论都成立，就足以推出完整的 $G$。仅有每个分支“自己算对了”还不够；还必须证明这些分支覆盖了 $H$，并且局部结论能还原父目标。
+
+由此有直接的推理规则：
+\begin{equation}
+\label{eq:split-rule}
+\frac{
+  \operatorname{Split}(H,G,\mathcal D)
+  \qquad
+  \forall i\in I.\ (H\land H_i)\Rightarrow G_i
+}{
+  H\Rightarrow G
+}.
+\end{equation}
+证明很短。任取满足 $H$ 的输入；第一项保证它落入某个 $H_i$，相应证明给出 $G_i$；第二项再用该分支和 $G_i$ 推出 $G$。每个子义务对应一个分支指标 $i$，不要求所有分支采用同一种证明方法。
+
+以第 6 章构造器表中的“存在性与条件”为例，若 $G$ 要求“字段出现和缺席时都得到允许结果”，那么至少要有出现与缺席两支。只证明“字段出现时读得对”，并不能覆盖它缺席的情况；除非先证明在当前范围内它不可能缺席，否则分支覆盖不成立。本章的 QoS 例子还需要按方向、入口、计数和尾部情形继续分支；“\rbytes{09} 归 $\mathrm{Prio}$”只是其中的一枝，不是整棵树。
+
+接着定义义务生成关系。为避免与 Runtime Profile $P$ 和语言版本 $\mathcal L$ 混淆，这里把原公式里表示命题的字母写作 $\Phi$，把义务集合写作 $\mathcal O$。$\operatorname{Gen}(\Phi,\mathcal O)$ 的意思是：只要 $\mathcal O$ 中的每条义务都得到证明，命题 $\Phi$ 就成立。这里 $\mathcal O$ 的元素带有路径标签；即使两个叶子写着同一个公式，只要路径不同，仍算两项不同义务。它有两条规则：一条原样保留命题，另一条把一次拆分登记为新义务。
+\begin{equation}
+\label{eq:gen}
+\frac{}{\operatorname{Gen}(\Phi,\{\Phi\})}
+\qquad\qquad
+\frac{
+  \forall i\in I.\
+  \operatorname{Gen}\bigl((H\land H_i)\Rightarrow G_i,\mathcal O_i\bigr)
+}{
+  \operatorname{Gen}\Bigl(
+    H\Rightarrow G,\
+    \{\operatorname{Split}(H,G,\mathcal D)\}
+    \uplus\mathop{\uplus}_{i\in I}\mathcal O_i
+  \Bigr)
+}.
+\end{equation}
+左边那条规则说，$\Phi$ 本身就是证明 $\Phi$ 的义务。右边那条说，要证明 $H\Rightarrow G$，除了分别生成各子分支的义务，还必须把本次的 $\operatorname{Split}$ 也列入义务；这个附加义务不能被省略。子义务仍可继续套用同一条规则，直到形成一棵有限的证明树。
+
+\Needspace{86mm}
+\reportfigure{\FigGen}{一次义务拆分的结构。根主张被拆成子义务；同时还要证明 Split，保证所有情形都被覆盖且每条分支能还原根主张。框内均是待证义务。}{fig:gen}
+
+图中实线把根主张拆成两个子义务，它们各自还要继续证明；虚线标出的 $\operatorname{Split}$ 不描述新的协议事实，它表示每次拆分都要补上的覆盖与连接条件。整幅图没有说这些义务已经成立。只有所有叶子都得到证明，并且每个内部节点的 $\operatorname{Split}$ 都成立，才能从叶子向上重建根主张。
+
+\Needspace{94mm}
+\reportfigure{\FigProofTree}{带路径标签的证明树。同一公式出现在不同路径上仍分别计义务；叶子可以是全称命题或归纳步，未决叶与未证 Split 使父结论只能保持为带前提的命题。}{fig:proof-tree}
+
+这个重建过程可以对有限证明树的高度归纳。叶节点直接给出对应命题；每个内部节点用子节点的结论和该节点的 $\operatorname{Split}$，由\reqref{eq:split-rule} 还原父命题。若还有未决叶子或未证的附加条件，结论只能保留为带前提的命题。相同公式出现在不同路径上，仍要按路径分别保留，不能用其中一条的证明代替另一条。义务集合因此按路径标记，例如写成有限多重集 $\{(p_i,\Phi_i)\}$，而不是把相同公式简单并入集合。
+
+“证明树有限”不等于“输入集合有限”。一棵有限树可以在叶子上保留一个带全称量词的命题，例如“对所有满足条件的 $(n,L)$”；该叶子由 $\forall$ 引入与归纳证明消去，而不是由枚举消去。\rfigref{fig:proof-scope} 对比样本检查、参数化证明与结构归纳所能覆盖的范围：一条输入上的通过只支持那一条输入；参数化推导支持固定分支内的一类输入；结构归纳在局部前提成立时支持全部有限构造。三种证据之间没有自动升级关系。
+
+\Needspace{80mm}
+\reportfigure{\FigProofScope}{有限样本、参数化推导与结构归纳覆盖的范围不同。样本不能直接推出全称；参数化证明只覆盖其条件分支；结构归纳仍以语言语义、构造器 Local/Rank 与外部假设为前提。}{fig:proof-scope}
+
+这些规则构成 A4 中“穷举生成”和“可靠分解、重建”的方法基础，分别对应 \texttt{A4-COMMON-003}、\texttt{A4-COMMON-004} 和 \texttt{A4-COMMON-005}。它们只处理如何可靠地拆分蕴含式；其他逻辑命题可以先写成 $\mathrm{True}\Rightarrow\Phi$ 的形式，或使用通常的逻辑规则。它们没有提供一种能自动判定所有真命题的算法，也没有自动给出每个叶子的证明。分支是否完整、终止是否成立、尾部规则是否已由 A0 确认，仍需逐项核对。
+
+\subsection{本章结论与边界}
+
+本章把“一份 Schema 符合协议”写成了可以核对的条件，并把其证明拆成有限分区、参数化叶子与局部重建。
+
+\begin{itemize}[leftmargin=2.2em,itemsep=2pt]
+\item 符合性在固定 $\Gamma,M,\pi$ 下，对每个交给声明的输入 $u$ 要求：至少一种约定写法、每种写法都有结果、每个结果都在协议允许集内；接口还须通过 MapOK 与 Reverse 保证分区、别名、投影和反向覆盖。
+\item 示范候选 $S^\star$ 上的三条手算只验证一个输入、一种表示；$S^\star$ 与 $S_{\mathrm{end}}$ 都是数学示范，不是真实 NAS Schema。真实声明仍须逐项取得 A2、A3 与 A4 证据。
+\item 同一份声明必须满足 WF、MapOK、Reverse 和全称 Conforms；逐项各找一份候选的 $\forall r\exists s$ 不能替换为 $\exists s\forall r$。通用语言表达能力的否定需要排除全部良构写法，单个候选失败不构成语言缺口。
+\item 有限证明结构覆盖参数化输入，靠的是完整分区、每个叶子的全称或归纳证明以及每个 Split 的覆盖与还原；有限样本、自动检查、机器证明与工程验证各自支持不同结论。
+\end{itemize}
+
+把 \QCfour{} 的结果放回本章主线：在这个条件分支下，列表结束于 5、优先级结束于 6，允许观察为 $y^\star$。若某候选把 \rbytes{09} 收作第二项或强制出现 QFI，第三条检查会失败；若它对该输入没有任何分支，则第二条失败。这些局部结论都不关闭真实 QoS Rules 或任何实际 Schema 的义务。
+
+\begin{JSobligation}[A4 的整体符合性与单一见证]
+\label{obl:a4}
+要主张“在给定范围内存在一份符合协议的 Schema”，需要一个实际的 $S$，并同时证明 $F(S)$ 的全部合取项：良构、MapOK、Reverse，以及全部方向与输入上的 Conforms；若要主张它受某个 Runtime Profile 支持，还必须让同一个 $S$ 满足该 Profile 与服务承诺。本章给出了这些命题的写法和核查它们所需的义务结构，没有对 NAS 的实际 Schema 完成这份证明。结果包含只是单个请求 Conforms 的第三条，不能概括 $F(S)$；V1 的源端歧义纪律是另外的适用前提（§7.2.3），不由 $F(S)$ 推出。尤其不能把某个六字节例子的局部解释，当成整个 QoS Rules、整个 NAS 或整个产品的证明。QoS 计数、尾部、发送限制和接收划分仍分别落在 \texttt{A4-NAS-003}、\texttt{A4-NAS-004}、\texttt{A4-NAS-005} 等义务上。
+\end{JSobligation}
+
+至此，从协议条文到一份声明的符合性，论证已经连成一条线：先独立确定协议允许什么，再解释 Schema 声称做什么，证明它在所有表示和所有结果上符合，最后用存在量词把同一份声明的全部要求绑在一起。再往下走，就要检查实际加载器和编译器是否读了、保留了这份声明，以及 Rust 和 Python 的实际调用是否产生同一个结果。这些属于 A5--A8，下面两章接着讨论。
