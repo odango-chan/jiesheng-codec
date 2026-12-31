@@ -29,4 +29,5 @@ pub type ErrorBit = Option<BitOffset>;
 pub mod budget;
 pub mod call;
 pub mod error;
+pub mod value;
 pub mod wire;

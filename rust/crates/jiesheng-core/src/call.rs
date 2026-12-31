@@ -18,6 +18,7 @@ use crate::budget::{
     Budget, BudgetCheckpoint, BudgetFailure, Demand, Dimension, Holds, Limits, Live,
 };
 use crate::error::{Code, Diagnostic, FirstError, Operation, Phase, Stage};
+use crate::value::{CheckedStore, FactEnvironment, ValueStore};
 use crate::wire::{
     BitPos, Coord, Cursor, Fault, Frame, Octet, Region, Scalar, WireError, WriteMap,
 };
@@ -179,6 +180,9 @@ pub struct Checkpoint<'root> {
     cursor: Cursor<'root>,
     output_extent: u64,
     undo_len: usize,
+    value_mark: usize,
+    checked_mark: usize,
+    fact_mark: usize,
     budget: BudgetCheckpoint,
 }
 
@@ -193,6 +197,9 @@ pub struct CallState<'root, 'ctx> {
     output: OutputStaging,
     entry: EventSite<'ctx>,
     entry_budget: BudgetCheckpoint,
+    values: ValueStore,
+    checked: CheckedStore,
+    facts: FactEnvironment,
     committed: bool,
 }
 
@@ -241,6 +248,9 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             output,
             entry: start.entry,
             entry_budget,
+            values: ValueStore::new(),
+            checked: CheckedStore::new(),
+            facts: FactEnvironment::new(),
             committed: false,
         })
     }
@@ -316,13 +326,40 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         self.output.image.get(..bytes)
     }
 
-    pub const fn checkpoint(&self) -> Checkpoint<'root> {
+    pub fn checkpoint(&self) -> Checkpoint<'root> {
         Checkpoint {
             cursor: self.cursor,
             output_extent: self.output.extent,
             undo_len: self.output.undo.len(),
+            value_mark: self.values.mark(),
+            checked_mark: self.checked.mark(),
+            fact_mark: self.facts.mark(),
             budget: self.budget.checkpoint(),
         }
+    }
+
+    pub fn values(&self) -> &ValueStore {
+        &self.values
+    }
+
+    pub fn values_mut(&mut self) -> &mut ValueStore {
+        &mut self.values
+    }
+
+    pub fn checked(&self) -> &CheckedStore {
+        &self.checked
+    }
+
+    pub fn checked_mut(&mut self) -> &mut CheckedStore {
+        &mut self.checked
+    }
+
+    pub fn facts(&self) -> &FactEnvironment {
+        &self.facts
+    }
+
+    pub fn facts_mut(&mut self) -> &mut FactEnvironment {
+        &mut self.facts
     }
 
     /// Explicitly undo to a checkpoint. Paid work, coverage and historical
@@ -736,6 +773,9 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         self.output.extent = checkpoint.output_extent;
         self.cursor = checkpoint.cursor;
         self.budget.restore(checkpoint.budget);
+        let _ = self.values.rollback(checkpoint.value_mark);
+        let _ = self.checked.rollback(checkpoint.checked_mark);
+        let _ = self.facts.rollback(checkpoint.fact_mark);
     }
 
     fn revert_undo(&mut self, mark: usize) {
