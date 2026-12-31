@@ -335,6 +335,16 @@ Under [§§2.5–2.6](../../design/schema/semantic-contracts.md#artifact-bridge)
 
 **A5-COMMON-006** For each A3 use prove that SourceWF(P,S) implies the static parts of Local and Rank under the registered assumptions. For each dynamic guard identify the check before the dependent effect and its failure exit. A6 preserves these checks and A7 executes them. Reject an exhaustion loop admitting zero progress without another valid rank. V1 rejects recursive schema cycles. Bounded iteration does not authorize a recursive declaration.
 
+<a id="review-cuts"></a>
+
+**#10 · A-F1 to A-F3, open.** Fix the same source, occurrence, direction, rule and cost versions, input, delegate responses and budget. Reuse the [ledger](traceability/TRACEABILITY.md#review-cuts). On each success and failure path simulate both ways from source to IR, IR to plan and across each optimization. At every observable cut compare paid prefixes, next denial, scope, position, first fault, endpoint K, retained information R, recovery and publication. Failure must leak no staged value or output.
+
+1. **A2/A3/A6.** For [send candidates](../../design/schema/semantic-contracts.md#candidate-keys), split by key evidence and induct over logical row prefixes. Prove that varying only non-key payload cannot change candidates or forward probe prefixes. The selected key on success must satisfy the full send relation. Compare denials around inverse, each comparison, child domain checks, exit assertions and commit. Early rejection of an unequal Pair is the counterexample. Include out-of-range Beta, explicit zero, missing key and receive-only cases.
+2. **A3/A6.** Induct over consumed intervals for [field spans](../../design/schema/semantic-contracts.md#measure-span). Prove adjacency, disjointness and exact coverage from field entry to actual return. Derive assertion reachability with a tail, without a tail, on truncation, forbidden tails and inexact division. Prove that tail denial precedes length error and that length error precedes unrelated continuation. Separately check emission with no old assertion and with a stale one. Round trips alone cannot discharge this.
+3. **A5.** Under the [admission order](../../design/schema/compilation-design.md#source-rejection), insert an unknown subfield inside a known option. Distinguish retained raw bytes, frontend loss and independently proven irrelevant metadata. Put an independent source error before or after it and compare first fault origin and stage. Check excluded restricted paths too. Rejection must publish no plan. Differences erased at generation still require independent artifact evidence.
+
+[Finite counterexamples](../../design/generic-codec/grammar-coverage.md#review-cuts) check only the indicated logical events and option observations. Instance conformance, actual compilation, arbitrary budgets and runtime refinement retain separate open obligations.
+
 <a id="choice-proof"></a>
 ## A6 · May the compiler discard a legal choice?
 

@@ -1,7 +1,7 @@
 name: Layered schema fixture
 on:
   push:
-    branches: [dev, design/language-v1-rc1, validation/phase3-schema-mapping]
+    branches: [dev, design/language-v1-rc1, validation/phase3-schema-mapping, design/rc1-review-fixes]
     paths:
       - 'experiments/poc/phase3/**'
       - 'examples/NAS/**'
@@ -89,6 +89,7 @@ jobs:
               "docs/design/schema/semantic-contracts",
               "docs/design/generic-codec/grammar-coverage",
               "docs/design/schema/language-implementation-proof",
+              "docs/verification/formal/formal-verification",
               "docs/design/generic-codec/schema-contract",
               "docs/design/generic-codec/README",
               "docs/design/generic-codec/architecture",

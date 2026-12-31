@@ -487,9 +487,9 @@ V1 为选定 Profile 加载一个 ProfilePlan。其具体内容、共享子计�
 | 阶段 | 输入 | 输出 | 失败示例 |
 |---|---|---|---|
 | Descriptor 前端 | DescriptorSet 原始工件 | 保留未知选项与来源的 Descriptor Graph | 未知扩展字节丢失 |
-| Source Contract 校验 | Descriptor Graph、Options、Registry、Profile | 已验证 SourceContract | 类型、版本、来源或引用不一致 |
-| Lowering | SourceContract | CoreSyntax IR | 无法无损表达、未知必要选项 |
-| 实例化与静态检查 | IR、Profile、Dispatch/共享结构 | ProfilePlan | 消息键冲突、引用未解析、边界/所有权冲突 |
+| [Source Contract 校验](../schema/compilation-design.zh-CN.md#source-rejection) | Descriptor Graph、Options、Registry、Profile | 已验证 SourceContract | 未知 Codec 子字段、未分类选项、类型、版本、来源或源引用不一致 |
+| Lowering | 已验证 SourceContract | CoreSyntax IR | 已知语义无法无损转换，禁止丢弃该语义 |
+| 实例化与静态检查 | IR、Profile、Dispatch/共享结构 | ProfilePlan | 计划入口键冲突、计划边未绑定、边界或所有权冲突 |
 | Load 返回 | 上述结果 | Loaded(ProfilePlan) 或 LoadError | 任一阶段失败均不返回部分可执行计划 |
 
 ## 15.2 需求提取的独立方法

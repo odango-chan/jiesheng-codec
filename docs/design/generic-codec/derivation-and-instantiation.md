@@ -486,9 +486,9 @@ V1 loads one ProfilePlan for the selected Profile. The exact contents, shared-su
 | Stage | Input | Output | Example failure |
 |---|---|---|---|
 | Descriptor frontend | Raw DescriptorSet artifact | Descriptor Graph retaining unknown options and provenance | Unknown extension bytes are lost |
-| Source Contract validation | Descriptor Graph, Options, Registry, Profile | Validated SourceContract | Type, version, provenance, or reference mismatch |
-| Lowering | SourceContract | CoreSyntax IR | Cannot represent semantics losslessly; unknown required option |
-| Instantiation and static checks | IR, Profile, Dispatch/shared structures | ProfilePlan | Message-key collision, unresolved reference, boundary/ownership conflict |
+| [Source Contract validation](../schema/compilation-design.md#source-rejection) | Descriptor Graph, Options, Registry, Profile | Validated SourceContract | Unknown codec subfield, unclassified option, type, version, provenance or source reference mismatch |
+| Lowering | Validated SourceContract | CoreSyntax IR | Cannot lower known semantics losslessly. Never discard them |
+| Instantiation and static checks | IR, Profile, Dispatch/shared structures | ProfilePlan | Plan entry-key collision, unbound plan edge, boundary or ownership conflict |
 | Load return | Result above | Loaded(ProfilePlan) or LoadError | Any stage failure returns no partially executable plan |
 
 Therefore Schema-to-CoreSyntax directly produces IR, not ProfilePlan. IR-to-ProfilePlan is a later internal Load stage. The public lifecycle remains Load/Decode/Encode only.

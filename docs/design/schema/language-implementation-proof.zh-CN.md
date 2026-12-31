@@ -14,6 +14,8 @@
 
 **A5–A8。** 对 RC1 显式选项重查提取。两次转换均复核投影、调度、共享和已计费失败。Rust 对每个输入域绑定预先选定的策略。实际 PB 对象须保留显式默认值、选中分支、重复顺序及包装存在性。按预绑定映射逐请求逐结果核对，含排除及诊断。R 不能恢复删除的可写输入。[367 项、额外 14 项与 638 个标量](../../validation/nas/nas-schema-mapping.zh-CN.md#pb-value-review)仍有前提。不主张全量删除、回放或 ABI 成立。
 
+**#10 复核。** R1 的成功关系与 R2 的候选调度分开核验。字段测量按方向拆分。未知选项的准入先于转换。见[证明切点](../../verification/formal/formal-verification.zh-CN.md#review-cuts)和[原台账](../../verification/formal/traceability/TRACEABILITY.md#review-cuts)。
+
 <a id="rc1-recheck"></a>
 
 ### R1–R3 的局部证明义务 · 待证

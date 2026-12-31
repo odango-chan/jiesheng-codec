@@ -101,7 +101,8 @@ assert all(not r.WhichOneof('target') and not r.HasField('FRAME')
            for r in units.ROW if r.ACTION == o.Row.EMPTY)
 
 
-def unit_keys(obj):
+# Success relation only. Payload width is checked on its child edge below.
+def unit_success_keys(obj):
     if not obj.HasField('key'):
         return set()
     arm = obj.WhichOneof('body')
@@ -121,11 +122,11 @@ for tag in [None, *range(256)]:
         if payload is not None:
             obj.value = payload
         restored = pb.UnitCase.FromString(obj.SerializeToString())
-        assert unit_keys(restored) == expected.get((tag, payload), set())
+        assert unit_success_keys(restored) == expected.get((tag, payload), set())
 received_units = {r.KEY[0]: pb.UnitCase(key=r.KEY[0]) for r in units.ROW if r.ACTION == o.Row.EMPTY}
 assert set(received_units) == {0, 2}
 assert all(y.HasField('key') and y.WhichOneof('body') is None for y in received_units.values())
-assert unit_keys(received_units[0]) == {0} and not unit_keys(received_units[2])
+assert unit_success_keys(received_units[0]) == {0} and not unit_success_keys(received_units[2])
 assert not any(r.ACTION == o.Row.VALUE and r.KEY[0] == 0 for r in units.ROW)  # old inverse
 print('R1 OK: 1028 key/arm cases, writable and receive-only singletons')
 
@@ -184,7 +185,7 @@ assert indexed(['beta'], 'beta', 1) != walk(rows[:4], 'other', 2, 1)  # shortcut
 assert walk(rows[:4], 'other', 238, 4) == (['alpha', 'beta', 'alias', 'pair'], None, 'other')
 for obj, expected_row in [(received_units[0], 'zero'), (received_units[2], 'reject'),
                           (pb.UnitCase(key=1, value=0), 'data'), (pb.UnitCase(key=0, value=0), 'reject')]:
-    writable = unit_keys(obj)
+    writable = unit_success_keys(obj)
     events = ['inverse']
     outcome = 'reject'
     if writable:
@@ -268,3 +269,196 @@ for step in range(1, 4):
                         assert end == n * step + (0 if parent else width)
                         trials += 1
 print('R3 OK:', trials, 'bit-level trials, both owners, short and limit cases')
+
+# #10 A-F1. Selection/child event projection. Other costs are funded.
+# These are finite logical witnesses, not a compiler or production execution.
+eq, = defs['Pair'].options.Extensions[o.CHECK]
+assert eq.ID == 'equal' and eq.TEST_EXPR.OP == o.Expr.EQ
+assert [a.REF for a in eq.TEST_EXPR.ARG] == ['a', 'b']
+beta_max = defs['Beta'].field[0].options.Extensions[o.INTEGER].UNSIGNED_RANGE.MAX
+assert beta_max == 7 and rows[3].MEMBER == 6 and rows[3].KEY[0] == 4
+
+
+def cut(trace, terminal, funds):
+    if funds < len(trace):
+        return trace[:funds], ('denied', trace[funds]), False
+    return trace, terminal, terminal == 'ok'
+
+
+def projected(obj, layer):
+    unit = isinstance(obj, pb.UnitCase)
+    table, index = (units.ROW, unit_index) if unit else (rows[:4], lookup)
+    if unit and not obj.HasField('key'):
+        return [], 'missing'
+    if unit and obj.key > 255:
+        return [], 'key range'
+    arm = obj.WhichOneof('body')
+    member = obj.DESCRIPTOR.fields_by_name[arm].number if arm else None
+    events = ['inverse']
+    candidates = [r for r in table if not r.RECEIVE_ONLY
+                  and (not unit or obj.key == r.KEY[0])
+                  and ((r.ACTION == o.Row.EMPTY and member is None)
+                       or (r.ACTION == o.Row.VALUE and r.MEMBER == member))]
+    if not candidates:
+        return events, 'conflict'
+    chosen, = candidates
+    key, = chosen.KEY
+    if layer == 'source':
+        paid, denied, hit = walk(table, None, key, len(table))
+        assert denied is None and hit == chosen.ID
+        events += paid
+    elif layer == 'ir':
+        for name, code in [(r.ID, r.KEY[0]) for r in table]:
+            events.append(name)
+            if code == key:
+                break
+    else:
+        hit, depth = index[key]
+        assert hit == chosen.ID
+        events += [r.ID for r in table[:depth]]
+    assert events[-1] == chosen.ID
+    if arm == 'pair':
+        events += ['a', 'b', 'equal']
+        if obj.pair.a != obj.pair.b:
+            return events, 'equal'
+    elif arm == 'beta':
+        events.append('beta.value')
+        if obj.beta.value > beta_max:
+            return events, 'range'
+    elif arm == 'value':
+        events.append('value')
+        if obj.value >= 256:
+            return events, 'width'
+    return events + ['commit'], 'ok'
+
+
+pair_path = 'inverse alpha beta alias pair a b equal'
+vectors = [
+    (pb.Item(pair=pb.Pair(a=1, b=1)), pair_path+' commit', 'ok'),
+    (pb.Item(pair=pb.Pair(a=1, b=2)), pair_path, 'equal'),
+    (pb.Item(beta=pb.Beta(value=8)), 'inverse alpha beta beta.value', 'range'),
+    (pb.UnitCase(), '', 'missing'),
+    (pb.UnitCase(key=256), '', 'key range'),
+    (pb.UnitCase(key=0), 'inverse zero commit', 'ok'),
+    (pb.UnitCase(key=0, value=0), 'inverse', 'conflict'),
+    (pb.UnitCase(key=1), 'inverse', 'conflict'),
+    (pb.UnitCase(key=1, value=0), 'inverse zero data value commit', 'ok'),
+    (pb.UnitCase(key=1, value=256), 'inverse zero data value', 'width'),
+    (pb.UnitCase(key=2), 'inverse', 'conflict'),
+]
+cuts = 0
+for obj, path, terminal in vectors:
+    expected_path = path.split()
+    for layer in ('source', 'ir', 'plan'):
+        trace, result = projected(obj, layer)
+        assert (trace, result) == (expected_path, terminal)
+        for q in range(len(expected_path)+1):
+            paid, fault, published = cut(trace, result, q)
+            assert paid == expected_path[:q]
+            assert fault == (terminal if q == len(expected_path) else ('denied', expected_path[q]))
+            assert published == (terminal == 'ok' and q == len(expected_path))
+            cuts += 1
+assert cut(pair_path.split(), 'equal', 1) == (['inverse'], ('denied', 'alpha'), False)
+assert cut(['inverse'], 'conflict', 1) != cut(pair_path.split(), 'equal', 1)
+print('A-F1 OK', len(vectors), 'vectors, projected cuts across source/IR/plan', cuts)
+
+
+# A-F2. Physical interval versus surviving projection.
+carrier, body = defs['SpanCase'].field
+frame = body.options.Extensions[o.FRAME]
+assert carrier.proto3_optional and carrier.options.Extensions[o.BITS] == 8
+assert carrier.options.Extensions[o.DERIVE].MEASURE_OCTETS == body.name == 'body'
+assert body.options.Extensions[o.BITS] == frame.PREFIX_BITS == 8 and frame.IGNORE_SUFFIX
+
+
+def extent_ok(start, end, n, unit):
+    return end >= start and divmod(end-start, unit) == (n, 0)
+
+
+def span_trace(data, allow=True):
+    events = ['carrier']
+    if len(data) < 2:
+        return events, 'short prefix', None
+    events += ['prefix']
+    limit = 16 + data[1]*8
+    if limit > len(data)*8 or limit < 24:
+        return events, 'child bound', None
+    events.append('body')
+    if limit > 24:
+        if not allow:
+            return events, 'tail error', None
+        events.append('tail')
+    events.append('compare')
+    # Owned intervals, endpoint and cached frame length.
+    spans = (8 + 8 + len(data[3:limit//8])*8, limit-8, (1+data[1])*8)
+    assert len(set(spans)) == 1
+    if not extent_ok(8, limit, data[0], 8):
+        return events, 'InvalidLength@0', None
+    return events + ['commit'], 'ok', (limit, data[0], data[2], data[3:limit//8])
+
+
+for raw, permit, expected, evidence in [
+    ('03 02 07 FF', True, 'ok', (32, 3, 7, b'\xff')),
+    ('02 02 07 FF', True, 'InvalidLength@0', None),
+    ('02 01 07', True, 'ok', (24, 2, 7, b'')),
+    ('03', True, 'short prefix', None),
+    ('02 02 07', True, 'child bound', None),
+    ('02 02 07 FF', False, 'tail error', None),
+]:
+    trace, result, observed = span_trace(bytes.fromhex(raw), permit)
+    assert (result, observed) == (expected, evidence)
+    assert ('compare' in trace) == (expected in ('ok', 'InvalidLength@0'))
+    for q, site in enumerate(trace):
+        assert cut(trace, result, q) == (trace[:q], ('denied', site), False)
+    if 'tail' in trace:
+        assert cut(trace, result, 3) == (['carrier', 'prefix', 'body'], ('denied', 'tail'), False)
+    assert cut(trace, result, len(trace))[2] == (expected == 'ok')
+assert extent_ok(8, 23, 15, 1) and not extent_ok(8, 23, 1, 8)
+for n in (None, 2, 3):
+    obj = pb.SpanCase(body=7)
+    if n is not None:
+        obj.n = n
+    content = bytes([1, obj.body])
+    emitted = (bytes([len(content)]) + content
+               if not obj.HasField('n') or obj.n == len(content) else None)
+    assert emitted == (None if n == 3 else bytes.fromhex('02 01 07'))
+print('A-F2 OK: physical extent, tail cuts, no remeasurement, checked retransmission')
+
+# A-F3. Inject a nested unknown in a known option on an unselected path.
+unknown = b'\x98\x06\x01'  # field 99, varint 1
+assert 99 not in frame.DESCRIPTOR.fields_by_number
+for restricted in (False, True):
+    source = type(packet)()
+    source.CopyFrom(packet)
+    source.options.Extensions[o.PROFILE].RESTRICTED = restricted
+    slot = next(m for m in source.message_type if m.name == 'SpanCase').field[1]
+    slot.options.Extensions[o.FRAME].MergeFromString(unknown)
+    raw = source.SerializeToString()
+    restored = type(packet).FromString(raw)
+    nested = next(m for m in restored.message_type if m.name == 'SpanCase').field[1]
+    option = nested.options.Extensions[o.FRAME]
+    assert unknown in option.SerializeToString()
+    option.DiscardUnknownFields()
+    assert option == frame and raw != restored.SerializeToString()
+    assert restored.options.Extensions[o.PROFILE].ROOT == '.demo.Packet'
+    for position in ('before', 'after', 'none'):
+        conflict = type(packet).FromString(raw)
+        host = next(m for m in conflict.message_type if m.name == 'SpanCase')
+        if position == 'before':
+            host.field[0].options.Extensions[o.BITS] = 0
+        elif position == 'after':
+            last = host.field.add(name='bad', number=3, type=carrier.type, label=carrier.label)
+            last.options.Extensions[o.BITS] = 0
+        probe = type(packet).FromString(conflict.SerializeToString())
+        fields = next(m for m in probe.message_type if m.name == 'SpanCase').field
+        failures = []
+        for field in fields:
+            opts = field.options
+            if opts.HasExtension(o.BITS) and not opts.Extensions[o.BITS]:
+                failures.append((field.name, 'width'))
+            if opts.HasExtension(o.FRAME) and unknown in opts.Extensions[o.FRAME].SerializeToString():
+                failures.append((field.name, 'Frame.99'))
+        assert failures == ([('n', 'width')] if position == 'before' else []) + [
+            ('body', 'Frame.99')] + ([('bad', 'width')] if position == 'after' else [])
+        assert failures[0][0] == ('n' if position == 'before' else 'body')
+print('A-F3 OK: nested Frame.99 retained, loss detectable against original, 6 ordered source controls')

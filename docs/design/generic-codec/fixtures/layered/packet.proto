@@ -113,3 +113,11 @@ message ParentMarkerCase {
   }];
   uint32 end = 2 [(codec.BITS) = 16, (codec.INTEGER).UNSIGNED_VALUE = 65535];
 }
+
+// Independent derived assertion over a framed scalar, not the frame's bound.
+message SpanCase {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  uint32 body = 2 [(codec.BITS) = 8,
+      (codec.FRAME) = { PREFIX_BITS: 8 IGNORE_SUFFIX: true }];
+}
