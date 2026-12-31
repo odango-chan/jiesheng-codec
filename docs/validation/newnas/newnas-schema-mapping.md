@@ -1,6 +1,6 @@
 # NEWNAS · Input closure and bounded mapping
 
-**Phase 3 · #7 · same-revision dependency repaired, complete input compiled.** The [independent snapshot](../../../examples/README.md) remains 2.2.0 / v6. The NewNAS v0.5 clause labels below come from the Schema. Independent protocol text is missing, so A1 and A4 remain open.
+**Phase 3 · #7 · same-revision dependency repaired, complete input compiled.** The [independent snapshot](../../../examples/README.md) remains 2.2.0 / v6. An [independent check](#reverse-v05) against the NewNAS v0.5 draft found two length defects and a selector coverage gap. A1 and A4 remain open.
 
 ## Input defect and repair
 
@@ -18,9 +18,22 @@ libprotoc 35.1 / protobuf 7.37.1 yield descriptor SHA-256 `29131f6a117f0821343d1
 |---|---|---|
 | §§3.1–3.2, UL/DL #1–4 | Direct. C2 with four C1 octets. EPD 7E, full 00, E1 or E2, Message ID. | A four-bit security header changes the boundary. Protected wrappers are excluded. |
 | §3.3, UL #5–7 and DL #5–6 | Normalize four conditions to five C4 guards in both directions. Match by owner and field. | ID 1 permits capabilities and UL OS type. ID 2 permits AP. Permission alone never forces presence. |
-| §§4.2–4.5, three single-byte IEs and AP | C3 bounds the value. AP tag 71 hex uses TLV-E. C6 consumes one or more entries to the parent end. | Each entry advances by 4 + L octets. A short tail cannot become a sibling. |
+| §§4.2–4.5, three single-byte v6 IEs and AP | C3 bounds the value. AP tag 71 hex uses TLV-E. C6 consumes one or more entries to the parent end. | Each entry advances by 4 + L octets. A short tail cannot become a sibling. |
 | §5.1, Entry #1–6 and Body #1–5 | C1 type, C3 two-octet length, C4 sibling key 256/512/768/4096 to intent/dialog/service/error, C2 body. Delegate only the value domain. C1 retains opaque bytes. | L counts 1 + 2 + 1 + 2 + payload octets. The payload ends with the entry. No callback or reassembly is inferred. |
 
 Size probes use half-open octet offsets relative to the AP value. For lengths 7 and 8 the two payload spans are [10,11) and [21,23). Parent size 22 fails. L = 5 cannot hold the fixed body. One entry fits at most 65,525 payload octets in the two-octet outer length. This is a capacity bound. Key 257 falls outside this witness.
 
-The profile reviewer still needs independent evidence for OI-01 through OI-07 (presence, OS codes, flags, reassembly, empty payload, unknown IDs and maxima), unknown selectors, recovery and directional behavior. The compiler reviewer must check all nested references, reverse coverage, error order and budget before accepting any plan. Neither the compilation check nor the size projections establish executable conformance.
+<a id="reverse-v05"></a>
+
+## Independent reverse checks against v0.5
+
+Source: NewNAS protocol specification v0.5 Draft, revision 34 of 2026-12-15. Record only clause locations and differences. The restricted original stays outside the repository. Later versions cannot replace this baseline. The [probe](../../../experiments/poc/phase3/check.py) checks 28 fields in eight structures and nested offsets against v6 descriptors. The preceding table describes the snapshot.
+
+| Source | v6 comparison and counterexample | Decision |
+|---|---|---|
+| §§3.1–3.4, 6.3 | Four defined direction and ID combinations. Each direction has 254 representable codes outside the two IDs. With all optional IEs absent the five guards cannot exclude unknown IDs. | Dispatch known messages separately. Reject duplicates at all five sites. Preserve send order. Unordered, unknown and mandatory cases remain under OI-01/06. Never inherit NAS duplicate recovery. |
+| §§4.2–4.4 | Tag 10 selects UE or network capability by direction. The use, IE and inner value each fix size at one. The specification allows 1–255. OS Type at tag 18 does have size one. | Two Schema defects. Each direction loses 254 lengths. Minimal hex counterexample `10 02 00 01`. Keep bytes identity, use the TLV extent, remove the fixed inner bit width and update both upper bounds. An outer edit alone still rejects. |
+| §§4.5, 5.1–5.3 | Three high-byte classes and exact error code 1000 classify 769 keys. Four exact arms miss 765 keys with a nonzero low byte. Hex 0102 survives PB round-trip but cannot select a current body. | Preserve all 16 bits during classification. Match the error code exactly. Class recognition grants no subtype send permission. The four keys support a restricted witness only. |
+| §§5.4–5.5, 6–7 | An empty payload gives L=6 and a ten-octet entry. Verify empty spans and successors for all four arms. | Permission for empty payloads is unsettled in v0.5. Separate checks must cover error text, direction, procedure correlation and fragmentation. Opaque bytes cannot guarantee these. |
+
+The corrected scope is a SourceContract comparison. Both v6 and upstream remain intact. Profile review must confirm capability ranges, class selection, duplicate handling and support under OI-01 through OI-07. Compiler review must cover nested references, first failure, budget and actual plans.

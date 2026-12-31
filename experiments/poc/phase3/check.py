@@ -230,11 +230,23 @@ def newnas_reverse(file, fields, opt):
         owner = "NewNasApContainer"+suffix
         assert [fields[owner+"."+leaf].bit_octet for leaf in expected[owner][:len(positions)]] == positions
 
+    def bounded(wire, stop):
+        end = 2+wire[1]
+        return wire[2:end] if end <= stop else None
+
+    mids, = [e for e in file.enum_type if e.name == "NewNasMessageId"]
+    ids = {v.number for v in mids.value if not v.name.endswith("_UNSPECIFIED")}
+    assert ids == {1, 2}
     for direction, slots in {
             "Ul": [("UeCapability", 16, 255), ("OsTypeIndication", 24, 1), ("ApContainer", 113, None)],
             "Dl": [("NetworkCapability", 16, 255), ("ApContainer", 113, None)]}.items():
         owner = "NewNas"+direction+"Cooperation"
         directory = {}
+        # An unrecognized ID with no optional IEs vacuously satisfies the
+        # field implications. A separate dispatch check is necessary.
+        mid = fields[owner+".message_id"]
+        assert (mid.value_min, mid.value_max) == (0, 255)
+        assert len(set(range(mid.value_min, mid.value_max+1))-ids) == 254
         for f, (target, tag, hi) in zip(types[owner].field[4:], slots, strict=True):
             use = fields[owner+"."+f.name]
             assert f.type_name == "."+file.package+".NewNas"+target
@@ -261,10 +273,9 @@ def newnas_reverse(file, fields, opt):
                 if not protocol:
                     continue
                 body = bytes(range(n))
-                wire = bytes((tag, n))+body+b"\\xff"
-                end = 2+wire[1]
-                assert wire[2:end] == body and wire[end:] == b"\\xff"
-                assert len(wire[2:end-1]) < wire[1]
+                wire = bytes((tag, n))+body+bytes([255])
+                assert bounded(wire, len(wire)) == body and wire[2+n:] == bytes([255])
+                assert bounded(wire, 1+n) is None
             assert lost == set(range(2, hi+1))
         # §3.4: an occurrence directory alone does not settle receiver policy.
         def disposition(tags):

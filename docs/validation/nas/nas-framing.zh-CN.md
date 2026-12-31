@@ -47,8 +47,8 @@ TLV-E-6 | 108 | `[t,u16be(n),V(n)]` | 先匹配 t，再按 LV-E，消费 3+n | `
 |---|---|---|---|---|
 | [Relay Key Request #6](../../../examples/NAS/schema/nas_5gmm.proto#L8287) · [表 8.2.34.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34.1) · [IE](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.3.89) | LV 22–65537 | 21–65536 | 21–255 | 22–256 |
 | [Establishment Accept #7](../../../examples/NAS/schema/nas_5gsm.proto#L1022) · [表 8.3.2.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.2.1) · [QoS](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.4.13) | LV-E 6–65538 | 4–65536 | 4–65535 | 6–65537 |
-| [Service-level Authentication Command #5](../../../examples/NAS/schema/nas_5gsm.proto#L3559) · [表 8.3.17.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.17.1) · [AA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) | LV-E 5–65538 | 3–65536 | 3–65535 | 5–65537 |
-| [Service-level Authentication Complete #5](../../../examples/NAS/schema/nas_5gsm.proto#L3652) · [表 8.3.18.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.18.1) · [AA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) | LV-E 5–65538 | 3–65536 | 3–65535 | 5–65537 |
+| [Service-level Authentication Command #5](../../../examples/NAS/schema/nas_5gsm.proto#L3559) · [表 8.3.17.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.17.1) · [AA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) | LV-E 5–65538 | 3–65536 | 1–65535 | 3–65537 |
+| [Service-level Authentication Complete #5](../../../examples/NAS/schema/nas_5gsm.proto#L3652) · [表 8.3.18.1.1](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.18.1) · [AA](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.10) | LV-E 5–65538 | 3–65536 | 1–65535 | 3–65537 |
 
 ### Relay 只按已选宽度取值
 
@@ -62,13 +62,21 @@ TLV-E-6 | 108 | `[t,u16be(n),V(n)]` | 先匹配 t，再按 LV-E，消费 3+n | `
 
 [QoS 类型](../../../examples/NAS/schema/nas_5gsm_ies.proto#L988) 的总长 7–65538 包含 IEI，去掉 IEI 后为 6–65537。按本条 LI 停止，再从后继读取 Session-AMBR 自己的 LV。最大值测试使用合成内容，不推论内部规则合法。
 
-[AA 类型](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2539) 的 V 为 1–65535。两处使用仍保留下限 3。[T](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#t-joint) 放宽到 1 的结构实验不改变本轮上限裁决。[下行命令](https://itecspec.com/3gpp/rel-19/24.501/s/6.3.1a.2) 传递所提供的载荷和适用的类型，[上行完成](https://itecspec.com/3gpp/rel-19/24.501/s/6.3.1a.3) 传递上层载荷并按收到的类型回送。单个[载荷](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.13)用 70 标签和两个长度字节，最少还需一个内容字节。仅含它时 V 至少 4，载荷内容最多 65532。若前置三个字节的[载荷类型](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.15)，上限为 65529。额外参数继续占用同一区域。接收下限及过程适用性须独立评审。
+[AA 类型](../../../examples/NAS/schema/nas_5gsm_ies.proto#L2539) 的 V 为 1–65535。两个强制位置都继承下限 1。原下限 3 只作负控。[T](https://github.com/odango-chan/jiesheng-codec/blob/b45817f317efe37b1951b05ab0c33b06f0a39e0e/docs/validation/nas/nas-schema-mapping.zh-CN.md#t-joint) 已有短值实验，本次只迁移其裁决。[下行命令](https://itecspec.com/3gpp/rel-19/24.501/s/6.3.1a.2) 传递所提供的载荷和适用的类型，[上行完成](https://itecspec.com/3gpp/rel-19/24.501/s/6.3.1a.3) 传递上层载荷并按收到的类型回送。单个[载荷](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.13)用 70 标签和两个长度字节，最少还需一个内容字节。仅含它时 V 至少 4，载荷内容最多 65532。若前置三个字节的[载荷类型](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.15)，上限为 65529。额外参数继续占用同一区域。
+
+<a id="aa-direction"></a>
+
+**接收。** §9.11.2.10 的 Type 6 最短总长 4 含 IEI 和两个长度字节。LV-E 省去 IEI。因而 `00 01 A1` 能表达一个[待处理指示](https://itecspec.com/3gpp/rel-19/24.501/s/9.11.2.17)。长度 0 或声明 1 却缺末字节均不成立。接收方不能仅凭消息表参考总长 5 或过程缺载荷就报长度错。结构可读不保证过程接受。
+
+**配对。** 生成的 R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING 对接收线序和发送序列显式采用 `FollowedBy(X,0x40,0x70)`。保留 adjacent，去掉 one_to_one 的逆要求。允许载荷独立出现。末尾只有类型或中间隔有其他参数均不满足相邻关系。先检原序，不能忽略中间项后重配。未知参数按 §9.11.2.10 忽略。未知、重复、可选项语法错误分别查 [§7.6.1](https://itecspec.com/3gpp/rel-19/24.501/s/7.6.1)、[§7.6.3](https://itecspec.com/3gpp/rel-19/24.501/s/7.6.3)、[§7.7.1](https://itecspec.com/3gpp/rel-19/24.501/s/7.7.1)。不能从配对检查直接推出整条消息的处置。
+
+**发送。** 命令比对 DN 经 NEF 提供的载荷和关联类型。完成消息在上层给出载荷时比对该载荷，类型来自所收命令。仅 A1、换载荷、漏类型和错回显均不能满足已触发的义务。未触发不表示获准发送。[检查](../../../experiments/poc/phase3/a4_scope.py)覆盖两组各八个过程对照。证据留在过程层，不向 Codec 增加 Context。11 个直接和 15 个 ePCO 嵌套来源共享配对规则，只有两个强制位置修改外框。
 
 ### 证据与失败条件
 
-[生成器](../../../experiments/poc/nas-rc1/build.py)仅对列出的四个引用核实冲突 ID、原值和宽度。原始上限与 ID 存入 sources.json 的 prefix_source。保留三个 IE 的 spec_conflicts 及 DO_NOT_ENFORCE_PENDING_REVIEW。Relay 在使用处显式写 255，三处 LV-E 继承 65535。共享 Relay IE 的原始 65536 不授权独立使用。反展开加来源记录可还原原字段。每个入口独立核对四处，禁止将来出现的其他冲突自动套用本裁决。
+[生成器](../../../experiments/poc/nas-rc1/build.py)仅对列出的四个引用核实冲突 ID、原值和宽度。原始上限、两项 AA 原始下限与 ID 存入 sources.json 的 prefix_source。保留三个 IE 的 spec_conflicts 及 DO_NOT_ENFORCE_PENDING_REVIEW。Relay 在使用处显式写 255，三处 LV-E 继承 65535。共享 Relay IE 的原始 65536 不授权独立使用。反展开加来源记录可还原原字段。每个入口独立核对四处，禁止将来出现的其他冲突自动套用本裁决。
 
-[检查器](../../../experiments/poc/phase3/a4_delta.py)关联[原行号](schema-fields-v8.csv)和生成描述符，检查上下限、进位、短前缀、短父区、后继和嵌套切点。[入口负控](../../../experiments/poc/nas-rc1/check.py)逐处恢复 65536、交换格式或写错 LI，共 12 个变异均拒绝。固定输入仍有四个冲突记录，生成的消息位置没有超容量上限。范围限外框投影。
+[检查器](../../../experiments/poc/phase3/a4_delta.py)关联[原行号](schema-fields-v8.csv)和生成描述符，检查上下限、进位、短前缀、短父区、后继和嵌套切点。[入口负控](../../../experiments/poc/nas-rc1/check.py)逐处恢复 65536、交换格式或写错 LI，另将两个 AA 下限回退到 3。共 14 个变异均拒绝。固定输入仍有四个冲突记录，生成的消息位置没有超容量上限。范围限外框投影。
 
 ## 4. 证明复用边界
 

@@ -146,8 +146,7 @@ def aa(a, pairs):
     assert (pair.list_field.message, pair.list_field.field, pair.discriminator_field) == (
         "ca.protocol.nas.v1.ServiceLevelAaContainer", "parameters", "parameter_type")
     # Explicit profile binding, not a generic default for a false boolean.
-    check = {"R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING": ("FollowedBy", "wire", "send")}[rid]
-    assert check[0] == "FollowedBy" and pair.adjacent and not pair.one_to_one
+    assert pair.adjacent and not pair.one_to_one
     assert list(pair.first_values) == [64] and list(pair.second_values) == [112]
     width = a.rules[a.fact("ServiceLevelAaParameter", "length").length_width_rule_id].length_width
     widths = {c.when_value: c.width for c in width.cases}
@@ -157,7 +156,7 @@ def aa(a, pairs):
         assert (x.value_min_octets, x.value_max_octets) == (1, 65535)
         assert (x.presence, x.format) == ((1, 6) if p in a.build.AA_SITES else (2, 7))
 
-    def adjacent(row, reverse):
+    def followed_by(row, reverse):
         for i, k in enumerate(row):
             if k in pair.first_values and (i+1 == len(row) or row[i+1] not in pair.second_values):
                 return False
@@ -169,8 +168,8 @@ def aa(a, pairs):
     # result into a whole-message receive disposition.
     for row, ok in [([10], True), ([112], True), ([64, 112], True), ([64], False),
                     ([112, 64], False), ([64, 10, 112], False), ([64, 0x60, 112], False)]:
-        assert adjacent(row, pair.one_to_one) == ok
-    assert not adjacent([112], True)
+        assert followed_by(row, pair.one_to_one) == ok
+    assert not followed_by([112], True)
     # Only the selected single-payload shapes and the one-octet A1 witness.
     def shape(data):
         if data == b"\xa1" and widths[data[0] >> 4] == 0:
@@ -203,7 +202,11 @@ def aa(a, pairs):
             value = bytes.fromhex(h)
             x = a.fact(owner, leaf)
             assert x.value_min_octets <= len(value) <= x.value_max_octets
-            assert shape(value) is not None and obligation(shape(value), src, typ) == expected
+            parsed = shape(value)
+            assert parsed is not None
+            keys = [10] if parsed[0] is None else ([112] if parsed[1] is None else [64, 112])
+            assert followed_by(keys, pair.one_to_one)
+            assert obligation(parsed, src, typ) == expected
         for h in ("", "400101", "700000", "70000278", "400101a170000178"):
             assert shape(bytes.fromhex(h)) is None
     print("AA: 11 direct and 15 nested origins, forward adjacency, 2 x 8 procedure controls")

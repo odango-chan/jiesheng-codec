@@ -659,7 +659,7 @@ optional FiveGsMobileIdentity imeisv = 5 [(O) = {iei: 0x77 format: TLV_E value_m
 
 ### Finite evidence and cost
 
-The [check](../../../experiments/poc/nas-rc1/check.py) reconstructs twice. All 69 source files compile. Each of 58 entry closures has one root and 833 ordered rules. Two builds agree on 200 artifacts. Preserve 37 mobility messages, one protected envelope, 20 session messages, 177 IE definitions and 427 typed IE uses. Of 670 root fields, 669 are table rows. The other is the decoder-only unknown container. The envelope's raw tail is a row outside the 427. Type edges reach 435 of 461 messages. The remaining 26, including six IE definitions, remain in `library-only.json` and compile without invented entry points. Restore the [four source maxima](nas-framing.md#conflicts) after inverse expansion, then compare all 1,930 fields, retaining PB identity and checking the [bounded rule changes](#a4-repair). The 1,325 rule references include citations and reach all 833 IDs. No dangling ID, 489 unique condition targets. This checks structure, not execution of each payload. See `SHA256SUMS` for the actual build.
+The [check](../../../experiments/poc/nas-rc1/check.py) reconstructs twice. All 69 source files compile. Each of 58 entry closures has one root and 833 ordered rules. Two builds agree on 200 artifacts. Preserve 37 mobility messages, one protected envelope, 20 session messages, 177 IE definitions and 427 typed IE uses. Of 670 root fields, 669 are table rows. The other is the decoder-only unknown container. The envelope's raw tail is a row outside the 427. Type edges reach 435 of 461 messages. The remaining 26, including six IE definitions, remain in `library-only.json` and compile without invented entry points. Restore the [four source maxima and two AA minima](nas-framing.md#conflicts) after inverse expansion, then compare all 1,930 fields, retaining PB identity and checking the [bounded rule changes](#a4-repair). The 1,325 rule references include citations and reach all 833 IDs. No dangling ID, 489 unique condition targets. This checks structure, not execution of each payload. See `SHA256SUMS` for the actual build.
 
 | Field options, populated members | Snapshot | RC1 |
 |---|---:|---:|
@@ -667,11 +667,11 @@ The [check](../../../experiments/poc/nas-rc1/check.py) reconstructs twice. All 6
 | RegistrationRequest | 591 | 175 |
 | FiveGsMobileIdentity | 138 | 78 |
 | NasKeySetIdentifier | 10 | 6 |
-| Total | 14045 | 6778 |
+| Total | 14045 | 6776 |
 
 Count top-level populated payload members once per field, including classification and SEND predicates. Exclude both editions' five documentary keys. Count a repeated key once per payload. These are declarations, not time saved. All 1,930 original field annotations become 1,876 primary annotations plus 20 SEND rows. 54 fields are bare. No extra PB wrapper or access hop. For RAND read the row, IE and registry in three files as before. A new ordinary RAND use needs its PB declaration, classification, format, tag and any independent applicability binding. No second length or binding ID. A nested choice still needs the discriminator and the referenced condition. The expensive cross-file lookup remains for the predicate, now by owner and member. EAP has 22 uses. Changing its shared maximum from 1501 to 1500 changes one inherited endpoint. Changing only the AuthenticationRequest format from TLV_E to TLV changes one prefix, with 256 now unrepresentable. Both edits are in-memory controls.
 
-LF bytes (snapshot → candidate) for seven business files 1,282,378 → 608,728, registry 1,173,503 → 1,176,826, options including common library and value enum 53,479 → 22,304. Add 16,406 entry bytes and 416,313 documentary index bytes. Inventory descriptors 1,253,971 → 1,017,600. The command also reports generator and check size. Summation must distinguish generated costs from author edits. These figures do not count plans. Revision-specific checks include group identities, source zero versus absence, imports, equal-length alternatives, two-layer SIZE, 256 shape selectors, EAP edits and ambiguous binding rejection. No full wire, A4 instance, Rust, FFI or proof result follows.
+LF bytes (snapshot → candidate) for seven business files 1,282,378 → 608,688, registry 1,173,503 → 1,176,705, options including common library and value enum 53,479 → 22,304. Add 16,406 entry bytes and 416,371 documentary index bytes. Inventory descriptors 1,253,971 → 1,017,504. The command also reports generator and check size. Summation must distinguish generated costs from author edits. These figures do not count plans. Revision-specific checks include group identities, source zero versus absence, imports, equal-length alternatives, two-layer SIZE, 256 shape selectors, EAP edits and ambiguous binding rejection. No full wire, A4 instance, Rust, FFI or proof result follows.
 
 ### Review controls
 
@@ -745,7 +745,7 @@ These are pre-amendment findings. A4-NAS-006 retains the Q–R procedure boundar
 <a id="a4-repair"></a>
 ## #39 · NAS instance corrections and reverse coverage
 
-**Scope.** The three counterexamples above describe 570ea14c. Use the [amended NAS rules](../../../experiments/poc/nas-rc1/profile_delta.py) and [delta probe](../../../experiments/poc/phase3/a4_delta.py) for subsequent results. Input remains v8 at 73b5a7c. Of 833 ordered payloads, 815 remain byte-identical. The first three fixes change six structured bindings and one summary. The delegation delta changes eight TV rules, one SOR shape binding and two layout summaries. Keep the original documentary index for provenance and never execute stale assertions. Generic syntax and business PB identities remain unchanged. Each entry has 489 condition targets, 777 absolute field references and 205 layout owners. Splitting directions adds one target reference and one ancestor read.
+**Scope.** The three counterexamples above describe 570ea14c. Use the [amended NAS rules](../../../experiments/poc/nas-rc1/profile_delta.py) and [delta probe](../../../experiments/poc/phase3/a4_delta.py) for subsequent results. Input remains v8 at 73b5a7c. Of 833 ordered payloads, 814 remain byte-identical. The first three fixes change six structured bindings and one summary. The delegation delta changes eight TV rules, one SOR shape binding and two layout summaries. AA changes one pairing rule. Keep the original documentary index for provenance and never execute stale assertions. Generic syntax and business PB identities remain unchanged. Each entry has 489 condition targets, 777 absolute field references and 205 layout owners. Splitting directions adds one target reference and one ancestor read.
 
 | Obligation inherited from #28 | Change and observation |
 |---|---|
@@ -758,3 +758,21 @@ These are pre-amendment findings. A4-NAS-006 retains the Q–R procedure boundar
 **Reverse check.** Select expectations independently from TS 24.501 V19.6.2 message tables. Check table, direction, type, M/O, format, tag, multiplicity and length. Column six is indicative under §8.1. Cover ten identity sites including nested [Relay](https://itecspec.com/3gpp/rel-19/24.501/s/8.2.34.1), four CE-18, three QoS, three ABBA and ten TV sites. Traverse generated type edges for 36 origin/rule pairs and compare [prior paths](schema-paths-v8.csv). Removing one site and misrouting another distinguishes missing and extra pairs. Type reach does not authorize SUCI at every site.
 
 These 30 sites include two source prefix conflicts. The QoS value maximum of 65536 in [Establishment Accept](https://itecspec.com/3gpp/rel-19/24.501/s/8.3.2.1) exceeds two-octet capacity. Relay's 65536 exceeds current one-octet capacity. Check the two mandatory Service-level-AA sites separately. The [four capacity decisions](nas-framing.md#conflicts) now apply to the generated profile. Retain all four source records. Restricted LV never retries LV-E. [Eight TV corrections](delegated-structure-inventory.md#a4-handoff) pass ten site checks. [SOR shapes and unknown components](incomplete-rule-impact-audit.md#a4-restricted) account for six source pairs. Two INCOMPLETE rules remain in the generated profile, one delegate and one layout. This closes only finite discrepancies. Full reverse coverage, unsupported handling, directional value domains and execution preservation remain open.
+
+<a id="a4-closeout"></a>
+
+## A4 · Independent reverse checks and remaining scope
+
+**Evidence.** Reuse the #28 [source rows](schema-fields-v8.csv) and [structural pairs](schema-paths-v8.csv). Retain the M–U1 identifiers, samples and counterexamples. The new [check](../../../experiments/poc/phase3/a4_scope.py) keys each printed caption and data row, independently locating positions from generated descriptors. All 669 keys across 58 tables match without duplicates, omissions or additions. Preserve 50 rows affected by nine caption differences. Keep decoder-only container #100 separate. Check direction, order, field number, M/C/O, format, tag, aliases, condition ID and 427 IE type clauses.
+
+**Length.** The 519 finite whole-octet rows include four adjudicated capacity differences. The 47 open maxima n establish only lower bounds and carrier capacities. Another 102 rows use half octets. One protected envelope row retains the test-mode exception. Total 669. Following type references and rule dependencies produces 2,148 origin-rule pairs with both differences empty. This detects drift from the old inventory. Equality cannot reveal a clause absent from both the inventory and generated declarations.
+
+| Existing obligation | Evidence this round | Still required |
+|---|---|---|
+| A4-NAS-001, A4-NAS-014, A4-NAS-015 | Table and pair checks above. Separate source and generated readiness. | NAS review of prose outside tables and reachability of structural paths. |
+| A4-NAS-002, A4-NAS-012, A4-NAS-016 | [Restricted cuts](incomplete-rule-impact-audit.md#restricted-preservation) cover the two remaining rules. | Combine duplicates, unknowns, recovery and successors by direction. Compiler review of execution preservation. |
+| A4-NAS-003 through A4-NAS-005, A4-NAS-007 | Reuse QoS, ABBA and Q scope and controls. | Retain bounded conclusions and add joint execution witnesses. |
+| A4-NAS-006, A4-NAS-011, A4-NAS-013 | Separate [AA minimum and procedure projections](nas-framing.md#aa-direction). | Verify delegated domains and versions, procedure evidence and disputed Relay width. |
+| A4-NAS-008 through A4-NAS-010 | Reuse the 367, 14 and 638 groups. | Revisit only joint recovery and absence semantics affected by mapping changes. |
+
+Keep [same-version NEWNAS checks](../newnas/newnas-schema-mapping.md#reverse-v05) separate. These results leave #7 open. Common obligations and IR and plan witnesses still apply.
