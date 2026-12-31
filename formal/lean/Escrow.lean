@@ -84,6 +84,7 @@ theorem preserved (base b : Book) (k keep : Nat) (h : Protected base b k)
   refine ⟨chain prior (preserve b (cleanup base b k keep)).2,depth,?_,?_⟩
   · intro d
     rw [holds]
+    exact Nat.le_refl _
   · rw [live]
     exact Nat.le_add_right _ _
 

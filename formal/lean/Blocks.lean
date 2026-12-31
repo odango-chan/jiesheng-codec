@@ -41,7 +41,7 @@ theorem owner (e q : Nat) (rest : List Block) (b : Block) :
   cases h : b.stop with
   | none => cases rest <;> simp [eq_comm] <;> omega
   | some n =>
-    cases rest <;> simp <;> split <;> simp_all
+    cases rest <;> simp <;> omega
 
 def execute (bs : Bytes) (e : Nat) : List Block → Nat → Option (List Result)
   | [],p => if p = e ∧ e ≤ bs.length*8 then some [] else none
@@ -108,7 +108,7 @@ theorem conservation {bs : Bytes} {e p : Nat} {blocks : List Block} {xs : List R
     have le := extent body
     have endPos := Trailers.conserved last
     simp only [List.map_cons,List.sum_cons,ih.1]
-    exact ⟨rfl,by omega,ih.2.2⟩
+    exact ⟨trivial,by omega,ih.2.2⟩
 
 theorem once {bs : Bytes} {e p : Nat} {blocks : List Block} {xs : List Result}
     (ids : (blocks.map Block.occurrence).Nodup) (ok : execute bs e blocks p = some xs) :

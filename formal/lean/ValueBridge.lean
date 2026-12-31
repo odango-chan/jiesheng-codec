@@ -34,8 +34,8 @@ def agree (kind : Fault) (claim : Option Nat) : Except Fault (Option Nat) →
 theorem active (d : Fault) (x : Option Nat) (m n : Nat) :
     agree d x (.ok (some m)) = .ok (some n) ↔
       m = n ∧ (x = none ∨ x = some m) := by
-  unfold agree
-  split <;> simp_all
+  rw [agree]
+  by_cases right : x = none ∨ x = some m <;> simp [right]
 
 theorem inactive (d : Fault) (x : Option Nat) :
     agree d x (.ok none) = .ok none ↔ x = none := by
@@ -139,7 +139,8 @@ theorem accepted (a : Site) (bs out : Bytes) (p cap q : Nat) (xs : List Plan)
       · contradiction
       · rename_i len hl
         split at ok
-        · split at ok
+        · dsimp only at ok
+          split at ok
           · contradiction
           · rename_i z hw
             obtain rfl := Except.ok.inj ok

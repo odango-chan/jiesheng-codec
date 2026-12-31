@@ -72,17 +72,17 @@ theorem consumed (c : Context) (facts after : A) (rs : List Row) (p q : Nat)
       prior.flatten ++ c.wire.drop p = value.flatten ++ c.wire.drop q := by
   induction rs generalizing p prior with
   | nil =>
-    obtain ⟨rfl,rfl,rfl⟩ := (by simpa [run,Funding.reference] using ok :
+    obtain ⟨rfl,rfl,rfl⟩ := (by simpa [TypedBody.run,Funding.reference] using ok :
       p = q ∧ prior = value ∧ facts = after)
     exact ⟨rfl,rfl,rfl⟩
   | cons r rs ih =>
     cases ready : safe c p r with
-    | false => simp [run,ready,Funding.reference] at ok
+    | false => simp [TypedBody.run,ready,Funding.reference] at ok
     | true =>
       cases good : passes c p prior r.test with
-      | false => simp [run,ready,good,Funding.reference] at ok
+      | false => simp [TypedBody.run,ready,good,Funding.reference] at ok
       | true =>
-        simp only [run,if_pos ready,Funding.reference,if_pos good] at ok
+        simp only [TypedBody.run,if_pos ready,Funding.reference,if_pos good] at ok
         obtain ⟨same,len,content⟩ := ih _ _ ok
         refine ⟨same,?_⟩
         cases h : r.test with
@@ -198,7 +198,7 @@ theorem mapped_run (lim : Vector) (r : Descriptor A) (wire : Bits)
       Counted.within d.projected (kept t.staged.committed).length = true := by
   obtain ⟨u,ys,zs,body,final,_⟩ := (bind_ok_iff _ _ _ _).mp ok
   obtain ⟨_,valid,rfl,_⟩ := (MappedRun.size_ok _ _ _ _ _ _).mp final
-  exact ⟨counted_run _ _ _ _ _ _ _ _ _ fresh body,valid⟩
+  exact ⟨counted_run lim r wire suffix a row.physical s u ys fresh body,valid⟩
 
 theorem end_run (lim : Vector) (r : Descriptor A) (wire : Bits) (plan : EndLoop.Plan) (k : Nat)
     (s t : EndLoop.Cursor Value A) (xs : List Dynamic.Event) (fit : s.pos ≤ s.cap)

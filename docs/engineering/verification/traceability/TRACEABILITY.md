@@ -310,6 +310,8 @@ For an admitted typed site, T2 and F01 start at the independent stream/word and 
 
 F08 uses `Coordinates.shift_spec`, `CheckedWire.within_exact`, `CheckedWire.checked_step`, `Access.precedence`, `FieldRun.rejection`, `FieldRun.send_rejection` and `WireCycles.overflow_before_truncation`. The arithmetic is over naturals with a checked bound. This does not assert machine refinement.
 
+**A2-COMMON-001/003 and A3-COMMON-004/006/010/012/017 (PARTIAL).** [Comparisons](../../../../formal/lean/Comparisons.lean) records the actual entry and child return, funds comparisons in eight dimensions before the successor, and preserves earlier history. [UseSites](../../../../formal/lean/UseSites.lean) isolates suppression and versioned extent evidence. [ExitTests](../../../../formal/lean/ExitTests.lean) checks compound threshold tests. [DelegateRules](../../../../formal/lean/DelegateRules.lean) resolves the singular framed interface. [ChildLease](../../../../formal/lean/ChildLease.lean) rejects unowned release evidence before trusting a private report. Run 52982693321 required reducing the count assertion, the saved send plan, projection at an intermediate cursor, and equality after block induction and protected release.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 
