@@ -106,7 +106,7 @@ theorem agrees (site : Site) (cap : Nat) (x : Emission.Plan) (s t : Output) (xs 
         exact ⟨u,_,_,(ha _ _ _).mp (Prod.ext rfl h),(hb _ _ _).mp (Prod.ext rfl ok),join.symm⟩
     · rintro ⟨u,ys,zs,h,k,rfl⟩
       simp only [(ha _ _ _).mpr h,(hb _ _ _).mpr k]
-      exact ⟨rfl,rfl⟩
+      exact ⟨trivial,trivial⟩
 
 theorem content (site : Site) (cap : Nat) (x : Emission.Plan)
     (s t : Output) (xs : List Tick) (w : Written site cap x s t xs) :
