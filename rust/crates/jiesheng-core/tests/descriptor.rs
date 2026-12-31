@@ -4284,3 +4284,151 @@ fn c5_guarded_message_child_runs_only_when_direction_present() {
     let error = encode_plan(&plan, &missing, limits).unwrap_err();
     assert_eq!(error.code, Code::MissingRequiredField);
 }
+
+fn known_flags_source() -> &'static str {
+    r#"syntax = "proto3";
+package pkl;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pkl.FlagsCase" };
+message FlagsCase {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "known-flags" PHASE: BOTH KIND: TEST
+    TEST_EXPR: { OP: OR
+      ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 0 } }
+      ARG: { OP: OR
+        ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 2 } }
+        ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 4 } }
+      }
+    }
+  };
+  uint32 flags = 1 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c2_or_check_short_circuits_and_flattens_nested_or() {
+    let (bytes, plan) = authoring_plan(known_flags_source());
+    let message = plan.contract.message("pkl.FlagsCase").unwrap();
+    let flags = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    for (wire, steps) in [([0x00u8], 15u64), ([0x02], 17), ([0x04], 19)] {
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(8));
+        assert_eq!(
+            decoded.budget.usage().get(Dimension::EvaluationSteps),
+            steps
+        );
+        let mut input = EncodeInput::new();
+        input.insert(flags, Value::uint(8, u64::from(wire[0])).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, vec![wire[0]]);
+        assert_eq!(
+            encoded.budget.usage().get(Dimension::EvaluationSteps),
+            steps
+        );
+    }
+
+    let error = decode_plan(&plan, &[0x01], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 19);
+    assert_eq!(error.path, "pkl.FlagsCase.CHECK[known-flags]");
+
+    let mut bad = EncodeInput::new();
+    bad.insert(flags, Value::uint(8, 1).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 19);
+}
+
+fn and_check_source() -> &'static str {
+    r#"syntax = "proto3";
+package pan;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pan.AndCheck" };
+message AndCheck {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "and-check" TEST_EXPR: { OP: AND
+    ARG: { OP: EQ ARG: { REF: "a" } ARG: { U: 1 } }
+    ARG: { OP: EQ ARG: { REF: "b" } ARG: { U: 2 } }
+  } };
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c2_and_check_short_circuits_left_to_right() {
+    let (bytes, plan) = authoring_plan(and_check_source());
+    let message = plan.contract.message("pan.AndCheck").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 1).unwrap());
+    input.insert(b, Value::uint(8, 2).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    let error = decode_plan(&plan, &[0x01, 0x01], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    let error = decode_plan(&plan, &[0x00, 0x02], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 24);
+}
+
+fn not_check_source() -> &'static str {
+    r#"syntax = "proto3";
+package pnot;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pnot.NotCase" };
+message NotCase {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "not-one" TEST_EXPR: { OP: NOT
+    ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  } };
+  uint32 flags = 1 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c2_not_check_inverts_one_comparison() {
+    let (bytes, plan) = authoring_plan(not_check_source());
+    let message = plan.contract.message("pnot.NotCase").unwrap();
+    let flags = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 15);
+    let error = decode_plan(&plan, &[0x01], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+
+    let mut good = EncodeInput::new();
+    good.insert(flags, Value::uint(8, 2).unwrap());
+    let encoded = encode_plan(&plan, &good, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 15);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(flags, Value::uint(8, 1).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+}

@@ -134,6 +134,9 @@ pub struct CheckTest {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ExitCheckOp {
     Eq(CheckTest),
+    Or(Vec<CheckTest>),
+    And(Vec<CheckTest>),
+    Not(CheckTest),
     AtMostOne(Vec<crate::value::FieldId>),
 }
 
@@ -143,7 +146,6 @@ pub struct ExitCheck {
     pub path: String,
     pub send: bool,
     pub receive: bool,
-    pub references: u64,
     pub op: ExitCheckOp,
 }
 

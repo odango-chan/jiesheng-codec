@@ -3120,7 +3120,7 @@ fn parse_check_expr(
     contract_message: &ContractMessage,
     value: &DecodedValue,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
-) -> Result<(CheckTest, u64), DescriptorError> {
+) -> Result<CheckTest, DescriptorError> {
     let DecodedValue::Message { fields, .. } = value else {
         return Err(plan_error(
             artifact,
@@ -3167,9 +3167,9 @@ fn parse_check_expr(
             contract_message.full_name.clone(),
         ));
     }
-    let (left, left_refs) =
+    let (left, _left_refs) =
         parse_check_operand(artifact, budget, contract_message, args[0], scalar_fields)?;
-    let (right, right_refs) =
+    let (right, _right_refs) =
         parse_check_operand(artifact, budget, contract_message, args[1], scalar_fields)?;
     match (&left, &right) {
         (CheckOperand::Field(left), CheckOperand::Field(right)) => {
@@ -3197,18 +3197,171 @@ fn parse_check_expr(
         }
         (CheckOperand::Unsigned(_), CheckOperand::Unsigned(_)) => {}
     }
-    Ok((
-        CheckTest { left, right },
-        left_refs.checked_add(right_refs).ok_or_else(|| {
-            plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::ArithmeticOverflow,
-                contract_message.full_name.clone(),
-            )
-        })?,
-    ))
+    Ok(CheckTest { left, right })
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum ParsedCheckExpr {
+    Test(CheckTest),
+    Or(Vec<ParsedCheckExpr>),
+    And(Vec<ParsedCheckExpr>),
+    Not(Box<ParsedCheckExpr>),
+}
+
+fn parse_check_tree(
+    artifact: &str,
+    budget: Budget,
+    contract_message: &ContractMessage,
+    value: &DecodedValue,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+) -> Result<ParsedCheckExpr, DescriptorError> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_message.full_name.clone(),
+        ));
+    };
+    let mut op = 0i32;
+    let mut saw_op = false;
+    let mut args = Vec::new();
+    for field in fields {
+        match field.name.as_str() {
+            "OP" => {
+                if saw_op {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_message.full_name.clone(),
+                    ));
+                }
+                let DecodedValue::Enum { number, .. } = &field.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        contract_message.full_name.clone(),
+                    ));
+                };
+                op = *number;
+                saw_op = true;
+            }
+            "ARG" => args.push(&field.value),
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            }
+        }
+    }
+    match op {
+        0 => Ok(ParsedCheckExpr::Test(parse_check_expr(
+            artifact,
+            budget,
+            contract_message,
+            value,
+            scalar_fields,
+        )?)),
+        2 if args.len() >= 2 => {
+            let mut children = Vec::new();
+            for arg in args {
+                children.push(parse_check_tree(
+                    artifact,
+                    budget,
+                    contract_message,
+                    arg,
+                    scalar_fields,
+                )?);
+            }
+            Ok(ParsedCheckExpr::And(children))
+        }
+        3 if args.len() >= 2 => {
+            let mut children = Vec::new();
+            for arg in args {
+                children.push(parse_check_tree(
+                    artifact,
+                    budget,
+                    contract_message,
+                    arg,
+                    scalar_fields,
+                )?);
+            }
+            Ok(ParsedCheckExpr::Or(children))
+        }
+        4 if args.len() == 1 => Ok(ParsedCheckExpr::Not(Box::new(parse_check_tree(
+            artifact,
+            budget,
+            contract_message,
+            args[0],
+            scalar_fields,
+        )?))),
+        _ => Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_message.full_name.clone(),
+        )),
+    }
+}
+
+fn append_same_operator(op: i32, tree: ParsedCheckExpr, out: &mut Vec<CheckTest>) -> bool {
+    match tree {
+        ParsedCheckExpr::Test(test) => {
+            out.push(test);
+            true
+        }
+        ParsedCheckExpr::Or(children) if op == 3 => children
+            .into_iter()
+            .all(|child| append_same_operator(op, child, out)),
+        ParsedCheckExpr::And(children) if op == 2 => children
+            .into_iter()
+            .all(|child| append_same_operator(op, child, out)),
+        _ => false,
+    }
+}
+
+fn flatten_check_tree(tree: ParsedCheckExpr) -> Option<ExitCheckOp> {
+    match tree {
+        ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Eq(test)),
+        ParsedCheckExpr::Not(child) => match *child {
+            ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Not(test)),
+            _ => None,
+        },
+        ParsedCheckExpr::Or(children) => {
+            let mut tests = Vec::new();
+            if children
+                .into_iter()
+                .all(|child| append_same_operator(3, child, &mut tests))
+                && tests.len() >= 2
+            {
+                Some(ExitCheckOp::Or(tests))
+            } else {
+                None
+            }
+        }
+        ParsedCheckExpr::And(children) => {
+            let mut tests = Vec::new();
+            if children
+                .into_iter()
+                .all(|child| append_same_operator(2, child, &mut tests))
+                && tests.len() >= 2
+            {
+                Some(ExitCheckOp::And(tests))
+            } else {
+                None
+            }
+        }
+    }
 }
 
 fn lower_checks(
@@ -3358,7 +3511,7 @@ fn lower_checks(
         }
         ids.push(id.clone());
         let path = format!("{}.CHECK[{id}]", contract_message.full_name);
-        let (op, references) = match kind {
+        let op = match kind {
             0 => {
                 if !slots.is_empty() {
                     return Err(plan_error(
@@ -3378,9 +3531,17 @@ fn lower_checks(
                         path,
                     ));
                 };
-                let (test, references) =
-                    parse_check_expr(artifact, budget, contract_message, test, scalar_fields)?;
-                (ExitCheckOp::Eq(test), references)
+                let tree =
+                    parse_check_tree(artifact, budget, contract_message, test, scalar_fields)?;
+                flatten_check_tree(tree).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        path.clone(),
+                    )
+                })?
             }
             1 => {
                 if test.is_some() || slots.len() < 2 {
@@ -3418,7 +3579,7 @@ fn lower_checks(
                     }
                     fields.push(field.id);
                 }
-                (ExitCheckOp::AtMostOne(fields.clone()), fields.len() as u64)
+                ExitCheckOp::AtMostOne(fields)
             }
             _ => {
                 return Err(plan_error(
@@ -3435,7 +3596,6 @@ fn lower_checks(
             path,
             send,
             receive,
-            references,
             op,
         });
     }

@@ -13,7 +13,7 @@ use crate::budget::{Budget, Limits};
 use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
-    CheckOperand, ExitCheck, ExitCheckOp, PrimitiveType, ScalarConstraint, SequenceTail,
+    CheckOperand, CheckTest, ExitCheck, ExitCheckOp, PrimitiveType, ScalarConstraint, SequenceTail,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
@@ -156,6 +156,47 @@ fn decode_check_present(field: FieldId, fields: &FieldMap) -> bool {
 
 fn encode_check_present(field: FieldId, values: &BTreeMap<FieldId, Value>) -> bool {
     values.contains_key(&field)
+}
+
+fn check_test_references(test: &CheckTest) -> u64 {
+    let left = u64::from(matches!(test.left, CheckOperand::Field(_)));
+    let right = u64::from(matches!(test.right, CheckOperand::Field(_)));
+    left + right
+}
+
+fn charge_check_test<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    test: &CheckTest,
+) -> Result<(), ExecError> {
+    let steps = 1u64
+        .checked_add(check_test_references(test))
+        .ok_or_else(|| ExecError {
+            code: Code::ArithmeticOverflow,
+            dimension: None,
+            bit: Some(call.cursor_pos()),
+            path: site.path.to_string(),
+            owner: site.owner.to_string(),
+            operation: call.operation(),
+            budget: call.budget(),
+        })?;
+    if let Err(diagnostic) = call.charge_steps(site, steps) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
+    Ok(())
+}
+
+fn decode_check_test(test: &CheckTest, fields: &FieldMap) -> Option<bool> {
+    let left = decode_check_operand(&test.left, fields)?;
+    let right = decode_check_operand(&test.right, fields)?;
+    Some(left == right)
+}
+
+fn encode_check_test(test: &CheckTest, values: &BTreeMap<FieldId, Value>) -> Option<bool> {
+    let left = encode_check_operand(&test.left, values)?;
+    let right = encode_check_operand(&test.right, values)?;
+    Some(left == right)
 }
 
 fn check_site<'p>(plan: &'p ProfilePlan, check: &'p ExitCheck, event: u64) -> EventSite<'p> {
@@ -1077,21 +1118,10 @@ fn decode_node<'p, 'root>(
                     continue;
                 }
                 let site = check_site(plan, check, next_event(event));
-                let steps = 1u64.checked_add(check.references).ok_or_else(|| {
-                    fail(
-                        call,
-                        &site,
-                        Code::ArithmeticOverflow,
-                        Some(call.cursor_pos()),
-                    )
-                })?;
-                if let Err(diagnostic) = call.charge_steps(site, steps) {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
-                }
                 match &check.op {
                     ExitCheckOp::Eq(test) => {
-                        let Some(left) = decode_check_operand(&test.left, fields) else {
+                        charge_check_test(call, site, test)?;
+                        let Some(passed) = decode_check_test(test, fields) else {
                             return Err(fail(
                                 call,
                                 &site,
@@ -1099,7 +1129,70 @@ fn decode_node<'p, 'root>(
                                 Some(call.cursor_pos()),
                             ));
                         };
-                        let Some(right) = decode_check_operand(&test.right, fields) else {
+                        if !passed {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                    }
+                    ExitCheckOp::Or(tests) => {
+                        let mut satisfied = false;
+                        for test in tests {
+                            charge_check_test(call, site, test)?;
+                            let Some(passed) = decode_check_test(test, fields) else {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(call.cursor_pos()),
+                                ));
+                            };
+                            if passed {
+                                satisfied = true;
+                                break;
+                            }
+                        }
+                        if !satisfied {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                    }
+                    ExitCheckOp::And(tests) => {
+                        let mut satisfied = true;
+                        for test in tests {
+                            charge_check_test(call, site, test)?;
+                            let Some(passed) = decode_check_test(test, fields) else {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(call.cursor_pos()),
+                                ));
+                            };
+                            if !passed {
+                                satisfied = false;
+                                break;
+                            }
+                        }
+                        if !satisfied {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                    }
+                    ExitCheckOp::Not(test) => {
+                        charge_check_test(call, site, test)?;
+                        let Some(passed) = decode_check_test(test, fields) else {
                             return Err(fail(
                                 call,
                                 &site,
@@ -1107,7 +1200,7 @@ fn decode_node<'p, 'root>(
                                 Some(call.cursor_pos()),
                             ));
                         };
-                        if left != right {
+                        if passed {
                             return Err(fail(
                                 call,
                                 &site,
@@ -1117,6 +1210,18 @@ fn decode_node<'p, 'root>(
                         }
                     }
                     ExitCheckOp::AtMostOne(slots) => {
+                        let steps = 1u64.checked_add(slots.len() as u64).ok_or_else(|| {
+                            fail(
+                                call,
+                                &site,
+                                Code::ArithmeticOverflow,
+                                Some(call.cursor_pos()),
+                            )
+                        })?;
+                        if let Err(diagnostic) = call.charge_steps(site, steps) {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
                         let present = slots
                             .iter()
                             .filter(|field| decode_check_present(**field, fields))
@@ -2358,21 +2463,10 @@ fn encode_node<'p, 'root>(
                     continue;
                 }
                 let site = check_site(plan, check, next_event(event));
-                let steps = 1u64.checked_add(check.references).ok_or_else(|| {
-                    fail(
-                        call,
-                        &site,
-                        Code::ArithmeticOverflow,
-                        Some(BitOffset(*offset)),
-                    )
-                })?;
-                if let Err(diagnostic) = call.charge_steps(site, steps) {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
-                }
                 match &check.op {
                     ExitCheckOp::Eq(test) => {
-                        let Some(left) = encode_check_operand(&test.left, values) else {
+                        charge_check_test(call, site, test)?;
+                        let Some(passed) = encode_check_test(test, values) else {
                             return Err(fail(
                                 call,
                                 &site,
@@ -2380,7 +2474,70 @@ fn encode_node<'p, 'root>(
                                 Some(BitOffset(*offset)),
                             ));
                         };
-                        let Some(right) = encode_check_operand(&test.right, values) else {
+                        if !passed {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(*offset)),
+                            ));
+                        }
+                    }
+                    ExitCheckOp::Or(tests) => {
+                        let mut satisfied = false;
+                        for test in tests {
+                            charge_check_test(call, site, test)?;
+                            let Some(passed) = encode_check_test(test, values) else {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(BitOffset(*offset)),
+                                ));
+                            };
+                            if passed {
+                                satisfied = true;
+                                break;
+                            }
+                        }
+                        if !satisfied {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(*offset)),
+                            ));
+                        }
+                    }
+                    ExitCheckOp::And(tests) => {
+                        let mut satisfied = true;
+                        for test in tests {
+                            charge_check_test(call, site, test)?;
+                            let Some(passed) = encode_check_test(test, values) else {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(BitOffset(*offset)),
+                                ));
+                            };
+                            if !passed {
+                                satisfied = false;
+                                break;
+                            }
+                        }
+                        if !satisfied {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(*offset)),
+                            ));
+                        }
+                    }
+                    ExitCheckOp::Not(test) => {
+                        charge_check_test(call, site, test)?;
+                        let Some(passed) = encode_check_test(test, values) else {
                             return Err(fail(
                                 call,
                                 &site,
@@ -2388,7 +2545,7 @@ fn encode_node<'p, 'root>(
                                 Some(BitOffset(*offset)),
                             ));
                         };
-                        if left != right {
+                        if passed {
                             return Err(fail(
                                 call,
                                 &site,
@@ -2398,6 +2555,18 @@ fn encode_node<'p, 'root>(
                         }
                     }
                     ExitCheckOp::AtMostOne(slots) => {
+                        let steps = 1u64.checked_add(slots.len() as u64).ok_or_else(|| {
+                            fail(
+                                call,
+                                &site,
+                                Code::ArithmeticOverflow,
+                                Some(BitOffset(*offset)),
+                            )
+                        })?;
+                        if let Err(diagnostic) = call.charge_steps(site, steps) {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
                         let present = slots
                             .iter()
                             .filter(|field| encode_check_present(**field, values))
