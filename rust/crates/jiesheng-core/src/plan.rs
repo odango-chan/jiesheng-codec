@@ -86,6 +86,8 @@ pub enum PlanNode {
         guard: GuardSpec,
         child: NodeId,
         field: crate::value::FieldId,
+        body_fields: Vec<crate::value::FieldId>,
+        direct_field: bool,
     },
     Sequence {
         children: Vec<NodeId>,
@@ -1306,9 +1308,10 @@ fn lower_message_call(
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     tables: &BTreeMap<String, TableSpec>,
+    allow_guard: bool,
 ) -> Result<CheckedNode, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
-        || contract_field.proto3_optional
+        || (contract_field.proto3_optional && !allow_guard)
         || contract_field.real_oneof.is_some()
         || contract_field.extendee.is_some()
         || contract_field.kind != FieldKind::Message
@@ -1334,6 +1337,9 @@ fn lower_message_call(
     let mut prefix_bits = None;
     let mut unit = None;
     for option in &source.options.decoded {
+        if option_suffix(&option.extension) == "WHEN" && allow_guard {
+            continue;
+        }
         if option_suffix(&option.extension) != "FRAME" {
             return Err(plan_error(
                 artifact,
@@ -3436,6 +3442,55 @@ fn lower_checks(
     Ok(checks)
 }
 
+fn push_field(out: &mut Vec<crate::value::FieldId>, field: crate::value::FieldId) {
+    if !out.contains(&field) {
+        out.push(field);
+    }
+}
+
+fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldId>) {
+    match node {
+        CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => {
+            push_field(out, spec.field);
+        }
+        CheckedNode::AtomicGroup { members, .. } => {
+            for member in members {
+                push_field(out, member.field);
+            }
+        }
+        CheckedNode::Octets(spec) => push_field(out, spec.field),
+        CheckedNode::Bits(spec) => push_field(out, spec.field),
+        CheckedNode::PrefixedOctets(spec) => push_field(out, spec.field),
+        CheckedNode::MessageCall { body, .. } | CheckedNode::PrefixedMessageCall { body, .. } => {
+            collect_checked_fields(body, out)
+        }
+        CheckedNode::SpanAssert { carrier, body } => {
+            push_field(out, carrier.field);
+            push_field(out, body.field);
+        }
+        CheckedNode::ScalarSpanAssert { carrier, body, .. } => {
+            push_field(out, carrier.field);
+            push_field(out, body.field);
+        }
+        CheckedNode::InlineChoice(spec) => {
+            for arm in &spec.arms {
+                push_field(out, arm.spec.field);
+            }
+        }
+        CheckedNode::TableChoice(spec) => {
+            for field in &spec.arm_fields {
+                push_field(out, *field);
+            }
+        }
+        CheckedNode::GuardedNode { child, .. } => collect_checked_fields(child, out),
+        CheckedNode::Sequence { children, .. } => {
+            for child in children {
+                collect_checked_fields(child, out);
+            }
+        }
+    }
+}
+
 fn lower_sequence(
     artifact: &str,
     budget: Budget,
@@ -3557,6 +3612,28 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
+            if contract_field.kind == FieldKind::Message {
+                let child = lower_message_call(
+                    artifact,
+                    budget,
+                    contract,
+                    contract_field,
+                    source_field,
+                    tables,
+                    true,
+                )?;
+                let mut body_fields = Vec::new();
+                collect_checked_fields(&child, &mut body_fields);
+                children.push(CheckedNode::GuardedNode {
+                    guard,
+                    child: Box::new(child),
+                    field: contract_field.id,
+                    body_fields,
+                    direct_field: false,
+                });
+                field_index += 1;
+                continue;
+            }
             if contract_field.kind == FieldKind::Bytes {
                 let child =
                     match lower_octets(artifact, budget, contract_field, source_field, true)? {
@@ -3567,6 +3644,8 @@ fn lower_sequence(
                     guard,
                     child: Box::new(child),
                     field: contract_field.id,
+                    body_fields: vec![contract_field.id],
+                    direct_field: true,
                 });
                 field_index += 1;
                 continue;
@@ -3694,6 +3773,7 @@ fn lower_sequence(
                 contract_field,
                 source_field,
                 tables,
+                false,
             )?);
             field_index += 1;
             continue;
@@ -4226,6 +4306,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             guard,
             child,
             field,
+            body_fields,
+            direct_field,
         } => {
             let child = emit_plan(child, nodes);
             let id = NodeId(nodes.len() as u32);
@@ -4233,6 +4315,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 guard: guard.clone(),
                 child,
                 field: *field,
+                body_fields: body_fields.clone(),
+                direct_field: *direct_field,
             });
             id
         }

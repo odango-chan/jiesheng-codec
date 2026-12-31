@@ -191,6 +191,8 @@ pub enum CheckedNode {
         guard: GuardSpec,
         child: Box<CheckedNode>,
         field: crate::value::FieldId,
+        body_fields: Vec<crate::value::FieldId>,
+        direct_field: bool,
     },
     Sequence {
         children: Vec<CheckedNode>,

@@ -2275,6 +2275,8 @@ fn encode_node<'p, 'root>(
             guard,
             child,
             field,
+            body_fields,
+            direct_field,
         } => {
             let site = node_site(plan, *child, next_event(event));
             let start = *offset;
@@ -2299,7 +2301,10 @@ fn encode_node<'p, 'root>(
                 }
             };
             if reference != guard.expected {
-                if values.get(field).is_some() {
+                if body_fields
+                    .iter()
+                    .any(|body_field| values.contains_key(body_field))
+                {
                     return Err(fail(
                         call,
                         &site,
@@ -2309,7 +2314,7 @@ fn encode_node<'p, 'root>(
                 }
                 return Ok(());
             }
-            if values.get(field).is_none() {
+            if *direct_field && values.get(field).is_none() {
                 return Err(fail(
                     call,
                     &site,
