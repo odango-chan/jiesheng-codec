@@ -3,7 +3,7 @@
 set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-export CARGO_HOME="$work/cargo" RUSTUP_HOME="$work/rustup" UV_PYTHON_DOWNLOADS=never
+export CARGO_HOME="$work/cargo" RUSTUP_HOME="$work/rustup" UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
 export PATH="$work/bin:$CARGO_HOME/bin:$PATH"
 mkdir -p "$work/bin"
 

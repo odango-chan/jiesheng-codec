@@ -31,7 +31,7 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           echo "head=$PR_HEAD base=$PR_BASE candidate=$GITHUB_SHA"
-          git log -1 --format='tree=%T parents=%P'
+          git cat-file -p HEAD | sed -n '/^$/q; /^tree /p; /^parent /p'
           uname -a
           cat /etc/os-release
           lscpu
