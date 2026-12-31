@@ -256,6 +256,8 @@ def run(a, nas, report, types, fields, facts, locate, expressions):
         exits = exit_checks.run(a, plan)
     costs = prefix_review.paths(source, plan, report)
     composite = prefix_review.recovery(a, plan, a.container_oracle) if nas else prefix_review.ap_send(a, plan)
+    import support_scope
+    report["support"] = support_scope.join(a, nas, source, plan, report)
     if "PLAN_EVIDENCE" in os.environ:
         dest = Path(os.environ["PLAN_EVIDENCE"])
         (dest/"directional.json").write_text(json.dumps(dict(

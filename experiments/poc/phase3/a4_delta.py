@@ -1030,8 +1030,8 @@ def prefix_cuts():
 
 
 prefix_cuts()
-a4_scope.run(sys.modules[__name__])
-a4_prose.run(sys.modules[__name__])
+checked_pairs = a4_scope.run(sys.modules[__name__])
+checked_sites = a4_prose.run(sys.modules[__name__])
 a4_lengths.run(sys.modules[__name__])
 container_oracle = a4_acceptance.run(sys.modules[__name__])
 delegated()

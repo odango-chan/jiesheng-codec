@@ -418,11 +418,14 @@ def tagged(a):
     print("A4 tagged: 27 O send-only and 3 C positive triggers, timerless 5, congestion 3,",
           "paired timer guards, 12 procedure projections")
 
+    return sites
+
 
 def run(a):
     open_lengths(a)
     selected(a)
     routing(a)
     transport(a)
-    tagged(a)
+    sites = tagged(a)
     conflicts(a)
+    return sites

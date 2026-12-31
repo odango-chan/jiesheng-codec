@@ -419,3 +419,4 @@ def run(a):
     pairs = paths(a, rows(a))
     aa(a, pairs)
     restricted(a, pairs)
+    return pairs
