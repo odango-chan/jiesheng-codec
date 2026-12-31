@@ -16,7 +16,7 @@ theorem split_read (bits : List Bool) (p n m : Nat) :
   induction n generalizing p with
   | zero => simp [readBitsLoop]
   | succ n ih =>
-    rw [Nat.succ_add, readBitsLoop, readBitsLoop bits p (n+1), ih]
+    rw [Nat.succ_add, readBitsLoop, readBitsLoop, ih]
     rw [show p+1+n = p+(n+1) by omega]
     rfl
 

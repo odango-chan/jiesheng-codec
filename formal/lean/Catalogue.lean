@@ -40,7 +40,7 @@ theorem position_exact (key : α → β) (xs : List α) (q : β) (n : Nat)
         · rintro ⟨x,hx,he⟩
           have hx' : xs[n]? = some x := hx
           exact False.elim (ha (List.mem_map.mpr ⟨x,List.mem_of_getElem? hx',he⟩))
-      · simp [position,h,ih ht]
+      · simp [position,h,ih n ht]
 
 theorem number_exact (key : α → β) (xs : List α) (q : β) (n : Nat)
     (hd : (xs.map key).Nodup) :
