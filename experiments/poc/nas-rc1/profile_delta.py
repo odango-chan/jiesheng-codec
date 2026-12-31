@@ -30,8 +30,8 @@ def profile_types(src):
         "NAS_CONDITION_OPERAND_KIND_SEQUENCE_SUCCESSOR = 6;\n"
         "  NAS_CONDITION_OPERAND_KIND_TRAILER_OCTETS = 7;").replace(
         count, count + "\n  optional uint32 min_count = 6;").replace(
-        "enum NasDelegationBoundary {",
-        "enum NasDelegationBoundary {\n"
+        "NAS_DELEGATION_BOUNDARY_UNSPECIFIED = 0;",
+        "NAS_DELEGATION_BOUNDARY_UNSPECIFIED = 0;\n"
         "  NAS_DELEGATION_BOUNDARY_TV_NIBBLE = 5;\n"
         "  NAS_DELEGATION_BOUNDARY_SHAPE_TABLE = 6;")
 
