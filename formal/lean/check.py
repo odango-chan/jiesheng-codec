@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 MODULES = ["NasReuse", "Declarations", "Wire", "Frames"]
 REQUIRED = {"PlacementProof.segment_has_unique_owner",
             "Declarations.interpretation_unique", "Declarations.path_unique",
+            "Declarations.path_complete", "Wire.read_written", "Frames.walk_exact",
             "Wire.emit_exact", "Wire.take_exact", "Wire.octet_owner", "Wire.outside_frame",
             "Frames.length_bridge", "Frames.exact_handoff", "Frames.bounded_sequence"}
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
@@ -20,7 +21,7 @@ def check():
     print(info, flush=True)
     if f"version {version}," not in info:
         raise SystemExit("Wrong Lean release")
-    if {p.stem for p in ROOT.rglob("*.lean")} != set(MODULES):
+    if set(ROOT.rglob("*.lean")) != {ROOT / (m + ".lean") for m in MODULES}:
         raise SystemExit("Unexpected or missing module")
     names = []
     with tempfile.TemporaryDirectory() as temp:
@@ -36,7 +37,7 @@ def check():
             if not found or len(found) != len(re.findall(r"\btheorem\b", source)):
                 raise SystemExit("Use one named theorem per declaration in " + module)
             names.extend(ns + "." + name for name in found)
-            subprocess.run(["lean", "-o", str(Path(temp) / (module + ".olean")), path.name],
+            subprocess.run(["lean", "-DwarningAsError=true", "-o", str(Path(temp) / (module + ".olean")), path.name],
                            cwd=ROOT, env=env, check=True)
         if REQUIRED - set(names) or len(set(names)) != len(names):
             raise SystemExit("Missing required or duplicate theorem")

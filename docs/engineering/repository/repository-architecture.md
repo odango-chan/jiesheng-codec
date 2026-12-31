@@ -34,6 +34,7 @@ The Python facade must remain usable as the stable compatibility boundary if the
 │   ├── publications/               # Bilingual LaTeX editions
 │   ├── assets/                     # Shared figures
 │   └── archive/                    # Research and historical sources
+├── formal/lean/                   # Language proofs and axiom checks
 ├── examples/
 │   ├── NAS/                        # Reviewed Jiesheng source
 │   └── NEWNAS/                     # Separate import root
@@ -192,6 +193,14 @@ Separate the workflows by responsibility:
 5. **schema-check.yml** — runs on changes to `examples/**`, `tests/fixtures/upstream/**`, `tests/fixtures/language/**`, generator lock/configuration, or generation scripts; validates Schema provenance and generation according to the artifact lifecycle and deterministic-generation requirements in [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.2.
 6. **poc.yml** — feasibility experiments only; path-filtered to `experiments/poc/**` and manual dispatch.
 7. **release.yml** — tag/release process after Owner approval.
+8. **[language-lean.yml](../../../.github/workflows/language-lean.yml)** — check proof sources for [Phase 1](../verification/formal-verification.md#proof-start) on PRs to dev.
+
+<a id="lean-check"></a>
+### Lean kernel and assumption checks
+
+With Python 3 and the [pinned Lean](../../../formal/lean/lean-toolchain) on PATH, run `python3 formal/lean/check.py` at the repository root. The driver reads the version and compiles the modules in order with fresh local outputs. A version or source inventory mismatch, a Lean error, a missing required declaration, an unexpected axiom report or an unapproved dependency fails the job. Use top-level named `theorem` declarations, one namespace per file. The driver audits each one, including reused helpers. Review all declaration and driver changes together. A source scan cannot certify arbitrary Lean metaprograms.
+
+The job checks the PR head. It records the revision, input hashes and tool versions. The hosted image is mutable. This is non-hermetic proof replay, with no timing, release or implementation claim. Keep build products ephemeral and attach the exact run to the review.
 
 The current POC workflow's reproducibility tier and evidence limits are recorded in [Directory Ownership and Artifact Governance](directory-ownership.md), section 3.7. This architecture document does not upgrade that evidence or authorize POC workflow changes.
 

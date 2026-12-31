@@ -36,4 +36,4 @@ This directory owns the method for proving properties of the generic Codec desig
 
 The generic design's [semantic-contracts.md](../language/semantic-contracts.md) is the only normative owner of CoreSyntax and ProfilePlan meaning. This directory states what must be proved about those definitions. It must not create a competing semantic definition.
 
-Lean is an optional future proof assistant. Formal proof completion is not a prerequisite for engineering-design acceptance unless the Owner changes that decision.
+[Phase 1](formal-verification.md#proof-start) is active for six Language V1 obligations. See the [current scope and residuals](traceability/TRACEABILITY.md#lean-phase-one), [Lean sources](../../../formal/lean/) and [CI command](../repository/repository-architecture.md#lean-check). Engineering acceptance remains independent of Lean completion.

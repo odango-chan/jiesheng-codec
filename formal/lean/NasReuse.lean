@@ -1,7 +1,8 @@
 import Lean.Elab.Tactic.Omega
 
 /- Extracted from odango-chan/nas-codec, formal/lean at e87ce8adf53550152b2f3858e69aecd599a373fd.
-   Declaration bodies retained. Imports and audit commands are consolidated.
+   Omit two unused simp arguments in GoByteMaskProof.lean.
+   Imports and audit commands are consolidated.
    Scope lookup is intentionally confined to a single explicit frame. -/
 namespace PlacementProof
 
@@ -313,7 +314,7 @@ theorem go_byte_mask_sets_selected_bit
   have hpos : 7 - bitFromMSB.val < 8 := by omega
   cases value <;>
     simp [goByteWriteBit, goByteMask, BitVec.getLsbD_ofNat,
-      Nat.testBit_two_pow, hpos]
+      hpos]
 
 /--
 The Go byte mask update preserves every non-selected bit in the same octet.
@@ -333,7 +334,7 @@ theorem go_byte_mask_preserves_other_bits
     change (BitVec.ofNat 8 (2 ^ (7 - bitFromMSB.val))).getLsbD
       (7 - otherFromMSB.val) = false
     rw [BitVec.getLsbD_ofNat]
-    simp [Nat.testBit_two_pow, hpos, hne']
+    simp [hpos, hne']
   have hmask :
       (goByteMask bitFromMSB)[7 - otherFromMSB.val] = false := by
     rw [← BitVec.getLsbD_eq_getElem hpos]
