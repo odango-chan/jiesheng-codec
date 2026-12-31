@@ -53,7 +53,7 @@ For every artifact, define its canonical path, owner, classification, Git policy
 | benches/ (future) | Performance Engineering owner (future) | Production-engine benchmarks | Benchmark source | Track code/methodology; not transient output | Benchmark-only |
 | experiments/poc/rust/, experiments/poc/go/ | POC Maintainers | Standalone feasibility implementations | Experimental source | Track POC source/manifests | Prohibited |
 | experiments/poc/fixtures/ | POC Fixture owner | POC-only source fixtures such as demo.proto | Experimental input | Track source; ignore generated DescriptorSet | Prohibited |
-| tools/ | Developer Tooling owner (future) | Maintainer validation, audit, generation utilities | Developer tooling source | Track source and pinned dependencies | No runtime dependency |
+| tools/ | Developer Tooling owner | Maintainer validation, audit, generation utilities | Developer tooling source | Track source and pinned dependencies | No runtime dependency |
 | scripts/ (future) | Developer Tooling owner (future) | Reproducible developer/CI entry points | Developer tooling source | Track scripts and document side effects | No runtime dependency |
 | .github/ | Release / CI Maintainers | Release/CI maintainers — repository automation, issue/PR templates, security and contribution configuration | Repository automation/configuration | Track reviewed configuration; scope each child directory by function | No runtime dependency |
 | .github/workflows/ | Release / CI Maintainers | Release/CI maintainers — CI, validation, packaging, release automation | Automation source | Track workflows; pin actions and toolchains according to the applicable reproducibility tier | CI/release only |
@@ -137,14 +137,14 @@ The library does not accept a schema directory as an implicit source of truth, a
 
 | Source path before migration | Canonical destination | Reason / handling |
 |---|---|---|
-| references/formal-verification/nas-inventory/ | docs/engineering/profiles/nas/inventory/ | Protocol-specific extracted inventory and schema-field analysis; preserve all numbered records and source traceability |
-| references/formal-verification/nas-grammar/ | docs/engineering/profiles/nas/grammar/ | NAS grammar/rule mapping inputs; preserve the current options/refs/rules/steps split |
-| references/formal-verification/LEAN-THEOREM-INVENTORY.md | docs/engineering/verification/inventories/ | Formal theorem-assistant inventory |
-| references/formal-verification/THEOREM-ASSUMPTION-MATRIX.md | docs/engineering/verification/inventories/ | Formal assumptions and theorem coverage evidence |
-| references/formal-verification/THEOREM-FAMILY-RECONCILIATION.md | docs/engineering/verification/inventories/ | Theorem-family reconciliation evidence |
-| references/formal-verification/TRACEABILITY.md | docs/engineering/verification/traceability/ | Formal proof/evidence traceability |
-| references/formal-verification/AUDIT-*.md and REVIEW-*.md | docs/engineering/verification/reviews/ | Dated formal-design audit/review records; retain date and reviewed baseline |
-| references/formal-verification/design-history/ | docs/archive/proof-history/ | Superseded formal-model design records; label status as historical/superseded |
+| references/formal-verification/nas-inventory/ | docs/validation/nas/inventory/ | Protocol-specific extracted inventory and schema-field analysis; preserve all numbered records and source traceability |
+| references/formal-verification/nas-grammar/ | docs/validation/nas/grammar/ | NAS grammar/rule mapping inputs; preserve the current options/refs/rules/steps split |
+| references/formal-verification/LEAN-THEOREM-INVENTORY.md | docs/verification/formal/inventories/ | Formal theorem-assistant inventory |
+| references/formal-verification/THEOREM-ASSUMPTION-MATRIX.md | docs/verification/formal/inventories/ | Formal assumptions and theorem coverage evidence |
+| references/formal-verification/THEOREM-FAMILY-RECONCILIATION.md | docs/verification/formal/inventories/ | Theorem-family reconciliation evidence |
+| references/formal-verification/TRACEABILITY.md | docs/verification/formal/traceability/ | Formal proof/evidence traceability |
+| references/formal-verification/AUDIT-*.md and REVIEW-*.md | docs/verification/formal/reviews/ | Dated formal-design audit/review records; retain date and reviewed baseline |
+| references/formal-verification/design-history/ | docs/verification/formal/history/ | Superseded formal-model design records; label status as historical/superseded |
 
 The migration PR verifies the source/destination file counts, unchanged blob identity for untouched files, Git rename similarity for files with link-only edits, local link resolution, owner indexes, and retained source provenance. External consumers must use the new canonical paths; no compatibility stubs are retained.
 
@@ -211,11 +211,13 @@ These are proposals, not instructions to create empty trees:
 
 ## 7. Current repository inventory
 
-Historically, at reviewed baseline dev HEAD 15b28be068dee3da6913c2a201cb842faa65d7ea, the top-level structure is organized around .github/, docs/, examples/, experiments/, and references/, with root governance files AGENTS.md, README.md, and .gitignore. The docs tree also contains specialist Agent instruction files; these are operational English-only files, not human-facing bilingual design documents. Area README files are navigation indexes, while tests/fixtures/upstream/README.md is the canonical vendored-Schema provenance register. Production python/, rust/, tests/, benches/, tools/, and scripts/ trees are absent and must remain absent until their gates open.
+Historically, at reviewed baseline dev HEAD 15b28be068dee3da6913c2a201cb842faa65d7ea, the top-level structure is organized around .github/, docs/, examples/, experiments/, and references/, with root governance files AGENTS.md, README.md, and .gitignore. The docs tree also contains specialist Agent instruction files; these are operational English-only files, not human-facing bilingual design documents. Area README files are navigation indexes, while examples/README.md is the canonical vendored-Schema provenance register. Production python/, rust/, tests/, benches/, tools/, and scripts/ trees are absent and must remain absent until their gates open.
 
 The existing experiments/poc/fixtures/demo.proto is tracked source. Its generated demo.descriptor.pb is ignored. POC run output under results/ is ignored and may be uploaded as a CI artifact.
 
-The later [inventory](../../archive/32435381/README.md) precedes this split. The split adds engineering and publication areas and a read-only documentation checker under tools/. Do not infer that an absent future directory should be created.
+In the current layout, [examples](../../../examples/README.md) contains Jiesheng sources. The [upstream register](../../../tests/fixtures/upstream/README.md) identifies the original inputs. The tests/fixtures/ and tools/ paths support design checks only. The [relocation inventory](../../archive/9db1eaff/files.tsv) maps each previous file to its current destination.
+
+The earlier [inventory](../../archive/32435381/README.md) predates the first documentation split. Do not infer that an absent future directory should be created.
 
 ## 8. Change protocol
 

@@ -65,6 +65,9 @@ function render(p, s) {
   const mask = str => '\x01' + (tokens.push(str)-1) + '\x02';
   s = s.replace(/(\]\(|^\[[^\]\n]+\]:\s+)([^\s)]+)/gm, (_, a, t) => a + mask(link(p,t)))
        .replace(/https?:\/\/[^\s)]+/g, mask);
+  // Dated ledger entries use the names that existed at the time.
+  if (p.endsWith('/traceability/TRACEABILITY.md'))
+    s = s.replace(/^## Archive at 8cccdf15[^]*/m, mask);
   if (!historical && !p.startsWith('docs/verification/formal/report/')) {
     s = literals(s).replace(/(?<![\w/])examples\/(NAS|NEWNAS|README\.md)/g, 'tests/fixtures/upstream/$1');
   }
@@ -91,7 +94,8 @@ function render(p, s) {
     s = s.replaceAll('the pinned local NAS and NEWNAS Schema snapshots under `examples/`', 'the Jiesheng sources under `examples/` and the pinned inputs under `tests/fixtures/upstream/`')
          .replaceAll('../generic-codec/semantic-contracts.md', '../language/semantic-contracts.md')
          .replaceAll('[examples/]', '[upstream fixtures]').replaceAll('[examples/README.md]', '[upstream register]');
-  return s.replace(/\x01(\d+)\x02/g, (_, i) => tokens[i]);
+  const restore = str => str.replace(/\x01(\d+)\x02/g, (_, i) => tokens[i]);
+  return restore(restore(s));
 }
 
 import { readFileSync } from "node:fs";

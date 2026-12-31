@@ -30,6 +30,24 @@ def require(ok, detail):
         raise SystemExit(f"documentation check failed: {detail}")
 
 
+def check_layout():
+    """Keep the two sets of identically named profiles distinct."""
+    tracked = set(git("ls-files"))
+    retired = ("docs/design/", "docs/experiments/", "docs/validation/",
+               "docs/engineering/archive/", "docs/engineering/validation/")
+    for path in tracked:
+        if path.startswith("docs/verification/formal/report/"):
+            continue  # #38 owns the build root through its bilingual rebuild.
+        require(not path.startswith(retired + ("docs/verification/",)), ("retired path", path))
+        if path.startswith("docs/engineering/"):
+            require(not path.endswith(".zh-CN.md"), ("historical translation", path))
+    for profile, entry in [("NAS", "entry/AuthenticationRequest.proto"),
+                           ("NEWNAS", "nas_newnas.proto")]:
+        require(f"examples/{profile}/{entry}" in tracked, profile)
+        require(f"tests/fixtures/upstream/{profile}/README.md" in tracked, profile)
+        require(not any(p.startswith(f"examples/{profile}/schema/") for p in tracked), profile)
+
+
 def check_links():
     # Repository conventions: inline destinations and reference definitions.
     target = re.compile(r'(?:\]\(|^\[[^\]\n]+\]:\s+)([^\s)]+)', re.M)
@@ -284,6 +302,7 @@ def check_migration():
     current = tree_files("HEAD")
     require(set(snapshot) == set(old_tree), "snapshot files")
     transformed = relocate(SNAPSHOT, snapshot)
+    owners = owners_for_replay(snapshot)
     for source, row in snapshot.items():
         dest, data = transformed[source]
         require(old_tree[source][1] == row["blob"] and dest == row["after"], source)
@@ -293,7 +312,7 @@ def check_migration():
         if source.endswith(".md"):
             # Check reviewed contracts and translations against a mechanical
             # replay. Navigation and governance have separate editorial edits.
-            if (source.endswith(".zh-CN.md") or source in owners_for_replay(snapshot)
+            if (source.endswith(".zh-CN.md") or source in owners
                     or source in {"docs/design/generic-codec/derivation-and-instantiation.md",
                                   "docs/verification/formal/formal-verification.md",
                                   "docs/verification/formal/traceability/TRACEABILITY.md"}):
@@ -311,7 +330,9 @@ def check_migration():
             print(f"#{number} unresolved links before path corrections: "
                   f"{sum(project_links(raw.stdout.splitlines()[0], validate=False).values())}")
         else:
-            print(raw.stdout[:1800])
+            unmerged = sorted({line.split("\t")[-1] for line in raw.stdout.splitlines()
+                               if re.match(r"^\d+ [0-9a-f]+ [123]\t", line)})
+            print(f"#{number} unmerged paths ({len(unmerged)}):", *unmerged, sep="\n")
         candidate = project_review(number, head, original, old_tree, current, transformed)
         before = project_links(original)
         after = project_links(candidate)
@@ -375,6 +396,11 @@ def project_review(number, head, original, old, current, transformed):
         candidate = index("write-tree")
         require(set(git("diff", "--no-renames", "--name-only", "HEAD", candidate)) == touched,
                 "projected path delta")
+        result = tree_files(candidate)
+        unchanged = [p for p in changed if not p.endswith(".md") or p.startswith("docs/templates/")]
+        for p in unchanged:
+            require(result[mapped[p][0]] == incoming[p], ("changed review input", p))
+        print(f"#{number} retained {len(unchanged)} source blobs including templates and data")
         print(f"#{number} replayed {len(touched)} paths against this checkout")
         for start, label in [(head, "from-draft"), ("HEAD", "from-layout")]:
             patch = subprocess.check_output(["git", "diff", "--binary", "--full-index",
@@ -417,6 +443,7 @@ if __name__ == "__main__":
     if "--inventory" in sys.argv:
         print(json.dumps(broken))
         sys.exit(0)
+    check_layout()
     extra = Counter(broken) - inherited_templates()
     require(not extra, list(extra.items())[:5])
     if broken:

@@ -562,7 +562,7 @@ All routing, open migration notes, plan section numbers and actions below descri
 **Status:** initial audit baseline; not an acceptance record  
 **Evidence baseline:** 2026-12-28  
 **Proof-plan alignment:** 2026-12-30 · Claims clarified in §§2–3, 7, 10, 12 and 16. Proof and implementation status unchanged.  
-**Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/engineering/verification/AGENTS.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
+**Authority:** this is the single cross-artifact requirement/theorem ledger required by docs/verification/formal/AGENTS.md. Extend this file; do not create parallel T0–T8/F01–F08 trackers.
 
 
 ## A0–A8 · Input coverage / 输入覆盖
@@ -696,15 +696,15 @@ A1 的抽象性质还须配合覆盖论证。T1 的良构规则来自 A1。A2 �
 
 | ID | Obligation / intended claim | Design source | Legacy mapping (provisional) | Existing Lean evidence | Rust target | Current status |
 |---|---|---|---|---|---|---|
-| T0 | Load fidelity and completeness. SourceContract(S) → CoreSyntax IR I preserves meaning and metadata and establishes well-formedness. I → immutable ProfilePlan D preserves both directions under valid bindings and a valid static plan. | docs/engineering/language/compilation-design.md §9, docs/engineering/language/semantic-contracts.md §5, docs/engineering/verification/formal-verification.md §§2, 3, 7 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
-| T1 | Exhaustive admission and rejection, including no publication. Separate artifact fidelity failures from detectable input errors. | docs/engineering/language/semantic-contracts.md §§2.3–2.6, docs/engineering/architecture/schema-contract.md §§2–8; docs/engineering/verification/formal-verification.md §§3–5 | F06 candidate; confirm exact mapping | CodecModel WF/support predicates are placeholders; existing registry/validation lemmas are abstract and not yet cross-mapped | load / error — NOT_IMPLEMENTED | BLOCKED — no non-vacuous unified contract |
-| T2 | Primitive reads/writes, bit/byte order, bounds, cursor and neighboring-bit preservation | docs/engineering/verification/formal-verification.md §5; docs/engineering/runtime/rust-runtime.md §§2–4 | F01 candidate | Abstract bit/byte, field, ByteArray, and Go-like byte-loop theorems exist in NAS Lean chain; exact theorem inventory and assumptions still need crosswalk | wire — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only; no Rust refinement |
-| T3 | Layout composition, regions, sequence, choice, repeated/nested layout and Placement | docs/engineering/architecture/schema-contract.md §§2, 4–6; docs/engineering/verification/formal-verification.md §§3, 5 | F03/F05/F06 candidates | Abstract append, field-list, Placement, scope, and selected CIoT lemmas exist; complete constructor composition not established | layout / placement — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
-| T4 | Conditions, presence, references, lengths/counts and scope interpretation | docs/engineering/architecture/schema-contract.md §§3–4; docs/engineering/verification/formal-verification.md §§3, 5 | F02/F04/F05 candidates | Abstract condition/presence, length/count, readiness and scope lemmas exist; unified semantics and all assumptions not reconciled | rules / value — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
-| T5 | Decode soundness/completeness and required rejection behavior | docs/engineering/verification/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel DecSpec is True; ModelDecode is an always-rejecting stub; no non-vacuous top-level Decode contract | decode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
-| T6 | Encode soundness/completeness and prohibited-value rejection | docs/engineering/verification/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel EncSpec is True; ModelEncode is an always-rejecting stub; no non-vacuous top-level Encode contract | encode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
-| T7 | Conditional round-trip and canonicalization only on justified compatible domains | docs/engineering/verification/formal-verification.md §§3–4 | F07 candidate | Selected abstract round-trip lemmas exist; no whole-plan theorem tied to independent EncSpec/DecSpec and normalization | encode / decode — NOT_IMPLEMENTED | BLOCKED — top-level domain and normalization absent |
-| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/engineering/runtime/rust-runtime.md §§1–6; docs/engineering/verification/formal-verification.md §§4, 7–8, 12, 16 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
+| T0 | Load fidelity and completeness. SourceContract(S) → CoreSyntax IR I preserves meaning and metadata and establishes well-formedness. I → immutable ProfilePlan D preserves both directions under valid bindings and a valid static plan. | docs/design/schema/compilation-design.md §9, docs/design/schema/semantic-contracts.md §5, docs/verification/formal/formal-verification.md §§2, 3, 7 | F06 candidate; confirm against theorem inventory | No source DescriptorSet model, Load relation, or source-to-plan preservation theorem identified in audited CodecModel | descriptor / contract / load — NOT_IMPLEMENTED | BLOCKED — semantic bridge absent |
+| T1 | Exhaustive admission and rejection, including no publication. Separate artifact fidelity failures from detectable input errors. | docs/design/schema/semantic-contracts.md §§2.3–2.6, docs/design/generic-codec/schema-contract.md §§2–8; docs/verification/formal/formal-verification.md §§3–5 | F06 candidate; confirm exact mapping | CodecModel WF/support predicates are placeholders; existing registry/validation lemmas are abstract and not yet cross-mapped | load / error — NOT_IMPLEMENTED | BLOCKED — no non-vacuous unified contract |
+| T2 | Primitive reads/writes, bit/byte order, bounds, cursor and neighboring-bit preservation | docs/verification/formal/formal-verification.md §5; docs/design/generic-codec/rust-runtime.md §§2–4 | F01 candidate | Abstract bit/byte, field, ByteArray, and Go-like byte-loop theorems exist in NAS Lean chain; exact theorem inventory and assumptions still need crosswalk | wire — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only; no Rust refinement |
+| T3 | Layout composition, regions, sequence, choice, repeated/nested layout and Placement | docs/design/generic-codec/schema-contract.md §§2, 4–6; docs/verification/formal/formal-verification.md §§3, 5 | F03/F05/F06 candidates | Abstract append, field-list, Placement, scope, and selected CIoT lemmas exist; complete constructor composition not established | layout / placement — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
+| T4 | Conditions, presence, references, lengths/counts and scope interpretation | docs/design/generic-codec/schema-contract.md §§3–4; docs/verification/formal/formal-verification.md §§3, 5 | F02/F04/F05 candidates | Abstract condition/presence, length/count, readiness and scope lemmas exist; unified semantics and all assumptions not reconciled | rules / value — NOT_IMPLEMENTED | PARTIAL — abstract proof assets only |
+| T5 | Decode soundness/completeness and required rejection behavior | docs/verification/formal/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel DecSpec is True; ModelDecode is an always-rejecting stub; no non-vacuous top-level Decode contract | decode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
+| T6 | Encode soundness/completeness and prohibited-value rejection | docs/verification/formal/formal-verification.md §§2–4 | F02/F04/F06/F07/F08 candidates | CodecModel EncSpec is True; ModelEncode is an always-rejecting stub; no non-vacuous top-level Encode contract | encode — NOT_IMPLEMENTED | BLOCKED — no semantic model theorem |
+| T7 | Conditional round-trip and canonicalization only on justified compatible domains | docs/verification/formal/formal-verification.md §§3–4 | F07 candidate | Selected abstract round-trip lemmas exist; no whole-plan theorem tied to independent EncSpec/DecSpec and normalization | encode / decode — NOT_IMPLEMENTED | BLOCKED — top-level domain and normalization absent |
+| T8 | Rust refinement, safety, error mapping, resource bounds and termination | docs/design/generic-codec/rust-runtime.md §§1–6; docs/verification/formal/formal-verification.md §§4, 7–8, 12, 16 | F01/F02/F08 candidates | CodecModel refinement/error/resource predicates are placeholders; NAS proof assets model Go-oriented paths, not Rust | all runtime modules — NOT_IMPLEMENTED | NOT_STARTED / BLOCKED — Rust runtime and refinement absent |
 
 **Important:** the F01–F08 mapping above is provisional. It is a navigation hypothesis, not a reconciled mapping or proof-completion status. Do not use it to claim any F-unit is closed.
 
@@ -845,7 +845,7 @@ For current T5/T6 review, distinguish required terminal rejection from authorize
 ## 7. Detailed semantic-contract design baseline — 2026-12-28
 
 - Jiesheng design PR #1 remains Draft/Open and unmerged.
-- Current detailed semantic proposal: [docs/engineering/language/semantic-contracts.md](../../language/semantic-contracts.md).
+- Current detailed semantic proposal: [docs/design/schema/semantic-contracts.md](../../language/semantic-contracts.md).
 - Exact branch: `design/rust-generic-codec-20261228`.
 - Exact PR head at this ledger update: `8ae5f45892c4a1ae763004071f05a52d393a20e3`.
 - The proposal defines bounded wire/value domains, typed identities and presence, coordinate frames, SourceContract/Load relations, candidate CoreSyntax, constructor-level Encode/Decode semantics, independent protocol denotations, operational execution relations, rejection, resource/progress, composition, no-per-message theorem, and counterexample classifications.
@@ -855,7 +855,7 @@ For current T5/T6 review, distinguish required terminal rejection from authorize
 
 ## 8. First engineering implementation slice — 2026-12-28
 
-- Added docs/engineering/architecture/wire-primitives-design.md as the concrete contract for NAS source bit-coordinate conversion, internal BitPos, bounded read/write, numeric width, shared-octet ownership, Sequence cursor semantics, Rust API, and WIRE-001..WIRE-020.
+- Added docs/design/generic-codec/wire-primitives-design.md as the concrete contract for NAS source bit-coordinate conversion, internal BitPos, bounded read/write, numeric width, shared-octet ownership, Sequence cursor semantics, Rust API, and WIRE-001..WIRE-020.
 - Added explicit root output coverage policies, field-vs-plan responsibility, failure atomicity, error stage/state guarantees, and a DescriptorSet-to-plan mapping checkpoint.
 - This is design-only. Rust implementation has not been started by this update; the slice requires review before implementation.
 
@@ -877,7 +877,7 @@ For current T5/T6 review, distinguish required terminal rejection from authorize
 The user's acceptance target is initial logical correctness and implementation guidance, not Lean readiness. Accordingly:
 - Lean theorem inventory, T0–T8, and T8/TCB are future assurance work, not blockers for a bounded Rust slice.
 - The mandatory current crosswalk is protocol clause/source Schema option → CoreSyntax/design contract → Rust module/API → executable acceptance tests.
-- The detailed open engineering findings are in docs/archive/design-reviews/generic-design-review-2026-12-28.md.
+- The detailed open engineering findings are in docs/design/generic-codec/reviews/generic-design-review-2026-12-28.md.
 - The first Wire/Primitive/Sequence slice remains limited scope. It does not imply that Choice, Presence, Repeat, BoundedRegion, Placement, Delegate, Dispatch, or the complete NAS adapter are closed.
 
 
@@ -894,18 +894,18 @@ The user's acceptance target is initial logical correctness and implementation g
 
 ## 12. Sequence contract detail — 2026-12-28
 
-- Added docs/engineering/architecture/wire-primitives-design.md §18 with worked cursor transitions, absent child behavior, atomic failure, terminal policies, Rust interface sketch, and SEQ-001..SEQ-010.
+- Added docs/design/generic-codec/wire-primitives-design.md §18 with worked cursor transitions, absent child behavior, atomic failure, terminal policies, Rust interface sketch, and SEQ-001..SEQ-010.
 - Updated SEMANTIC-CONTRACTS.md CoreSyntax grammar to Sequence(NonEmptyList PlanNode, SequenceTailPolicy) and defined ExactEnd / ReturnRemainder / ExplicitRemainder.
 - This closes a documentation ambiguity for the first slice; it does not mean a Sequence runtime exists or has passed CI.
 
 
 ## 13. Overall design objective and existing NAS Schema baseline — 2026-12-28
 
-- The overall objective and whole-design implementation gate are defined in docs/engineering/architecture/architecture.md §§12–14.
+- The overall objective and whole-design implementation gate are defined in docs/design/generic-codec/architecture.md §§12–14.
 - NAS is an existing source model, not a new Schema authoring task. The design baseline is odango-chan/ca-schemas commit 73b5a7cba27c92217933cec87d414cf408812888, Schema 2.4.0, registry v8 / 833 rules, DescriptorSet SHA-256 858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca.
 - Existing NAS inventory: 58 messages, 177 structurally complete IE definitions, 669 message-content rows, 427 IE occurrences. Structural validation: PASS=10017, FAIL=0, SKIP=73, PARTIAL=0. This is Schema evidence only.
 - Known source limitations remain explicit: 3 INCOMPLETE rules, 258 external-context conditions marked SEMANTIC_ONLY, no full NAS binary Decode/Encode runtime, and rights_status=review-required.
-- Added docs/engineering/profiles/nas/nas-schema-mapping.md and its complete Chinese counterpart. This is a mapping plan and source inventory, not a claim that all 833 rules have already been semantically mapped.
+- Added docs/validation/nas/nas-schema-mapping.md and its complete Chinese counterpart. This is a mapping plan and source inventory, not a claim that all 833 rules have already been semantically mapped.
 - Updated Architecture, Schema Contract, Protocol Roadmap, root Agent, and formal-design Agent to require Schema-first mapping and minimal changes. No source change was made to ca-schemas or nas-codec.
 - Whole generic design acceptance is required before Rust implementation. A locally complete constructor or vertical slice is not an implementation gate. Lean remains optional future assurance.
 - Chinese counterparts are complete for Architecture, Schema Contract, NAS Schema Mapping, and Protocol Roadmap. Other listed design translations remain pending, as recorded in the design index.
