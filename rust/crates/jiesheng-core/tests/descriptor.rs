@@ -12,10 +12,13 @@ use jiesheng_core::descriptor::{
     FileDescriptor, Label, MessageDescriptor, PresenceKind, Syntax, read_descriptor,
 };
 use jiesheng_core::error::{Code, Operation, Phase};
-use jiesheng_core::execute::{EncodeInput, decode_plan, encode_plan};
+use jiesheng_core::execute::{
+    EncodeInput, decode_plan, decode_plan_in_region, encode_plan, encode_plan_at,
+};
 use jiesheng_core::ir::{PrimitiveType, SequenceTail};
 use jiesheng_core::plan::{PlanNode, PlanStore};
 use jiesheng_core::value::{Presence, Value};
+use jiesheng_core::wire::{BitPos, Region};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -2026,4 +2029,175 @@ fn fixed_nested_message_call_has_its_own_frame_and_returns_to_parent() {
     );
     assert_eq!(encoded.budget.live().get(Dimension::PeakLiveBytes), 0);
     let _ = child_field;
+}
+
+fn rv02_source() -> &'static str {
+    r#"syntax = "proto3";
+package prv;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prv.Root" };
+message Root {
+  option (codec.SEQUENCE) = true;
+  uint32 prefix = 1 [(codec.BITS) = 8];
+  Parent parent = 2 [(codec.FRAME) = { FIXED: 32 UNIT: BITS }];
+}
+message Parent {
+  option (codec.SEQUENCE) = true;
+  uint32 header = 1 [(codec.BITS) = 16];
+  Child child = 2 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }];
+}
+message Child {
+  option (codec.SEQUENCE) = true;
+  uint32 first = 1 [(codec.BITS) = 8];
+  uint32 at = 2 [(codec.BITS) = 8, (codec.LAYOUT).AT_BIT = 8];
+}
+"#
+}
+
+#[test]
+fn rv02_at_bit_asserts_against_the_child_origin() {
+    let (bytes, plan) = authoring_plan(rv02_source());
+    let root_message = plan.contract.message("prv.Root").unwrap();
+    let parent_message = plan.contract.message("prv.Parent").unwrap();
+    let child_message = plan.contract.message("prv.Child").unwrap();
+    let (prefix, parent) = (root_message.fields[0].id, root_message.fields[1].id);
+    let (header, child) = (parent_message.fields[0].id, parent_message.fields[1].id);
+    let (first, at) = (child_message.fields[0].id, child_message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA, 0x12, 0x34, 0x56, 0x78], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(prefix),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    assert_eq!(
+        fields.get(header),
+        Some(&Presence::Present(Value::UInt {
+            width: 16,
+            value: 0x1234
+        }))
+    );
+    assert_eq!(
+        fields.get(first),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x56
+        }))
+    );
+    assert_eq!(
+        fields.get(at),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x78
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 59);
+    assert_eq!(
+        decoded.budget.usage().get(Dimension::InputOctetsConsumed),
+        5
+    );
+    assert_eq!(
+        decoded
+            .budget
+            .usage()
+            .get(Dimension::CumulativeAllocatedBytes),
+        4_224 + 128 + 128
+    );
+    assert_eq!(
+        decoded.budget.high_water().get(Dimension::PeakLiveBytes),
+        4_224 + 128 + 128
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(prefix, Value::uint(8, 0xAA).unwrap());
+    input.insert(header, Value::uint(16, 0x1234).unwrap());
+    input.insert(first, Value::uint(8, 0x56).unwrap());
+    input.insert(at, Value::uint(8, 0x78).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAA, 0x12, 0x34, 0x56, 0x78]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 59);
+    let _ = (parent, child);
+}
+
+fn rv02_child_source() -> &'static str {
+    r#"syntax = "proto3";
+package prvc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prvc.Child" };
+message Child {
+  option (codec.SEQUENCE) = true;
+  uint32 first = 1 [(codec.BITS) = 8];
+  uint32 at = 2 [(codec.BITS) = 8, (codec.LAYOUT).AT_BIT = 8];
+}
+"#
+}
+
+#[test]
+fn rv02_same_child_plan_reuses_two_frame_origins() {
+    let (bytes, plan) = authoring_plan(rv02_child_source());
+    let child = plan.contract.message("prvc.Child").unwrap();
+    let (first, at) = (child.fields[0].id, child.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let mut input = EncodeInput::new();
+    input.insert(first, Value::uint(8, 0x56).unwrap());
+    input.insert(at, Value::uint(8, 0x78).unwrap());
+
+    let low = decode_plan_in_region(
+        &plan,
+        &[0x00, 0x00, 0x00, 0x56, 0x78],
+        Region::new(BitPos(24), BitPos(40)).unwrap(),
+        limits,
+    )
+    .unwrap();
+    assert_eq!(low.end, BitOffset(40));
+    let Value::Message { fields, .. } = &low.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(first),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x56
+        }))
+    );
+    assert_eq!(
+        fields.get(at),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x78
+        }))
+    );
+    let low_encoded = encode_plan_at(&plan, &input, BitPos(24), limits).unwrap();
+    assert_eq!(low_encoded.extent, BitOffset(40));
+    assert_eq!(low_encoded.bytes.len(), 5);
+    assert_eq!(&low_encoded.bytes[3..], &[0x56, 0x78]);
+
+    let high = decode_plan_in_region(
+        &plan,
+        &[0, 0, 0, 0, 0, 0, 0x56, 0x78],
+        Region::new(BitPos(48), BitPos(64)).unwrap(),
+        limits,
+    )
+    .unwrap();
+    assert_eq!(high.end, BitOffset(64));
+    let Value::Message { fields, .. } = &high.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(at),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x78
+        }))
+    );
+    let high_encoded = encode_plan_at(&plan, &input, BitPos(48), limits).unwrap();
+    assert_eq!(high_encoded.extent, BitOffset(64));
+    assert_eq!(high_encoded.bytes.len(), 8);
+    assert_eq!(&high_encoded.bytes[6..], &[0x56, 0x78]);
 }

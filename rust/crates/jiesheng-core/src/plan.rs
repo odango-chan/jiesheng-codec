@@ -262,6 +262,7 @@ fn lower_primitive(
     };
     let mut width = None;
     let mut group_bits = None;
+    let mut at_bit = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
             "BITS" => {
@@ -288,25 +289,40 @@ fn lower_primitive(
                     ));
                 };
                 for field in fields {
-                    if field.name != "GROUP_BITS" {
-                        return Err(plan_error(
-                            artifact,
-                            budget,
-                            Phase::Lower,
-                            Code::UnsupportedRequiredConstruct,
-                            format!("{}.LAYOUT.{}", contract_field.full_name, field.name),
-                        ));
-                    }
-                    if let DecodedValue::Uint32(value) = field.value {
-                        group_bits = Some(u64::from(value));
-                    } else {
-                        return Err(plan_error(
-                            artifact,
-                            budget,
-                            Phase::Lower,
-                            Code::InvalidSource,
-                            format!("{}.LAYOUT.GROUP_BITS", contract_field.full_name),
-                        ));
+                    match field.name.as_str() {
+                        "GROUP_BITS" => match field.value {
+                            DecodedValue::Uint32(value) => group_bits = Some(u64::from(value)),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.GROUP_BITS", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        "AT_BIT" => match field.value {
+                            DecodedValue::Uint64(value) => at_bit = Some(value),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.AT_BIT", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                format!("{}.LAYOUT.{}", contract_field.full_name, field.name),
+                            ));
+                        }
                     }
                 }
             }
@@ -352,6 +368,15 @@ fn lower_primitive(
             contract_field.full_name.clone(),
         ));
     }
+    if group_bits.is_some() && at_bit.is_some() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.LAYOUT", contract_field.full_name),
+        ));
+    }
     if let Some(group) = group_bits
         && (group == 0 || group > 64)
     {
@@ -371,6 +396,7 @@ fn lower_primitive(
             primitive,
             byte_order: ByteOrder::Big,
             bit_order: BitOrder::MsbFirst,
+            at_bit,
         },
         group_bits,
     ))

@@ -273,6 +273,23 @@ fn decode_node<'p, 'root>(
             Ok(())
         }
         PlanNode::Primitive(spec) => {
+            if let Some(at) = spec.at_bit {
+                let assertion_site = field_site(plan, spec, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(assertion_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let pos = call.cursor_pos();
+                let relative = match frame.relative_position(pos) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        return Err(fail(call, &assertion_site, Code::OutOfRegion, error.bit));
+                    }
+                };
+                if relative != at {
+                    return Err(fail(call, &assertion_site, Code::OutOfRegion, Some(pos)));
+                }
+            }
             let site = field_site(plan, spec, next_event(event));
             let raw = match call.read_bits(frame, site, spec.width) {
                 Ok(raw) => raw,
@@ -431,7 +448,24 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 )
             })?;
-            let Ok(region) = Region::new(BitPos(start), BitPos(end)) else {
+            let origin = frame.region().start().0;
+            let abs_start = origin.checked_add(start).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let abs_end = origin.checked_add(end).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let Ok(region) = Region::new(BitPos(abs_start), BitPos(abs_end)) else {
                 return Err(fail(
                     call,
                     &site,
@@ -476,6 +510,21 @@ fn encode_node<'p, 'root>(
             Ok(())
         }
         PlanNode::Primitive(spec) => {
+            if let Some(at) = spec.at_bit {
+                let assertion_site = field_site(plan, spec, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(assertion_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                if *offset != at {
+                    return Err(fail(
+                        call,
+                        &assertion_site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(*offset)),
+                    ));
+                }
+            }
             let site = field_site(plan, spec, next_event(event));
             let Some(value) = values.get(&spec.field) else {
                 return Err(fail(
@@ -764,6 +813,18 @@ pub fn decode_plan(
         operation: Operation::Decode,
         budget: Budget::new(limits),
     })?;
+    decode_plan_in_region(plan, input, region, limits)
+}
+
+/// Decode a root plan in an explicit region of a larger input. The region
+/// origin becomes the root message origin; the returned cursor is absolute.
+pub fn decode_plan_in_region(
+    plan: &ProfilePlan,
+    input: &[u8],
+    region: Region,
+    limits: Limits,
+) -> Result<DecodedPlan, ExecError> {
+    let start = region.start();
     with_root(region, |frame| {
         let entry = root_site(plan, 0);
         let mut call = CallState::new(
@@ -773,7 +834,7 @@ pub fn decode_plan(
                 operation: Operation::Decode,
                 limits,
                 output_staging_octets: 0,
-                cursor: BitPos(0),
+                cursor: start,
                 entry,
             },
         )
@@ -801,6 +862,17 @@ pub fn encode_plan(
     input: &EncodeInput,
     limits: Limits,
 ) -> Result<EncodedPlan, ExecError> {
+    encode_plan_at(plan, input, BitPos(0), limits)
+}
+
+/// Encode the same root plan at an explicit absolute origin. The returned
+/// extent is absolute, so a caller can compare two frame origins directly.
+pub fn encode_plan_at(
+    plan: &ProfilePlan,
+    input: &EncodeInput,
+    origin: BitPos,
+    limits: Limits,
+) -> Result<EncodedPlan, ExecError> {
     let total_bits = node_bits(plan, plan.root).ok_or_else(|| ExecError {
         code: Code::ArithmeticOverflow,
         dimension: None,
@@ -810,17 +882,26 @@ pub fn encode_plan(
         operation: Operation::Encode,
         budget: Budget::new(limits),
     })?;
-    let octets = usize::try_from(total_bits / 8 + u64::from(!total_bits.is_multiple_of(8)))
-        .map_err(|_| ExecError {
+    let end = origin.0.checked_add(total_bits).ok_or_else(|| ExecError {
+        code: Code::ArithmeticOverflow,
+        dimension: None,
+        bit: Some(origin),
+        path: "plan".to_string(),
+        owner: plan.identity.root.clone(),
+        operation: Operation::Encode,
+        budget: Budget::new(limits),
+    })?;
+    let octets =
+        usize::try_from(end / 8 + u64::from(!end.is_multiple_of(8))).map_err(|_| ExecError {
             code: Code::ArithmeticOverflow,
             dimension: None,
-            bit: None,
+            bit: Some(origin),
             path: "plan".to_string(),
             owner: plan.identity.root.clone(),
             operation: Operation::Encode,
             budget: Budget::new(limits),
         })?;
-    let region = Region::new(BitPos(0), BitPos(total_bits)).map_err(|error| ExecError {
+    let region = Region::new(origin, BitPos(end)).map_err(|error| ExecError {
         code: Code::InvalidSource,
         dimension: None,
         bit: error.bit,
@@ -838,7 +919,7 @@ pub fn encode_plan(
                 operation: Operation::Encode,
                 limits,
                 output_staging_octets: octets,
-                cursor: BitPos(0),
+                cursor: origin,
                 entry,
             },
         )
@@ -897,7 +978,7 @@ pub fn encode_plan(
             })?;
         Ok(EncodedPlan {
             bytes,
-            extent: BitOffset(offset),
+            extent: BitOffset(origin.0.saturating_add(offset)),
             budget: call.budget(),
         })
     })

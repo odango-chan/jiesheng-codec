@@ -274,6 +274,17 @@ impl<'r> Frame<'r> {
         Ok(())
     }
 
+    /// Offset of an absolute position relative to this message origin. The
+    /// position must lie within the current frame region.
+    pub fn relative_position(&self, pos: BitPos) -> Result<u64> {
+        if !self.region.contains_boundary(pos) {
+            return Err(Fault::OutOfRegion.at(pos));
+        }
+        pos.0
+            .checked_sub(self.origin.0)
+            .ok_or(Fault::ArithmeticOverflow.at(pos))
+    }
+
     pub fn exact(&self, cursor: Cursor<'r>) -> Result<()> {
         self.check_cursor(cursor)?;
         if cursor.pos != self.region.end {

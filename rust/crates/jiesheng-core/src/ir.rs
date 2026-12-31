@@ -22,6 +22,8 @@ pub struct PrimitiveSpec {
     pub primitive: PrimitiveType,
     pub byte_order: ByteOrder,
     pub bit_order: BitOrder,
+    /// Relative assert from the current message origin, if declared.
+    pub at_bit: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
