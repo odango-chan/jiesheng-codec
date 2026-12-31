@@ -364,6 +364,9 @@ def qos():
             i = stop
         return "OK", None, end, tuple(staged)
 
+    import charge_cuts
+    charge_cuts.qos_cuts(project)
+
     def cut(h, budget=64):
         data = bytes.fromhex(h)
         return project(data, 0, len(data), budget)

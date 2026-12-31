@@ -499,3 +499,5 @@ import plan_witness
 plan_witness.newnas(sys.modules[__name__])
 import scope_review
 scope_review.scan(sys.modules[__name__], False)
+import charge_cuts
+charge_cuts.newnas_cuts(sys.modules[__name__])
