@@ -82,8 +82,8 @@ theorem seek_iff (m : Bits) (cap : Nat) (items : List Bits) (i p : Nat)
     · simp [hit] <;> omega
     · have rem := ih (i+1) (p+x.length) tail (by omega)
       rw [if_neg hit, if_neg hi, if_pos (And.intro hx fits)]
-      simp only [List.drop_left,List.length_cons,List.length_append,hit,not_false_eq_true,
-        true_and]
+      simp only [List.drop_left,List.length_cons,List.length_append]
+      rw [and_iff_right hit]
       rw [show i + (xs.length + 1) = i+1+xs.length by omega,
         ← Nat.add_assoc]
       exact rem

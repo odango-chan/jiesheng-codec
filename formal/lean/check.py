@@ -6,8 +6,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns"]
-REQUIRED = {"Returns.actual_return", "Returns.checked_handoff", "Returns.no_successor", "Returns.before_commit", "Returns.later_carrier",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions", "Octets", "OptionGroups", "Sequences", "Coordinates", "Masks", "Receive", "Edges", "Atomic", "Catalogue", "Residuals", "Imports", "Assertions", "Budget", "Types", "Counted", "Marker", "Prefixes", "Returns", "Scheduled", "Expansion", "BitSlice"]
+REQUIRED = {"BitSlice.canonical", "BitSlice.decoded", "BitSlice.encoded", "BitSlice.replay", "BitSlice.recovered", "BitSlice.controls",
+            "Expansion.program_exact", "Expansion.all_observations", "Expansion.abbreviation_controls",
+            "Scheduled.history", "Scheduled.commit_requires_assertions", "Scheduled.failed_return",
+            "Returns.actual_return", "Returns.checked_handoff", "Returns.no_successor", "Returns.before_commit", "Returns.later_carrier",
             "Prefixes.success_iff", "Prefixes.denied_iff", "Prefixes.peak_control",
             "Marker.seek_iff", "Marker.final_probe", "Marker.marker_controls",
             "Counted.walk_exact", "Counted.prefix_reserve", "Counted.counted_controls",

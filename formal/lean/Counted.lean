@@ -65,7 +65,8 @@ theorem ceiling_exact (p cap suffix k a q : Nat) :
     ceiling p cap suffix k a = some q ↔ p ≤ q ∧ q + k*a + suffix = cap := by
   by_cases ha : a = 0
   · subst a
-    simp only [ceiling,Nat.mul_zero]
+    have ready : 0 = 0 ∨ k ≤ (cap-p-suffix)/0 := Or.inl rfl
+    simp only [ceiling,ready,and_true]
     split <;> simp <;> omega
   · simp only [ceiling,Nat.le_div_iff_mul_le (Nat.pos_of_ne_zero ha)]
     split <;> simp <;> omega
@@ -108,7 +109,7 @@ theorem walk_exact (cap suffix a p n q : Nat) (ws : List Nat) :
           split at h
           · rename_i hw
             obtain ⟨hn,hmin,hc,hq⟩ := (ih (p+w) n).mp h
-            exact ⟨by simp [hn],by simp [hw.1,hmin],by rw [List.sum_cons]; omega,
+            exact ⟨by simp [hn],by simp [hw.1]; exact hmin,by rw [List.sum_cons]; omega,
               by rw [List.sum_cons]; omega⟩
           · contradiction
       · rintro ⟨hn,hmin,hc,hq⟩
@@ -131,7 +132,12 @@ theorem prefix_reserve (cap suffix a p n q : Nat) (left right : List Nat)
   obtain ⟨hn,hr,hc,hq⟩ := (walk_exact _ _ _ _ _ _ _).mp ok
   have hm := minimum_sum right a (fun x hx => hr x (List.mem_append_right left hx))
   rw [List.length_append] at hn
-  rw [List.sum_append] at hc hq
+  have add : (left ++ right).sum = left.sum + right.sum := by
+    clear ok hn hr hc hq
+    induction left with
+    | nil => simp
+    | cons x xs ih => simp [ih,Nat.add_assoc]
+  rw [add] at hc hq
   rw [show n-left.length = right.length by omega]
   omega
 

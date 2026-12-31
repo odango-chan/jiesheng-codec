@@ -111,7 +111,7 @@ theorem compare_state (xs : List Span) (s t : State V Nat) (events : List Event)
       by_cases pass : verify x = true
       · simp only [check,h,if_pos pass,Result.ok.injEq] at step
         rw [ih u ys tail,← step.1]
-        simp [h]
+        simp
       · simp [check,h,pass] at step
 
 theorem checked_handoff (rs : List Binding) (i : Nat) (slot : Slot V D E)

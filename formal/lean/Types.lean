@@ -180,6 +180,7 @@ inductive Use (π : Type) where
   | repeated (policy : π)
   | inlineArm (width code : Nat)
   | tableArm
+  deriving DecidableEq
 
 structure Slot (π : Type) where
   options : FieldOptions
@@ -231,7 +232,7 @@ theorem use_sound {x : Slot π} {u : Use π} (h : readUse x = some u) :
     have eq := Option.some.inj h
     subst u
     constructor
-    · simp [useOK,*]
+    · simp [useOK] <;> assumption
     · intro e he
       change spell e = o at he
       subst o
@@ -275,12 +276,10 @@ theorem faithful_list (xs : List (Element × Use π))
     simp [readList,faithful_slot _ _ he hu,tail]
 
 theorem slot_controls :
-    interpret { carrier := .unsigned 32, bits := some 3,
-      integer := some (.unsigned (.range none (some 8))) } = none ∧
+    interpret { carrier := .unsigned 32, bits := some 3, integer := some (.unsigned (.range none (some 8))) } = none ∧
     interpret { carrier := .signed 32 true, bits := some 4 } = none ∧
     interpret (spell (.signed 32 4 true (.fixed (-3)))) = some (.signed 32 4 true (.fixed (-3))) ∧
-    interpret { carrier := .octets, bitString := some (some (.fixed 0)),
-      octetString := some none } = none ∧
+    interpret { carrier := .octets, bitString := some (some (.fixed 0)), octetString := some none } = none ∧
     interpret (spell (.octets (some (.fixed 0)))) = some (.octets (some (.fixed 0))) ∧
     interpret (spell (.boolean (some (some false)))) ≠ interpret (spell (.boolean none)) ∧
     readUse (π := Nat) ⟨spell (.message 1),.repeated,none,none⟩ = none ∧
