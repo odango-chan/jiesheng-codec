@@ -24,6 +24,9 @@ option (codec.PROFILE) = {
   }
   SET: {
     NAME: "pdi" WIDTH: 16
+    ROW: { ID: "local_fteid" KEY: 21 MEMBER: 2 LIMIT: 1 FIRST: true
+           FRAME: { PREFIX_BITS: 16 IGNORE_SUFFIX: true }
+           SKIP_ON_CHECK: "family" SKIP_ON_CHECK: "choose_dependency" }
     ROW: { ID: "source" KEY: 20 MEMBER: 1 LIMIT: 1 FIRST: true
            FRAME: { PREFIX_BITS: 16 IGNORE_SUFFIX: true } }
     ROW: { ID: "outside" OTHERWISE: true ACTION: UNSUPPORTED }
@@ -79,6 +82,36 @@ message Pdi {
 message PdiItem {
   oneof body {
     option (codec.CHOICE) = { TABLE: "pdi" PREFIX_BITS: 16 };
+    LocalFteid local_fteid = 2;
     uint32 source = 1 [(codec.BITS) = 8];
   }
+}
+
+// §7.5.2.2-2, §8.2.3. CP to UP. No Traffic Endpoint ID in this projection.
+message LocalFteid {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "family" TEST_EXPR: { OP: OR ARG: { OP: EQ ARG: { REF: "v4" } ARG: { U: 1 } } ARG: { OP: EQ ARG: { REF: "v6" } ARG: { U: 1 } } } };
+  option (codec.CHECK) = { ID: "choose_dependency" TEST_EXPR: { OP: OR ARG: { OP: EQ ARG: { REF: "chid" } ARG: { U: 0 } } ARG: { OP: EQ ARG: { REF: "ch" } ARG: { U: 1 } } } };
+  option (codec.CHECK) = { ID: "zero_spare" PHASE: SEND TEST_EXPR: { OP: EQ ARG: { REF: "spare" } ARG: { U: 0 } } };
+  uint32 spare = 1 [(codec.BITS) = 4, (codec.LAYOUT).GROUP_BITS = 8];
+  uint32 chid = 2 [(codec.BITS) = 1];
+  uint32 ch = 3 [(codec.BITS) = 1];
+  uint32 v6 = 4 [(codec.BITS) = 1];
+  uint32 v4 = 5 [(codec.BITS) = 1];
+  optional uint32 teid = 6 [(codec.BITS) = 32, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "ch" } ARG: { U: 0 } }
+    RECEIVE: { OP: EQ ARG: { REF: "ch" } ARG: { U: 0 } }
+  }];
+  optional bytes ipv4 = 7 [(codec.OCTET_STRING).SIZE.FIXED = 4, (codec.WHEN) = {
+    SEND: { OP: AND ARG: { OP: EQ ARG: { REF: "ch" } ARG: { U: 0 } } ARG: { OP: EQ ARG: { REF: "v4" } ARG: { U: 1 } } }
+    RECEIVE: { OP: AND ARG: { OP: EQ ARG: { REF: "ch" } ARG: { U: 0 } } ARG: { OP: EQ ARG: { REF: "v4" } ARG: { U: 1 } } }
+  }];
+  optional bytes ipv6 = 8 [(codec.OCTET_STRING).SIZE.FIXED = 16, (codec.WHEN) = {
+    SEND: { OP: AND ARG: { OP: EQ ARG: { REF: "ch" } ARG: { U: 0 } } ARG: { OP: EQ ARG: { REF: "v6" } ARG: { U: 1 } } }
+    RECEIVE: { OP: AND ARG: { OP: EQ ARG: { REF: "ch" } ARG: { U: 0 } } ARG: { OP: EQ ARG: { REF: "v6" } ARG: { U: 1 } } }
+  }];
+  optional uint32 choose_id = 9 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "chid" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "chid" } ARG: { U: 1 } }
+  }];
 }

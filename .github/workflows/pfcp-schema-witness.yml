@@ -18,10 +18,14 @@ jobs:
       - name: Record independent edition fingerprint without retaining the standard
         run: |
           curl -fsSL --max-time 60 --retry 2 -o "$RUNNER_TEMP/standard.pdf" 'https://www.etsi.org/deliver/etsi_ts/129200_129299/129244/19.05.00_60/ts_129244v190500p.pdf'
-          file "$RUNNER_TEMP/standard.pdf"
+          echo "43ff0908192aa7d0dc244a4ba5c8e5f3bafad2623c7e4562d5434c940df614ae  $RUNNER_TEMP/standard.pdf" | sha256sum -c -
           sudo apt-get update -qq && sudo apt-get install -y poppler-utils
           pdftotext -f 1 -l 1 "$RUNNER_TEMP/standard.pdf" - | grep -F '19.5.0'
-          sha256sum "$RUNNER_TEMP/standard.pdf"
+          pdfinfo "$RUNNER_TEMP/standard.pdf" | grep '^Pages:'
+          pdftotext -layout "$RUNNER_TEMP/standard.pdf" "$RUNNER_TEMP/std.txt"
+          for item in 'Update PDR IE within PFCP Session Modification Request' 'Repeated Information Elements' 'CHOOSE ID' 'Enterprise ID' 'QER ID'; do
+            grep -Fq "$item" "$RUNNER_TEMP/std.txt"
+          done
   descriptors:
     runs-on: ubuntu-latest
     steps:
@@ -34,19 +38,22 @@ jobs:
         run: |
           out="$RUNNER_TEMP/pfcp"
           mkdir -p "$out"
-          for name in heartbeat pdr; do
+          for name in heartbeat pdr update session; do
             python -m grpc_tools.protoc -Iexperiments/poc/phase4 \
               -Idocs/design/generic-codec/fixtures/layered \
               --include_imports --descriptor_set_out="$out/$name.pb" \
               --python_out="$out" core/options.proto "$name.proto"
           done
           PYTHONPATH="$out" python -B experiments/poc/phase4/check.py "$out"
+          sha256sum experiments/poc/phase4/*.proto docs/design/generic-codec/fixtures/layered/core/options.proto > "$out/INPUTS"
           cd "$out"
-          sha256sum heartbeat.pb pdr.pb > SHA256SUMS
+          sha256sum *.pb *.json > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: pfcp-descriptors
           path: |
             ${{ runner.temp }}/pfcp/*.pb
             ${{ runner.temp }}/pfcp/SHA256SUMS
+            ${{ runner.temp }}/pfcp/INPUTS
+            ${{ runner.temp }}/pfcp/*.json
           if-no-files-found: error
