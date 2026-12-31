@@ -7085,3 +7085,174 @@ fn mask_operand_requires_an_operator_and_exactly_two_arguments() {
         assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     }
 }
+
+fn presence_check_source() -> String {
+    guarded_scalar_source().replace(
+        "  option (codec.SEQUENCE) = true;",
+        "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = { ID: \"present\" TEST_EXPR: { PRESENT: \"extra\" } };",
+    )
+}
+
+fn presence_guard_scalar_source() -> &'static str {
+    r#"syntax = "proto3";
+package ppg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".ppg.PresenceGuard" };
+message PresenceGuard {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  optional uint32 first = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 0 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 0 } }
+  }];
+  optional uint32 second = 3 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: AND
+      ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 0 } }
+      ARG: { PRESENT: "first" }
+    }
+    RECEIVE: { OP: AND
+      ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 0 } }
+      ARG: { PRESENT: "first" }
+    }
+  }];
+  uint32 tail = 4 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c2_present_leaf_reads_guarded_field_presence() {
+    let source = presence_check_source();
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pgd.Guarded").unwrap();
+    let (extra, tail) = (message.fields[2].id, message.fields[3].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x23, 0x00, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 37);
+
+    let error = decode_plan(&plan, &[0x01, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.path, "pgd.Guarded.CHECK[present]");
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 28);
+
+    let mut present = EncodeInput::new();
+    present.insert(message.fields[0].id, Value::uint(3, 1).unwrap());
+    present.insert(message.fields[1].id, Value::uint(5, 3).unwrap());
+    present.insert(extra, Value::uint(8, 0).unwrap());
+    present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x23, 0x00, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 37);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(message.fields[0].id, Value::uint(3, 0).unwrap());
+    absent.insert(message.fields[1].id, Value::uint(5, 1).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &absent, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 28);
+}
+
+#[test]
+fn c5_present_leaf_participates_in_guard_boolean_trees() {
+    let (bytes, plan) = authoring_plan(presence_guard_scalar_source());
+    let message = plan.contract.message("ppg.PresenceGuard").unwrap();
+    let (flags, first, second, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x00, 0x11, 0x22, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(first),
+        Some(&Presence::Present(Value::uint(8, 0x11).unwrap()))
+    );
+    assert_eq!(
+        fields.get(second),
+        Some(&Presence::Present(Value::uint(8, 0x22).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 47);
+
+    let decoded = decode_plan(&plan, &[0x01, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(first), None);
+    assert_eq!(fields.get(second), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 28);
+
+    let mut both = EncodeInput::new();
+    both.insert(flags, Value::uint(8, 0).unwrap());
+    both.insert(first, Value::uint(8, 0x11).unwrap());
+    both.insert(second, Value::uint(8, 0x22).unwrap());
+    both.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &both, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x11, 0x22, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 47);
+
+    let mut missing_second = EncodeInput::new();
+    missing_second.insert(flags, Value::uint(8, 0).unwrap());
+    missing_second.insert(first, Value::uint(8, 0x11).unwrap());
+    missing_second.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &missing_second, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+
+    let mut none = EncodeInput::new();
+    none.insert(flags, Value::uint(8, 1).unwrap());
+    none.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &none, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 28);
+}
+
+#[test]
+fn present_leaf_rejects_unknown_or_unconditional_fields_at_load() {
+    let base = check_pair_source();
+    let source = base.replace(
+        r#"OP: EQ ARG: { REF: "a" } ARG: { REF: "b" }"#,
+        r#"PRESENT: "a""#,
+    );
+    let bytes = compile_authoring(&source);
+    let error = PlanStore::default()
+        .load(
+            "bad.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+
+    let unknown = guarded_scalar_source().replace(
+        "  option (codec.SEQUENCE) = true;",
+        "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = { ID: \"present\" TEST_EXPR: { PRESENT: \"missing\" } };",
+    );
+    let bytes = compile_authoring(&unknown);
+    let mut store = PlanStore::default();
+    let error = store
+        .load(
+            "bad.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}

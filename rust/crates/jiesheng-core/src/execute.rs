@@ -374,6 +374,13 @@ fn decode_bool_expr<'root, 'p>(
             };
             Ok(passed)
         }
+        BoolExpr::Present(field) => {
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            Ok(decode_check_present(*field, fields))
+        }
         BoolExpr::Or(children) => {
             for child in children {
                 if decode_bool_expr(call, site, child, fields)? {
@@ -408,6 +415,13 @@ fn encode_bool_expr<'root, 'p>(
                 return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
             };
             Ok(passed)
+        }
+        BoolExpr::Present(field) => {
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            Ok(encode_check_present(*field, values))
         }
         BoolExpr::Or(children) => {
             for child in children {

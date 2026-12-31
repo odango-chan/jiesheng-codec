@@ -145,6 +145,7 @@ pub enum GuardExpr {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum BoolExpr {
     Comparison(Box<CheckTest>),
+    Present(crate::value::FieldId),
     Or(Vec<BoolExpr>),
     And(Vec<BoolExpr>),
     Not(Box<BoolExpr>),

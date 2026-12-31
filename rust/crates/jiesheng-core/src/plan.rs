@@ -3097,6 +3097,7 @@ fn lower_guard(
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    presence_fields: &BTreeMap<String, crate::value::FieldId>,
 ) -> Result<Option<GuardSpec>, DescriptorError> {
     let mut when = None;
     for option in &source.options.decoded {
@@ -3157,6 +3158,7 @@ fn lower_guard(
         contract_message,
         send_value,
         scalar_fields,
+        presence_fields,
     )?;
     let receive_tree = parse_check_tree(
         artifact,
@@ -3164,6 +3166,7 @@ fn lower_guard(
         contract_message,
         receive_value,
         scalar_fields,
+        presence_fields,
     )?;
     let send = guard_expr_from_tree(send_tree);
     let receive = guard_expr_from_tree(receive_tree);
@@ -3409,6 +3412,7 @@ fn parse_check_expr(
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum ParsedCheckExpr {
     Test(Box<CheckTest>),
+    Present(crate::value::FieldId),
     Or(Vec<ParsedCheckExpr>),
     And(Vec<ParsedCheckExpr>),
     Not(Box<ParsedCheckExpr>),
@@ -3420,6 +3424,7 @@ fn parse_check_tree(
     contract_message: &ContractMessage,
     value: &DecodedValue,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    presence_fields: &BTreeMap<String, crate::value::FieldId>,
 ) -> Result<ParsedCheckExpr, DescriptorError> {
     let DecodedValue::Message { fields, .. } = value else {
         return Err(plan_error(
@@ -3430,6 +3435,36 @@ fn parse_check_tree(
             contract_message.full_name.clone(),
         ));
     };
+    if fields.iter().any(|field| field.name == "PRESENT") {
+        if fields.len() != 1 {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_message.full_name.clone(),
+            ));
+        }
+        let DecodedValue::String(name) = &fields[0].value else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_message.full_name.clone(),
+            ));
+        };
+        let Some(field) = presence_fields.get(name) else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_message.full_name.clone(),
+            ));
+        };
+        return Ok(ParsedCheckExpr::Present(*field));
+    }
     let mut op = 0i32;
     let mut saw_op = false;
     let mut args = Vec::new();
@@ -3486,6 +3521,7 @@ fn parse_check_tree(
                     contract_message,
                     arg,
                     scalar_fields,
+                    presence_fields,
                 )?);
             }
             Ok(ParsedCheckExpr::And(children))
@@ -3499,6 +3535,7 @@ fn parse_check_tree(
                     contract_message,
                     arg,
                     scalar_fields,
+                    presence_fields,
                 )?);
             }
             Ok(ParsedCheckExpr::Or(children))
@@ -3509,6 +3546,7 @@ fn parse_check_tree(
             contract_message,
             args[0],
             scalar_fields,
+            presence_fields,
         )?))),
         _ => Err(plan_error(
             artifact,
@@ -3539,6 +3577,7 @@ fn append_same_operator(op: i32, tree: ParsedCheckExpr, out: &mut Vec<CheckTest>
 fn flatten_check_tree(tree: ParsedCheckExpr) -> Option<ExitCheckOp> {
     match tree {
         ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Comparison(*test)),
+        ParsedCheckExpr::Present(_) => None,
         ParsedCheckExpr::Not(child) => match *child {
             ParsedCheckExpr::Test(test) => Some(ExitCheckOp::Not(*test)),
             _ => None,
@@ -3573,6 +3612,7 @@ fn flatten_check_tree(tree: ParsedCheckExpr) -> Option<ExitCheckOp> {
 fn parsed_bool_expr(tree: ParsedCheckExpr) -> BoolExpr {
     match tree {
         ParsedCheckExpr::Test(test) => BoolExpr::Comparison(test),
+        ParsedCheckExpr::Present(field) => BoolExpr::Present(field),
         ParsedCheckExpr::Not(child) => BoolExpr::Not(Box::new(parsed_bool_expr(*child))),
         ParsedCheckExpr::Or(children) => {
             BoolExpr::Or(children.into_iter().map(parsed_bool_expr).collect())
@@ -3617,6 +3657,7 @@ fn lower_checks(
     values: &[&DecodedValue],
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     repeated_fields: &BTreeMap<String, RepeatedScalarSpec>,
+    presence_fields: &BTreeMap<String, crate::value::FieldId>,
 ) -> Result<Vec<ExitCheck>, DescriptorError> {
     let mut checks = Vec::new();
     let mut ids: Vec<String> = Vec::new();
@@ -3809,8 +3850,14 @@ fn lower_checks(
                         path,
                     ));
                 };
-                let tree =
-                    parse_check_tree(artifact, budget, contract_message, test, scalar_fields)?;
+                let tree = parse_check_tree(
+                    artifact,
+                    budget,
+                    contract_message,
+                    test,
+                    scalar_fields,
+                    presence_fields,
+                )?;
                 check_expr_from_tree(tree)
             }
             1 => {
@@ -4595,6 +4642,7 @@ fn lower_sequence(
     }
     let mut children = Vec::new();
     let mut scalar_fields: BTreeMap<String, PrimitiveSpec> = BTreeMap::new();
+    let mut presence_fields: BTreeMap<String, crate::value::FieldId> = BTreeMap::new();
     let mut group: Option<(Vec<PrimitiveSpec>, u64, u64)> = None;
     let mut field_index = 0usize;
     while field_index < contract_message.fields.len() {
@@ -4648,6 +4696,7 @@ fn lower_sequence(
             contract_field,
             source_field,
             &scalar_fields,
+            &presence_fields,
         )? {
             if group.is_some() {
                 return Err(plan_error(
@@ -4693,6 +4742,10 @@ fn lower_sequence(
                     body_fields: vec![contract_field.id],
                     direct_field: true,
                 });
+                presence_fields.insert(
+                    short_field_name(&contract_field.name).to_string(),
+                    contract_field.id,
+                );
                 field_index += 1;
                 continue;
             }
@@ -4713,6 +4766,10 @@ fn lower_sequence(
                     contract_field.full_name.clone(),
                 ));
             }
+            presence_fields.insert(
+                short_field_name(&contract_field.name).to_string(),
+                spec.field,
+            );
             children.push(CheckedNode::GuardedScalar { spec, guard });
             field_index += 1;
             continue;
@@ -5022,6 +5079,7 @@ fn lower_sequence(
         &check_values,
         &scalar_fields,
         &repeated_fields,
+        &presence_fields,
     )?;
     Ok(CheckedNode::Sequence {
         children,
