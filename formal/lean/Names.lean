@@ -70,7 +70,9 @@ theorem split_names (x : Word) (xs : List Word)
     have he := before_dots x [] (no_dot h)
     simpa [dots,join] using he
   | cons y ys ih =>
-    obtain ⟨hy,hys⟩ := Bool.and_eq_true.mp ht
+    change (nameOK y && ys.all nameOK) = true at ht
+    rw [Bool.and_eq_true] at ht
+    obtain ⟨hy,hys⟩ := ht
     rw [join,before_dots _ _ (no_dot h)]
     simp [dots,ih y hy hys]
 
@@ -128,7 +130,7 @@ def parse (s : Word) :=
 theorem exact_spelling (s : Word) (p : Path) :
     parse s = some p ↔ safe p.names = true ∧ render p = s := by
   constructor
-  · unfold parse
+  · dsimp only [parse]
     split
     · rename_i ok
       intro h
@@ -139,7 +141,8 @@ theorem exact_spelling (s : Word) (p : Path) :
   · rintro ⟨ok,rfl⟩
     obtain ⟨n,x,xs⟩ := p
     change safe (x,xs) = true at ok
-    have good := Bool.and_eq_true.mp ok
+    have good : nameOK x = true ∧ xs.all nameOK = true := by
+      simpa only [safe,Bool.and_eq_true] using ok
     have hx : nameOK x = true := good.1
     have he : peel (join x xs) = (0,join x xs) := by
       cases x with

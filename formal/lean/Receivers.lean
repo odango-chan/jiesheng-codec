@@ -297,4 +297,183 @@ theorem denied (lim : Vector) (site : Site V A) (i : Nat) (s : State (Store V A)
   have h : runOne lim site i s = .fail (.denied p d) b [] := by simp only [runOne,bad]
   exact ⟨h,by rw [h]; rfl,keep,(Funding.first_refusal _ _ _ _ _ _).mp bad⟩
 
+/- A logical transition enumerates the three permitted effects. There
+   is no success constructor for a mandatory rejection, a failed check
+   without a matching local rule, or a wrong body end. -/
+inductive Effect (site : Site V A) (i p : Nat) (h : Header) (a : A) :
+    Route → Receipt V A → Prop where
+  | bypass {f rule reason} : p < h.stop →
+      Effect site i p h a (.skip f rule reason) ⟨⟨f,h.key,p,h.stop,.skip rule reason⟩,a⟩
+  | accept {f v b} :
+      (Funding.reference (site.body i f h a)).2 = .ok (h.stop,v,b) →
+      Effect site i p h a (.select f) ⟨⟨some f,h.key,p,h.stop,.keep v⟩,b⟩
+  | recover {f reason d rule} :
+      (Funding.reference (site.body i f h a)).2 = .error (.localSyntax reason d) →
+      lookup f reason site.policy.localRules = some rule → p < h.stop →
+      Effect site i p h a (.select f) ⟨⟨some f,h.key,p,h.stop,.skip rule reason⟩,a⟩
+
+theorem effect_iff (site : Site V A) (i p : Nat) (h : Header) (a : A)
+    (route : Route) (r : Receipt V A) :
+    (Funding.reference (dispatch site i p h a route)).2 = .ok r ↔
+      Effect site i p h a route r := by
+  constructor
+  · intro ok
+    cases route with
+    | reject => contradiction
+    | skip f rule reason =>
+      by_cases hp : p < h.stop
+      · simp [dispatch,skip,hp,record,Funding.reference] at ok
+        subst r
+        exact .bypass hp
+      · simp [dispatch,skip,hp,Funding.reference] at ok
+    | select f =>
+      cases result : (Funding.reference (site.body i f h a)).2 with
+      | ok out =>
+        obtain ⟨q,v,b⟩ := out
+        by_cases endOk : q = h.stop
+        · subst q
+          rw [body_kept _ _ _ _ _ _ _ _ result] at ok
+          obtain rfl := Except.ok.inj ok
+          exact .accept result
+        · simp [dispatch,follow_ref,result,afterBody,endOk,Funding.reference] at ok
+      | error fault =>
+        cases fault with
+        | terminal d =>
+          rw [terminal _ _ _ _ _ _ _ result] at ok
+          contradiction
+        | localSyntax reason d =>
+          cases hit : lookup f reason site.policy.localRules with
+          | none => simp [dispatch,follow_ref,result,afterBody,hit,Funding.reference] at ok
+          | some rule =>
+            by_cases hp : p < h.stop
+            · simp [dispatch,follow_ref,result,afterBody,hp,skip,record,hit,Funding.reference] at ok
+              subst r
+              exact .recover result hit hp
+            · simp [dispatch,follow_ref,result,afterBody,hp,hit,Funding.reference] at ok
+  · intro hstep
+    cases hstep with
+    | bypass hp => simp [dispatch,skip,hp,record,Funding.reference]
+    | accept result => rw [body_kept _ _ _ _ _ _ _ _ result]
+    | recover result hit hp =>
+      simp [dispatch,follow_ref,result,afterBody,hp,skip,record,hit,Funding.reference]
+
+def Transition (site : Site V A) (i p q : Nat) (o : Store V A) (r : Receipt V A) : Prop :=
+  i = o.committed.length ∧ ∃ h,
+    (Funding.reference (site.header i p q o.facts)).2 = .ok h ∧
+    (p ≤ h.body ∧ h.body ≤ h.stop ∧ h.stop ≤ q) ∧
+    Effect site i p h o.facts (classify site.policy p h o.committed) r
+
+theorem transition_iff (site : Site V A) (i p q : Nat) (o : Store V A) (r : Receipt V A) :
+    (Funding.reference (request site i p q o)).2 = .ok r ↔ Transition site i p q o r := by
+  constructor
+  · intro ok
+    unfold request at ok
+    split at ok
+    · rename_i index
+      rw [follow_ref] at ok
+      cases e : (Funding.reference (site.header i p q o.facts)).2 with
+      | error d => simp [e,examine,Funding.reference] at ok
+      | ok h =>
+        by_cases fit : p ≤ h.body ∧ h.body ≤ h.stop ∧ h.stop ≤ q
+        · refine ⟨index,h,e,fit,(effect_iff _ _ _ _ _ _ _).mp ?_⟩
+          simpa only [e,examine,if_pos fit,Funding.reference] using ok
+        · simp [e,examine,fit,Funding.reference] at ok
+    · contradiction
+  · rintro ⟨index,h,e,fit,eff⟩
+    simp only [request,if_pos index,follow_ref,e,examine,if_pos fit,Funding.reference]
+    exact (effect_iff _ _ _ _ _ _ _).mpr eff
+
+theorem transition_span (site : Site V A) (i p q : Nat) (o : Store V A) (r : Receipt V A)
+    (ok : Transition site i p q o r) :
+    r.item.start = p ∧ p ≤ r.item.stop ∧ r.item.stop ≤ q := by
+  obtain ⟨_,h,_,⟨hb,he,hq⟩,eff⟩ := ok
+  cases eff <;> exact ⟨rfl,Nat.le_trans hb he,hq⟩
+
+theorem admitted (lim : Vector) (site : Site V A) (i : Nat)
+    (s t : State (Store V A) Book) (xs : List Dynamic.Event) :
+    runOne lim site i s = .ok t xs ↔
+      let cost := (Funding.reference (request site i s.pos s.cap s.staged)).1
+      (∀ d, Prefixes.required s.book cost d ≤ lim d) ∧
+      ∃ r, Transition site i s.pos s.cap s.staged r ∧
+        t = update s (Prefixes.finish s.book cost) r ∧ xs = [] := by
+  rw [successful]
+  constructor
+  · rintro ⟨b,r,paid,_,ht,hx⟩
+    obtain ⟨fits,rfl,result⟩ := (Funding.result_iff _ _ _ _ _).mp paid
+    exact ⟨fits,r,(transition_iff _ _ _ _ _ _).mp result,ht,hx⟩
+  · rintro ⟨fits,r,eff,ht,hx⟩
+    refine ⟨_,r,?_,transition_span _ _ _ _ _ _ eff,ht,hx⟩
+    exact (Funding.result_iff _ _ _ _ _).mpr
+      ⟨fits,rfl,(transition_iff _ _ _ _ _ _).mpr eff⟩
+
+/- History is indexed by the absolute position, real parent instance,
+   completion count, and full physical ledger before filtering. -/
+inductive History (site : Site V A) :
+    Nat → Nat → Store V A → List Nat → Nat → Store V A → List (Item V) →
+      List Dynamic.Event → Prop where
+  | done {i p o} : History site i p o [] p o [] []
+  | step {i p q o w ws z t items events} {r : Receipt V A} :
+      Transition site i p q o r → r.item.stop = p+w →
+      History site (i+1) r.item.stop ⟨o.committed ++ [r.item],r.facts⟩ ws z t items events →
+      History site i p o (w :: ws) z t (r.item :: items) (.instanceAt i p :: events)
+
+theorem from_calls (lim : Vector) (site : Site V A) (suffix a : Nat) (ws : List Nat)
+    (i : Nat) (s t : State (Store V A) Book) (xs : List Dynamic.Event)
+    (calls : Dynamic.Calls lim suffix a (runOne lim site) ws i s t xs) :
+    ∃ items, History site i s.pos s.staged ws t.pos t.staged items xs := by
+  induction ws generalizing i s xs with
+  | nil =>
+    rw [Dynamic.Calls] at calls
+    obtain ⟨rfl,rfl⟩ := calls
+    exact ⟨[],.done⟩
+  | cons w ws ih =>
+    rw [Dynamic.Calls] at calls
+    obtain ⟨q,u,ys,zs,_,_,call,pos,_,rest,rfl⟩ := calls
+    obtain ⟨_,r,transition,rfl,rfl⟩ := (admitted _ _ _ _ _ _).mp call
+    obtain ⟨items,hist⟩ := ih (i+1) _ zs rest
+    exact ⟨r.item :: items,.step transition pos hist⟩
+
+theorem physical (site : Site V A) (i p z : Nat) (o t : Store V A)
+    (ws : List Nat) (items : List (Item V)) (xs : List Dynamic.Event)
+    (hist : History site i p o ws z t items xs) :
+    items.length = ws.length ∧ t.committed = o.committed ++ items ∧
+      xs = (indexed i items).map (fun x => .instanceAt x.1 x.2.start) := by
+  induction hist with
+  | done => simp [indexed]
+  | step trans _ _ ih =>
+    have start := (transition_span _ _ _ _ _ _ trans).1
+    obtain ⟨count,committed,trace⟩ := ih
+    simp [count,committed,indexed,trace,start]
+
+theorem counted (lim : Vector) (site : Site V A) (suffix a n : Nat)
+    (s t : State (Store V A) Book) (xs : List Dynamic.Event)
+    (fresh : s.staged.committed = [])
+    (ok : Dynamic.counted lim suffix a (runOne lim site) n 0 s = .ok t xs) :
+    let entries := t.staged.committed
+    entries.length = n ∧ n = (kept entries).length + (excluded entries).length ∧
+    s.book.current .instances + n ≤ t.book.current .instances ∧
+    xs = (indexed 0 entries).map (fun x => .instanceAt x.1 x.2.start) ∧
+    ∃ ws, (∀ w ∈ ws, a ≤ w) ∧ s.pos + ws.sum + suffix ≤ s.cap ∧
+      History site 0 s.pos s.staged ws t.pos t.staged entries xs := by
+  obtain ⟨ws,len,low,fit,calls⟩ := (Dynamic.paid_path _ _ _ _ _ _ _ _ _).mp ok
+  obtain ⟨items,hist⟩ := from_calls _ _ _ _ _ _ _ _ _ calls
+  obtain ⟨count,committed,trace⟩ := physical _ _ _ _ _ _ _ _ _ hist
+  rw [fresh,List.nil_append] at committed
+  subst items
+  have size := count.trans len
+  exact ⟨size,size.symm.trans (physical_count _),
+    Dynamic.instance_debits _ _ _ _ (item_sound lim site) _ _ _ _ _ ok,
+    trace,ws,low,fit,hist⟩
+
+theorem abort_count (lim : Vector) (site : Site V A) (suffix a n : Nat)
+    (s : State (Store V A) Book) (d : Error) (b : Book) (xs : List Dynamic.Event)
+    (bad : Dynamic.counted lim suffix a (runOne lim site) n 0 s = .fail d b xs) :
+    let result := Dynamic.counted lim suffix a (runOne lim site) n 0 s
+    Transaction.publish result = .error d ∧ unwind s result = {s with book := b} ∧
+      Transaction.Keeps s.book b := by
+  have keep := (Dynamic.counted_sound lim suffix a _ (item_sound lim site) n 0).2 s
+  rw [bad] at keep
+  rw [bad]
+  exact ⟨rfl,rfl,keep⟩
+
 end Receivers

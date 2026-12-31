@@ -87,7 +87,9 @@ theorem precedence (lim : Vector) (maxPos : Nat) (j : Job) (s : Entry) :
   by_cases endAddr : maxPos < (hit s.pos j).start+(hit s.pos j).width
   · rw [if_neg (by omega),if_pos endAddr]
   · rw [if_pos (by omega),if_neg endAddr]
-    split <;> split <;> first | rfl | omega
+    by_cases bound : min s.cap (s.staged.data.length*8) < (hit s.pos j).start+(hit s.pos j).width
+    · rw [if_neg (by omega),if_pos bound]
+    · rw [if_pos (by omega),if_neg bound]
 
 theorem accepted (lim : Vector) (maxPos : Nat) (j : Job) (s t : Entry) (log : List Hit) :
     step lim maxPos j s = .ok t log ↔
@@ -129,7 +131,7 @@ theorem refused (lim : Vector) (maxPos : Nat) (j : Job) (s : Entry) (d : Dim)
 theorem result_bounds (maxPos : Nat) (s : Entry) (j : Job)
     (fit : Fits maxPos s j) (inside : s.pos ≤ s.cap) :
     s.pos ≤ (next s j).pos ∧ (next s j).pos ≤ s.cap ∧ (next s j).cap = s.cap := by
-  cases j <;> simp only [Fits,hit,next,advance] at fit ⊢ <;> exact ⟨by omega,by omega,rfl⟩
+  cases j <;> simp only [Fits,hit,next,advance] at fit ⊢ <;> omega
 
 theorem read_exact (lim : Vector) (maxPos n : Nat) (s t : Entry) (log : List Hit)
     (ok : step lim maxPos (.read n) s = .ok t log) :
@@ -192,7 +194,7 @@ theorem chain (fs : List Action) (h : ∀ f ∈ fs, Tracks f) : Tracks (run fs) 
       change u.book = Coverage.finish s.book xs at head
       have tail := ih rest u
       cases b : run fs u <;> rw [b] at tail <;>
-        simp only [Sequences.bind,prepend,last,events,append,← head] <;> exact tail
+        simp only [Sequences.bind,b,prepend,last,events,append,← head] <;> exact tail
 
 theorem rollback (fs : List Action) (h : ∀ f ∈ fs, Tracks f)
     (s : Entry) (d : Fault) (b : Ledger) (xs : List Hit)
