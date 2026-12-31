@@ -87,7 +87,9 @@ theorem settles (s : Book) (cap : Vector) (trace : Option (List Event)) :
     simp only [settle] at ok ⊢
     split
     · exact ⟨no_refund _ _ _,released _ _ _,rfl⟩
-    · contradiction
+    · rename_i hn
+      rw [if_neg hn] at ok
+      contradiction
 
 structure Record (V : Type) where
   evidence : Option (List Event)

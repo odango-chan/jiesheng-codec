@@ -171,4 +171,124 @@ theorem joint_controls :
     exactSet worlds (.alt x (.pair y y)) = [2,4] ∧
     exactSet worlds (.within 3 (.alt x (.pair y y))) = [2] := by decide
 
+/- JS-P3 / EX-P2. A key contains all shared observations, including
+   occurrence identity and selector. The parent owns only its own bits.
+   Inactive parents produce no observations here. An active parent with
+   no child extends without consulting the child universe. Its missing
+   child remains distinct from a present child of width zero. -/
+variable {P C K : Type}
+
+inductive Extension (cs : List C) (key : C → K) (k : K) (child : Shape C) :
+    Bool → Option Bits → Prop where
+  | absent : Extension cs key k child false none
+  | present {c x} : c ∈ cs → key c = k → Emits c child x →
+      Extension cs key k child true (some x)
+
+def choices [DecidableEq K] (cs : List C) (key : C → K) (k : K) (child : Shape C)
+    (enabled : Bool) : List (Option Nat) :=
+  if enabled then
+    (exactSet (cs.filter fun c => decide (key c = k)) child).map some
+  else [none]
+
+theorem choices_exact [DecidableEq K] (cs : List C) (key : C → K) (k : K)
+    (child : Shape C) (enabled : Bool) (n : Option Nat) :
+    n ∈ choices cs key k child enabled ↔
+      ∃ y, Extension cs key k child enabled y ∧ y.map List.length = n := by
+  constructor
+  · intro h
+    cases enabled with
+    | false =>
+      have e : n = none := by simpa [choices] using h
+      exact ⟨none,.absent,e.symm⟩
+    | true =>
+      rw [choices,if_pos rfl] at h
+      obtain ⟨m,hm,rfl⟩ := List.mem_map.mp h
+      obtain ⟨c,hc,x,hx,rfl⟩ := (exact_iff _ _ _).mp hm
+      obtain ⟨mem,agree⟩ := List.mem_filter.mp hc
+      exact ⟨some x,.present mem (of_decide_eq_true agree) hx,rfl⟩
+  · rintro ⟨y,ext,rfl⟩
+    cases ext with
+    | absent => simp [choices]
+    | @present c x mem agree hx =>
+      rw [choices,if_pos rfl]
+      exact List.mem_map.mpr ⟨x.length,(exact_iff _ _ _).mpr
+        ⟨c,List.mem_filter.mpr ⟨mem,decide_eq_true agree⟩,x,hx,rfl⟩,rfl⟩
+
+structure Use (P C K : Type) where
+  parents : List P
+  children : List C
+  live : P → Bool
+  enabled : P → Bool
+  parentKey : P → K
+  childKey : C → K
+  parent : Shape P
+  child : Shape C
+
+def joined [DecidableEq K] (u : Use P C K) : List (K × Nat × Option Nat) :=
+  (u.parents.filter u.live).flatMap fun p =>
+    (sizes p u.parent).flatMap fun m =>
+      (choices u.children u.childKey (u.parentKey p) u.child (u.enabled p)).map
+        fun n => (u.parentKey p,m,n)
+
+theorem joined_exact [DecidableEq K] (u : Use P C K) (k : K) (m : Nat) (n : Option Nat) :
+    (k,m,n) ∈ joined u ↔
+      ∃ p ∈ u.parents, u.live p = true ∧ u.parentKey p = k ∧
+        ∃ x y, Emits p u.parent x ∧ Extension u.children u.childKey k u.child (u.enabled p) y ∧
+          x.length = m ∧ y.map List.length = n := by
+  constructor
+  · intro h
+    obtain ⟨p,hp,hm⟩ := List.mem_flatMap.mp h
+    obtain ⟨mem,live⟩ := List.mem_filter.mp hp
+    obtain ⟨a,ha,hb⟩ := List.mem_flatMap.mp hm
+    obtain ⟨b,choice,eq⟩ := List.mem_map.mp hb
+    obtain ⟨rfl,rfl,rfl⟩ : u.parentKey p = k ∧ a = m ∧ b = n := by
+      simpa only [Prod.mk.injEq] using eq
+    obtain ⟨x,hx,ex⟩ := realize _ _ _ ha
+    obtain ⟨y,hy,ey⟩ := (choices_exact _ _ _ _ _ _).mp choice
+    exact ⟨p,mem,live,rfl,x,y,hx,hy,ex,ey⟩
+  · rintro ⟨p,mem,live,rfl,x,y,hx,hy,rfl,rfl⟩
+    exact List.mem_flatMap.mpr ⟨p,List.mem_filter.mpr ⟨mem,live⟩,
+      List.mem_flatMap.mpr ⟨x.length,covers _ _ _ hx,
+        List.mem_map.mpr ⟨y.map List.length,(choices_exact _ _ _ _ _ _).mpr ⟨y,hy,rfl⟩,rfl⟩⟩⟩
+
+theorem exclude_polarity [DecidableEq K] (u : Use P C K) (k : K) (wanted : Bool)
+    (bound : List (K × Nat × Option Nat)) (over : ∀ r ∈ joined u, r ∈ bound)
+    (reject : ∀ m n, (k,m,n) ∈ bound → n.isSome ≠ wanted)
+    (p : P) (mem : p ∈ u.parents) (live : u.live p = true) (key : u.parentKey p = k)
+    (x : Bits) (hx : Emits p u.parent x) (y : Option Bits)
+    (hy : Extension u.children u.childKey k u.child (u.enabled p) y) :
+    u.enabled p ≠ wanted := by
+  have h := (joined_exact u k x.length (y.map List.length)).mpr
+    ⟨p,mem,live,key,x,y,hx,hy,rfl,rfl⟩
+  have pol : (y.map List.length).isSome = u.enabled p := by
+    generalize u.enabled p = b at hy ⊢
+    cases hy <;> rfl
+  rw [← pol]
+  exact reject _ _ (over _ h)
+
+def totals [DecidableEq K] (u : Use P C K) : List Nat :=
+  (joined u).map fun r => r.2.1 + r.2.2.getD 0
+
+theorem total_exact [DecidableEq K] (u : Use P C K) (n : Nat) :
+    n ∈ totals u ↔
+      ∃ p ∈ u.parents, u.live p = true ∧
+        ∃ x y, Emits p u.parent x ∧ Extension u.children u.childKey
+          (u.parentKey p) u.child (u.enabled p) y ∧ (x ++ y.getD []).length = n := by
+  constructor
+  · intro h
+    obtain ⟨⟨k,m,j⟩,mem,rfl⟩ := List.mem_map.mp h
+    obtain ⟨p,hp,live,rfl,x,y,hx,hy,rfl,rfl⟩ := (joined_exact _ _ _ _).mp mem
+    exact ⟨p,hp,live,x,y,hx,hy,by cases y <;> simp⟩
+  · rintro ⟨p,hp,live,x,y,hx,hy,rfl⟩
+    exact List.mem_map.mpr ⟨(u.parentKey p,x.length,y.map List.length),
+      (joined_exact _ _ _ _).mpr ⟨p,hp,live,rfl,x,y,hx,hy,rfl,rfl⟩,by cases y <;> simp⟩
+
+theorem absent_controls :
+    let empty : Shape Bool := .atom fun _ => [[]]
+    let u : Use Bool Bool Bool := ⟨[true,false],[true],fun _ => true,id,id,id,empty,empty⟩
+    joined u = [(true,0,some 0),(false,0,none)] ∧ totals u = [0,0] ∧
+    joined {u with childKey := Bool.not} = [(false,0,none)] ∧
+    joined {u with live := id, children := [false]} = [] ∧
+    joined {u with live := fun _ => false} = [] := by decide
+
 end Extents
