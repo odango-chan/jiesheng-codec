@@ -29,3 +29,9 @@ The PR column lists exact path intersections with this baseline. The next column
 ## Interpretation
 
 Follow the English register for current ownership. A translated heading count, formula match or successful fixture does not certify the rest of a translation. Preserve divergent wording, classifications, rejected approaches, links, and source coordinates. The table's original blob plus pinned commit identifies each pre-change document even after link edits. Earlier lines of research absent from this tree require separate provenance.
+
+## Incoming template diagnostics
+
+[Unresolved destinations in #38](report-links.tsv) records 61 local references on its inspected revision. The two brand indexes contribute 14 each. The English and Chinese historical source copies under v1.5/original contribute 17 and 16. Check the historical paths in the original revision before repairing an edition. The split leaves these sources untouched.
+
+The migration check compares exact multisets of unresolved source and target pairs before and after applying each incoming branch independently. The normal check on this branch requires zero unresolved references. A clean projection is evidence of coexistence at these revisions only. It does not certify a combined merge, execution of another branch's build, or the correctness of an edition.

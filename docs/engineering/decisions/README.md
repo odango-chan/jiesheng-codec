@@ -12,3 +12,5 @@ Use a record to explain the engineering choice. The linked contract determines i
 | Can output release evidence earlier? | [#44 working record](https://github.com/odango-chan/jiesheng-codec/pull/44) · [ordered prefix](https://github.com/odango-chan/jiesheng-codec/blob/c3403f21e6af73b58e01c4658f28d7b6fda24fda/docs/design/generic-codec/rust-runtime.md#dump-release) · [capacity study](https://github.com/odango-chan/jiesheng-codec/blob/c3403f21e6af73b58e01c4658f28d7b6fda24fda/docs/validation/nas/nas-schema-mapping.md#dump-release-cost) | Draft only. Compare full snapshot and incremental retention under the same rollback, disclosure, shared-byte and column-width rules. Keep allocation counts beside bytes. |
 
 [Evidence archive](../archive/README.md) · [Edition review](../../publications/AGENTS.md)
+
+[Runtime review chronology](runtime-studies.md) preserves the design, counterexample and assurance sources for the first sixteen rounds of #44.

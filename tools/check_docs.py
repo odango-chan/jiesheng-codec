@@ -1,5 +1,7 @@
 """Run from repository root with Python 3.10+ in a Git checkout. Read-only."""
 import csv
+import json
+from collections import Counter
 import os
 import sys
 import tempfile
@@ -29,6 +31,7 @@ def require(ok, detail):
 def check_links():
     # Repository conventions: inline destinations and reference definitions.
     target = re.compile(r'(?:\]\(|^\[[^\]\n]+\]:\s+)([^\s)]+)', re.M)
+    broken = []
     checked = 0
     for name in git("ls-files", "--", "*.md"):
         source = Path(name)
@@ -38,18 +41,23 @@ def check_links():
                 continue
             path, _, anchor = unquote(value).partition("#")
             dest = (source.parent / path if path else source).resolve()
-            require(dest.is_relative_to(ROOT) and dest.exists(), (name, value))
+            if not dest.is_relative_to(ROOT) or not dest.exists():
+                broken.append((name, value))
+                continue
             if re.fullmatch(r"L\d+(?:-L\d+)?", anchor):
                 nums = list(map(int, re.findall(r"\d+", anchor)))
-                require(1 <= nums[0] <= nums[-1] <= len(dest.read_bytes().splitlines()),
-                        (name, value))
+                if not (1 <= nums[0] <= nums[-1] <= len(dest.read_bytes().splitlines())):
+                    broken.append((name, value))
+                    continue
             elif anchor and dest.suffix == ".md":
                 body = dest.read_text(encoding="utf-8")
                 titles = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-")
                           for h in re.findall(r"^#+ (.+)$", body, re.M)}
-                require(f'id="{anchor}"' in body or anchor in titles, (name, value))
+                if f'id="{anchor}"' not in body and anchor not in titles:
+                    broken.append((name, value))
+                    continue
             checked += 1
-    print("Local destinations checked", checked)
+    return checked, broken
 
 
 def check_evidence():
@@ -104,18 +112,30 @@ def check_migration():
     for number, head in reviews.items():
         incoming = set(git("diff", "--name-only", f"{base}...{head}"))
         require(not changed.intersection(incoming), (number, changed.intersection(incoming)))
-        tree = git("merge-tree", "--write-tree", "HEAD", head)[0]
-        # Only read the other branch's documents. Execute this checkout's checker.
-        with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp) / "projection"
-            work.mkdir()
-            env = dict(os.environ, GIT_DIR=str(ROOT / ".git"), GIT_WORK_TREE=str(work),
-                       GIT_INDEX_FILE=str(Path(tmp) / "index"))
-            subprocess.run(["git", "read-tree", tree], env=env, cwd=work, check=True)
-            subprocess.run(["git", "checkout-index", "--all"], env=env, cwd=work, check=True)
-            subprocess.run([sys.executable, str(Path(__file__).resolve())], env=env,
-                           cwd=work, check=True)
-        print(f"#{number} independent projection at {head}: no overlap, clean tree {tree}")
+        original = git("merge-tree", "--write-tree", base, head)[0]
+        candidate = git("merge-tree", "--write-tree", "HEAD", head)[0]
+        before = project_links(original)
+        after = project_links(candidate)
+        require(before == after, (number, "added", after - before, "removed", before - after))
+        print(f"#{number} at {head}: no overlap, clean tree {candidate}, "
+              f"{sum(after.values())} inherited unresolved references, zero delta")
+        for (source, value), count in sorted(after.items()):
+            print(f"  {count} x {source} -> {value}")
+
+
+def project_links(tree):
+    # Use a temporary Git index. Run only this checkout's checker on the data.
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp) / "projection"
+        work.mkdir()
+        env = dict(os.environ, GIT_DIR=str(ROOT / ".git"), GIT_WORK_TREE=str(work),
+                   GIT_INDEX_FILE=str(Path(tmp) / "index"))
+        subprocess.run(["git", "read-tree", tree], env=env, cwd=work, check=True)
+        subprocess.run(["git", "checkout-index", "--all"], env=env, cwd=work, check=True)
+        data = subprocess.check_output(
+            [sys.executable, "-I", str(Path(__file__).resolve()), "--inventory"],
+            env=env, cwd=work, text=True)
+        return Counter(map(tuple, json.loads(data)))
 
 
 def strip_links(text):
@@ -123,7 +143,12 @@ def strip_links(text):
 
 
 if __name__ == "__main__":
-    check_links()
+    count, broken = check_links()
+    if "--inventory" in sys.argv:
+        print(json.dumps(broken))
+        sys.exit(0)
+    require(not broken, broken[:5])
+    print("Local destinations checked", count)
     check_evidence()
     if "--migration" in sys.argv:
         check_migration()
