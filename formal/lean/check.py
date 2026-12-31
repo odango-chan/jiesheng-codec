@@ -6,8 +6,11 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout"]
-REQUIRED = {"PlacementProof.check_contiguous_unique_owner",
+MODULES = ["NasReuse", "Declarations", "Wire", "Frames", "Layout", "SourceDecl", "Primitive", "Regions"]
+REQUIRED = {"Regions.selected_handoff", "Regions.short_split", "Regions.directional_controls",
+            "Primitive.write_spec", "Primitive.write_after_read", "Primitive.signed_controls",
+            "SourceDecl.resolve_source", "SourceDecl.no_cycle", "SourceDecl.scope_controls",
+            "PlacementProof.check_contiguous_unique_owner",
             "PlacementProof.check_contiguous_rejects_gap",
             "Wire.shared_octet_controls", "Frames.frame_controls", "Declarations.explicit_defaults",
             "PlacementProof.segment_has_unique_owner",
