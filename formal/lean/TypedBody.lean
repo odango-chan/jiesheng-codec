@@ -1,4 +1,4 @@
-import Receivers
+import EndLoop
 
 namespace TypedBody
 open Receivers Sequences Budget
@@ -135,8 +135,8 @@ theorem first_iff (c : Context) (a : A) (rs : List Row) (p : Nat) (prior : List 
       simp [run,ready,test,Funding.reference]
     | next ready valid _ ih =>
       have test := mt (violated_iff _ _ _ _ ready).mp valid
-      have yes := Bool.eq_true_of_not_eq_false test
-      simp [run,ready,yes,Funding.reference,ih]
+      simp at test
+      simp [run,ready,test,Funding.reference,ih]
 
 theorem origin (c : Context) (rs : List Row) (p : Nat) (prior : List Bits)
     (e : LocalEvent) (d : Error) (es : List Prefixes.Event)
@@ -251,5 +251,117 @@ theorem actual_source (r : Descriptor A) (wire : Bits) (lim : Vector) (i f : Nat
     have src := authorized r wire lim i f s t xs h e d frame chosen bad ok
     obtain ⟨_,_,proof,_,facts,stop,_⟩ := src
     exact ⟨e,d,rfl,syntax_only _ _ _ _ _ _ _ allow,proof,paid,facts,stop⟩
+
+/- Two possible inputs that agree through the available physical cap
+   are observationally identical on both success and failure. -/
+theorem clipped (u v : Bits) (q e : Nat) (same : u.take q = v.take q) (le : e ≤ q) :
+    u.take e = v.take e := by
+  have eq := congrArg (List.take e) same
+  rw [List.take_take,List.take_take] at eq
+  first
+  | exact (by rw [show min e q = e by omega] at eq; exact eq)
+  | exact (by rw [show min q e = e by omega] at eq; exact eq)
+
+theorem request_equal (r : Descriptor A) (u v : Bits) (i p q : Nat)
+    (o : Store (List Bits) A) (same : u.take q = v.take q) :
+    request (receiver r u) i p q o = request (receiver r v) i p q o := by
+  unfold request
+  split
+  · change follow (r.frame (u.take q) i p q o.facts) _ =
+      follow (r.frame (v.take q) i p q o.facts) _
+    rw [same]
+    congr 1
+    funext response
+    cases response with
+    | error => rfl
+    | ok h =>
+      by_cases fit : p ≤ h.body ∧ h.body ≤ h.stop ∧ h.stop ≤ q
+      · have sub := clipped u v q h.stop same fit.2.2
+        simp only [examine,if_pos fit]
+        have disp : ∀ route, dispatch (receiver r u) i p h o.facts route =
+            dispatch (receiver r v) i p h o.facts route := by
+          intro route
+          cases route with
+          | reject => rfl
+          | skip => rfl
+          | select f =>
+            have equal : context r u i f h = context r v i f h := by simp [context,sub]
+            change follow (run (context r u i f h) o.facts (r.table f) h.body []) _ =
+              follow (run (context r v i f h) o.facts (r.table f) h.body []) _
+            rw [equal] <;> rfl
+        rw [disp] <;> rfl
+      · simp [examine,fit]
+  · rfl
+
+theorem item_equal (r : Descriptor A) (lim : Vector) (u v : Bits) (i : Nat)
+    (s : State (Store (List Bits) A) Book) (same : u.take s.cap = v.take s.cap) :
+    runOne lim (receiver r u) i s = runOne lim (receiver r v) i s := by
+  simp only [runOne,request_equal r u v i s.pos s.cap s.staged same]
+
+theorem count_equal (r : Descriptor A) (lim : Vector) (u v : Bits) (suffix a n i : Nat)
+    (s : State (Store (List Bits) A) Book) (same : u.take s.cap = v.take s.cap) :
+    Dynamic.counted lim suffix a (runOne lim (receiver r u)) n i s =
+      Dynamic.counted lim suffix a (runOne lim (receiver r v)) n i s := by
+  induction n generalizing i s with
+  | zero => rfl
+  | succ n ih =>
+    rw [Dynamic.counted,Dynamic.counted]
+    cases bound : Counted.ceiling s.pos s.cap suffix n a with
+    | none => rfl
+    | some q =>
+      have sub : q ≤ s.cap := by
+        have fit := (Counted.ceiling_exact _ _ _ _ _ _).mp bound
+        omega
+      have call := item_equal r lim u v i (Dynamic.narrow s (.instanceAt i s.pos) q)
+        (clipped u v s.cap q same sub)
+      have eq : Dynamic.invoke lim (.instanceAt i s.pos) q a false
+          (runOne lim (receiver r u) i) s =
+          Dynamic.invoke lim (.instanceAt i s.pos) q a false
+          (runOne lim (receiver r v) i) s := by simp only [Dynamic.invoke,call]
+      simp only [eq]
+      cases first : Dynamic.invoke lim (.instanceAt i s.pos) q a false
+          (runOne lim (receiver r v) i) s with
+      | fail => rfl
+      | ok t xs =>
+        have cap := (Dynamic.invoke_bound _ _ _ _ _ _ _ _ _ first).2.2.2.1
+        simp only [Sequences.bind,ih (i+1) t (by rw [cap]; exact same)]
+
+theorem end_equal (r : Descriptor A) (lim : Vector) (u v : Bits) (plan : EndLoop.Plan)
+    (k i : Nat) (s : EndLoop.Cursor (List Bits) A) (same : u.take s.cap = v.take s.cap) :
+    EndLoop.runEnd lim plan (receiver r u) k i s =
+      EndLoop.runEnd lim plan (receiver r v) k i s := by
+  unfold EndLoop.runEnd
+  induction k generalizing i s with
+  | zero => rfl
+  | succ k ih =>
+    rw [Exhaustion.loop,Exhaustion.loop]
+    by_cases finalStep : s.cap - s.pos < (EndLoop.rule lim plan).minimum
+    · simp only [if_pos finalStep]
+    · have call := item_equal r lim u v i
+        (EndLoop.unwrap (Dynamic.narrow s (.instanceAt i s.pos) s.cap)) same
+      have eq : EndLoop.attempt lim plan (receiver r u) i s =
+          EndLoop.attempt lim plan (receiver r v) i s := by
+        simp only [EndLoop.attempt,Dynamic.invoke,EndLoop.inside,call]
+      simp only [if_neg finalStep,eq]
+      cases first : EndLoop.attempt lim plan (receiver r v) i s with
+      | fail => rfl
+      | ok t xs =>
+        have cap := (EndLoop.advanced _ _ _ _ _ _ _ first).2.2.1
+        simp only [Sequences.bind,ih (i+1) t (by rw [cap]; exact same)]
+
+/- One actual field is read in three bits. The same check either
+   accepts or rejects at its own start. A cut before bit three fails
+   containment without charging or constructing a local diagnostic. -/
+theorem source_controls :
+    let field : Row := ⟨41,7,123,.field 3 [[true,false,true]]⟩
+    let own := stamp samplePolicy 0 2 {sampleHeader with stop := 3}
+    let c : Context := ⟨own,[true,false,true],fun _ _ => 1⟩
+    let bad := {c with wire := [true,false,false]}
+    let cut := {c with wire := [true,false]}
+    Funding.reference (run c 0 [field] 0 []) = ([charge c 0 field],.ok (3,[c.wire],0)) ∧
+    Funding.reference (run bad 0 [field] 0 []) =
+      ([charge bad 0 field],.error (.localSyntax (label bad field) (.child 0 123))) ∧
+    Funding.reference (run cut 0 [field] 0 []) = ([],.error (.terminal (.invalidBoundary 0))) :=
+  ⟨rfl,rfl,rfl⟩
 
 end TypedBody

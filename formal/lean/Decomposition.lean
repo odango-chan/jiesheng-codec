@@ -126,4 +126,84 @@ theorem unique {bs : Bytes} {a : Shape} {p q r : Nat} {x y : Trace}
   Prod.mk.inj (Option.some.inj ((complete left _ (extent left).2).symm.trans
     (complete right _ (extent right).2)))
 
+
+theorem same_cut (a b : Bytes) (p n : Nat)
+    (ha : p+n ≤ a.length*8) (hb : p+n ≤ b.length*8)
+    (eq : ∀ i, p ≤ i → i < p+n → Adjacent.At a i = Adjacent.At b i) :
+    slice a p n = slice b p n := by
+  rw [ByteSpan.saved_slice a p n ha,ByteSpan.saved_slice b p n hb]
+  exact Adjacent.reads_agree b a p n eq
+
+theorem external {a b : Bytes} {shape : Shape} {p q : Nat} {x : Trace}
+    (r : Reads a shape p x q) (hb : q ≤ b.length*8)
+    (eq : ∀ i, p ≤ i → i < q → Adjacent.At a i = Adjacent.At b i) :
+    Reads b shape p x q := by
+  induction r with
+  | absent => exact .absent hb
+  | raw ha =>
+    rw [same_cut _ _ _ _ ha hb eq]
+    exact .raw hb
+  | pair ra rb left right =>
+    have first := extent ra
+    have last := extent rb
+    exact .pair (left (by omega) (fun i lo hi => eq i lo (by omega)))
+      (right hb (fun i lo hi => eq i (by omega) hi))
+  | @box f hu hz body p x w ord hs hn hi hp hm he r ih =>
+    have lim := extent r
+    have cut := same_cut a b p f.width (by omega) (by omega)
+      (fun i lo hi => eq i lo (by omega))
+    exact .box ord hs (by rw [← cut]; exact hn) hi hp hm he
+      (ih hb (fun i lo last => eq i (by omega) last))
+
+theorem sibling (a b : Bytes) (shape : Shape) (p e : Nat)
+    (ha : e ≤ a.length*8) (hb : e ≤ b.length*8)
+    (eq : ∀ i, p ≤ i → i < e → Adjacent.At a i = Adjacent.At b i) :
+    parse a shape p e = parse b shape p e := by
+  cases left : parse a shape p e with
+  | some z =>
+    obtain ⟨x,q⟩ := z
+    obtain ⟨ra,l⟩ := sound _ _ _ _ _ _ left
+    exact (complete (external (b := b) ra (by omega)
+      (fun i lo hi => eq i lo (by omega))) e l).symm
+  | none =>
+    cases right : parse b shape p e with
+    | none => rfl
+    | some z =>
+      obtain ⟨x,q⟩ := z
+      obtain ⟨rb,l⟩ := sound _ _ _ _ _ _ right
+      have ok := complete (external (b := a) rb (by omega)
+        (fun i lo hi => (eq i lo (by omega)).symm)) e l
+      rw [left] at ok
+      contradiction
+
+def exactRead (bs : Bytes) (a : Shape) (p cap : Nat) : Option Trace := do
+  let (x,q) ← parse bs a p cap
+  if q = cap then some x else none
+
+theorem exact_iff (bs : Bytes) (a : Shape) (p cap : Nat) (x : Trace) :
+    exactRead bs a p cap = some x ↔ Reads bs a p x cap := by
+  constructor
+  · intro h
+    obtain ⟨⟨y,q⟩,r,last⟩ := Option.bind_eq_some_iff.mp h
+    change (if q = cap then some y else none) = some x at last
+    split at last
+    · rename_i hq
+      subst q
+      obtain rfl := Option.some.inj last
+      exact (sound _ _ _ _ _ _ r).1
+    · contradiction
+  · intro r
+    simp [exactRead,complete r cap (Nat.le_refl _)]
+
+def prefixed (n : Nat) := Shape.box Envelope.octet (by decide) rfl (.raw n)
+
+theorem controls :
+    (exactRead [1#8,7#8,51#8] (.pair (prefixed 8) (.raw 8)) 0 24).isSome = true ∧
+    exactRead [1#8,7#8,51#8] (prefixed 16) 0 24 = none ∧
+    exactRead [2#8,7#8,51#8] (prefixed 8) 0 24 = none ∧
+    exactRead [2#8,7#8,51#8] (.pair (prefixed 16) (.raw 8)) 0 24 = none ∧
+    exactRead [] .absent 0 0 = some .absent ∧
+    exactRead [] (.raw 0) 0 0 = some (.data []) ∧
+    exactRead [0#8] (prefixed 0) 0 8 = some (.box ⟨0,8,8⟩ (.data [])) := by decide
+
 end Decomposition

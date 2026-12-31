@@ -996,4 +996,85 @@ theorem first_projection (site : Site V A) (i p z : Nat) (o t : Store V A)
   rw [← eq,List.length_map] at bound
   exact bound
 
+/- RX-P4. Starting at the already returned prefix, inspect one excess
+   alias. Its positive span, mandatory priority and new parent extent
+   have been checked independently. No body action appears in the bill. -/
+theorem append_excess (lim : Vector) (site : Site V A) (i f rule reason : Nat)
+    (s : State (Store V A) Book) (h : Header)
+    (index : i = s.staged.committed.length)
+    (fr : (Funding.reference (site.header i s.pos s.cap s.staged.facts)).2 = .ok h)
+    (fit : s.pos ≤ h.body ∧ h.body ≤ h.stop ∧ h.stop ≤ s.cap)
+    (pos : s.pos < h.stop) (clear : h.mandatory = none)
+    (alias : site.policy.known h.key = some f)
+    (full : site.policy.limit f < rank f s.staged.committed)
+    (permit : site.policy.excess f = some (rule,reason)) :
+    let x := omission s h f rule reason
+    let bill := (Funding.reference (site.header i s.pos s.cap s.staged.facts)).1 ++
+      [site.inspect i s.pos h,site.evidence i x]
+    (∀ k, Prefixes.required s.book bill k ≤ lim k) →
+      ∃ t, runOne lim site i s = .ok t [] ∧ t.pos = h.stop ∧ t.cap = s.cap ∧
+        t.staged.committed = s.staged.committed ++ [x] ∧ t.staged.facts = s.staged.facts ∧
+        t.book = Prefixes.finish s.book bill ∧ Transaction.Keeps s.book t.book ∧
+        (∀ g, kept (framed g t.staged.committed) = kept (framed g s.staged.committed)) ∧
+        rank f t.staged.committed = rank f s.staged.committed + 1 := by
+  let x := omission s h f rule reason
+  let bill := (Funding.reference (site.header i s.pos s.cap s.staged.facts)).1 ++
+    [site.inspect i s.pos h,site.evidence i x]
+  let t := update s (Prefixes.finish s.book bill) ⟨x,s.staged.facts⟩
+  have route : classify site.policy s.pos h s.staged.committed = .skip (some f) rule reason := by
+    simp [classify,clear,alias,Nat.not_le.mpr full,permit]
+  have ref : Funding.reference (request site i s.pos s.cap s.staged) =
+      (bill,.ok ⟨x,s.staged.facts⟩) := by
+    simp only [request,if_pos index,follow_ref,fr,examine,if_pos fit,
+      Funding.reference,route,dispatch,skip,if_pos pos,record] <;> rfl
+  intro paid
+  have ok : runOne lim site i s = .ok t [] := by
+    apply (successful _ _ _ _ _ _).mpr
+    refine ⟨Prefixes.finish s.book bill,⟨x,s.staged.facts⟩,?_,
+      ⟨rfl,Nat.le_of_lt pos,fit.2.2⟩,rfl,rfl⟩
+    rw [Funding.result_iff,ref]
+    exact ⟨paid,rfl,rfl⟩
+  have keep := (item_sound lim site i).2 s
+  rw [ok] at keep
+  refine ⟨t,ok,rfl,rfl,rfl,rfl,rfl,keep,?_,next_rank f s.staged.committed x rfl⟩
+  intro g
+  change kept (framed g (s.staged.committed ++ [x])) = _
+  rw [stable]
+  by_cases eq : f = g
+  · simp [framed,x,omission,eq,kept]
+  · simp [framed,x,omission,eq]
+
+/- NI-P10/13. The continuation is arbitrary, including a second failure.
+   It sees the original absolute end and post-recovery ledger. -/
+theorem sibling (lim : Vector) (site : Site V A) (i f : Nat)
+    (s t : State (Store V A) Book) (h : Header) (event : LocalEvent)
+    (d : Error) (rule : Nat) (xs : List Dynamic.Event)
+    (index : i = s.staged.committed.length)
+    (fr : (Funding.reference (site.header i s.pos s.cap s.staged.facts)).2 = .ok h)
+    (fit : s.pos ≤ h.body ∧ h.body ≤ h.stop ∧ h.stop ≤ s.cap)
+    (selected : classify site.policy s.pos h s.staged.committed = .select f)
+    (bad : (Funding.reference (site.body i f h s.staged.facts)).2 =
+      .error (.localSyntax event d))
+    (allow : permission site.policy i f h event d = some rule) (pos : s.pos < h.stop)
+    (ok : runOne lim site i s = .ok t xs) (next : Dynamic.Action (Store V A)) :
+    let x := omission s h f rule event.reason
+    let bill := localCost site s i f h x
+    Sequences.bind (runOne lim site i s) next =
+      next ⟨h.stop,s.cap,⟨s.staged.committed ++ [x],s.staged.facts⟩,
+        Prefixes.finish s.book bill⟩ := by
+  obtain ⟨_,ret,rfl⟩ := (resumes_iff lim site i f s t h event d rule xs
+    index fr fit selected bad allow pos).mp ok
+  have empty : ∀ r : Result (Store V A) Book Dynamic.Fault Dynamic.Event, prepend [] r = r := by
+    intro r
+    cases r <;> rfl
+  rw [ok,ret,Sequences.bind,empty]
+
+theorem repeatable (f n : Nat) (xs : List (Item V)) :
+    first n f ((framed f xs).take n) = first n f xs := by
+  have same : framed f ((framed f xs).take n) = (framed f xs).take n := by
+    apply List.filter_eq_self.mpr
+    intro x mem
+    exact (List.mem_filter.mp (List.mem_of_mem_take mem)).2
+  rw [first,same,List.take_of_length_le (by rw [List.length_take]; omega)] <;> rfl
+
 end Receivers

@@ -39,9 +39,11 @@ theorem write_exact (f : Site) (p cap : Nat) (body : Plan) (hint : Option Nat)
     (bs out : Bytes) (q : Nat) (hu : 0 < f.scale) :
     send f p cap body hint bs = some (out,q) ↔ Enc f p cap body hint bs out q := by
   unfold send measure
-  simp only [Option.bind_eq_some_iff,Regions.send_exact _ _ _ _ _ _ _ _ _ _ hu,faithful]
   constructor
-  · rintro ⟨n,⟨hi,hp,hl,hc,hm,ha⟩,hw⟩
+  · intro h
+    obtain ⟨n,hme,write⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨hi,hp,hl,hc,hm,ha⟩ := (Regions.send_exact _ _ _ _ _ _ _ _ _ _ hu).mp hme
+    have hw := (faithful _ _ _ _ _ _).mp write
     rw [Writes] at hw
     obtain ⟨mid,m,front,back⟩ := hw
     have first := (measured front).2.1
@@ -53,7 +55,10 @@ theorem write_exact (f : Site) (p cap : Nat) (body : Plan) (hint : Option Nat)
   · rintro ⟨n,mid,hi,hp,hl,hc,hm,ha,front,back⟩
     have last := (measured back).2.1
     subst q
-    exact ⟨n,⟨hi,by omega,hl,hc,by omega,ha⟩,mid,_,front,back⟩
+    refine Option.bind_eq_some_iff.mpr ⟨n,?_,?_⟩
+    · exact (Regions.send_exact _ _ _ _ _ _ _ _ _ _ hu).mpr
+        ⟨hi,by omega,hl,hc,by omega,ha⟩
+    · exact (faithful _ _ _ _ _ _).mpr ⟨mid,_,front,back⟩
 
 theorem feasible (f : Site) (p cap : Nat) (body : Plan) (hint : Option Nat)
     (bs : Bytes) (hu : 0 < f.scale) :
@@ -73,7 +78,7 @@ theorem feasible (f : Site) (p cap : Nat) (body : Plan) (hint : Option Nat)
       simp [a,widths,Nat.add_assoc]
     obtain ⟨out,ok⟩ := exists_write (p+f.width+(widths body).sum) a bs p
       ⟨⟨ord,hn⟩,hb⟩ (by omega) (by omega)
-    refine ⟨out,_,(write_exact _ _ _ _ _ _ _ _ hu).mp ?_⟩
+    refine ⟨out,p+(widths a).sum,(write_exact _ _ _ _ _ _ _ _ hu).mp ?_⟩
     exact Option.bind_eq_some_iff.mpr ⟨n,h,(faithful _ _ _ _ _ _).mpr ok⟩
 
 theorem one_measure (f : Site) (p cap : Nat) (body : Plan) (a b : Option Nat)

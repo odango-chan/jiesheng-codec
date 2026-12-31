@@ -222,6 +222,8 @@
 
 **A3-COMMON-004/006/009 and A2-COMMON-001 (PARTIAL).** [Decomposition](../../../../formal/lean/Decomposition.lean) contrasts ceiling-free placement with checked parsing at a computed residual bound for fixed, inactive, paired and exact prefixed children. [TypedBody](../../../../formal/lean/TypedBody.lean) derives selected mapped errors from bit predicates, trailing positions or exit counts. [LayoutRules](../../../../formal/lean/LayoutRules.lean) relates ordered group parameters and positions to physical ownership. Run 52980185764 exposed one redundant sum rewrite, an unreduced scan and two SharedWord syntax errors. The corrected single-commit statement also identifies the assembled bit.
 
+**A2-COMMON-001/003 and A3-COMMON-002/003/004/006/009 (PARTIAL).** [NativeFields](../../../../formal/lean/NativeFields.lean) connects resolved native payloads to slot rules. [Members](../../../../formal/lean/Members.lean) validates saved group members in order. [Trailers](../../../../formal/lean/Trailers.lean) checks the unique positive-width prefix of a trailer at the returned cursor, including empty and truncated inputs. Decomposition.sibling covers both successful and failed parses within an exact physical ceiling. Receivers.sibling resumes at the actual stop after recovery. TypedBody checks independence for count and end loops. Run 52980415138 required direct extraction of the Option bind and the outgoing endpoint, and a Boolean case split.
+
 <a id="lean-entry-points"></a>
 ### Lean entry points
 
