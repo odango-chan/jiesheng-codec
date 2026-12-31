@@ -151,6 +151,6 @@
 [总分层](../../verification/formal/formal-verification.zh-CN.md#assurance-layers)保持不变。A0–A4 以既有条文、四份声明和受限实例为界。A5–A6 增加了上述准入反例与双向结构、事件投影。工件从 protoc 描述符开始，不等同完整源码检查、生产 Load、全错误域等价或形式化证明。A7–A8 未执行。
 
 - **#8** 的限定挑战、支持分类、双向证据及扩展规则满足技术退出条件。未解决的 Generic Gap 为零。委托提供方、会话状态、所有厂商类型及独立线上 COUNT 前缀仍按[矩阵](#reuse)列为未验证或排除。
-- **[#9](https://github.com/odango-chan/jiesheng-codec/issues/9)** 应保留有序边、位置级绑定、首错与回滚，验证真实资源记账和已选委托。**#10** 可独立评审语言，无需等待 #9 全部完成。只有独立语言裁决 ACCEPT 且 Owner 明确接受后才能冻结。工程实施另行授权。
+- **[#9](https://github.com/odango-chan/jiesheng-codec/issues/9)** 应保留有序边、位置级绑定、首错与回滚，验证真实资源记账和已选委托。**#10** 可独立评审语言，无需等待 #9 全部完成。#10 还须结合 [#46](https://github.com/odango-chan/jiesheng-codec/issues/46) 的独立 NGAP ASN.1/PER 架构评估。[#47](https://github.com/odango-chan/jiesheng-codec/issues/47) 的完整 PFCP 接入与 [#48](https://github.com/odango-chan/jiesheng-codec/issues/48) 的完整 NGAP 接入均已延期，不是语言冻结前提。只有独立语言裁决 ACCEPT 且 Owner 明确接受后才能冻结。工程实施另行授权。
 
 复核使用[工作流](../../../.github/workflows/pfcp-schema-witness.yml)中固定的四次 protoc 命令和同一临时目录。生成后运行 `PYTHONPATH="$out" python -B experiments/poc/phase4/exit_review.py "$out"`。输入与描述符不一致、反解差异、负控漏检或预算前缀不符均使检查失败。核对 INPUTS、SHA256SUMS、sites.json 和 exit.json。标准版次沿用[已核摘要](#delta)。

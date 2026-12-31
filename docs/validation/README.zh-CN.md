@@ -33,7 +33,7 @@
 
 **评审边界。** 本次以 M–U1、#28 和 #39 已审条文及反例为独立依据，仅补关联差集。未把真实执行、委托语义或跨消息过程算作通过。后续只在版本、绑定、支持范围改变或出现反例时复核受影响项。
 
-**设计定稿前。** #7 核对 A5 准入及 A6 两步保持的设计和代表性见证。守卫可用性、边界、错误次序、恢复、计费及失败原子性必须有确定合同。[NAS](nas/nas-schema-mapping.zh-CN.md#guarded-review) 与 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 的 18,075 条结构轨迹和 192,264 个拒付阈值仅支持相应投影。#7 验收后已启动 #8 PFCP。[#10](https://github.com/odango-chan/jiesheng-codec/issues/10) 分开裁决语言冻结和工程准备度。语言独立评审无需等待 #9 全部完成。语言冻结需独立 ACCEPT 和 Owner 明确接受，生产实施另需授权。
+**设计定稿前。** #7 核对 A5 准入及 A6 两步保持的设计和代表性见证。守卫可用性、边界、错误次序、恢复、计费及失败原子性必须有确定合同。[NAS](nas/nas-schema-mapping.zh-CN.md#guarded-review) 与 [NEWNAS](newnas/newnas-schema-mapping.zh-CN.md#guarded-review) 的 18,075 条结构轨迹和 192,264 个拒付阈值仅支持相应投影。#7 验收后已启动 #8 PFCP。[#10](https://github.com/odango-chan/jiesheng-codec/issues/10) 分开裁决语言冻结和工程准备度。语言独立评审无需等待 #9 全部完成。#10 还须审阅 [#46](https://github.com/odango-chan/jiesheng-codec/issues/46) 的 NGAP 架构评估。语言冻结需独立 ACCEPT 和 Owner 明确接受，生产实施另需授权。
 
 **后续验收。** 实现阶段验证选定解析器、实际编译和执行、任意重数和嵌套下的恢复、重读、委托预留与核账、诊断、首错及所有预算前缀。按 #31 跟踪 A7 Rust 与 A8 Python。互通阶段验证对端、外部值域和过程。若证据改变已声明的可接受字节或结果，回到受影响的 A4–A6，不能沿用原结论。
 
