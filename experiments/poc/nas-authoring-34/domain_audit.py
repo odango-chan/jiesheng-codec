@@ -114,6 +114,8 @@ def fields():
                 bindings.append((k,axis,f))
     assert len(index)==2134 and sum(r['paths'] for r in index)==10950
     assert len(lists)==100 and len(raw)==14
+    assert Counter(r['basis'] for r in lists)=={'capacity':19,'shared':12,'narrower':1,'no-count':68}
+    assert sum(r['enum_range']=='eligible' for r in raw)==3
     save('domain-fields',index)
     save('domain-lists',lists)
     save('domain-scalars',raw)
@@ -206,6 +208,8 @@ def projections():
                     int(a['value'])==(min(v) if a['attribute'].startswith('value_min') else max(v))]
         lengths.append(dict(owner=k,field=r['field'],status=status,possible_octets=short(v),
                             gaps=len(ends),end_matches=len(restored),compared=' '.join(restored)))
+    assert Counter(r['status'] for r in ieset)==dict(fixed=60,holes=2,envelope=2,alignment=29,open=85)
+    assert (sum(r['gaps'] for r in lengths),sum(r['end_matches'] for r in lengths))==(73,22)
     save('domain-ie',ieset)
     save('domain-lengths',lengths)
     show('IE shape', Counter(r['status'] for r in ieset))
@@ -230,6 +234,7 @@ def metadata():
             costs['after_both'] += len(new)
         else:
             assert a==z
+    assert costs==dict(original=7350,after_fixed=4942,rewrite_all=3697,after_both=2673)
     show('IE tokens',costs)
     return costs
 
@@ -272,6 +277,8 @@ def uses():
                 sends.append(dict(**field_row(f),order=i,measure=measure,guard=str(send).strip()))
     for name,items in [('uses',sites),('policies',policies),('send',sends)]:
         save('domain-'+name,items)
+    assert Counter(r['basis'] for r in sites)==dict(capacity=1,inherited=2,local=54)
+    assert (len(sends),len(policies))==(20,6)
     show('local constraints',dict(endpoints=Counter(r['basis'] for r in sites),
          fields=len({(r['owner'],r['field']) for r in sites}),send=Counter(r['measure'] for r in sends),
          policy=Counter(r['policy'] for r in policies),cost=cost,
@@ -388,6 +395,7 @@ def discrete():
                 restricted.append(k)
     assert len(restricted)==3
     assert {n for n,ids in layout.items() if set(ids)<={0,1}}=={1,4}
+    assert stats==dict(encode_ok=405,encode_reject=891,read_ok=15,read_reject=3057)
     show('discrete S-NSSAI',stats)
 
 
@@ -412,6 +420,7 @@ def totals():
                    pairs=len(pairs),bounded=len(valid),over_count=len(pairs-valid),
                    ambiguous_sizes=len(same_length),witness=min(same_length))
         table.append(entry)
+    assert [(r['over_count'],r['ambiguous_sizes']) for r in table]==[(784,52),(3136,108),(52,18)]
     save('domain-totals',table)
     show('list domains',table)
     # Valid byte length with illegal count, and a valid count at the same
@@ -556,7 +565,8 @@ def verify_domains():
     for r in rows('scalar-controls'):
         compare((0,(1<<int(r['width']))-1),[(int(r['lower']),int(r['upper']))],'scalar')
     assert stats['token_bytes']==2673 and stats['ie']==178
-    assert stats['zero']==13
+    assert stats['zero']==13 and stats['cuts']==2600
+    assert len(strides)==4 and sum(r['removed'] for r in strides)==537
     save('domain-strides',strides)
     show('domain cuts', stats)
     show('single list stride',strides)
