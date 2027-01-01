@@ -597,3 +597,6 @@ print('Candidate scoped witnesses', dict(scores), flush=True)
 # Share the compiled descriptors and local probes with the incremental audit.
 from factoring import audit
 audit(dest, before, types, new, parse_rule, emit_rule)
+
+from component_audit import audit as check_components
+check_components(out, dest, before, types, new)
