@@ -16666,3 +16666,85 @@ fn nas_real_network_slice_command_bounds_mandatory_snssai_lv() {
         "mandatory S-NSSAI LV must enforce the declared four-octet maximum"
     );
 }
+
+#[test]
+fn nas_real_notification_response_round_trips_pdu_session_bool_bitset() {
+    let bytes = nas_entry_descriptor("NotificationResponse");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "NotificationResponse.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let root = plan
+        .contract
+        .message("ca.protocol.nas.v1.NotificationResponse")
+        .unwrap();
+    let epd = root.fields[0].id;
+    let security = root.fields[1].id;
+    let spare = root.fields[2].id;
+    let code = root.fields[3].id;
+    let status = plan
+        .contract
+        .message("ca.protocol.nas.v1.PduSessionStatus")
+        .unwrap();
+    let psi0 = status
+        .fields
+        .iter()
+        .find(|field| field.name == "psi_0")
+        .unwrap()
+        .id;
+    let psi1 = status
+        .fields
+        .iter()
+        .find(|field| field.name == "psi_1")
+        .unwrap()
+        .id;
+    let epd_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.ExtendedProtocolDiscriminator")
+        .unwrap()
+        .id;
+    let security_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.SecurityHeaderType")
+        .unwrap()
+        .id;
+    let message_type_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.Nas5gmmMessageType")
+        .unwrap()
+        .id;
+    let limits = roomy_call(bytes.len());
+    let wire = [0x7E, 0x00, 0x66, 0x50, 0x02, 0x01, 0x00];
+
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(psi0),
+        Some(&Presence::Present(Value::Bool(true)))
+    );
+    assert_eq!(
+        fields.get(psi1),
+        Some(&Presence::Present(Value::Bool(false)))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(epd, Value::enum_number(epd_enum, 126));
+    input.insert(security, Value::enum_number(security_enum, 0));
+    input.insert(spare, Value::uint(4, 0).unwrap());
+    input.insert(code, Value::enum_number(message_type_enum, 102));
+    for field in &status.fields {
+        let value = match fields.get(field.id) {
+            Some(Presence::Present(value)) => value.clone(),
+            _ => panic!("every mandatory bitset field should decode"),
+        };
+        input.insert(field.id, value);
+    }
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+}

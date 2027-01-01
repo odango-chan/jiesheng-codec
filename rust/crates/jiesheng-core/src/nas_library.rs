@@ -510,6 +510,19 @@ fn primitive(
             enum_id: Some(enum_id),
             enum_values,
         })
+    } else if expected_enum.is_none() && field.kind == FieldKind::Bool && width == 1 {
+        Some(PrimitiveSpec {
+            field: field.id,
+            name: field.name.clone(),
+            width,
+            primitive: PrimitiveType::Boolean,
+            byte_order: ByteOrder::Big,
+            bit_order: BitOrder::MsbFirst,
+            at_bit: None,
+            constraint: None,
+            enum_id: None,
+            enum_values: Vec::new(),
+        })
     } else if expected_enum.is_none()
         && matches!(
             field.kind,
@@ -647,8 +660,7 @@ fn nested_structured_body(
         .iter()
         .find(|file| file.name == message.file)?;
     let source = find_message(&file.messages, &message.full_name)?;
-    let mut children = Vec::new();
-    let mut cursor = 0u64;
+    let mut entries = Vec::new();
     for source_field in source.fields.iter().filter(|field| {
         field.extendee.is_none()
             && field.real_oneof.is_none()
@@ -679,10 +691,16 @@ fn nested_structured_body(
         let start = (octet - 1)
             .checked_mul(8)?
             .checked_add(8u64.checked_sub(msb)?)?;
+        let spec = primitive(contract, contract_field, width, None)?;
+        entries.push((start, width, spec, optional));
+    }
+    entries.sort_by_key(|(start, _, _, _)| *start);
+    let mut children = Vec::new();
+    let mut cursor = 0u64;
+    for (start, width, spec, optional) in entries {
         if start != cursor {
             return None;
         }
-        let spec = primitive(contract, contract_field, width, None)?;
         cursor = cursor.checked_add(width)?;
         if optional {
             let guard = GuardSpec {
