@@ -9973,6 +9973,64 @@ fn c3_rest_octets_consume_the_fixed_payload_before_a_fixed_suffix() {
 }
 
 #[test]
+fn c7_rest_message_at_bit_asserts_offset() {
+    let source = r#"syntax = "proto3";
+package pram;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pram.Rest" };
+message Rest {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  Inner body = 2 [(codec.FRAME) = { REST: true RESERVE_BITS: 8 }, (codec.LAYOUT) = { AT_BIT: 8 }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let rest = plan.contract.message("pram.Rest").unwrap();
+    let inner = plan.contract.message("pram.Inner").unwrap();
+    let (head, tail) = (rest.fields[0].id, rest.fields[2].id);
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAB, 0x12, 0x34, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::uint(8, 0x12).unwrap()))
+    );
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::uint(8, 0x34).unwrap()))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::uint(8, 0x34).unwrap());
+    input.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x12, 0x34, 0x56]);
+
+    let mismatch = source.replace("AT_BIT: 8", "AT_BIT: 16");
+    let bytes = compile_authoring(&mismatch);
+    let error = PlanStore::default()
+        .load(
+            "rest-message-at-bit-static.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
+
+#[test]
 fn c7_prefixed_and_length_message_at_bit_assert_offsets() {
     let prefixed_source = r#"syntax = "proto3";
 package pamp;

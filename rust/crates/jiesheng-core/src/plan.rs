@@ -2234,9 +2234,8 @@ fn lower_message_call(
         )
     })?;
     if at_bit.is_some()
-        && (rest.is_some()
-            || included_bits.is_some()
-            || (fixed.is_none() && prefix_bits.is_none() && length_ref.is_none()))
+        && (included_bits.is_some()
+            || (fixed.is_none() && rest.is_none() && prefix_bits.is_none() && length_ref.is_none()))
     {
         return Err(plan_error(
             artifact,
@@ -2283,7 +2282,7 @@ fn lower_message_call(
             scoped: false,
             region_bits: body_bits,
             rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
-            at_bit: None,
+            at_bit,
             body: Box::new(body),
         });
     }
