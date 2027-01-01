@@ -195,6 +195,18 @@ pub enum TableArmSpec {
         body: Box<CheckedNode>,
         plan_node: Option<u32>,
     },
+    LengthMessage {
+        field: crate::value::FieldId,
+        name: String,
+        length_field: crate::value::FieldId,
+        length_width: u64,
+        unit_bits: u64,
+        included_bits: u64,
+        length_units: u64,
+        width: u64,
+        body: Box<CheckedNode>,
+        plan_node: Option<u32>,
+    },
     PrefixedMessage {
         field: crate::value::FieldId,
         name: String,
@@ -214,7 +226,9 @@ impl TableArmSpec {
             Self::Bits(spec) => spec.field,
             Self::PrefixedOctets(spec) => spec.field,
             Self::LengthOctets(spec) => spec.field,
-            Self::Message { field, .. } | Self::PrefixedMessage { field, .. } => *field,
+            Self::Message { field, .. }
+            | Self::LengthMessage { field, .. }
+            | Self::PrefixedMessage { field, .. } => *field,
         }
     }
 
@@ -226,6 +240,7 @@ impl TableArmSpec {
             Self::PrefixedOctets(spec) => spec.prefix_bits + spec.max_octets * 8,
             Self::LengthOctets(spec) => spec.max_octets * 8,
             Self::Message { width, .. } => *width,
+            Self::LengthMessage { width, .. } => *width,
             Self::PrefixedMessage {
                 prefix_bits,
                 max_octets,
@@ -241,7 +256,9 @@ impl TableArmSpec {
             Self::Bits(spec) => spec.name.as_str(),
             Self::PrefixedOctets(spec) => spec.name.as_str(),
             Self::LengthOctets(spec) => spec.name.as_str(),
-            Self::Message { name, .. } | Self::PrefixedMessage { name, .. } => name.as_str(),
+            Self::Message { name, .. }
+            | Self::LengthMessage { name, .. }
+            | Self::PrefixedMessage { name, .. } => name.as_str(),
         }
     }
 }

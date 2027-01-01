@@ -3519,7 +3519,7 @@ fn lower_table_arm(
             source,
             tables,
             false,
-            None,
+            Some(scalar_fields),
             None,
             &[],
         )?;
@@ -3545,6 +3545,27 @@ fn lower_table_arm(
                     rest_reserve_bits,
                     body,
                 }),
+                plan_node: None,
+            }),
+            CheckedNode::LengthMessageCall {
+                length_field,
+                length_width,
+                unit_bits,
+                included_bits: 0,
+                region_bits: Some(width),
+                length_units: Some(length_units),
+                body,
+                ..
+            } => Ok(TableArmSpec::LengthMessage {
+                field: contract_field.id,
+                name: contract_field.full_name.clone(),
+                length_field,
+                length_width,
+                unit_bits,
+                included_bits: 0,
+                length_units,
+                width,
+                body,
                 plan_node: None,
             }),
             CheckedNode::PrefixedMessageCall {
@@ -3926,6 +3947,7 @@ fn lower_table_choice(
             Some(
                 TableArmSpec::PrefixedOctets(_)
                     | TableArmSpec::LengthOctets(_)
+                    | TableArmSpec::LengthMessage { .. }
                     | TableArmSpec::PrefixedMessage { .. }
             )
         ) && row.frame_prefix_bits.is_some()
@@ -3963,6 +3985,7 @@ fn lower_table_choice(
         }
         let body_fields = match &spec {
             Some(TableArmSpec::Message { body, .. })
+            | Some(TableArmSpec::LengthMessage { body, .. })
             | Some(TableArmSpec::PrefixedMessage { body, .. }) => {
                 let mut fields = Vec::new();
                 collect_checked_fields(body, &mut fields);
@@ -4001,7 +4024,9 @@ fn lower_table_choice(
     let mut arm_fields = Vec::new();
     for spec in arm_specs.values() {
         let fields = match spec {
-            TableArmSpec::Message { body, .. } | TableArmSpec::PrefixedMessage { body, .. } => {
+            TableArmSpec::Message { body, .. }
+            | TableArmSpec::LengthMessage { body, .. }
+            | TableArmSpec::PrefixedMessage { body, .. } => {
                 let mut fields = Vec::new();
                 collect_checked_fields(body, &mut fields);
                 fields
@@ -9993,6 +10018,9 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             for row in &mut spec.rows {
                 match &mut row.spec {
                     Some(TableArmSpec::Message {
+                        body, plan_node, ..
+                    })
+                    | Some(TableArmSpec::LengthMessage {
                         body, plan_node, ..
                     })
                     | Some(TableArmSpec::PrefixedMessage {

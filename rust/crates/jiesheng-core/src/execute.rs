@@ -1660,7 +1660,9 @@ fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<Prepare
             }
             _ => None,
         },
-        TableArmSpec::Message { .. } | TableArmSpec::PrefixedMessage { .. } => None,
+        TableArmSpec::Message { .. }
+        | TableArmSpec::LengthMessage { .. }
+        | TableArmSpec::PrefixedMessage { .. } => None,
         TableArmSpec::LengthOctets(spec) => match value {
             Value::Bytes(bytes) => {
                 let length = u64::try_from(bytes.len()).ok()?;
@@ -2904,6 +2906,75 @@ fn decode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
+            if let TableArmSpec::LengthMessage {
+                plan_node,
+                length_field,
+                length_width,
+                length_units,
+                width,
+                ..
+            } = arm
+            {
+                let Some(node) = *plan_node else {
+                    return Err(fail(
+                        call,
+                        &arm_site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    ));
+                };
+                let declared = match fields.get(*length_field) {
+                    Some(Presence::Present(Value::UInt { width, value }))
+                        if u64::from(*width) == *length_width =>
+                    {
+                        *value
+                    }
+                    Some(Presence::Present(Value::SInt { width, value }))
+                        if u64::from(*width) == *length_width =>
+                    {
+                        match u64::try_from(*value) {
+                            Ok(value) => value,
+                            Err(_) => {
+                                return Err(fail(
+                                    call,
+                                    &arm_site,
+                                    Code::InvalidConditionState,
+                                    Some(start),
+                                ));
+                            }
+                        }
+                    }
+                    _ => {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InvalidConditionState,
+                            Some(start),
+                        ));
+                    }
+                };
+                if declared != *length_units {
+                    return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+                }
+                let body_start = call.cursor_pos();
+                let end = body_start.0.checked_add(*width).ok_or_else(|| {
+                    fail(call, &arm_site, Code::ArithmeticOverflow, Some(body_start))
+                })?;
+                let Ok(region) = Region::new(body_start, BitPos(end)) else {
+                    return Err(fail(call, &arm_site, Code::InvalidLength, Some(body_start)));
+                };
+                let call_site = named_site(plan, arm.name(), next_event(event));
+                call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        decode_node(plan, NodeId(node), state, child_frame, event, fields)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+                return Ok(());
+            }
             if let TableArmSpec::PrefixedMessage {
                 plan_node,
                 prefix_bits,
@@ -3116,7 +3187,9 @@ fn decode_node<'p, 'root>(
                     };
                     Value::Bytes(bytes)
                 }
-                TableArmSpec::Message { .. } | TableArmSpec::PrefixedMessage { .. } => {
+                TableArmSpec::Message { .. }
+                | TableArmSpec::LengthMessage { .. }
+                | TableArmSpec::PrefixedMessage { .. } => {
                     return Err(fail(
                         call,
                         &arm_site,
@@ -5782,6 +5855,7 @@ fn encode_node<'p, 'root>(
             }
             let message_node = match arm {
                 TableArmSpec::Message { plan_node, .. }
+                | TableArmSpec::LengthMessage { plan_node, .. }
                 | TableArmSpec::PrefixedMessage { plan_node, .. } => Some(*plan_node),
                 _ => None,
             };
@@ -5940,6 +6014,127 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(arm_start)),
                     ));
                 };
+                if let TableArmSpec::LengthMessage {
+                    length_field,
+                    length_width,
+                    length_units,
+                    width,
+                    ..
+                } = arm
+                {
+                    let effective_values = encode_effective_values(plan, values);
+                    let declared = match effective_values
+                        .as_ref()
+                        .unwrap_or(values)
+                        .get(length_field)
+                    {
+                        Some(Value::UInt {
+                            width: actual,
+                            value,
+                        }) if u64::from(*actual) == *length_width => *value,
+                        Some(Value::SInt {
+                            width: actual,
+                            value,
+                        }) if u64::from(*actual) == *length_width => match u64::try_from(*value) {
+                            Ok(value) => value,
+                            Err(_) => {
+                                return Err(fail(
+                                    call,
+                                    &arm_site,
+                                    Code::InvalidConditionState,
+                                    Some(BitOffset(arm_start)),
+                                ));
+                            }
+                        },
+                        _ => {
+                            return Err(fail(
+                                call,
+                                &arm_site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(arm_start)),
+                            ));
+                        }
+                    };
+                    if declared != *length_units {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InvalidLength,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    }
+                    let origin = frame.region().start().0;
+                    let abs_start = origin.checked_add(arm_start).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    let abs_end = abs_start.checked_add(*width).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    if abs_end > frame.region().end().0 {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::OutOfRegion,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    }
+                    let Ok(region) = Region::new(BitPos(abs_start), BitPos(abs_end)) else {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InvalidSource,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    };
+                    let call_site = named_site(plan, arm.name(), next_event(event));
+                    let local = call.with_child_exec(
+                        frame,
+                        region,
+                        call_site,
+                        |state, child_frame| {
+                            let mut local = 0u64;
+                            encode_node(
+                                plan,
+                                NodeId(node),
+                                state,
+                                child_frame,
+                                event,
+                                &mut local,
+                                values,
+                                consumed,
+                            )?;
+                            Ok::<u64, ExecError>(local)
+                        },
+                        |diagnostic, budget| exec_error(diagnostic, budget),
+                    )?;
+                    if local != *width {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InternalInvariantViolation,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    }
+                    *offset = arm_start.checked_add(*width).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    return Ok(());
+                }
                 if let TableArmSpec::PrefixedMessage {
                     prefix_bits,
                     min_octets,
