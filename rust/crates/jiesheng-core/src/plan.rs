@@ -133,6 +133,7 @@ pub enum PlanNode {
         min_physical: u64,
         max_physical: u64,
         size: Option<(u64, u64)>,
+        finish_below_bits: Option<u64>,
         body: NodeId,
     },
     RepeatedPrefixedMessage {
@@ -6210,6 +6211,7 @@ fn lower_repeated_message(
     let mut max_physical = None;
     let mut size = None;
     let mut allow_empty = false;
+    let mut finish_below_bits = None;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
@@ -6267,6 +6269,26 @@ fn lower_repeated_message(
                                 ));
                             };
                             allow_empty = value;
+                        }
+                        "FINISH_BELOW_BITS" => {
+                            let DecodedValue::Uint32(value) = field.value else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            };
+                            if finish_below_bits.replace(u64::from(value)).is_some() {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            }
                         }
                         "MAX_PHYSICAL" => {
                             let DecodedValue::Uint64(value) = field.value else {
@@ -6680,6 +6702,15 @@ fn lower_repeated_message(
             contract_field.full_name.clone(),
         ));
     }
+    if finish_below_bits.is_some() && termination != RepeatTermination::End {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
     let mut element_field = contract_field.clone();
     element_field.label = crate::descriptor::Label::Optional;
     element_field.real_oneof = None;
@@ -6717,6 +6748,17 @@ fn lower_repeated_message(
                     contract_field.full_name.clone(),
                 ));
             }
+            if let Some(finish) = finish_below_bits
+                && (finish == 0 || finish > region_bits)
+            {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_field.full_name.clone(),
+                ));
+            }
             Ok(Some(LoweredRepeatedMessage::Fixed(RepeatedMessageSpec {
                 field: contract_field.id,
                 message,
@@ -6726,6 +6768,7 @@ fn lower_repeated_message(
                 min_physical,
                 max_physical,
                 size,
+                finish_below_bits,
                 body: Box::new(CheckedNode::MessageCall {
                     message: call_message,
                     full_name,
@@ -6742,7 +6785,11 @@ fn lower_repeated_message(
             region_bits,
             body,
             ..
-        } if unit_bits == 8 && included_bits == 0 && termination == RepeatTermination::End => {
+        } if unit_bits == 8
+            && included_bits == 0
+            && termination == RepeatTermination::End
+            && finish_below_bits.is_none() =>
+        {
             let (min_octets, max_octets) = match region_bits {
                 Some(bits) if bits > 0 && bits % 8 == 0 => (bits / 8, bits / 8),
                 Some(_) => {
@@ -9618,6 +9665,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 min_physical: spec.min_physical,
                 max_physical: spec.max_physical,
                 size: spec.size,
+                finish_below_bits: spec.finish_below_bits,
                 body,
             });
             id

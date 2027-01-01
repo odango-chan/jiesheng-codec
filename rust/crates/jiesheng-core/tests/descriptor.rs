@@ -16892,6 +16892,84 @@ message Item {
 }
 
 #[test]
+fn c6_finish_below_bits_consumes_message_list_residual_without_an_item() {
+    let source = r#"syntax = "proto3";
+package prfb;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prfb.ResidualList" };
+message ResidualList {
+  option (codec.SEQUENCE) = true;
+  uint32 prefix = 1 [(codec.BITS) = 4];
+  repeated Item items = 2 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = {
+      END: true MAX_PHYSICAL: 4
+      FINISH_BELOW_BITS: 5
+    }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prfb.ResidualList").unwrap();
+    let item = plan.contract.message("prfb.Item").unwrap();
+    let (prefix, items_field) = (list.fields[0].id, list.fields[1].id);
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0xA5, 0x5F], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(prefix),
+        Some(&Presence::Present(Value::UInt {
+            width: 4,
+            value: 0xA
+        }))
+    );
+    assert_eq!(
+        fields.get(items_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: items_field,
+            items: vec![make_item(0x55)]
+        }))
+    );
+
+    let no_finish = source.replace("      FINISH_BELOW_BITS: 5\n", "");
+    let (_bytes, plain_plan) = authoring_plan(&no_finish);
+    let error = decode_plan(&plain_plan, &[0xA5, 0x5F], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+
+    let too_large = source.replace("FINISH_BELOW_BITS: 5", "FINISH_BELOW_BITS: 9");
+    let bytes = compile_authoring(&too_large);
+    let error = PlanStore::default()
+        .load(
+            "oversized-finish-threshold.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
+
+#[test]
 fn c2_match_counts_repeated_message_items_with_cap() {
     let source = r#"syntax = "proto3";
 package prm;

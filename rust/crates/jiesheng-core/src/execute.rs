@@ -3176,6 +3176,7 @@ fn decode_node<'p, 'root>(
             min_physical,
             max_physical,
             size,
+            finish_below_bits,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -3267,15 +3268,25 @@ fn decode_node<'p, 'root>(
                     break;
                 }
                 let item_start = call.cursor_pos();
-                if items.len() as u64 >= *max_physical {
-                    return Err(fail(call, &site, Code::InvalidCount, Some(item_start)));
-                }
                 let remaining = frame
                     .region()
                     .end()
                     .0
                     .checked_sub(item_start.0)
                     .ok_or_else(|| fail(call, &site, Code::InvalidLength, Some(item_start)))?;
+                if remaining_items.is_none()
+                    && finish_below_bits.is_some_and(|finish| remaining < finish)
+                {
+                    let finish_site = named_site(plan, name, next_event(event));
+                    if let Err(diagnostic) = call.skip_bits(frame, finish_site, remaining) {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    break;
+                }
+                if items.len() as u64 >= *max_physical {
+                    return Err(fail(call, &site, Code::InvalidCount, Some(item_start)));
+                }
                 if *element_bits == 0 || remaining < *element_bits {
                     return Err(fail(call, &site, Code::InvalidLength, Some(item_start)));
                 }
@@ -6178,6 +6189,7 @@ fn encode_node<'p, 'root>(
             min_physical,
             max_physical,
             size,
+            finish_below_bits: _,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));

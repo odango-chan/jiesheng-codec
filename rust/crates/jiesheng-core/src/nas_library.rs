@@ -1899,6 +1899,7 @@ fn nested_structured_body_inner(
                 min_physical: 1,
                 max_physical: u64::MAX,
                 size: None,
+                finish_below_bits: None,
                 body: Box::new(body),
             }));
         }
