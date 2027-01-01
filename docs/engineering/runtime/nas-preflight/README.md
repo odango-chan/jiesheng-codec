@@ -27,6 +27,29 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03b nested-structure rerun (2027-01-01)
+
+Candidate `401c1af5` produces [load-58-nested-20270101.tsv](load-58-nested-20270101.tsv).
+This is the current admission evidence:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 22 |
+| Load failure | 36 |
+| Not attempted | 0 |
+
+RemoteUeReport and UlNasTransport are the new Load-success roots.
+UlNasTransport has a real round-trip test for a tag+length nested S-NSSAI body
+with mandatory SST and optional 24-bit SD; both the one-octet and four-octet
+value forms encode and decode. The general arm uses REMAINING_BITS receive
+guards and self-presence send guards. Optional prefix tables now skip unmatched
+tags without consuming them, and encode selection ignores already-consumed
+fields so alternative S-NSSAI does not duplicate the original. The latter is a
+workaround for flattened same-type message instances, not general multi-instance
+support. Complex repeated containers (PCO 12 roots, PDU session status 3 roots)
+and non-contiguous/padded structures remain unadmitted; 03c is still partial.
+
 ## 03b ENVELOPE/RestOctets rerun (2027-01-01)
 
 Candidate `e3a955eb` produces [load-58-envelope-20270101.tsv](load-58-envelope-20270101.tsv).
