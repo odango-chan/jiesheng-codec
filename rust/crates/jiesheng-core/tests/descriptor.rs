@@ -17097,6 +17097,108 @@ fn c2_match_traverses_nested_repeated_message_paths() {
         .unwrap();
 }
 
+#[test]
+fn c5_guarded_repeated_message_list_is_absent_or_executed_by_direction_guard() {
+    let source = r#"syntax = "proto3";
+package prg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prg.GuardedList" };
+message GuardedList {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  repeated Item items = 2 [
+    (codec.WHEN) = {
+      SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    },
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 2 }
+  ];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prg.GuardedList").unwrap();
+    let item = plan.contract.message("prg.Item").unwrap();
+    let (flags, list_field, tail) = (list.fields[0].id, list.fields[1].id, list.fields[2].id);
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: vec![make_item(0x11), make_item(0x22)]
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x33
+        }))
+    );
+
+    let decoded = decode_plan(&plan, &[0x00, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(list_field), None);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11), make_item(0x22)]),
+    );
+    input.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0x11, 0x22, 0x33]);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 0).unwrap());
+    absent.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x33]);
+
+    let mut false_with_list = EncodeInput::new();
+    false_with_list.insert(flags, Value::uint(8, 0).unwrap());
+    false_with_list.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11), make_item(0x22)]),
+    );
+    false_with_list.insert(tail, Value::uint(8, 0x33).unwrap());
+    let error = encode_plan(&plan, &false_with_list, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+
+    let mut true_without_list = EncodeInput::new();
+    true_without_list.insert(flags, Value::uint(8, 1).unwrap());
+    true_without_list.insert(tail, Value::uint(8, 0x33).unwrap());
+    let error = encode_plan(&plan, &true_without_list, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+}
+
 fn nas_entry_descriptor(name: &str) -> Vec<u8> {
     let root = repo_root();
     let dir = temp_dir("nas-entry");

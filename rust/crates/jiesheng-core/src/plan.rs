@@ -6161,6 +6161,7 @@ enum LoweredRepeatedMessage {
     Prefixed(RepeatedPrefixedMessageSpec),
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_repeated_message(
     artifact: &str,
     budget: Budget,
@@ -6169,6 +6170,7 @@ fn lower_repeated_message(
     source: &crate::descriptor::FieldDescriptor,
     tables: &BTreeMap<String, TableSpec>,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    allow_guard: bool,
 ) -> Result<Option<LoweredRepeatedMessage>, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Repeated
         || contract_field.kind != FieldKind::Message
@@ -6204,6 +6206,7 @@ fn lower_repeated_message(
     let mut size = None;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
+            "WHEN" if allow_guard => {}
             "FRAME" => {}
             "SEQUENCE_OF" => {
                 if saw_sequence {
@@ -6682,7 +6685,7 @@ fn lower_repeated_message(
     element_source
         .options
         .decoded
-        .retain(|option| option_suffix(&option.extension) != "SEQUENCE_OF");
+        .retain(|option| !matches!(option_suffix(&option.extension), "SEQUENCE_OF" | "WHEN"));
     let child = lower_message_call(
         artifact,
         budget,
@@ -8034,6 +8037,74 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
+            if contract_field.label == crate::descriptor::Label::Repeated
+                && contract_field.kind == FieldKind::Message
+            {
+                if group.is_some() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        contract_message.full_name.clone(),
+                    ));
+                }
+                let repeated = lower_repeated_message(
+                    artifact,
+                    budget,
+                    contract,
+                    contract_field,
+                    source_field,
+                    tables,
+                    &scalar_fields,
+                    true,
+                )?
+                .ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    )
+                })?;
+                let requires_last = match &repeated {
+                    LoweredRepeatedMessage::Fixed(spec) => {
+                        spec.termination == RepeatTermination::End
+                    }
+                    LoweredRepeatedMessage::Prefixed(_) => true,
+                };
+                if requires_last
+                    && field_index.checked_add(1) != Some(contract_message.fields.len())
+                {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                let child = match repeated {
+                    LoweredRepeatedMessage::Fixed(spec) => CheckedNode::RepeatedMessage(spec),
+                    LoweredRepeatedMessage::Prefixed(spec) => {
+                        CheckedNode::RepeatedPrefixedMessage(spec)
+                    }
+                };
+                children.push(CheckedNode::GuardedNode {
+                    guard,
+                    child: Box::new(child),
+                    field: contract_field.id,
+                    body_fields: vec![contract_field.id],
+                    direct_field: true,
+                });
+                presence_fields.insert(
+                    short_field_name(&contract_field.name).to_string(),
+                    contract_field.id,
+                );
+                field_index += 1;
+                continue;
+            }
             if contract_field.kind == FieldKind::Message {
                 let child = lower_message_call(
                     artifact,
@@ -8205,6 +8276,7 @@ fn lower_sequence(
                 source_field,
                 tables,
                 &scalar_fields,
+                false,
             )?
             .ok_or_else(|| {
                 plan_error(
@@ -8215,7 +8287,11 @@ fn lower_sequence(
                     contract_field.full_name.clone(),
                 )
             })?;
-            if field_index.checked_add(1) != Some(contract_message.fields.len()) {
+            let requires_last = match &repeated {
+                LoweredRepeatedMessage::Fixed(spec) => spec.termination == RepeatTermination::End,
+                LoweredRepeatedMessage::Prefixed(_) => true,
+            };
+            if requires_last && field_index.checked_add(1) != Some(contract_message.fields.len()) {
                 return Err(plan_error(
                     artifact,
                     budget,
