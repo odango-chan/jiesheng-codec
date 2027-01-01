@@ -16296,3 +16296,85 @@ fn nas_real_authentication_failure_round_trips_mandatory_scalar_structure() {
     let encoded = encode_plan(&plan, &input, limits).unwrap();
     assert_eq!(encoded.bytes, wire);
 }
+
+#[test]
+fn nas_real_dlnas_transport_round_trips_lv_e_payload_and_conditional_tv() {
+    let bytes = nas_entry_descriptor("DlNasTransport");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "DlNasTransport.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let root = plan
+        .contract
+        .message("ca.protocol.nas.v1.DlNasTransport")
+        .unwrap();
+    let epd = root.fields[0].id;
+    let security = root.fields[1].id;
+    let spare = root.fields[2].id;
+    let code = root.fields[3].id;
+    let payload_type = root.fields[4].id;
+    let spare2 = root.fields[5].id;
+    let payload = plan
+        .contract
+        .message("ca.protocol.nas.v1.PayloadContainer")
+        .unwrap()
+        .fields
+        .iter()
+        .find(|field| field.name == "payload_content")
+        .unwrap()
+        .id;
+    let session = plan
+        .contract
+        .message("ca.protocol.nas.v1.PduSessionIdentity2")
+        .unwrap()
+        .fields[0]
+        .id;
+    let epd_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.ExtendedProtocolDiscriminator")
+        .unwrap()
+        .id;
+    let security_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.SecurityHeaderType")
+        .unwrap()
+        .id;
+    let message_type_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.Nas5gmmMessageType")
+        .unwrap()
+        .id;
+    let limits = roomy_call(bytes.len());
+    let wire = [0x7E, 0x00, 0x68, 0x00, 0x00, 0x01, 0xAB, 0x12, 0x05];
+
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(72));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(payload),
+        Some(&Presence::Present(Value::Bytes(vec![0xAB])))
+    );
+    assert_eq!(
+        fields.get(session),
+        Some(&Presence::Present(Value::uint(8, 5).unwrap())),
+        "the conditional pdu_session_id TV should decode its nested leaf"
+    );
+    let mut input = EncodeInput::new();
+    input.insert(epd, Value::enum_number(epd_enum, 126));
+    input.insert(security, Value::enum_number(security_enum, 0));
+    input.insert(spare, Value::uint(4, 0).unwrap());
+    input.insert(code, Value::enum_number(message_type_enum, 104));
+    input.insert(payload_type, Value::uint(4, 0).unwrap());
+    input.insert(spare2, Value::uint(4, 0).unwrap());
+    input.insert(payload, Value::Bytes(vec![0xAB]));
+    input.insert(session, Value::uint(8, 5).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+}
