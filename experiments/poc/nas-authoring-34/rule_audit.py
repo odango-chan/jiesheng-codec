@@ -81,7 +81,7 @@ def identity(m):
 past = table('registry-asn1')
 early = table('element-layout')
 counts = table('count')
-base, _ = snapshot('base')
+base, base_types = snapshot('base')
 current, types = snapshot('draft')
 source = Path('tests/fixtures/upstream/NAS/schema/nas_rules.proto').read_text()
 v8 = {}
@@ -175,6 +175,13 @@ for owner, r in by_owner.items():
                 else:
                     extra.add('width-in-step')
                     marks[rid].add(s.field)
+                    prior, = [d for d in base_types[owner].field if d.name == f.name]
+                    if opt(prior).bit_width:
+                        assert opt(prior).bit_width == w
+                        hist['new_width_dependency'] += 1
+                    else:
+                        print('preexisting step width', m.name, f.name, w)
+                        hist['existing_width_dependency'] += 1
             elif rule.length_width_rule_id:
                 extra.add('width-table')
             else:
@@ -242,6 +249,17 @@ for owner, r in by_owner.items():
     else:
         bucket = 'EXTENT'
     if bucket == 'PLAIN':
+        # Do not silently promote old REVIEW / CONTROL just because
+        # notes or previously materialized guards are absent in a tuple.
+        if early[rid]['decision'] == 'PLAIN':
+            hist['plain_carry'] += 1
+            hist['plain_carry_steps'] += len(ss)
+            hist['plain_delegates'] += any(opt(f).delegation_rule_id for f in m.field)
+            hist['plain_wrapper_uses'] += sum(f.type_name.startswith('.ca.protocol.') and
+                                              f.type_name.lstrip('.') not in types and f.type == f.TYPE_MESSAGE
+                                              for f in m.field)
+        else:
+            print('hold plain', m.name, early[rid]['flags'])
         assert all(k in ('FIELD','END') for k, field in expected)
         assert all({d.name for d, v in s.ListFields()} <= {'id','field','kind','notes'} for s in ss)
     samples['layout'].update([bucket])
@@ -255,9 +273,10 @@ for owner, r in by_owner.items():
                             evidence='|'.join(sorted(flags)), widths='|'.join(sorted(marks[rid])),
                             projected=' '.join(k+'('+n+')' for k,n in expected),
                             observed=' '.join(k+'('+n+')' for k,n in signature)))
-    notes[rid].append(bucket)
+    notes[rid].append(bucket if bucket != 'PLAIN' or early[rid]['decision'] == 'PLAIN' else 'PLAIN-HOLD')
 print('layout', hist, all_kinds, flush=True)
 assert hist['steps'] == 903 and hist['old_steps'] == 905 and hist['name_match'] == 202
+assert hist['plain_carry'] == 36 and hist['kind_match'] == 200
 assert hist['reordered'] == 22 and sum(map(len, marks.values())) == 50
 hist['guard_rule_ids'] = len(set(notes['guards']))
 hist['step_child_targets'] = len(links)
@@ -310,7 +329,17 @@ for rid, row in current.items():
                 action = 'value-relation-recheck-carrier'
             else:
                 action = 'recheck-scope-or-dependency'
-            detail = [str(len(bindings))+' bindings', old['asn1_view']]
+            # Identify expressions affected by the new outer/inner value boundary.
+            touched = set()
+            for b in bindings:
+                refs = [slot(b.field)] + [(op.field.message or b.field.message, op.field.field)
+                                          for op in operands(b.expression) if op.field.field]
+                for ref in refs:
+                    if ref in members and members[ref].type_name in {'.ca.protocol.'+t for t in ('Boolean','UInt3','UInt4','UInt8')}:
+                        touched.add('.'.join(ref))
+            if touched:
+                samples['condition_wrappers'][action] += 1
+            detail = [','.join(sorted(touched)), str(len(bindings))+' bindings', old['asn1_view']]
             samples['condition_transfer'][old['verdict']+' -> '+action] += 1
     elif group == 'ALTERNATE_IEI':
         a = row.alternate_iei
@@ -328,6 +357,7 @@ for rid, row in current.items():
         else:
             assert q.default_measure == nas.NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
             action = 'following-region'
+        assert not q.includes_length_field_itself
         detail = [q.length_field.field, q.measured_field.field, q.length_width_rule_id]
     elif group == 'COUNT':
         q = row.count
@@ -335,10 +365,29 @@ for rid, row in current.items():
         reverse = q.count_field.message == q.list_field.message and opt(f).count_source_field == q.count_field.field
         assert f.label == f.LABEL_REPEATED
         action = 'operation-count' if q.cases else ('reverse-link' if reverse else 'keep-count-link')
+        if reverse and not q.cases:
+            value = opt(members[slot(q.count_field)])
+            assert q.default_source == nas.NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+            assert value.bit_width in (4, 8, 16)
+            lo = value.value_min
+            hi = min((1 << value.bit_width)-1, value.value_max if value.HasField('value_max') else 1 << value.bit_width)
+            changed = [n for n in range(1 << value.bit_width)
+                       if (lo <= n <= hi) != (q.min_count <= n <= q.max_count)]
+            hist['count_codes'] += 1 << value.bit_width
+            if changed:
+                action = 'reverse-link-extra-size'
+                print('count domain delta', rid, changed[:10], len(changed))
+                assert counts[rid]['decision'] == 'RANGE' and changed == [0]
+            else:
+                assert counts[rid]['decision'] == 'INFER'
         detail = [counts[rid]['decision'], q.count_field.field, q.list_field.field, str(q.min_count), str(q.max_count)]
         samples['count_transfer'][counts[rid]['decision']+' -> '+action] += 1
     elif group == 'LENGTH_WIDTH':
         action = 'keyed-width' if row.length_width.cases else 'constant-width'
+        if not row.length_width.cases:
+            producer, = sources[rid]
+            assert opt(members[producer]).bit_width == 8
+            assert row.length_width.default_width == nas.NAS_LENGTH_INDICATOR_ONE_OCTET
         detail = [str(len(row.length_width.cases))+' cases']
     elif group == 'CONSISTENCY':
         action = symbol(row.consistency, 'kind')
@@ -348,6 +397,11 @@ for rid, row in current.items():
         assert group == 'PLACEMENT'
         targets = [slot(ref) for segment in row.placement.segments for ref in segment.fields]
         assert all(t in members for t in targets)
+        owner, = {n for n, field_name in targets}
+        ordered = [n for k, n in blind[owner] if k != 'END']
+        pos = ordered.index(row.placement.after_block) + 1
+        assert ordered[pos:pos+len(targets)] == [n for _, n in targets]
+        assert all(opt(members[t]).placement_rule_id == rid for t in targets)
         action = 'keep-relative-origin'
         detail = [row.placement.after_block, str(len(row.placement.segments))+' segments']
         samples['placement']['targets'] += len(targets)
