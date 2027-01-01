@@ -5343,7 +5343,7 @@ fn lower_sequence(
                     source_field,
                     tables,
                     true,
-                    None,
+                    Some(&scalar_fields),
                 )?;
                 let mut body_fields = Vec::new();
                 collect_checked_fields(&child, &mut body_fields);
