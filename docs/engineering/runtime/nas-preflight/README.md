@@ -27,6 +27,33 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03c/03d rerun (2027-01-01)
+
+Candidate `6b2e5d4e` produces [load-58-03c-20270101.tsv](load-58-03c-20270101.tsv).
+The root-projection blocker is removed for eight roots, so this run replaces the
+earlier 0/58 result as the current admission evidence:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 8 |
+| Load failure | 50 |
+| Not attempted | 0 |
+
+The eight Load-success roots are AuthenticationReject, AuthenticationRequest,
+AuthenticationResponse, ConfigurationUpdateComplete,
+DeregistrationAcceptUeOriginating, DeregistrationAcceptUeTerminated,
+IdentityRequest and Notification. AuthenticationReject and AuthenticationRequest
+have separate real Load/Decode/Encode byte round-trip tests (minimal headers plus
+EAP/TLV-E, Abba LV, RAND TV and AUTN TLV). The other six have Load evidence only
+here; they are not counted as Decode/Encode success. The remaining 50 fail in
+Lower/UnsupportedRequiredConstruct at a specific field path (for example
+five_gmm_cause, pdu_session_id or payload_container), not at the root message.
+Registry kind-driven expansion, general C formation, structures, repetitions and
+remaining layouts remain incomplete, so 03c is partially met and 03d does not
+pass batch 06. The 691 explicit additions / 406 retained implicit exceptions
+wording is unchanged; this run does not recompute presence.
+
 ## Actual Load result
 
 | Scope | Count |

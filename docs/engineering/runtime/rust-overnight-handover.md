@@ -57,11 +57,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `6f627911`: 282 tests in debug and 282 in release.
-  - `budget` 10, `call` 12, `descriptor` 232, `error` 7, `records` 13, `value` 8.
+- Local Rust 1.101.0 on code candidate `6b2e5d4e`: 284 tests in debug and 284 in release.
+  - `budget` 10, `call` 12, `descriptor` 234, `error` 7, `records` 13, `value` 8.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `6f627911`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `6b2e5d4e`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -168,7 +168,7 @@ Real upstream and authoring NAS descriptors are read and typed options are retai
 
 - 05 C11 static dispatch: constant key1 over ENTRY A/B binds root .pdstat.A and round-trips AA in13/13 steps; two matching priority rows reject InvalidSource at profile.DISPATCH.TABLE; ROOT+DISPATCH rejects at profile.ROOT; MEMBER rows reject profile.DISPATCH.ENTRY; PEEK keys and no-match constants reject. Key9 with OTHERWISE ENTRY A binds root .pdstat.A.
 
-- 03a initial native NAS metadata stage: `core::nas_library` recognizes the fixed native extension family, validates MODULE 2.4.0 and Registry v8, extracts MESSAGE identity/direction/type/EPD and M/O/C/COMPONENT field parameters with source spans, and is called by Load only for native MESSAGE roots. Real AuthenticationReject/Request metadata tests pass. Rule expansion into CoreSyntax/Checked IR remains absent, so 03c is not yet met and 58-root Load remains 0/58.
+- 03a/03b/03c partial native NAS projection (`6b2e5d4e`): `core::nas_library` lowers the common fixed-header, mandatory LV and optional TV/TLV/TLV-E pattern into generic CheckedNode/ProfilePlan. Real AuthenticationReject and AuthenticationRequest Load, Decode and Encode with byte round-trip tests. The 58-root preflight is 8 Load success / 50 failure; only the two target messages have explicit byte proof. Kind-driven Registry expansion, general structures, C formation, repetitions and remaining layouts/IEs remain unadmitted.
 
 ## 8. Dependencies, provenance and proof
 
