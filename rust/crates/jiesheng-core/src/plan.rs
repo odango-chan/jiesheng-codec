@@ -4049,11 +4049,7 @@ fn parse_check_operand(
             scalar_fields,
             presence_fields,
         )?;
-        if operand_has_boolean(&left)
-            || operand_has_boolean(&right)
-            || operand_has_signed(&left)
-            || operand_has_signed(&right)
-        {
+        if operand_has_boolean(&left) || operand_has_boolean(&right) {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -4062,14 +4058,31 @@ fn parse_check_operand(
                 contract_message.full_name.clone(),
             ));
         }
-        return Ok((
+        let left_signed = operand_signed_domain(&left);
+        let right_signed = operand_signed_domain(&right);
+        if left_signed != right_signed || (left_signed && op == ArithmeticOp::Mask) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_message.full_name.clone(),
+            ));
+        }
+        let operand = if left_signed {
+            CheckOperand::SignedArithmetic {
+                op,
+                left: Box::new(left),
+                right: Box::new(right),
+            }
+        } else {
             CheckOperand::Arithmetic {
                 op,
                 left: Box::new(left),
                 right: Box::new(right),
-            },
-            left_refs + right_refs,
-        ));
+            }
+        };
+        return Ok((operand, left_refs + right_refs));
     }
     if fields.len() != 1 {
         return Err(plan_error(
@@ -4164,6 +4177,9 @@ fn operand_has_boolean(operand: &CheckOperand) -> bool {
         CheckOperand::Arithmetic { left, right, .. } => {
             operand_has_boolean(left) || operand_has_boolean(right)
         }
+        CheckOperand::SignedArithmetic { left, right, .. } => {
+            operand_has_boolean(left) || operand_has_boolean(right)
+        }
         CheckOperand::If {
             then_branch,
             else_branch,
@@ -4174,7 +4190,9 @@ fn operand_has_boolean(operand: &CheckOperand) -> bool {
 
 fn operand_has_signed(operand: &CheckOperand) -> bool {
     match operand {
-        CheckOperand::SignedField(_) | CheckOperand::Signed(_) => true,
+        CheckOperand::SignedField(_)
+        | CheckOperand::Signed(_)
+        | CheckOperand::SignedArithmetic { .. } => true,
         CheckOperand::Field(_)
         | CheckOperand::BooleanField(_)
         | CheckOperand::Boolean(_)
@@ -4189,6 +4207,15 @@ fn operand_has_signed(operand: &CheckOperand) -> bool {
             ..
         } => operand_has_signed(then_branch) || operand_has_signed(else_branch),
     }
+}
+
+fn operand_signed_domain(operand: &CheckOperand) -> bool {
+    matches!(
+        operand,
+        CheckOperand::SignedField(_)
+            | CheckOperand::Signed(_)
+            | CheckOperand::SignedArithmetic { .. }
+    )
 }
 
 fn parse_check_expr(
@@ -4278,14 +4305,8 @@ fn parse_check_expr(
         &right,
         CheckOperand::BooleanField(_) | CheckOperand::Boolean(_)
     );
-    let left_signed = matches!(
-        &left,
-        CheckOperand::SignedField(_) | CheckOperand::Signed(_)
-    );
-    let right_signed = matches!(
-        &right,
-        CheckOperand::SignedField(_) | CheckOperand::Signed(_)
-    );
+    let left_signed = operand_signed_domain(&left);
+    let right_signed = operand_signed_domain(&right);
     if left_boolean || right_boolean || left_signed || right_signed {
         let both_boolean = left_boolean && right_boolean;
         let both_signed = left_signed && right_signed;
@@ -4344,7 +4365,9 @@ fn parse_check_expr(
         | (CheckOperand::SignedField(_), _)
         | (_, CheckOperand::SignedField(_))
         | (CheckOperand::Signed(_), _)
-        | (_, CheckOperand::Signed(_)) => {}
+        | (_, CheckOperand::Signed(_))
+        | (CheckOperand::SignedArithmetic { .. }, _)
+        | (_, CheckOperand::SignedArithmetic { .. }) => {}
     }
     Ok(CheckTest {
         left,

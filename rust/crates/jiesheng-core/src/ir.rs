@@ -212,6 +212,11 @@ pub enum CheckOperand {
         left: Box<CheckOperand>,
         right: Box<CheckOperand>,
     },
+    SignedArithmetic {
+        op: ArithmeticOp,
+        left: Box<CheckOperand>,
+        right: Box<CheckOperand>,
+    },
     If {
         condition: Box<BoolExpr>,
         then_branch: Box<CheckOperand>,

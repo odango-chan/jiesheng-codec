@@ -173,7 +173,8 @@ fn check_operand_references(operand: &CheckOperand) -> u64 {
         | CheckOperand::SignedField(_)
         | CheckOperand::EnumField(_) => 1,
         CheckOperand::Unsigned(_) | CheckOperand::Boolean(_) | CheckOperand::Signed(_) => 0,
-        CheckOperand::Arithmetic { left, right, .. } => {
+        CheckOperand::Arithmetic { left, right, .. }
+        | CheckOperand::SignedArithmetic { left, right, .. } => {
             check_operand_references(left) + check_operand_references(right)
         }
         CheckOperand::If { .. } => 0,
@@ -215,7 +216,8 @@ fn operand_has_if(operand: &CheckOperand) -> bool {
         | CheckOperand::SignedField(_)
         | CheckOperand::Signed(_)
         | CheckOperand::EnumField(_) => false,
-        CheckOperand::Arithmetic { left, right, .. } => {
+        CheckOperand::Arithmetic { left, right, .. }
+        | CheckOperand::SignedArithmetic { left, right, .. } => {
             operand_has_if(left) || operand_has_if(right)
         }
         CheckOperand::If { .. } => true,
@@ -288,6 +290,25 @@ fn decode_check_operand_charged<'root, 'p>(
                 )),
             }
         }
+        CheckOperand::SignedArithmetic { op, left, right } => {
+            let left = decode_check_operand_charged(call, site, left, fields)?;
+            let right = decode_check_operand_charged(call, site, right, fields)?;
+            match apply_signed_arithmetic(*op, left, right) {
+                Ok(value) => Ok(value),
+                Err(CheckEvalError::Missing) => Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidConditionState,
+                    Some(call.cursor_pos()),
+                )),
+                Err(CheckEvalError::Arithmetic) => Err(fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(call.cursor_pos()),
+                )),
+            }
+        }
         CheckOperand::If {
             condition,
             then_branch,
@@ -332,6 +353,19 @@ fn encode_check_operand_charged<'root, 'p>(
             let left = encode_check_operand_charged(call, site, left, values, bit)?;
             let right = encode_check_operand_charged(call, site, right, values, bit)?;
             match apply_arithmetic(*op, left, right) {
+                Ok(value) => Ok(value),
+                Err(CheckEvalError::Missing) => {
+                    Err(fail(call, &site, Code::InvalidConditionState, Some(bit)))
+                }
+                Err(CheckEvalError::Arithmetic) => {
+                    Err(fail(call, &site, Code::ArithmeticOverflow, Some(bit)))
+                }
+            }
+        }
+        CheckOperand::SignedArithmetic { op, left, right } => {
+            let left = encode_check_operand_charged(call, site, left, values, bit)?;
+            let right = encode_check_operand_charged(call, site, right, values, bit)?;
+            match apply_signed_arithmetic(*op, left, right) {
                 Ok(value) => Ok(value),
                 Err(CheckEvalError::Missing) => {
                     Err(fail(call, &site, Code::InvalidConditionState, Some(bit)))
@@ -745,6 +779,34 @@ fn apply_arithmetic(op: ArithmeticOp, left: u64, right: u64) -> Result<u64, Chec
     }
 }
 
+fn apply_signed_arithmetic(op: ArithmeticOp, left: u64, right: u64) -> Result<u64, CheckEvalError> {
+    let left = left as i64;
+    let right = right as i64;
+    let result = match op {
+        ArithmeticOp::Add => left.checked_add(right),
+        ArithmeticOp::Sub => left.checked_sub(right),
+        ArithmeticOp::Mul => left.checked_mul(right),
+        ArithmeticOp::DivExact => {
+            if right == 0 {
+                None
+            } else {
+                let remainder = left.checked_rem(right).ok_or(CheckEvalError::Arithmetic)?;
+                if remainder != 0 {
+                    None
+                } else {
+                    left.checked_div(right)
+                }
+            }
+        }
+        ArithmeticOp::Mask => {
+            return Err(CheckEvalError::Arithmetic);
+        }
+    };
+    result
+        .map(|value| value as u64)
+        .ok_or(CheckEvalError::Arithmetic)
+}
+
 fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64, CheckEvalError> {
     match operand {
         CheckOperand::Field(spec) => match fields.get(spec.field) {
@@ -786,6 +848,11 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64
             let left = decode_check_operand(left, fields)?;
             let right = decode_check_operand(right, fields)?;
             apply_arithmetic(*op, left, right)
+        }
+        CheckOperand::SignedArithmetic { op, left, right } => {
+            let left = decode_check_operand(left, fields)?;
+            let right = decode_check_operand(right, fields)?;
+            apply_signed_arithmetic(*op, left, right)
         }
         CheckOperand::If {
             condition,
@@ -836,6 +903,11 @@ fn encode_check_operand(
             let left = encode_check_operand(left, values)?;
             let right = encode_check_operand(right, values)?;
             apply_arithmetic(*op, left, right)
+        }
+        CheckOperand::SignedArithmetic { op, left, right } => {
+            let left = encode_check_operand(left, values)?;
+            let right = encode_check_operand(right, values)?;
+            apply_signed_arithmetic(*op, left, right)
         }
         CheckOperand::If {
             condition,

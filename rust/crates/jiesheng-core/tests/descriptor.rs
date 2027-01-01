@@ -11331,7 +11331,7 @@ fn c2_signed_comparisons_use_signed_64_bit_domain() {
     let base = signed_check_source().replace("__EXPR__", good);
     let bad = [
         "{ OP: EQ ARG: { REF: \"value\" } ARG: { U: 2 } }",
-        "{ OP: EQ ARG: { OP: ADD ARG: { REF: \"value\" } ARG: { S: 1 } } ARG: { S: 0 } }",
+        "{ OP: EQ ARG: { OP: MASK ARG: { REF: \"value\" } ARG: { S: 1 } } ARG: { S: 0 } }",
         "{ OP: EQ ARG: { OP: IF ARG: { PRESENT: \"value\" } ARG: { REF: \"value\" } ARG: { S: 0 } } ARG: { S: 0 } }",
     ];
     for expression in bad {
@@ -11601,4 +11601,135 @@ message EnumGuard {
     assert_eq!(encoded.bytes, vec![0x7A]);
     let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     eprintln!("enum guard absent encode steps: {absent_encode_steps}");
+}
+
+#[test]
+fn c2_signed_arithmetic_checks_use_i64_checked_operations() {
+    let expressions = [
+        "{ OP: EQ ARG: { OP: ADD ARG: { REF: \"value\" } ARG: { S: 1 } } ARG: { S: -1 } }",
+        "{ OP: EQ ARG: { OP: SUB ARG: { REF: \"value\" } ARG: { S: 1 } } ARG: { S: -3 } }",
+        "{ OP: EQ ARG: { OP: MUL ARG: { REF: \"value\" } ARG: { S: 2 } } ARG: { S: -4 } }",
+        "{ OP: EQ ARG: { OP: DIV_EXACT ARG: { REF: \"value\" } ARG: { S: 2 } } ARG: { S: -1 } }",
+    ];
+    for expression in expressions {
+        let source = signed_check_source().replace("__EXPR__", expression);
+        let (bytes, plan) = authoring_plan(&source);
+        let message = plan.contract.message("psgn.SignedCheck").unwrap();
+        let (value, tail) = (message.fields[0].id, message.fields[1].id);
+        let limits = roomy_call(bytes.len());
+
+        let decoded = decode_plan(&plan, &[0xFE, 0x42], limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(16));
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("signed arithmetic valid decode steps ({expression}): {decode_steps}");
+
+        let mut input = EncodeInput::new();
+        input.insert(value, Value::sint(8, -2).unwrap());
+        input.insert(tail, Value::uint(8, 0x42).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, vec![0xFE, 0x42]);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("signed arithmetic valid encode steps ({expression}): {encode_steps}");
+
+        let error = decode_plan(&plan, &[0x02, 0x42], limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidConditionState);
+        assert_eq!(error.bit, Some(BitOffset(16)));
+        let invalid_decode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("signed arithmetic invalid decode steps ({expression}): {invalid_decode_steps}");
+
+        let mut invalid = EncodeInput::new();
+        invalid.insert(value, Value::sint(8, 2).unwrap());
+        invalid.insert(tail, Value::uint(8, 0x42).unwrap());
+        let error = encode_plan(&plan, &invalid, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidConditionState);
+        assert_eq!(error.bit, Some(BitOffset(16)));
+        let invalid_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("signed arithmetic invalid encode steps ({expression}): {invalid_encode_steps}");
+    }
+
+    let nonexact = signed_check_source().replace(
+        "__EXPR__",
+        "{ OP: EQ ARG: { OP: DIV_EXACT ARG: { REF: \"value\" } ARG: { S: 3 } } ARG: { S: 0 } }",
+    );
+    let (bytes, plan) = authoring_plan(&nonexact);
+    let message = plan.contract.message("psgn.SignedCheck").unwrap();
+    let limits = roomy_call(bytes.len());
+    let error = decode_plan(&plan, &[0xFE, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::ArithmeticOverflow);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    let nonexact_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("signed nonexact division steps: {nonexact_steps}");
+    let mut input = EncodeInput::new();
+    input.insert(message.fields[0].id, Value::sint(8, -2).unwrap());
+    input.insert(message.fields[1].id, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::ArithmeticOverflow);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+}
+
+#[test]
+fn c5_signed_arithmetic_guards_control_guarded_scalar_presence() {
+    let source = r#"syntax = "proto3";
+package psga;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psga.SignedAddGuard" };
+message SignedAddGuard {
+  option (codec.SEQUENCE) = true;
+  sint32 boundary = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: LT ARG: { OP: ADD ARG: { REF: "boundary" } ARG: { S: 2 } } ARG: { S: 0 } }
+    RECEIVE: { OP: LT ARG: { OP: ADD ARG: { REF: "boundary" } ARG: { S: 2 } } ARG: { S: 0 } }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("psga.SignedAddGuard").unwrap();
+    let (boundary, value, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xFC, 0xAA, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    let present_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("signed arithmetic guard present decode steps: {present_decode_steps}");
+
+    let mut present = EncodeInput::new();
+    present.insert(boundary, Value::sint(8, -4).unwrap());
+    present.insert(value, Value::uint(8, 0xAA).unwrap());
+    present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xFC, 0xAA, 0x42]);
+    let present_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("signed arithmetic guard present encode steps: {present_encode_steps}");
+
+    let decoded = decode_plan(&plan, &[0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(value).is_none());
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("signed arithmetic guard absent decode steps: {absent_decode_steps}");
+
+    let mut absent = EncodeInput::new();
+    absent.insert(boundary, Value::sint(8, 0).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x42]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("signed arithmetic guard absent encode steps: {absent_encode_steps}");
 }
