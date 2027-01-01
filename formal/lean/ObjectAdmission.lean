@@ -1,5 +1,6 @@
 import ObjectSets
 import BoundRows
+import OneChoice
 
 namespace ObjectAdmission
 open ObjectSets RowOptions Vocabulary ObjectRows BoundRows Inverse
@@ -367,5 +368,49 @@ theorem compiled_evaluation_contract (specs : List (RowSpec ws X))
   exact (BoundRows.admitted_execution_contract ws (compile specs) none dom arm evidence
     (compiled_send_admitted specs dom arm evidence hDom hEv hEdge)
     child s body supplied).2.2.1
+
+noncomputable def selector (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) : OneChoice.SiteTable X :=
+  ⟨columns,compile (specsOf (X := X) a site n keys xs t ht L),L.fallback,
+    staticOK,alias,inverse,forward,entry⟩
+
+theorem selector_certified (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (x : Supply.Shape) (k : ObjectRows.Key) (e : ObjectRows.Entry X) :
+    (Located.trace (OneChoice.request (selector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) x)).2 = .ok ⟨k,e⟩ ↔
+      (∀ col ∈ columns, Supply.Ready col) ∧
+      ∃ q, Supply.Requested columns x q ∧
+        OneChoice.resolved (selector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry) q = some k ∧
+        ObjectRows.EffectiveRow
+          (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback k e :=
+  OneChoice.certified _ x k e
+
+theorem selector_paid (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (x : Supply.Shape) (lim : Budget.Vector) (b c : Budget.Book)
+    (k : ObjectRows.Key) (e : ObjectRows.Entry X) :
+    let r := selector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry
+    let fees := (r.columns.flatMap Supply.costs).map Located.Tick.cost ++
+      (OneChoice.inverse r).cost ::
+        (Decision.visits k (r.rows.map ObjectRows.compile)).map Dispatch.cost
+    Located.run lim b (OneChoice.request r x) = (c,.done (.ok ⟨k,e⟩)) ↔
+      (∀ col ∈ r.columns, Supply.Ready col) ∧
+      (∃ q, Supply.Requested r.columns x q ∧ OneChoice.resolved r q = some k ∧
+        ObjectRows.EffectiveRow r.rows r.complement k e) ∧
+      (∀ d, Prefixes.required b fees d ≤ lim d) ∧ Prefixes.finish b fees = c :=
+  OneChoice.paid _ x lim b c k e
 
 end ObjectAdmission
