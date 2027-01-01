@@ -15,8 +15,9 @@
 //! roll back.
 
 use crate::budget::{
-    Budget, BudgetCheckpoint, BudgetFailure, Demand, Dimension, Holds, Limits, Live,
+    Budget, BudgetCheckpoint, BudgetFailure, Demand, Dimension, Holds, Limits, Live, Reservation,
 };
+use crate::delegate::{DelegateBinding, DelegateHost, DelegateReply, DelegateRequest};
 use crate::error::{Code, Diagnostic, FirstError, Operation, Phase, Stage};
 use crate::value::{CheckedStore, FactEnvironment, ValueStore};
 use crate::wire::{
@@ -191,6 +192,7 @@ pub struct CallState<'root, 'ctx> {
     cursor: Cursor<'root>,
     operation: Operation,
     budget: Budget,
+    delegate_host: Option<&'ctx mut dyn DelegateHost>,
     first: FirstError<'ctx>,
     input: &'ctx [Octet],
     input_coverage: Coverage,
@@ -242,6 +244,7 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             cursor,
             operation: start.operation,
             budget,
+            delegate_host: None,
             first: FirstError::new(),
             input,
             input_coverage,
@@ -273,6 +276,40 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
 
     pub const fn budget(&self) -> Budget {
         self.budget
+    }
+
+    pub fn set_delegate_host(&mut self, host: &'ctx mut dyn DelegateHost) {
+        self.delegate_host = Some(host);
+    }
+
+    pub fn delegate_precharge(&mut self, demand: Demand) -> Result<Reservation, BudgetFailure> {
+        self.budget.precharge(demand)
+    }
+
+    pub fn delegate_settle(
+        &mut self,
+        reservation: Reservation,
+        actual: Demand,
+    ) -> Result<(), BudgetFailure> {
+        self.budget.settle(reservation, actual)
+    }
+
+    pub fn delegate_release(&mut self, reservation: Reservation) -> Result<(), BudgetFailure> {
+        self.budget.release(reservation)
+    }
+
+    pub fn delegate_release_live(&mut self, occupancy: Demand) -> Result<(), BudgetFailure> {
+        self.budget.release_live(occupancy)
+    }
+
+    pub fn delegate_invoke(
+        &mut self,
+        binding: &DelegateBinding,
+        request: DelegateRequest<'_>,
+    ) -> Option<DelegateReply> {
+        self.delegate_host
+            .as_mut()
+            .map(|host| (**host).invoke(binding, request))
     }
 
     pub fn frozen_error(&self) -> Option<&Diagnostic<'ctx>> {
@@ -1226,10 +1263,14 @@ fn make_diagnostic<'a>(
     Diagnostic {
         operation,
         direction: operation.direction(),
-        stage: match operation {
-            Operation::Load => Stage::Load,
-            Operation::Decode => Stage::Decode,
-            Operation::Encode => Stage::Encode,
+        stage: if code == Code::DelegateContractViolation {
+            Stage::Delegate
+        } else {
+            match operation {
+                Operation::Load => Stage::Load,
+                Operation::Decode => Stage::Decode,
+                Operation::Encode => Stage::Encode,
+            }
         },
         phase: site.phase,
         owner: site.owner,

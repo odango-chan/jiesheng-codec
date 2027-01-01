@@ -7,18 +7,25 @@
 use jiesheng_core::BitOffset;
 use jiesheng_core::budget::{Dimension, Limits};
 use jiesheng_core::contract::{ContractGeneration, SourceContract, TypeRef};
+use jiesheng_core::delegate::{
+    DelegateBinding, DelegateBindings, DelegateHost, DelegateLimits, DelegateOutcome,
+    DelegateReply, DelegateRequest, DelegateRetention, DelegateTransaction, DelegateUsage,
+    DelegateValueType,
+};
 use jiesheng_core::descriptor::{
     DecodedValue, DescriptorGeneration, DescriptorLimits, FieldDescriptor, FieldKind,
     FileDescriptor, Label, MessageDescriptor, PresenceKind, Syntax, read_descriptor,
 };
 use jiesheng_core::error::{Code, Operation, Phase};
 use jiesheng_core::execute::{
-    EncodeInput, decode_plan, decode_plan_in_region, encode_plan, encode_plan_at,
+    EncodeInput, decode_plan, decode_plan_in_region, decode_plan_with_delegate, encode_plan,
+    encode_plan_at, encode_plan_with_delegate,
 };
 use jiesheng_core::ir::{PrimitiveType, SequenceTail};
-use jiesheng_core::plan::{PlanNode, PlanStore};
-use jiesheng_core::value::{FieldMap, Presence, Value};
+use jiesheng_core::plan::{NodeId, PlanNode, PlanStore, ProfilePlan};
+use jiesheng_core::value::{FieldId, FieldMap, MessageId, Presence, Value};
 use jiesheng_core::wire::{BitPos, Region};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -20978,4 +20985,518 @@ message RejectedEntryTestRoot {
         let encoded = encode_plan(&plan, &input, limits).unwrap();
         assert_eq!(encoded.bytes, wire);
     }
+}
+
+#[derive(Clone, Copy, Default)]
+struct DelegateMode {
+    short: bool,
+    wrong_type: bool,
+    unverifiable: bool,
+    child_error: bool,
+}
+
+struct ScriptedDelegateHost {
+    message: MessageId,
+    field: FieldId,
+    mode: DelegateMode,
+    calls: usize,
+}
+
+impl DelegateHost for ScriptedDelegateHost {
+    fn invoke(
+        &mut self,
+        _binding: &DelegateBinding,
+        request: DelegateRequest<'_>,
+    ) -> DelegateReply {
+        self.calls += 1;
+        let usage = if self.mode.unverifiable {
+            DelegateUsage::Unverifiable
+        } else {
+            DelegateUsage::Verified {
+                steps: 2,
+                allocated_bytes: 0,
+                peak_bytes: 0,
+            }
+        };
+        match request {
+            DelegateRequest::Decode { input } => {
+                let mut fields = FieldMap::default();
+                let first = input.first().copied().unwrap_or(0);
+                let second = input.get(1).copied().unwrap_or(0);
+                let value = if self.mode.wrong_type {
+                    Value::uint(16, 2).unwrap()
+                } else {
+                    fields.insert(
+                        self.field,
+                        Presence::Present(
+                            Value::uint(16, u64::from(u16::from_be_bytes([first, second])))
+                                .unwrap(),
+                        ),
+                    );
+                    Value::Message {
+                        message_id: self.message,
+                        fields,
+                    }
+                };
+                let consumed_octets = if self.mode.short {
+                    1
+                } else {
+                    input.len() as u64
+                };
+                let outcome = if self.mode.child_error {
+                    DelegateOutcome::Error { child_error: 7 }
+                } else {
+                    DelegateOutcome::Decoded {
+                        value,
+                        consumed_octets,
+                    }
+                };
+                DelegateReply { outcome, usage }
+            }
+            DelegateRequest::Encode { value } => {
+                let inner = match value {
+                    Value::Message { fields, .. } => match fields.get(self.field) {
+                        Some(Presence::Present(Value::UInt { value, .. })) => *value,
+                        _ => 0,
+                    },
+                    _ => 0,
+                };
+                let mut bytes = vec![(inner >> 8) as u8, inner as u8];
+                if self.mode.short {
+                    bytes.truncate(1);
+                }
+                let outcome = if self.mode.child_error {
+                    DelegateOutcome::Error { child_error: 7 }
+                } else {
+                    DelegateOutcome::Encoded { bytes }
+                };
+                DelegateReply { outcome, usage }
+            }
+        }
+    }
+}
+
+fn delegate_source() -> &'static str {
+    r#"syntax = "proto3";
+package pdel;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdel.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Inner payload = 1 [(codec.FRAME) = { FIXED: 2 }, (codec.DELEGATE) = "rev7"];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 16];
+}
+"#
+}
+
+fn delegate_fixture() -> (Vec<u8>, MessageId, MessageId, FieldId, FieldId) {
+    let bytes = compile_authoring(delegate_source());
+    let descriptor = read_descriptor(
+        "schema.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    )
+    .unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let outer = contract.message("pdel.Outer").unwrap();
+    let inner = contract.message("pdel.Inner").unwrap();
+    (
+        bytes,
+        outer.id,
+        inner.id,
+        outer.fields[0].id,
+        inner.fields[0].id,
+    )
+}
+
+fn delegate_binding(message: MessageId) -> DelegateBinding {
+    DelegateBinding {
+        name: "rev7".to_string(),
+        version: "1".to_string(),
+        value_type: DelegateValueType::Message(message),
+        input_bits: 16,
+        error_map: BTreeMap::from([(7u32, Code::InvalidStructuredValue)]),
+        transaction: DelegateTransaction::Pure,
+        retention: DelegateRetention::Owned,
+        limits: DelegateLimits::new()
+            .with(Dimension::EvaluationSteps, 3)
+            .with(Dimension::PeakLiveBytes, 2),
+    }
+}
+
+fn delegate_bindings(binding: DelegateBinding) -> DelegateBindings {
+    let mut bindings = DelegateBindings::default();
+    bindings.insert(binding);
+    bindings
+}
+
+#[test]
+fn c10_delegate_binding_round_trip_and_checked_plan() {
+    let (bytes, _outer, inner, outer_field, inner_field) = delegate_fixture();
+    let binding = delegate_binding(inner);
+    let bindings = delegate_bindings(binding.clone());
+    let mut store = PlanStore::default();
+    let plan = store
+        .load_with_delegates(
+            "delegate.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &bindings,
+        )
+        .unwrap();
+    assert_eq!(plan.delegates.len(), 1);
+    assert!(plan.nodes.iter().any(|node| matches!(
+        node,
+        PlanNode::Delegate {
+            delegate,
+            input_bits: 16,
+            ..
+        } if delegate == "rev7"
+    )));
+
+    let mut child_fields = FieldMap::default();
+    child_fields.insert(
+        inner_field,
+        Presence::Present(Value::uint(16, 0x0002).unwrap()),
+    );
+    let child_value = Value::Message {
+        message_id: inner,
+        fields: child_fields,
+    };
+    let mut host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode::default(),
+        calls: 0,
+    };
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan_with_delegate(&plan, &[0x00, 0x02], limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(outer_field),
+        Some(&Presence::Present(child_value.clone()))
+    );
+    assert_eq!(host.calls, 1);
+
+    let mut input = EncodeInput::new();
+    input.insert(outer_field, child_value);
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x02]);
+    assert_eq!(host.calls, 2);
+}
+
+#[test]
+fn c10_delegate_settlement_admission_and_failure_vectors() {
+    let (bytes, _outer, inner, outer_field, inner_field) = delegate_fixture();
+    let binding = delegate_binding(inner);
+    let bindings = delegate_bindings(binding);
+    let mut store = PlanStore::default();
+    let plan = store
+        .load_with_delegates(
+            "delegate-settlement.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &bindings,
+        )
+        .unwrap();
+    let delegate_node = plan
+        .nodes
+        .iter()
+        .position(|node| matches!(node, PlanNode::Delegate { .. }))
+        .unwrap();
+    let root_plan = ProfilePlan {
+        generation: plan.generation,
+        identity: plan.identity.clone(),
+        restricted: plan.restricted,
+        contract: plan.contract.clone(),
+        nodes: plan.nodes.clone(),
+        entry: plan.entry.clone(),
+        root: NodeId(delegate_node as u32),
+        delegates: plan.delegates.clone(),
+    };
+    let mut host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode {
+            short: true,
+            ..DelegateMode::default()
+        },
+        calls: 0,
+    };
+    let limits = roomy_call(bytes.len());
+    let error =
+        decode_plan_with_delegate(&root_plan, &[0x00, 0x02], limits, &mut host).unwrap_err();
+    assert_eq!(error.code, Code::DelegateContractViolation);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 7);
+    assert_eq!(host.calls, 1);
+
+    let mut denied_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode::default(),
+        calls: 0,
+    };
+    let mut denied_limits = roomy_call(bytes.len());
+    denied_limits.set(Dimension::EvaluationSteps, 7);
+    let error =
+        decode_plan_with_delegate(&root_plan, &[0x00, 0x02], denied_limits, &mut denied_host)
+            .unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::EvaluationSteps));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+    assert_eq!(denied_host.calls, 0);
+
+    let mut admitted_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode {
+            short: true,
+            ..DelegateMode::default()
+        },
+        calls: 0,
+    };
+    let mut admitted_limits = roomy_call(bytes.len());
+    admitted_limits.set(Dimension::EvaluationSteps, 8);
+    let error = decode_plan_with_delegate(
+        &root_plan,
+        &[0x00, 0x02],
+        admitted_limits,
+        &mut admitted_host,
+    )
+    .unwrap_err();
+    assert_eq!(error.code, Code::DelegateContractViolation);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 7);
+    assert_eq!(admitted_host.calls, 1);
+
+    let mut unverifiable_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode {
+            unverifiable: true,
+            ..DelegateMode::default()
+        },
+        calls: 0,
+    };
+    let error =
+        decode_plan_with_delegate(&root_plan, &[0x00, 0x02], limits, &mut unverifiable_host)
+            .unwrap_err();
+    assert_eq!(error.code, Code::DelegateContractViolation);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 8);
+
+    let mut child_error_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode {
+            child_error: true,
+            ..DelegateMode::default()
+        },
+        calls: 0,
+    };
+    let error = decode_plan_with_delegate(&root_plan, &[0x00, 0x02], limits, &mut child_error_host)
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 7);
+
+    let mut wrong_type_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode {
+            wrong_type: true,
+            ..DelegateMode::default()
+        },
+        calls: 0,
+    };
+    let error = decode_plan_with_delegate(&root_plan, &[0x00, 0x02], limits, &mut wrong_type_host)
+        .unwrap_err();
+    assert_eq!(error.code, Code::DelegateContractViolation);
+
+    let mut child_fields = FieldMap::default();
+    child_fields.insert(
+        inner_field,
+        Presence::Present(Value::uint(16, 0x0002).unwrap()),
+    );
+    let child_value = Value::Message {
+        message_id: inner,
+        fields: child_fields,
+    };
+    let mut input = EncodeInput::new();
+    input.insert(outer_field, child_value);
+    let mut encode_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode::default(),
+        calls: 0,
+    };
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut encode_host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x02]);
+
+    let mut encode_short_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode {
+            short: true,
+            ..DelegateMode::default()
+        },
+        calls: 0,
+    };
+    let error =
+        encode_plan_with_delegate(&plan, &input, limits, &mut encode_short_host).unwrap_err();
+    assert_eq!(error.code, Code::DelegateContractViolation);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 7);
+    assert_eq!(encode_short_host.calls, 1);
+
+    let mut encode_denied_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode::default(),
+        calls: 0,
+    };
+    let mut encode_denied_limits = roomy_call(bytes.len());
+    encode_denied_limits.set(Dimension::EvaluationSteps, 7);
+    let error =
+        encode_plan_with_delegate(&plan, &input, encode_denied_limits, &mut encode_denied_host)
+            .unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::EvaluationSteps));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+    assert_eq!(encode_denied_host.calls, 0);
+
+    let mut encode_admitted_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode {
+            short: true,
+            ..DelegateMode::default()
+        },
+        calls: 0,
+    };
+    let mut encode_admitted_limits = roomy_call(bytes.len());
+    encode_admitted_limits.set(Dimension::EvaluationSteps, 8);
+    let error = encode_plan_with_delegate(
+        &plan,
+        &input,
+        encode_admitted_limits,
+        &mut encode_admitted_host,
+    )
+    .unwrap_err();
+    assert_eq!(error.code, Code::DelegateContractViolation);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 7);
+    assert_eq!(encode_admitted_host.calls, 1);
+
+    let mut encode_unverifiable_host = ScriptedDelegateHost {
+        message: inner,
+        field: inner_field,
+        mode: DelegateMode {
+            unverifiable: true,
+            ..DelegateMode::default()
+        },
+        calls: 0,
+    };
+    let error = encode_plan_with_delegate(&plan, &input, limits, &mut encode_unverifiable_host)
+        .unwrap_err();
+    assert_eq!(error.code, Code::DelegateContractViolation);
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 8);
+}
+
+#[test]
+fn c10_delegate_binding_rejections_are_explicit() {
+    let (bytes, outer, inner, _outer_field, _inner_field) = delegate_fixture();
+    let binding = delegate_binding(inner);
+    let mut store = PlanStore::default();
+    let error = store
+        .load(
+            "delegate-missing.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnresolvedReference);
+
+    let mut version = binding.clone();
+    version.version.clear();
+    let error = store
+        .load_with_delegates(
+            "delegate-version.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(version),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+
+    let mut wrong_type = binding.clone();
+    wrong_type.value_type = DelegateValueType::Message(outer);
+    let error = store
+        .load_with_delegates(
+            "delegate-type.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(wrong_type),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
+
+    let mut wrong_extent = binding.clone();
+    wrong_extent.input_bits = 8;
+    let error = store
+        .load_with_delegates(
+            "delegate-extent.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(wrong_extent),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
+
+    let mut observable = binding.clone();
+    observable.transaction = DelegateTransaction::Observable;
+    let error = store
+        .load_with_delegates(
+            "delegate-observable.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(observable),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+
+    let mut borrowed = binding.clone();
+    borrowed.retention = DelegateRetention::Borrowed;
+    let error = store
+        .load_with_delegates(
+            "delegate-borrowed.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(borrowed),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+
+    let mut unbounded = binding;
+    unbounded.limits = DelegateLimits::new().with(Dimension::EvaluationSteps, u64::MAX);
+    let error = store
+        .load_with_delegates(
+            "delegate-unbounded.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(unbounded),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }

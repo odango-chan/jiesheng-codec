@@ -9,8 +9,9 @@
 //! Diagnostics stay inline on the allocation-free failure path.
 #![allow(clippy::result_large_err)]
 
-use crate::budget::{Budget, Limits};
+use crate::budget::{Budget, BudgetFailure, Demand, Dimension, Limits};
 use crate::call::{CallStart, CallState, EventSite};
+use crate::delegate::{DelegateBinding, DelegateOutcome, DelegateRequest, DelegateUsage};
 use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
     ArithmeticOp, BoolExpr, CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp,
@@ -1530,6 +1531,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
         PlanNode::PrefixedOctets(spec) => named_site(plan, &spec.name, event),
         PlanNode::LengthOctets(spec) => named_site(plan, &spec.name, event),
         PlanNode::MessageCall { full_name, .. } => named_site(plan, full_name, event),
+        PlanNode::Delegate { name, .. } => named_site(plan, name, event),
         PlanNode::LengthMessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::PrefixedMessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::SpanAssert { carrier, .. } => field_site(plan, carrier, event),
@@ -1754,6 +1756,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .and_then(|bits| spec.prefix_bits.checked_add(bits)),
         PlanNode::LengthOctets(spec) => spec.max_octets.checked_mul(8),
         PlanNode::MessageCall { region_bits, .. } => Some(*region_bits),
+        PlanNode::Delegate { input_bits, .. } => Some(*input_bits),
         PlanNode::AtBit { child, .. } => node_bits(plan, *child),
         PlanNode::LengthMessageCall {
             region_bits,
@@ -2331,6 +2334,373 @@ fn encode_rest_octets<'p, 'root>(
         )
     })?;
     Ok(())
+}
+
+fn delegate_handoff_demand() -> Result<Demand, Dimension> {
+    Demand::ZERO.add(Dimension::EvaluationSteps, 1)
+}
+
+fn delegate_child_hold(binding: &DelegateBinding) -> Result<Demand, Dimension> {
+    let mut demand = Demand::ZERO;
+    for dimension in Dimension::ALL {
+        let amount = binding.limits.get(dimension);
+        if amount > 0 {
+            demand = demand.add(dimension, amount)?;
+        }
+    }
+    Ok(demand)
+}
+
+fn delegate_peak_limits(binding: &DelegateBinding) -> Demand {
+    let mut demand = Demand::ZERO;
+    for dimension in [Dimension::MaxNestingDepth, Dimension::PeakLiveBytes] {
+        let amount = binding.limits.get(dimension);
+        if amount > 0 {
+            demand = demand.add(dimension, amount).unwrap_or(demand);
+        }
+    }
+    demand
+}
+
+fn delegate_verified_actual(
+    binding: &DelegateBinding,
+    reply: &crate::delegate::DelegateReply,
+) -> Option<(Demand, Demand)> {
+    let DelegateUsage::Verified {
+        steps,
+        allocated_bytes,
+        peak_bytes,
+    } = &reply.usage
+    else {
+        return None;
+    };
+    if *steps > binding.limits.get(Dimension::EvaluationSteps)
+        || *allocated_bytes > binding.limits.get(Dimension::CumulativeAllocatedBytes)
+        || *peak_bytes > binding.limits.get(Dimension::PeakLiveBytes)
+    {
+        return None;
+    }
+    let child = Demand::ZERO
+        .add(Dimension::EvaluationSteps, *steps)
+        .ok()?
+        .add(Dimension::CumulativeAllocatedBytes, *allocated_bytes)
+        .ok()?
+        .add(Dimension::PeakLiveBytes, *peak_bytes)
+        .ok()?;
+    let actual = Demand::ZERO
+        .add(Dimension::EvaluationSteps, 1)
+        .ok()?
+        .combine(child)
+        .ok()?;
+    let peak_release = Demand::ZERO
+        .add(Dimension::PeakLiveBytes, *peak_bytes)
+        .ok()?;
+    Some((actual, peak_release))
+}
+
+fn fail_budget<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: &EventSite<'p>,
+    failure: BudgetFailure,
+    bit: ErrorBit,
+) -> ExecError {
+    let diagnostic = call.fail(
+        site,
+        Code::ResourceExhausted,
+        bit,
+        Some(failure.dimension()),
+    );
+    let budget = call.budget();
+    exec_error(&diagnostic, budget)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn decode_delegate_node<'p, 'root>(
+    plan: &'p ProfilePlan,
+    field: FieldId,
+    name: &'p str,
+    delegate: &'p str,
+    message: crate::value::MessageId,
+    input_bits: u64,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut Frame<'root>,
+    event: &mut u64,
+    fields: &mut FieldMap,
+) -> Result<(), ExecError> {
+    let site = named_site(plan, name, next_event(event));
+    let Some(binding) = plan.delegates.get(delegate) else {
+        return Err(fail(
+            call,
+            &site,
+            Code::InternalInvariantViolation,
+            Some(call.cursor_pos()),
+        ));
+    };
+    let octets = input_bits / 8;
+    let start = call.cursor_pos();
+    let input = match call.read_octets(frame, site, octets) {
+        Ok(bytes) => bytes,
+        Err(diagnostic) => {
+            let budget = call.budget();
+            return Err(exec_error(&diagnostic, budget));
+        }
+    };
+    let handoff = delegate_handoff_demand()
+        .map_err(|_| fail(call, &site, Code::ArithmeticOverflow, Some(start)))?;
+    let child = delegate_child_hold(binding)
+        .map_err(|_| fail(call, &site, Code::ArithmeticOverflow, Some(start)))?;
+    let demand = handoff
+        .combine(child)
+        .map_err(|_| fail(call, &site, Code::ArithmeticOverflow, Some(start)))?;
+    let reservation = match call.delegate_precharge(demand) {
+        Ok(reservation) => reservation,
+        Err(failure) => return Err(fail_budget(call, &site, failure, Some(start))),
+    };
+    let reply = match call.delegate_invoke(binding, DelegateRequest::Decode { input: &input }) {
+        Some(reply) => reply,
+        None => {
+            let _ = call.delegate_release(reservation);
+            return Err(fail(
+                call,
+                &site,
+                Code::DelegateContractViolation,
+                Some(start),
+            ));
+        }
+    };
+    let (actual, peak_release, usage_verified) = match delegate_verified_actual(binding, &reply) {
+        Some((actual, peak)) => (actual, peak, true),
+        None => (demand, delegate_peak_limits(binding), false),
+    };
+    if call.delegate_settle(reservation, actual).is_err() {
+        return Err(fail(
+            call,
+            &site,
+            Code::InternalInvariantViolation,
+            Some(start),
+        ));
+    }
+    if call.delegate_release_live(peak_release).is_err() {
+        return Err(fail(
+            call,
+            &site,
+            Code::InternalInvariantViolation,
+            Some(start),
+        ));
+    }
+    if !usage_verified {
+        return Err(fail(
+            call,
+            &site,
+            Code::DelegateContractViolation,
+            Some(start),
+        ));
+    }
+    match reply.outcome {
+        DelegateOutcome::Decoded {
+            value,
+            consumed_octets,
+        } => {
+            if consumed_octets != octets {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::DelegateContractViolation,
+                    Some(start),
+                ));
+            }
+            let Value::Message { message_id, .. } = &value else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::DelegateContractViolation,
+                    Some(start),
+                ));
+            };
+            if *message_id != message {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::DelegateContractViolation,
+                    Some(start),
+                ));
+            }
+            fields.insert(field, Presence::Present(value));
+            Ok(())
+        }
+        DelegateOutcome::Error { child_error } => match binding.error_map.get(&child_error) {
+            Some(code) => Err(fail(call, &site, *code, Some(start))),
+            None => Err(fail(
+                call,
+                &site,
+                Code::DelegateContractViolation,
+                Some(start),
+            )),
+        },
+        DelegateOutcome::Encoded { .. } => Err(fail(
+            call,
+            &site,
+            Code::DelegateContractViolation,
+            Some(start),
+        )),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn encode_delegate_node<'p, 'root>(
+    plan: &'p ProfilePlan,
+    field: FieldId,
+    name: &'p str,
+    delegate: &'p str,
+    message: crate::value::MessageId,
+    input_bits: u64,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut Frame<'root>,
+    event: &mut u64,
+    offset: &mut u64,
+    values: &BTreeMap<FieldId, Value>,
+    consumed: &mut BTreeSet<FieldId>,
+) -> Result<(), ExecError> {
+    let site = named_site(plan, name, next_event(event));
+    let Some(binding) = plan.delegates.get(delegate) else {
+        return Err(fail(
+            call,
+            &site,
+            Code::InternalInvariantViolation,
+            Some(BitOffset(*offset)),
+        ));
+    };
+    let Some(value @ Value::Message { message_id, .. }) = values.get(&field) else {
+        return Err(fail(
+            call,
+            &site,
+            if values.contains_key(&field) {
+                Code::InvalidStructuredValue
+            } else {
+                Code::MissingRequiredField
+            },
+            Some(BitOffset(*offset)),
+        ));
+    };
+    if *message_id != message {
+        return Err(fail(
+            call,
+            &site,
+            Code::InvalidStructuredValue,
+            Some(BitOffset(*offset)),
+        ));
+    }
+    let octets = input_bits / 8;
+    let start = *offset;
+    let handoff = delegate_handoff_demand().map_err(|_| {
+        fail(
+            call,
+            &site,
+            Code::ArithmeticOverflow,
+            Some(BitOffset(start)),
+        )
+    })?;
+    let child = delegate_child_hold(binding).map_err(|_| {
+        fail(
+            call,
+            &site,
+            Code::ArithmeticOverflow,
+            Some(BitOffset(start)),
+        )
+    })?;
+    let demand = handoff.combine(child).map_err(|_| {
+        fail(
+            call,
+            &site,
+            Code::ArithmeticOverflow,
+            Some(BitOffset(start)),
+        )
+    })?;
+    let reservation = match call.delegate_precharge(demand) {
+        Ok(reservation) => reservation,
+        Err(failure) => return Err(fail_budget(call, &site, failure, Some(BitOffset(start)))),
+    };
+    let reply = match call.delegate_invoke(binding, DelegateRequest::Encode { value }) {
+        Some(reply) => reply,
+        None => {
+            let _ = call.delegate_release(reservation);
+            return Err(fail(
+                call,
+                &site,
+                Code::DelegateContractViolation,
+                Some(BitOffset(start)),
+            ));
+        }
+    };
+    let (actual, peak_release, usage_verified) = match delegate_verified_actual(binding, &reply) {
+        Some((actual, peak)) => (actual, peak, true),
+        None => (demand, delegate_peak_limits(binding), false),
+    };
+    if call.delegate_settle(reservation, actual).is_err() {
+        return Err(fail(
+            call,
+            &site,
+            Code::InternalInvariantViolation,
+            Some(BitOffset(start)),
+        ));
+    }
+    if call.delegate_release_live(peak_release).is_err() {
+        return Err(fail(
+            call,
+            &site,
+            Code::InternalInvariantViolation,
+            Some(BitOffset(start)),
+        ));
+    }
+    if !usage_verified {
+        return Err(fail(
+            call,
+            &site,
+            Code::DelegateContractViolation,
+            Some(BitOffset(start)),
+        ));
+    }
+    match &reply.outcome {
+        DelegateOutcome::Encoded { bytes } => {
+            if bytes.len() as u64 != octets {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::DelegateContractViolation,
+                    Some(BitOffset(start)),
+                ));
+            }
+            if let Err(diagnostic) = call.write_octets(frame, site, frame.relative(start), bytes) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            consumed.insert(field);
+            *offset = start.checked_add(input_bits).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            Ok(())
+        }
+        DelegateOutcome::Error { child_error } => match binding.error_map.get(child_error) {
+            Some(code) => Err(fail(call, &site, *code, Some(BitOffset(start)))),
+            None => Err(fail(
+                call,
+                &site,
+                Code::DelegateContractViolation,
+                Some(BitOffset(start)),
+            )),
+        },
+        DelegateOutcome::Decoded { .. } => Err(fail(
+            call,
+            &site,
+            Code::DelegateContractViolation,
+            Some(BitOffset(start)),
+        )),
+    }
 }
 
 fn decode_at_bit_node<'p, 'root>(
@@ -4076,6 +4446,24 @@ fn decode_node<'p, 'root>(
             );
             Ok(())
         }
+        PlanNode::Delegate {
+            field,
+            name,
+            delegate,
+            message,
+            input_bits,
+        } => decode_delegate_node(
+            plan,
+            *field,
+            name,
+            delegate,
+            *message,
+            *input_bits,
+            call,
+            frame,
+            event,
+            fields,
+        ),
         PlanNode::AtBit { at_bit, child } => {
             decode_at_bit_node(plan, *at_bit, *child, call, frame, event, fields)
         }
@@ -7434,6 +7822,26 @@ fn encode_node<'p, 'root>(
             consumed.insert(*field);
             Ok(())
         }
+        PlanNode::Delegate {
+            field,
+            name,
+            delegate,
+            message,
+            input_bits,
+        } => encode_delegate_node(
+            plan,
+            *field,
+            name,
+            delegate,
+            *message,
+            *input_bits,
+            call,
+            frame,
+            event,
+            offset,
+            values,
+            consumed,
+        ),
         PlanNode::AtBit { at_bit, child } => encode_at_bit_node(
             plan, *at_bit, *child, call, frame, event, offset, values, consumed,
         ),
@@ -7953,6 +8361,46 @@ pub fn decode_plan_in_region(
     region: Region,
     limits: Limits,
 ) -> Result<DecodedPlan, ExecError> {
+    decode_plan_in_region_with_host(plan, input, region, limits, None)
+}
+
+pub fn decode_plan_with_delegate<'a>(
+    plan: &ProfilePlan,
+    input: &'a [u8],
+    limits: Limits,
+    delegates: &'a mut dyn crate::delegate::DelegateHost,
+) -> Result<DecodedPlan, ExecError> {
+    let bits = u64::try_from(input.len())
+        .ok()
+        .and_then(|length| length.checked_mul(8))
+        .ok_or_else(|| ExecError {
+            code: Code::ArithmeticOverflow,
+            dimension: None,
+            bit: None,
+            path: "input".to_string(),
+            owner: plan.identity.root.clone(),
+            operation: Operation::Decode,
+            budget: Budget::new(limits),
+        })?;
+    let region = Region::new(BitPos(0), BitPos(bits)).map_err(|error| ExecError {
+        code: Code::InvalidSource,
+        dimension: None,
+        bit: error.bit,
+        path: "input".to_string(),
+        owner: plan.identity.root.clone(),
+        operation: Operation::Decode,
+        budget: Budget::new(limits),
+    })?;
+    decode_plan_in_region_with_host(plan, input, region, limits, Some(delegates))
+}
+
+fn decode_plan_in_region_with_host<'a>(
+    plan: &ProfilePlan,
+    input: &'a [u8],
+    region: Region,
+    limits: Limits,
+    delegates: Option<&'a mut dyn crate::delegate::DelegateHost>,
+) -> Result<DecodedPlan, ExecError> {
     let start = region.start();
     with_root(region, |frame| {
         let entry = root_site(plan, 0);
@@ -7968,6 +8416,9 @@ pub fn decode_plan_in_region(
             },
         )
         .map_err(|diagnostic| exec_error(&diagnostic, Budget::new(limits)))?;
+        if let Some(host) = delegates {
+            call.set_delegate_host(host);
+        }
         let mut fields = FieldMap::new();
         let mut event = 1u64;
         decode_node(plan, plan.root, &mut call, frame, &mut event, &mut fields)?;
@@ -8001,6 +8452,25 @@ pub fn encode_plan_at(
     input: &EncodeInput,
     origin: BitPos,
     limits: Limits,
+) -> Result<EncodedPlan, ExecError> {
+    encode_plan_at_with_host(plan, input, origin, limits, None)
+}
+
+pub fn encode_plan_with_delegate(
+    plan: &ProfilePlan,
+    input: &EncodeInput,
+    limits: Limits,
+    delegates: &mut dyn crate::delegate::DelegateHost,
+) -> Result<EncodedPlan, ExecError> {
+    encode_plan_at_with_host(plan, input, BitPos(0), limits, Some(delegates))
+}
+
+fn encode_plan_at_with_host<'a>(
+    plan: &ProfilePlan,
+    input: &EncodeInput,
+    origin: BitPos,
+    limits: Limits,
+    delegates: Option<&'a mut dyn crate::delegate::DelegateHost>,
 ) -> Result<EncodedPlan, ExecError> {
     let total_bits = node_bits(plan, plan.root).ok_or_else(|| ExecError {
         code: Code::ArithmeticOverflow,
@@ -8041,9 +8511,10 @@ pub fn encode_plan_at(
     })?;
     with_root(region, |frame| {
         let entry = root_site(plan, 0);
+        let empty: &'a [u8] = &[];
         let mut call = CallState::new(
             frame,
-            &[],
+            empty,
             CallStart {
                 operation: Operation::Encode,
                 limits,
@@ -8053,6 +8524,9 @@ pub fn encode_plan_at(
             },
         )
         .map_err(|diagnostic| exec_error(&diagnostic, Budget::new(limits)))?;
+        if let Some(host) = delegates {
+            call.set_delegate_host(host);
+        }
         let mut event = 1u64;
         let mut offset = 0u64;
         let mut consumed = BTreeSet::new();

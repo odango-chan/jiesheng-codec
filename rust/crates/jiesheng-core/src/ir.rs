@@ -478,6 +478,13 @@ pub enum CheckedNode {
         at_bit: Option<u64>,
         body: Box<CheckedNode>,
     },
+    Delegate {
+        field: crate::value::FieldId,
+        name: String,
+        delegate: String,
+        message: crate::value::MessageId,
+        input_bits: u64,
+    },
     LengthMessageCall {
         message: MessageId,
         full_name: String,

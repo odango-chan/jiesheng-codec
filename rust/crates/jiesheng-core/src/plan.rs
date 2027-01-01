@@ -6,6 +6,9 @@
 
 use crate::budget::{Budget, BudgetFailure, Demand, Dimension, Limits};
 use crate::contract::{ContractField, ContractMessage, SourceContract, TypeRef};
+use crate::delegate::{
+    DelegateBinding, DelegateBindings, DelegateRetention, DelegateTransaction, DelegateValueType,
+};
 use crate::descriptor::{
     DecodedValue, DescriptorError, DescriptorLimits, FieldKind, MessageDescriptor, Origin,
     read_descriptor,
@@ -86,6 +89,13 @@ pub enum PlanNode {
         region_bits: u64,
         at_bit: Option<u64>,
         body: NodeId,
+    },
+    Delegate {
+        field: crate::value::FieldId,
+        name: String,
+        delegate: String,
+        message: crate::value::MessageId,
+        input_bits: u64,
     },
     LengthMessageCall {
         message: crate::value::MessageId,
@@ -205,6 +215,7 @@ pub struct ProfilePlan {
     pub nodes: Vec<PlanNode>,
     pub entry: MessageEntry,
     pub root: NodeId,
+    pub delegates: BTreeMap<String, DelegateBinding>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -228,6 +239,23 @@ impl PlanStore {
         resource: Limits,
         structural: DescriptorLimits,
     ) -> Result<Arc<ProfilePlan>, DescriptorError> {
+        self.load_with_delegates(
+            artifact,
+            bytes,
+            resource,
+            structural,
+            &DelegateBindings::default(),
+        )
+    }
+
+    pub fn load_with_delegates(
+        &mut self,
+        artifact: &str,
+        bytes: &[u8],
+        resource: Limits,
+        structural: DescriptorLimits,
+        delegates: &DelegateBindings,
+    ) -> Result<Arc<ProfilePlan>, DescriptorError> {
         let Some(next) = self.next_generation.checked_add(1) else {
             return Err(plan_error(
                 artifact,
@@ -239,7 +267,7 @@ impl PlanStore {
         };
         let descriptor = read_descriptor(artifact, bytes, resource, structural)?;
         let contract = SourceContract::build(descriptor)?;
-        let plan = ProfilePlan::build(contract, self.next_generation)?;
+        let plan = ProfilePlan::build(contract, self.next_generation, delegates)?;
         let plan = Arc::new(plan);
         self.current = Some(plan.clone());
         self.next_generation = next;
@@ -1902,6 +1930,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         CheckedNode::PrefixedOctets(_) => None,
         CheckedNode::LengthOctets(_) => None,
         CheckedNode::MessageCall { region_bits, .. } => Some(*region_bits),
+        CheckedNode::Delegate { input_bits, .. } => Some(*input_bits),
         CheckedNode::LengthMessageCall { region_bits, .. } => *region_bits,
         CheckedNode::PrefixedMessageCall {
             prefix_bits,
@@ -1975,8 +2004,30 @@ fn lower_message_call(
     let mut reserve_bits = None;
     let mut unit = None;
     let mut at_bit = None;
+    let mut delegate_name = None;
     for option in codec_options(&source.options.decoded) {
         if option_suffix(&option.extension) == "WHEN" && allow_guard {
+            continue;
+        }
+        if option_suffix(&option.extension) == "DELEGATE" {
+            let DecodedValue::String(value) = &option.value else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.DELEGATE", contract_field.full_name),
+                ));
+            };
+            if delegate_name.replace(value.clone()).is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.DELEGATE", contract_field.full_name),
+                ));
+            }
             continue;
         }
         if option_suffix(&option.extension) == "LAYOUT" && allow_at_bit {
@@ -2223,6 +2274,39 @@ fn lower_message_call(
             Code::UnsupportedRequiredConstruct,
             child.full_name.clone(),
         ));
+    }
+    if let Some(delegate) = delegate_name {
+        if fixed.is_none()
+            || prefix_bits.is_some()
+            || length_ref.is_some()
+            || rest.is_some()
+            || included_bits.is_some()
+            || at_bit.is_some()
+            || unit.is_some()
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.DELEGATE", contract_field.full_name),
+            ));
+        }
+        return Ok(CheckedNode::Delegate {
+            field: contract_field.id,
+            name: contract_field.full_name.clone(),
+            delegate,
+            message: message_id,
+            input_bits: fixed.unwrap_or(0).checked_mul(8).ok_or_else(|| {
+                plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ArithmeticOverflow,
+                    format!("{}.FRAME.FIXED", contract_field.full_name),
+                )
+            })?,
+        });
     }
     let child_source = find_message(contract, &child.full_name).ok_or_else(|| {
         plan_error(
@@ -6403,6 +6487,7 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
         CheckedNode::Bits(spec) => push_field(out, spec.field),
         CheckedNode::PrefixedOctets(spec) => push_field(out, spec.field),
         CheckedNode::LengthOctets(spec) => push_field(out, spec.field),
+        CheckedNode::Delegate { field, .. } => push_field(out, *field),
         CheckedNode::MessageCall {
             field,
             scoped: true,
@@ -9894,7 +9979,11 @@ fn static_dispatch_root(
 }
 
 impl ProfilePlan {
-    pub fn build(mut contract: SourceContract, generation: u64) -> Result<Self, DescriptorError> {
+    pub fn build(
+        mut contract: SourceContract,
+        generation: u64,
+        delegate_bindings: &DelegateBindings,
+    ) -> Result<Self, DescriptorError> {
         let artifact = contract.artifact.clone();
         let mut profile = None;
         let mut count = 0usize;
@@ -10112,6 +10201,7 @@ impl ProfilePlan {
         };
         let (uses, edges) = count_ir(&ir.root.node);
         let mut budget = contract.budget;
+        validate_delegate_nodes(&ir.root.node, delegate_bindings, &artifact, budget)?;
         let ir_steps = uses.checked_add(edges).ok_or_else(|| {
             plan_error(
                 &artifact,
@@ -10201,7 +10291,127 @@ impl ProfilePlan {
             nodes,
             entry,
             root: root_id,
+            delegates: delegate_bindings
+                .iter()
+                .map(|binding| (binding.name.clone(), binding.clone()))
+                .collect(),
         })
+    }
+}
+
+fn validate_delegate_nodes(
+    node: &CheckedNode,
+    bindings: &DelegateBindings,
+    artifact: &str,
+    budget: Budget,
+) -> Result<(), DescriptorError> {
+    match node {
+        CheckedNode::Delegate {
+            name,
+            delegate,
+            message,
+            input_bits,
+            ..
+        } => {
+            let Some(binding) = bindings.get(delegate) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnresolvedReference,
+                    format!("{name}.DELEGATE"),
+                ));
+            };
+            if binding.version.is_empty() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{name}.DELEGATE.VERSION"),
+                ));
+            }
+            if binding.value_type != DelegateValueType::Message(*message) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ContradictoryOption,
+                    format!("{name}.DELEGATE.TYPE"),
+                ));
+            }
+            if binding.input_bits != *input_bits {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ContradictoryOption,
+                    format!("{name}.DELEGATE.EXTENT"),
+                ));
+            }
+            if binding.transaction == DelegateTransaction::Observable {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{name}.DELEGATE.TRANSACTION"),
+                ));
+            }
+            if binding.retention != DelegateRetention::Owned {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{name}.DELEGATE.RETENTION"),
+                ));
+            }
+            if !binding.limits.is_finite() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{name}.DELEGATE.LIMITS"),
+                ));
+            }
+            Ok(())
+        }
+        CheckedNode::MessageCall { body, .. }
+        | CheckedNode::LengthMessageCall { body, .. }
+        | CheckedNode::PrefixedMessageCall { body, .. } => {
+            validate_delegate_nodes(body, bindings, artifact, budget)
+        }
+        CheckedNode::Sequence { children, .. } => {
+            for child in children {
+                validate_delegate_nodes(child, bindings, artifact, budget)?;
+            }
+            Ok(())
+        }
+        CheckedNode::GuardedNode { child, .. } => {
+            validate_delegate_nodes(child, bindings, artifact, budget)
+        }
+        CheckedNode::RepeatedMessage(spec) => {
+            validate_delegate_nodes(&spec.body, bindings, artifact, budget)
+        }
+        CheckedNode::RepeatedPrefixedMessage(spec) => {
+            validate_delegate_nodes(&spec.body, bindings, artifact, budget)
+        }
+        CheckedNode::TableChoice(spec) => {
+            for row in &spec.rows {
+                if let Some(
+                    TableArmSpec::Message { body, .. }
+                    | TableArmSpec::LengthMessage { body, .. }
+                    | TableArmSpec::PrefixedMessage { body, .. },
+                ) = &row.spec
+                {
+                    validate_delegate_nodes(body, bindings, artifact, budget)?;
+                }
+            }
+            Ok(())
+        }
+        _ => Ok(()),
     }
 }
 
@@ -10213,6 +10423,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         CheckedNode::Bits(_) => (1, 0),
         CheckedNode::PrefixedOctets(_) => (1, 0),
         CheckedNode::LengthOctets(_) => (1, 0),
+        CheckedNode::Delegate { .. } => (1, 0),
         CheckedNode::MessageCall { body, .. }
         | CheckedNode::LengthMessageCall { body, .. }
         | CheckedNode::PrefixedMessageCall { body, .. } => {
@@ -10291,6 +10502,23 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::LengthOctets(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::LengthOctets(spec.clone()));
+            id
+        }
+        CheckedNode::Delegate {
+            field,
+            name,
+            delegate,
+            message,
+            input_bits,
+        } => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::Delegate {
+                field: *field,
+                name: name.clone(),
+                delegate: delegate.clone(),
+                message: *message,
+                input_bits: *input_bits,
+            });
             id
         }
         CheckedNode::MessageCall {

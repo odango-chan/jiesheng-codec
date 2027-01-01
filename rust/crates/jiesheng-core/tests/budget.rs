@@ -451,3 +451,23 @@ fn invariant_violations_are_not_budget_denials() {
     assert_eq!(BudgetFailure::Exhausted(bytes).dimension(), bytes);
     assert_eq!(BudgetFailure::Invariant(bytes).dimension(), bytes);
 }
+
+#[test]
+fn delegate_child_peak_adds_to_parent_live_without_double_counting() {
+    let dimension = Dimension::PeakLiveBytes;
+    let mut budget = budget_with(dimension, 6);
+    let parent = demand(dimension, 4);
+    let parent_reservation = budget.precharge(parent).unwrap();
+    budget.settle(parent_reservation, parent).unwrap();
+    assert_eq!(budget.live().get(dimension), 4);
+    assert_eq!(budget.high_water().get(dimension), 4);
+
+    let child = demand(dimension, 2);
+    let child_reservation = budget.precharge(child).unwrap();
+    budget.settle(child_reservation, child).unwrap();
+    assert_eq!(budget.live().get(dimension), 6);
+    assert_eq!(budget.high_water().get(dimension), 6);
+    budget.release_live(child).unwrap();
+    assert_eq!(budget.live().get(dimension), 4);
+    assert_eq!(budget.high_water().get(dimension), 6);
+}
