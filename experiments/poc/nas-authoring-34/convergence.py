@@ -281,10 +281,13 @@ def counterexamples():
 
 def audit():
     coverage = paths()
-    prior = {(r['owner'],r['field']):r for r in read_rows(base/'members.csv')
-             if r['old_role']=='COMPONENT' and r['unproven']}
+    members = read_rows(base/'members.csv')
+    moved = {(r['owner'],r['field']) for r in members if r['evidence']=='framed choice'}
+    assert moved=={('ServiceLevelAaParameter',s) for s in ('parameter_type','length')}
+    prior = {(r['owner'],r['field']):r for r in members
+             if r['old_role']=='COMPONENT' and r['unproven'] and r['new_number']}
     comp = [r for r in old if r['old_role']=='COMPONENT']
-    assert len(prior)==len(comp)==371
+    assert len(prior)==len(comp)==371,(len(prior),len(comp))
     side = [r for r in old if r['old_role']!='COMPONENT']
     print('Side',Counter(r['old_role'] for r in side),
           Counter(x for r in side for x in r['unchecked']),flush=True)
@@ -300,7 +303,10 @@ def audit():
         assert coverage[k,n]>0
         outcomes = Counter()
         for prop in r['unchecked']:
-            status,reason = evaluate(f,prop,r['properties'])
+            try:
+                status,reason = evaluate(f,prop,r['properties'])
+            except Exception as exc:
+                raise ValueError((k,n,kind(f),prop,r['properties'])) from exc
             outcomes[status] += 1
             byprop[prop][status] += 1
             rows.append(dict(owner=k,field=n,old_number=r['old_number'],new_number=f.number,
@@ -318,11 +324,13 @@ def audit():
         summary[name]=Counter(r['status'] for r in items)
     summary['paths'] = {s:sum(r['paths'] for r in sites if r['status']==s) for s in (match,partial,gap)}
     summary['by_property']=byprop
+    summary['open_fields_by_type']=Counter(dict(((r['owner'],r['field']),r['type'])
+                                               for r in rows if r['status']==gap).values())
     (report/'attribute-summary.json').write_text(json.dumps(summary,sort_keys=True,indent=2))
     print('Ledger',json.dumps(summary,sort_keys=True),flush=True)
     print('Local gaps',[(r['owner'],r['field'],r['reason']) for r in rows if r['status']==gap
                          and not r['attribute'].startswith('value_')],flush=True)
-    print('Open sites',Counter(r['type'] for r in rows if r['status']==gap),flush=True)
+    print('Open endpoints',Counter(r['type'] for r in rows if r['status']==gap),flush=True)
 
 
 if __name__=='__main__':
