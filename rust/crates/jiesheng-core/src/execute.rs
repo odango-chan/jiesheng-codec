@@ -217,6 +217,42 @@ enum CheckEvalError {
     Arithmetic,
 }
 
+fn decode_match_items<'a>(
+    fields: &'a FieldMap,
+    path: &[FieldId],
+    absent_empty: bool,
+    out: &mut Vec<&'a FieldMap>,
+) -> Result<(), CheckEvalError> {
+    let Some((field, rest)) = path.split_first() else {
+        out.push(fields);
+        return Ok(());
+    };
+    let items = match fields.get(*field) {
+        Some(Presence::Present(Value::Repeated { items, .. })) => items,
+        _ if absent_empty => return Ok(()),
+        _ => return Err(CheckEvalError::Missing),
+    };
+    for item in items {
+        let Value::Message {
+            fields: item_fields,
+            ..
+        } = item
+        else {
+            return Err(CheckEvalError::Missing);
+        };
+        decode_match_items(item_fields, rest, absent_empty, out)?;
+    }
+    Ok(())
+}
+
+fn field_map_from_values(values: &BTreeMap<FieldId, Value>) -> FieldMap {
+    let mut fields = FieldMap::default();
+    for (field, value) in values {
+        fields.insert(*field, Presence::Present(value.clone()));
+    }
+    fields
+}
+
 fn check_operand_references(operand: &CheckOperand) -> u64 {
     match operand {
         CheckOperand::Field(_)
@@ -470,32 +506,17 @@ fn decode_check_operand_charged<'root, 'p>(
             }
         }
         CheckOperand::Match(spec) => {
-            let items = match fields.get(spec.list) {
-                Some(Presence::Present(Value::Repeated { items, .. })) => items,
-                _ if spec.absent_empty => return Ok(0),
-                _ => {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(call.cursor_pos()),
-                    ));
-                }
-            };
+            let mut items = Vec::new();
+            if decode_match_items(fields, &spec.path, spec.absent_empty, &mut items).is_err() {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidConditionState,
+                    Some(call.cursor_pos()),
+                ));
+            }
             let mut count = 0u64;
-            for item in items {
-                let Value::Message {
-                    fields: item_fields,
-                    ..
-                } = item
-                else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::InvalidConditionState,
-                        Some(call.cursor_pos()),
-                    ));
-                };
+            for item_fields in items {
                 charge_eval_steps(call, site, 1)?;
                 if decode_bool_expr(call, frame, site, &spec.test, item_fields)? {
                     count = count.saturating_add(1).min(spec.cap);
@@ -596,22 +617,13 @@ fn encode_check_operand_charged<'root, 'p>(
             Some(bit),
         )),
         CheckOperand::Match(spec) => {
-            let items = match values.get(&spec.list) {
-                Some(Value::Repeated { items, .. }) => items,
-                _ if spec.absent_empty => return Ok(0),
-                _ => {
-                    return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
-                }
-            };
+            let owner = field_map_from_values(values);
+            let mut items = Vec::new();
+            if decode_match_items(&owner, &spec.path, spec.absent_empty, &mut items).is_err() {
+                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+            }
             let mut count = 0u64;
-            for item in items {
-                let Value::Message {
-                    fields: item_fields,
-                    ..
-                } = item
-                else {
-                    return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
-                };
+            for item_fields in items {
                 let mut item_values = BTreeMap::new();
                 for (id, presence) in item_fields.iter() {
                     if let Presence::Present(value) = presence {
@@ -1134,20 +1146,10 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64
         CheckOperand::Unsigned(value) => Ok(*value),
         CheckOperand::Peek { .. } | CheckOperand::RemainingBits => Err(CheckEvalError::Missing),
         CheckOperand::Match(spec) => {
-            let items = match fields.get(spec.list) {
-                Some(Presence::Present(Value::Repeated { items, .. })) => items,
-                _ if spec.absent_empty => return Ok(0),
-                _ => return Err(CheckEvalError::Missing),
-            };
+            let mut items = Vec::new();
+            decode_match_items(fields, &spec.path, spec.absent_empty, &mut items)?;
             let mut count = 0u64;
-            for item in items {
-                let Value::Message {
-                    fields: item_fields,
-                    ..
-                } = item
-                else {
-                    return Err(CheckEvalError::Missing);
-                };
+            for item_fields in items {
                 if decode_bool_expr_value(&spec.test, item_fields)? {
                     count = count.saturating_add(1).min(spec.cap);
                     if count == spec.cap {
@@ -1219,20 +1221,11 @@ fn encode_check_operand(
         CheckOperand::Unsigned(value) => Ok(*value),
         CheckOperand::Peek { .. } | CheckOperand::RemainingBits => Err(CheckEvalError::Missing),
         CheckOperand::Match(spec) => {
-            let items = match values.get(&spec.list) {
-                Some(Value::Repeated { items, .. }) => items,
-                _ if spec.absent_empty => return Ok(0),
-                _ => return Err(CheckEvalError::Missing),
-            };
+            let owner = field_map_from_values(values);
+            let mut items = Vec::new();
+            decode_match_items(&owner, &spec.path, spec.absent_empty, &mut items)?;
             let mut count = 0u64;
-            for item in items {
-                let Value::Message {
-                    fields: item_fields,
-                    ..
-                } = item
-                else {
-                    return Err(CheckEvalError::Missing);
-                };
+            for item_fields in items {
                 let mut item_values = BTreeMap::new();
                 for (id, presence) in item_fields.iter() {
                     if let Presence::Present(value) = presence {

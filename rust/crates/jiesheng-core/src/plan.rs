@@ -1791,9 +1791,11 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
             RepeatTermination::FixedCount { count } => count.checked_mul(spec.element.width),
             _ => None,
         },
-        CheckedNode::TableChoice(_)
-        | CheckedNode::RepeatedMessage(_)
-        | CheckedNode::RepeatedPrefixedMessage(_) => None,
+        CheckedNode::RepeatedMessage(spec) => match spec.termination {
+            RepeatTermination::FixedCount { count } => count.checked_mul(spec.element_bits),
+            _ => None,
+        },
+        CheckedNode::TableChoice(_) | CheckedNode::RepeatedPrefixedMessage(_) => None,
         CheckedNode::GuardedScalar { .. } | CheckedNode::GuardedNode { .. } => None,
         CheckedNode::Sequence { children, .. } => {
             let mut total = 0u64;
@@ -4443,6 +4445,7 @@ struct MatchTarget {
     field: crate::value::FieldId,
     scalar_fields: BTreeMap<String, PrimitiveSpec>,
     presence_fields: BTreeMap<String, crate::value::FieldId>,
+    children: MatchTargets,
 }
 
 type MatchTargets = BTreeMap<String, MatchTarget>;
@@ -4486,6 +4489,47 @@ fn collect_match_fields(
         }
         _ => {}
     }
+}
+
+fn collect_nested_match_targets(node: &CheckedNode) -> MatchTargets {
+    let mut targets = MatchTargets::new();
+    let children = match node {
+        CheckedNode::MessageCall { body, .. }
+        | CheckedNode::LengthMessageCall { body, .. }
+        | CheckedNode::PrefixedMessageCall { body, .. } => {
+            return collect_nested_match_targets(body);
+        }
+        CheckedNode::Sequence { children, .. } => children,
+        _ => return targets,
+    };
+    for child in children {
+        let (name, field, body) = match child {
+            CheckedNode::RepeatedMessage(spec) => (
+                short_field_name(&spec.name).to_string(),
+                spec.field,
+                &*spec.body,
+            ),
+            CheckedNode::RepeatedPrefixedMessage(spec) => (
+                short_field_name(&spec.name).to_string(),
+                spec.field,
+                &*spec.body,
+            ),
+            _ => continue,
+        };
+        let mut scalar_fields = BTreeMap::new();
+        let mut presence_fields = BTreeMap::new();
+        collect_match_fields(body, &mut scalar_fields, &mut presence_fields);
+        targets.insert(
+            name,
+            MatchTarget {
+                field,
+                scalar_fields,
+                presence_fields,
+                children: collect_nested_match_targets(body),
+            },
+        );
+    }
+    targets
 }
 
 fn parse_check_operand(
@@ -4899,25 +4943,42 @@ fn parse_check_operand(
                     contract_message.full_name.clone(),
                 ));
             };
-            let Some(name) = path.strip_suffix("[]") else {
-                return Err(plan_error(
-                    artifact,
-                    budget,
-                    Phase::Lower,
-                    Code::UnsupportedRequiredConstruct,
-                    contract_message.full_name.clone(),
-                ));
-            };
-            if name.is_empty() || name.contains('.') || name.contains('[') || name.contains(']') {
-                return Err(plan_error(
-                    artifact,
-                    budget,
-                    Phase::Lower,
-                    Code::UnsupportedRequiredConstruct,
-                    contract_message.full_name.clone(),
-                ));
+            let mut current = match_targets;
+            let mut path_fields = Vec::new();
+            let mut target = None;
+            for segment in path.split('.') {
+                let Some(name) = segment.strip_suffix("[]") else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_message.full_name.clone(),
+                    ));
+                };
+                if name.is_empty() || name.contains('[') || name.contains(']') {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_message.full_name.clone(),
+                    ));
+                }
+                let Some(next) = current.get(name) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_message.full_name.clone(),
+                    ));
+                };
+                path_fields.push(next.field);
+                target = Some(next);
+                current = &next.children;
             }
-            let Some(target) = match_targets.get(name) else {
+            let Some(target) = target else {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -4964,7 +5025,7 @@ fn parse_check_operand(
             }
             Ok((
                 CheckOperand::Match(Box::new(MatchSpec {
-                    list: target.field,
+                    path: path_fields,
                     test: Box::new(parsed_bool_expr(test_tree)),
                     cap,
                     absent_empty,
@@ -8729,6 +8790,7 @@ fn lower_sequence(
                 field,
                 scalar_fields,
                 presence_fields,
+                children: collect_nested_match_targets(body),
             },
         );
     }

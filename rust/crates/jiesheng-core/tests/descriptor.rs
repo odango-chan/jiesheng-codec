@@ -16977,6 +16977,126 @@ message Item {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
 
+#[test]
+fn c2_match_traverses_nested_repeated_message_paths() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let source = r#"syntax = "proto3";
+        package prn;
+        import "core/options.proto";
+        option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prn.GroupList" };
+        message GroupList {
+          option (codec.SEQUENCE) = true;
+          option (codec.CHECK) = {
+            ID: "three_items"
+            TEST_EXPR: {
+              OP: EQ
+              ARG: {
+                MATCH: {
+                  PATH: "groups[].items[]"
+                  TEST: { OP: EQ ARG: { REF: "value" } ARG: { U: 1 } }
+                  CAP: 3
+                }
+              }
+              ARG: { U: 3 }
+            }
+          };
+          repeated Group groups = 1 [
+            (codec.FRAME) = { FIXED: 16 UNIT: BITS },
+            (codec.SEQUENCE_OF) = { END: true MAX_PHYSICAL: 2 }
+          ];
+        }
+        message Group {
+          option (codec.SEQUENCE) = true;
+          repeated Item items = 1 [
+            (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+            (codec.SEQUENCE_OF) = { COUNT: { FIXED: 2 } MAX_PHYSICAL: 2 }
+          ];
+        }
+        message Item {
+          option (codec.SEQUENCE) = true;
+          uint32 value = 1 [(codec.BITS) = 8];
+        }
+        "#;
+            let (bytes, plan) = authoring_plan(source);
+            let list = plan.contract.message("prn.GroupList").unwrap();
+            let group = plan.contract.message("prn.Group").unwrap();
+            let item = plan.contract.message("prn.Item").unwrap();
+            let (groups_field, items_field, item_value) =
+                (list.fields[0].id, group.fields[0].id, item.fields[0].id);
+            let limits = roomy_call(bytes.len());
+            let make_item = |value: u64| {
+                let mut fields = FieldMap::default();
+                fields.insert(
+                    item_value,
+                    Presence::Present(Value::UInt { width: 8, value }),
+                );
+                Value::Message {
+                    message_id: item.id,
+                    fields,
+                }
+            };
+            let make_group = |items: Vec<Value>| {
+                let mut fields = FieldMap::default();
+                fields.insert(
+                    items_field,
+                    Presence::Present(Value::repeated(items_field, items)),
+                );
+                Value::Message {
+                    message_id: group.id,
+                    fields,
+                }
+            };
+
+            let decoded = decode_plan(&plan, &[0x01, 0x01, 0x01, 0x01], limits).unwrap();
+            assert_eq!(decoded.end, BitOffset(32));
+            let error = decode_plan(&plan, &[0x01, 0x01], limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+            assert_eq!(error.bit, Some(BitOffset(16)));
+
+            let mut input = EncodeInput::new();
+            input.insert(
+                groups_field,
+                Value::repeated(
+                    groups_field,
+                    vec![
+                        make_group(vec![make_item(1), make_item(1)]),
+                        make_group(vec![make_item(1), make_item(1)]),
+                    ],
+                ),
+            );
+            let encoded = encode_plan(&plan, &input, limits).unwrap();
+            assert_eq!(encoded.bytes, vec![0x01, 0x01, 0x01, 0x01]);
+
+            let mut short = EncodeInput::new();
+            short.insert(
+                groups_field,
+                Value::repeated(
+                    groups_field,
+                    vec![make_group(vec![make_item(1), make_item(1)])],
+                ),
+            );
+            let error = encode_plan(&plan, &short, limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+
+            let bad_path = source.replace("groups[].items[]", "groups[].missing[]");
+            let bytes = compile_authoring(&bad_path);
+            let error = PlanStore::default()
+                .load(
+                    "missing-match-child.pb",
+                    &bytes,
+                    roomy_limits(bytes.len()),
+                    DescriptorLimits::default(),
+                )
+                .unwrap_err();
+            assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
 fn nas_entry_descriptor(name: &str) -> Vec<u8> {
     let root = repo_root();
     let dir = temp_dir("nas-entry");

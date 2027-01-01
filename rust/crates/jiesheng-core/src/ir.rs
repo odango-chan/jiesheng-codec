@@ -322,7 +322,7 @@ pub enum ArithmeticOp {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MatchSpec {
-    pub list: crate::value::FieldId,
+    pub path: Vec<crate::value::FieldId>,
     pub test: Box<BoolExpr>,
     pub cap: u64,
     pub absent_empty: bool,
