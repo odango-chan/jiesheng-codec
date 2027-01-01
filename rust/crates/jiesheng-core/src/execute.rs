@@ -160,7 +160,7 @@ fn encode_check_present(field: FieldId, values: &BTreeMap<FieldId, Value>) -> bo
     values.contains_key(&field)
 }
 
-fn encode_presence_values(
+fn encode_effective_values(
     plan: &ProfilePlan,
     values: &BTreeMap<FieldId, Value>,
 ) -> Option<BTreeMap<FieldId, Value>> {
@@ -2943,7 +2943,12 @@ fn encode_node<'p, 'root>(
         } => {
             let site = named_site(plan, full_name, next_event(event));
             let start = *offset;
-            let declared = match values.get(length_field) {
+            let effective_values = encode_effective_values(plan, values);
+            let declared = match effective_values
+                .as_ref()
+                .unwrap_or(values)
+                .get(length_field)
+            {
                 Some(Value::UInt { width, value }) if u64::from(*width) == *length_width => *value,
                 Some(Value::SInt { width, value }) if u64::from(*width) == *length_width => {
                     match u64::try_from(*value) {
@@ -3505,7 +3510,12 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
-            let supplied = match values.get(&spec.length_field) {
+            let effective_values = encode_effective_values(plan, values);
+            let supplied = match effective_values
+                .as_ref()
+                .unwrap_or(values)
+                .get(&spec.length_field)
+            {
                 Some(Value::UInt { width, value }) if u64::from(*width) == spec.length_width => {
                     *value
                 }
@@ -3910,7 +3920,7 @@ fn encode_node<'p, 'root>(
             let site = field_site(plan, spec, next_event(event));
             let start = *offset;
             let supplied = values.get(&spec.field);
-            let presence_values = encode_presence_values(plan, values);
+            let presence_values = encode_effective_values(plan, values);
             if !encode_guard_expr(
                 call,
                 site,
@@ -4020,7 +4030,11 @@ fn encode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                let Some(selector) = encode_table_selector(&spec.selectors, values) else {
+                let effective_values = encode_effective_values(plan, values);
+                let Some(selector) = encode_table_selector(
+                    &spec.selectors,
+                    effective_values.as_ref().unwrap_or(values),
+                ) else {
                     return Err(fail(
                         call,
                         &site,
@@ -4232,7 +4246,7 @@ fn encode_node<'p, 'root>(
         } => {
             let site = node_site(plan, *child, next_event(event));
             let start = *offset;
-            let presence_values = encode_presence_values(plan, values);
+            let presence_values = encode_effective_values(plan, values);
             if !encode_guard_expr(
                 call,
                 site,
@@ -4310,7 +4324,8 @@ fn encode_node<'p, 'root>(
                 ));
             }
             if let RepeatTermination::FieldRef { field, width } = spec.termination {
-                let referenced = match values.get(&field) {
+                let effective_values = encode_effective_values(plan, values);
+                let referenced = match effective_values.as_ref().unwrap_or(values).get(&field) {
                     Some(Value::UInt {
                         width: actual,
                         value,
@@ -4540,7 +4555,7 @@ fn encode_node<'p, 'root>(
                 }
                 let site = check_site(plan, check, next_event(event));
                 let bit = BitOffset(*offset);
-                let presence_values = encode_presence_values(plan, values);
+                let presence_values = encode_effective_values(plan, values);
                 let effective_values = presence_values.as_ref().unwrap_or(values);
                 match &check.op {
                     ExitCheckOp::Comparison(test) => {

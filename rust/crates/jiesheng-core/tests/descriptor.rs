@@ -13584,3 +13584,157 @@ fn c3_length_frames_accept_nonnegative_signed_sources() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.path, "plm.Inner");
 }
+
+#[test]
+fn c2_c3_c4_c6_derived_carriers_feed_encode_consumers() {
+    let count_source = r#"syntax = "proto3";
+package pdef;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdef.SpanCount" };
+message SpanCount {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  bytes body = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+  repeated uint32 values = 3 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { FIELD_REF: "n" } MAX_PHYSICAL: 8
+  }];
+  uint32 tail = 4 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(count_source);
+    let message = plan.contract.message("pdef.SpanCount").unwrap();
+    let (body, values, tail) = (
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let wire = [0x03, 0x02, 0x12, 0x34, 0x11, 0x22, 0x33, 0x44];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 62);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::uint(8, 0x11).unwrap(),
+                Value::uint(8, 0x22).unwrap(),
+                Value::uint(8, 0x33).unwrap(),
+            ],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x44).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 62);
+
+    let octet_source = r#"syntax = "proto3";
+package pdef;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdef.SpanLengthOctet" };
+message SpanLengthOctet {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  bytes body = 2 [(codec.OCTET_STRING) = { SIZE: { FIXED: 1 } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+  bytes data = 3 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { LENGTH: { REF: "n" } }];
+  uint32 tail = 4 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(octet_source);
+    let message = plan.contract.message("pdef.SpanLengthOctet").unwrap();
+    let (body, data, tail) = (
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let wire = [0x02, 0x01, 0xAA, 0xBB, 0xCC, 0x44];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 37);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::bytes_value(vec![0xAA]));
+    input.insert(data, Value::bytes_value(vec![0xBB, 0xCC]));
+    input.insert(tail, Value::uint(8, 0x44).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 37);
+
+    let message_source = r#"syntax = "proto3";
+package pdef;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdef.SpanLengthMessage" };
+message SpanLengthMessage {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  bytes body = 2 [(codec.OCTET_STRING) = { SIZE: { FIXED: 1 } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+  Inner inner = 3 [(codec.FRAME) = { LENGTH: { REF: "n" } }];
+  uint32 tail = 4 [(codec.BITS) = 8];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(message_source);
+    let outer = plan.contract.message("pdef.SpanLengthMessage").unwrap();
+    let inner = plan.contract.message("pdef.Inner").unwrap();
+    let (body, tail) = (outer.fields[1].id, outer.fields[3].id);
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let wire = [0x02, 0x01, 0xAA, 0x12, 0x34, 0x44];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 56);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::bytes_value(vec![0xAA]));
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::uint(8, 0x34).unwrap());
+    input.insert(tail, Value::uint(8, 0x44).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 56);
+
+    let table_source = r#"syntax = "proto3";
+package pdef;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pdef.SpanTable"
+  SET: {
+    NAME: "units" WIDTH: 8
+    ROW: { ID: "data" KEY: 2 MEMBER: 3 }
+  }
+};
+message SpanTable {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  bytes body = 2 [(codec.OCTET_STRING) = { SIZE: { FIXED: 1 } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+  oneof choice {
+    option (codec.CHOICE) = { TABLE: "units" KEY: { REF: "n" } };
+    uint32 value = 3 [(codec.BITS) = 8];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(table_source);
+    let message = plan.contract.message("pdef.SpanTable").unwrap();
+    let (body, value) = (message.fields[1].id, message.fields[2].id);
+    let limits = roomy_call(bytes.len());
+    let wire = [0x02, 0x01, 0xAA, 0x55];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 36);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::bytes_value(vec![0xAA]));
+    input.insert(value, Value::uint(8, 0x55).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 37);
+}
