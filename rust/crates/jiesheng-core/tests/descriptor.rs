@@ -9265,18 +9265,7 @@ fn c2_present_reads_derived_span_body_fields() {
     assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 32);
 
-    // The carrier may be derived on send and is not the body fact admitted above.
-    let source = add_check(span_subset_source(), "n");
-    let bytes = compile_authoring(&source);
-    let error = PlanStore::default()
-        .load(
-            "span.pb",
-            &bytes,
-            roomy_limits(bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    // Carrier presence is covered by c2_present_can_observe_derived_span_carriers.
 }
 
 #[test]
@@ -12916,4 +12905,69 @@ message Ordered {
     assert_eq!(encoded.bytes, vec![0xAA]);
     let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(encode_steps, 30);
+}
+
+#[test]
+fn c2_present_can_observe_derived_span_carriers() {
+    let bytes_source = r#"syntax = "proto3";
+package pc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pc.Span" };
+message Span {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "carrier" TEST_EXPR: { PRESENT: "n" } };
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  bytes body = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(bytes_source);
+    let message = plan.contract.message("pc.Span").unwrap();
+    let (n, body) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x12, 0x34], limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 26);
+
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::Bytes(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0x12, 0x34]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 26);
+
+    let mut stale = EncodeInput::new();
+    stale.insert(n, Value::uint(8, 2).unwrap());
+    stale.insert(body, Value::Bytes(vec![0x12, 0x34]));
+    let error = encode_plan(&plan, &stale, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+
+    let scalar_source = r#"syntax = "proto3";
+package psc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psc.SpanCase" };
+message SpanCase {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "carrier" TEST_EXPR: { PRESENT: "n" } };
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  uint32 body = 2 [(codec.BITS) = 8, (codec.FRAME) = { PREFIX_BITS: 8 IGNORE_SUFFIX: true }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(scalar_source);
+    let message = plan.contract.message("psc.SpanCase").unwrap();
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x07, 0xFF], limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 33);
+
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::uint(8, 7).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 32);
 }

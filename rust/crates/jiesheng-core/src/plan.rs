@@ -6176,6 +6176,10 @@ fn lower_sequence(
                 ));
             }
             let carrier = lower_carrier_spec(artifact, budget, contract_field, source_field)?;
+            presence_fields.insert(
+                short_field_name(&contract_field.name).to_string(),
+                carrier.field,
+            );
             if next_field.kind == FieldKind::Bytes {
                 let body = match lower_octets(
                     artifact,

@@ -160,6 +160,30 @@ fn encode_check_present(field: FieldId, values: &BTreeMap<FieldId, Value>) -> bo
     values.contains_key(&field)
 }
 
+fn encode_presence_values(
+    plan: &ProfilePlan,
+    values: &BTreeMap<FieldId, Value>,
+) -> Option<BTreeMap<FieldId, Value>> {
+    let missing: Vec<FieldId> =
+        plan.nodes
+            .iter()
+            .filter_map(|node| match node {
+                PlanNode::SpanAssert { carrier, .. }
+                | PlanNode::ScalarSpanAssert { carrier, .. } => Some(carrier.field),
+                _ => None,
+            })
+            .filter(|field| !values.contains_key(field))
+            .collect();
+    if missing.is_empty() {
+        return None;
+    }
+    let mut effective = values.clone();
+    for field in missing {
+        effective.insert(field, Value::boolean(true));
+    }
+    Some(effective)
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum CheckEvalError {
     Missing,
@@ -3746,7 +3770,14 @@ fn encode_node<'p, 'root>(
             let site = field_site(plan, spec, next_event(event));
             let start = *offset;
             let supplied = values.get(&spec.field);
-            if !encode_guard_expr(call, site, &guard.send, values, BitOffset(start))? {
+            let presence_values = encode_presence_values(plan, values);
+            if !encode_guard_expr(
+                call,
+                site,
+                &guard.send,
+                presence_values.as_ref().unwrap_or(values),
+                BitOffset(start),
+            )? {
                 if supplied.is_some() {
                     return Err(fail(
                         call,
@@ -4061,7 +4092,14 @@ fn encode_node<'p, 'root>(
         } => {
             let site = node_site(plan, *child, next_event(event));
             let start = *offset;
-            if !encode_guard_expr(call, site, &guard.send, values, BitOffset(start))? {
+            let presence_values = encode_presence_values(plan, values);
+            if !encode_guard_expr(
+                call,
+                site,
+                &guard.send,
+                presence_values.as_ref().unwrap_or(values),
+                BitOffset(start),
+            )? {
                 if body_fields
                     .iter()
                     .any(|body_field| values.contains_key(body_field))
@@ -4409,7 +4447,14 @@ fn encode_node<'p, 'root>(
                     }
                     ExitCheckOp::General(expr) => {
                         let bit = BitOffset(*offset);
-                        if !encode_bool_expr(call, site, expr, values, bit)? {
+                        let presence_values = encode_presence_values(plan, values);
+                        if !encode_bool_expr(
+                            call,
+                            site,
+                            expr,
+                            presence_values.as_ref().unwrap_or(values),
+                            bit,
+                        )? {
                             return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
                         }
                     }
@@ -4426,9 +4471,15 @@ fn encode_node<'p, 'root>(
                             let budget = call.budget();
                             return Err(exec_error(&diagnostic, budget));
                         }
+                        let presence_values = encode_presence_values(plan, values);
                         let present = slots
                             .iter()
-                            .filter(|field| encode_check_present(**field, values))
+                            .filter(|field| {
+                                encode_check_present(
+                                    **field,
+                                    presence_values.as_ref().unwrap_or(values),
+                                )
+                            })
                             .count();
                         if present > 1 {
                             return Err(fail(
