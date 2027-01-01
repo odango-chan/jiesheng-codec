@@ -201,6 +201,8 @@ pub enum ArithmeticOp {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CheckOperand {
     Field(PrimitiveSpec),
+    BooleanField(PrimitiveSpec),
+    Boolean(bool),
     Unsigned(u64),
     Arithmetic {
         op: ArithmeticOp,

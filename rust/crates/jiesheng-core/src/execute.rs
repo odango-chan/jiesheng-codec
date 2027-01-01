@@ -168,8 +168,8 @@ enum CheckEvalError {
 
 fn check_operand_references(operand: &CheckOperand) -> u64 {
     match operand {
-        CheckOperand::Field(_) => 1,
-        CheckOperand::Unsigned(_) => 0,
+        CheckOperand::Field(_) | CheckOperand::BooleanField(_) => 1,
+        CheckOperand::Unsigned(_) | CheckOperand::Boolean(_) => 0,
         CheckOperand::Arithmetic { left, right, .. } => {
             check_operand_references(left) + check_operand_references(right)
         }
@@ -207,6 +207,7 @@ fn charge_check_test<'root, 'p>(
 fn operand_has_if(operand: &CheckOperand) -> bool {
     match operand {
         CheckOperand::Field(_) | CheckOperand::Unsigned(_) => false,
+        CheckOperand::BooleanField(_) | CheckOperand::Boolean(_) => false,
         CheckOperand::Arithmetic { left, right, .. } => {
             operand_has_if(left) || operand_has_if(right)
         }
@@ -237,7 +238,7 @@ fn decode_check_operand_charged<'root, 'p>(
     fields: &FieldMap,
 ) -> Result<u64, ExecError> {
     match operand {
-        CheckOperand::Field(_) => {
+        CheckOperand::Field(_) | CheckOperand::BooleanField(_) => {
             charge_eval_steps(call, site, 1)?;
             match decode_check_operand(operand, fields) {
                 Ok(value) => Ok(value),
@@ -256,6 +257,7 @@ fn decode_check_operand_charged<'root, 'p>(
             }
         }
         CheckOperand::Unsigned(value) => Ok(*value),
+        CheckOperand::Boolean(value) => Ok(u64::from(*value)),
         CheckOperand::Arithmetic { op, left, right } => {
             let left = decode_check_operand_charged(call, site, left, fields)?;
             let right = decode_check_operand_charged(call, site, right, fields)?;
@@ -297,7 +299,7 @@ fn encode_check_operand_charged<'root, 'p>(
     bit: BitOffset,
 ) -> Result<u64, ExecError> {
     match operand {
-        CheckOperand::Field(_) => {
+        CheckOperand::Field(_) | CheckOperand::BooleanField(_) => {
             charge_eval_steps(call, site, 1)?;
             match encode_check_operand(operand, values) {
                 Ok(value) => Ok(value),
@@ -310,6 +312,7 @@ fn encode_check_operand_charged<'root, 'p>(
             }
         }
         CheckOperand::Unsigned(value) => Ok(*value),
+        CheckOperand::Boolean(value) => Ok(u64::from(*value)),
         CheckOperand::Arithmetic { op, left, right } => {
             let left = encode_check_operand_charged(call, site, left, values, bit)?;
             let right = encode_check_operand_charged(call, site, right, values, bit)?;
@@ -740,6 +743,11 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64
             }
             _ => Err(CheckEvalError::Missing),
         },
+        CheckOperand::BooleanField(spec) => match fields.get(spec.field) {
+            Some(Presence::Present(Value::Bool(value))) => Ok(u64::from(*value)),
+            _ => Err(CheckEvalError::Missing),
+        },
+        CheckOperand::Boolean(value) => Ok(u64::from(*value)),
         CheckOperand::Unsigned(value) => Ok(*value),
         CheckOperand::Arithmetic { op, left, right } => {
             let left = decode_check_operand(left, fields)?;
@@ -769,6 +777,11 @@ fn encode_check_operand(
             Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => Ok(*value),
             _ => Err(CheckEvalError::Missing),
         },
+        CheckOperand::BooleanField(spec) => match values.get(&spec.field) {
+            Some(Value::Bool(value)) => Ok(u64::from(*value)),
+            _ => Err(CheckEvalError::Missing),
+        },
+        CheckOperand::Boolean(value) => Ok(u64::from(*value)),
         CheckOperand::Unsigned(value) => Ok(*value),
         CheckOperand::Arithmetic { op, left, right } => {
             let left = encode_check_operand(left, values)?;

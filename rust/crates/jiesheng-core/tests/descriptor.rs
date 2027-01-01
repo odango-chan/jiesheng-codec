@@ -11095,3 +11095,171 @@ fn c5_guarded_bit_string_fields_use_the_bits_executor() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
 }
+
+fn boolean_eq_check_source() -> &'static str {
+    r#"syntax = "proto3";
+package pbeq;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pbeq.BoolEqCheck" };
+message BoolEqCheck {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "bool-eq" TEST_EXPR: { OP: EQ ARG: { REF: "enabled" } ARG: { B: __BOOL__ } } };
+  bool enabled = 1 [(codec.BITS) = 1];
+  uint32 tail = 2 [(codec.BITS) = 7];
+}
+"#
+}
+
+#[test]
+fn c2_boolean_equality_checks_compare_boolean_fields_and_constants() {
+    for (expected, valid_wire, invalid_wire) in [(true, 0xAAu8, 0x2Au8), (false, 0x2Au8, 0xAAu8)] {
+        let source =
+            boolean_eq_check_source().replace("__BOOL__", if expected { "true" } else { "false" });
+        let (bytes, plan) = authoring_plan(&source);
+        let message = plan.contract.message("pbeq.BoolEqCheck").unwrap();
+        let (enabled, tail) = (message.fields[0].id, message.fields[1].id);
+        let limits = roomy_call(bytes.len());
+
+        let decoded = decode_plan(&plan, &[valid_wire], limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(8));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(enabled),
+            Some(&Presence::Present(Value::Bool(expected)))
+        );
+        assert_eq!(
+            fields.get(tail),
+            Some(&Presence::Present(Value::UInt {
+                width: 7,
+                value: 0x2A
+            }))
+        );
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("boolean eq check valid decode steps ({expected}): {decode_steps}");
+
+        let mut input = EncodeInput::new();
+        input.insert(enabled, Value::Bool(expected));
+        input.insert(tail, Value::uint(7, 0x2A).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, vec![valid_wire]);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("boolean eq check valid encode steps ({expected}): {encode_steps}");
+
+        let error = decode_plan(&plan, &[invalid_wire], limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidConditionState);
+        assert_eq!(error.bit, Some(BitOffset(8)));
+        let invalid_decode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("boolean eq check invalid decode steps ({expected}): {invalid_decode_steps}");
+
+        let mut invalid = EncodeInput::new();
+        invalid.insert(enabled, Value::Bool(!expected));
+        invalid.insert(tail, Value::uint(7, 0x2A).unwrap());
+        let error = encode_plan(&plan, &invalid, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidConditionState);
+        assert_eq!(error.bit, Some(BitOffset(8)));
+        let invalid_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("boolean eq check invalid encode steps ({expected}): {invalid_encode_steps}");
+    }
+
+    let base = boolean_eq_check_source().replace("__BOOL__", "true");
+    let good = "{ OP: EQ ARG: { REF: \"enabled\" } ARG: { B: true } }";
+    let bad = [
+        "{ OP: EQ ARG: { REF: \"enabled\" } ARG: { U: 1 } }",
+        "{ OP: LT ARG: { REF: \"enabled\" } ARG: { B: true } }",
+        "{ OP: EQ ARG: { OP: ADD ARG: { REF: \"enabled\" } ARG: { U: 1 } } ARG: { U: 2 } }",
+        "{ OP: EQ ARG: { OP: IF ARG: { PRESENT: \"enabled\" } ARG: { REF: \"enabled\" } ARG: { B: false } } ARG: { B: true } }",
+    ];
+    for expression in bad {
+        let source = base.replace(good, expression);
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "bad-bool-eq.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::InvalidSource, "expression: {expression}");
+    }
+}
+
+fn boolean_eq_guard_source() -> &'static str {
+    r#"syntax = "proto3";
+package pbeq;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pbeq.BoolEqGuard" };
+message BoolEqGuard {
+  option (codec.SEQUENCE) = true;
+  bool enabled = 1 [(codec.BITS) = 1];
+  uint32 value = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "enabled" } ARG: { B: true } }
+    RECEIVE: { OP: EQ ARG: { REF: "enabled" } ARG: { B: true } }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 7];
+}
+"#
+}
+
+#[test]
+fn c5_boolean_equality_guards_control_guarded_scalar_presence() {
+    let (bytes, plan) = authoring_plan(boolean_eq_guard_source());
+    let message = plan.contract.message("pbeq.BoolEqGuard").unwrap();
+    let (enabled, value, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xD5, 0x2A], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(enabled),
+        Some(&Presence::Present(Value::Bool(true)))
+    );
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    let present_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("boolean eq guard present decode steps: {present_decode_steps}");
+
+    let mut present = EncodeInput::new();
+    present.insert(enabled, Value::Bool(true));
+    present.insert(value, Value::uint(8, 0xAA).unwrap());
+    present.insert(tail, Value::uint(7, 0x2A).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xD5, 0x2A]);
+    let present_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("boolean eq guard present encode steps: {present_encode_steps}");
+
+    let decoded = decode_plan(&plan, &[0x2A], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(enabled),
+        Some(&Presence::Present(Value::Bool(false)))
+    );
+    assert!(fields.get(value).is_none());
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("boolean eq guard absent decode steps: {absent_decode_steps}");
+
+    let mut absent = EncodeInput::new();
+    absent.insert(enabled, Value::Bool(false));
+    absent.insert(tail, Value::uint(7, 0x2A).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x2A]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("boolean eq guard absent encode steps: {absent_encode_steps}");
+}

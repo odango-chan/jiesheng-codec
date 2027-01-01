@@ -4002,6 +4002,15 @@ fn parse_check_operand(
                 scalar_fields,
                 presence_fields,
             )?;
+            if operand_has_boolean(&then_branch) || operand_has_boolean(&else_branch) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
             return Ok((
                 CheckOperand::If {
                     condition: Box::new(condition),
@@ -4036,6 +4045,15 @@ fn parse_check_operand(
             scalar_fields,
             presence_fields,
         )?;
+        if operand_has_boolean(&left) || operand_has_boolean(&right) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_message.full_name.clone(),
+            ));
+        }
         return Ok((
             CheckOperand::Arithmetic {
                 op,
@@ -4074,16 +4092,17 @@ fn parse_check_operand(
                     contract_message.full_name.clone(),
                 ));
             };
-            if spec.primitive != PrimitiveType::Unsigned {
-                return Err(plan_error(
+            match spec.primitive {
+                PrimitiveType::Unsigned => Ok((CheckOperand::Field(spec.clone()), 1)),
+                PrimitiveType::Boolean => Ok((CheckOperand::BooleanField(spec.clone()), 1)),
+                _ => Err(plan_error(
                     artifact,
                     budget,
                     Phase::Lower,
                     Code::UnsupportedRequiredConstruct,
                     contract_message.full_name.clone(),
-                ));
+                )),
             }
-            Ok((CheckOperand::Field(spec.clone()), 1))
         }
         "U" => {
             let DecodedValue::Uint64(value) = fields[0].value else {
@@ -4097,6 +4116,18 @@ fn parse_check_operand(
             };
             Ok((CheckOperand::Unsigned(value), 0))
         }
+        "B" => {
+            let DecodedValue::Bool(value) = fields[0].value else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            Ok((CheckOperand::Boolean(value), 0))
+        }
         _ => Err(plan_error(
             artifact,
             budget,
@@ -4104,6 +4135,21 @@ fn parse_check_operand(
             Code::UnsupportedRequiredConstruct,
             contract_message.full_name.clone(),
         )),
+    }
+}
+
+fn operand_has_boolean(operand: &CheckOperand) -> bool {
+    match operand {
+        CheckOperand::BooleanField(_) | CheckOperand::Boolean(_) => true,
+        CheckOperand::Field(_) | CheckOperand::Unsigned(_) => false,
+        CheckOperand::Arithmetic { left, right, .. } => {
+            operand_has_boolean(left) || operand_has_boolean(right)
+        }
+        CheckOperand::If {
+            then_branch,
+            else_branch,
+            ..
+        } => operand_has_boolean(then_branch) || operand_has_boolean(else_branch),
     }
 }
 
@@ -4186,6 +4232,30 @@ fn parse_check_expr(
         scalar_fields,
         presence_fields,
     )?;
+    let left_boolean = matches!(
+        &left,
+        CheckOperand::BooleanField(_) | CheckOperand::Boolean(_)
+    );
+    let right_boolean = matches!(
+        &right,
+        CheckOperand::BooleanField(_) | CheckOperand::Boolean(_)
+    );
+    if left_boolean || right_boolean {
+        if left_boolean != right_boolean || comparison == ComparisonOp::Lt {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_message.full_name.clone(),
+            ));
+        }
+        return Ok(CheckTest {
+            left,
+            right,
+            comparison,
+        });
+    }
     match (&left, &right) {
         (CheckOperand::Arithmetic { .. }, _) | (_, CheckOperand::Arithmetic { .. }) => {}
         (CheckOperand::If { .. }, _) | (_, CheckOperand::If { .. }) => {}
@@ -4203,6 +4273,10 @@ fn parse_check_expr(
             }
         }
         (CheckOperand::Unsigned(_), CheckOperand::Unsigned(_)) => {}
+        (CheckOperand::BooleanField(_), _)
+        | (_, CheckOperand::BooleanField(_))
+        | (CheckOperand::Boolean(_), _)
+        | (_, CheckOperand::Boolean(_)) => {}
     }
     Ok(CheckTest {
         left,
