@@ -5587,6 +5587,10 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         )
     })?;
+    let count_ref_signed = field_ref
+        .as_ref()
+        .and_then(|name| scalar_fields.get(name))
+        .is_some_and(|reference| reference.primitive == PrimitiveType::Signed);
     let termination = match (
         count_prefix_bits,
         fixed_count,
@@ -5609,7 +5613,10 @@ fn lower_repeated_scalar(
                     contract_field.full_name.clone(),
                 ));
             };
-            if reference.primitive != PrimitiveType::Unsigned {
+            if !matches!(
+                reference.primitive,
+                PrimitiveType::Unsigned | PrimitiveType::Signed
+            ) {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -5651,6 +5658,11 @@ fn lower_repeated_scalar(
             (1u64 << prefix_bits) - 1
         }),
         RepeatTermination::FixedCount { count } => Some(count),
+        RepeatTermination::FieldRef { width, .. } if count_ref_signed => Some(if width == 64 {
+            (1u64 << 63) - 1
+        } else {
+            (1u64 << (width - 1)) - 1
+        }),
         RepeatTermination::FieldRef { width, .. } => Some(if width == 64 {
             u64::MAX
         } else {

@@ -5840,7 +5840,7 @@ fn c6_field_ref_count_reads_and_asserts_an_earlier_unsigned_scalar() {
 }
 
 #[test]
-fn c6_field_ref_count_rejects_unavailable_and_non_unsigned_references_at_load() {
+fn c6_field_ref_count_rejects_unavailable_and_non_integer_references_at_load() {
     let base = referenced_count_scalar_source();
     let cases = [
         (
@@ -5850,7 +5850,7 @@ fn c6_field_ref_count_rejects_unavailable_and_non_unsigned_references_at_load() 
         (
             base.replace(
                 "uint32 count = 1 [(codec.BITS) = 8];",
-                "sint32 count = 1 [(codec.BITS) = 8];",
+                "bool count = 1 [(codec.BITS) = 1];",
             ),
             Code::UnsupportedRequiredConstruct,
         ),
@@ -13420,4 +13420,77 @@ fn c4_fact_key_tables_accept_signed_ref_selectors() {
     assert_eq!(negative_encode_steps, 14);
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.path, "ptc.UnitCase.key");
+}
+
+#[test]
+fn c6_count_field_ref_accepts_nonnegative_signed_sources() {
+    let source = r#"syntax = "proto3";
+package prsc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prsc.CountRef" };
+message CountRef {
+  option (codec.SEQUENCE) = true;
+  sint32 n = 1 [(codec.BITS) = 8];
+  repeated uint32 values = 2 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { FIELD_REF: "n" } MAX_PHYSICAL: 4
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("prsc.CountRef").unwrap();
+    let (count, values, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        )))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 41);
+
+    let error = decode_plan(&plan, &[0xFF, 0x33], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    let negative_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(negative_steps, 13);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "prsc.CountRef.values");
+
+    let mut input = EncodeInput::new();
+    input.insert(count, Value::sint(8, 2).unwrap());
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x11, 0x22, 0x33]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 41);
+
+    let mut negative = EncodeInput::new();
+    negative.insert(count, Value::sint(8, -1).unwrap());
+    negative.insert(values, Value::repeated(values, vec![]));
+    negative.insert(tail, Value::uint(8, 0x33).unwrap());
+    let error = encode_plan(&plan, &negative, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    let negative_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(negative_encode_steps, 13);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "prsc.CountRef.values");
 }
