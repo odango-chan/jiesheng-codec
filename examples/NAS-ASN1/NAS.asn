@@ -1139,9 +1139,7 @@ FiveGmmCapability ::= SEQUENCE {
     mlcsup Boolean OPTIONAL,
     n-5-g-pro-se-mci Boolean OPTIONAL,
     ophpae Boolean OPTIONAL,
-    spare-region-1 UInt8 (0) OPTIONAL,
-    spare-region-2 UInt8 (0) OPTIONAL,
-    spare-region-3 UInt8 (0) OPTIONAL
+    spare-region-tail SEQUENCE (SIZE (0..3)) OF UInt8 (0)
 }
 
 -- TS 24.501 9.11.3.2   5GMM cause
@@ -1385,36 +1383,7 @@ AllowedPduSessionStatus ::= SEQUENCE {
     psi-10 Boolean,
     psi-9 Boolean,
     psi-8 Boolean,
-    spare-region-1 UInt8 (0) OPTIONAL,
-    spare-region-2 UInt8 (0) OPTIONAL,
-    spare-region-3 UInt8 (0) OPTIONAL,
-    spare-region-4 UInt8 (0) OPTIONAL,
-    spare-region-5 UInt8 (0) OPTIONAL,
-    spare-region-6 UInt8 (0) OPTIONAL,
-    spare-region-7 UInt8 (0) OPTIONAL,
-    spare-region-8 UInt8 (0) OPTIONAL,
-    spare-region-9 UInt8 (0) OPTIONAL,
-    spare-region-10 UInt8 (0) OPTIONAL,
-    spare-region-11 UInt8 (0) OPTIONAL,
-    spare-region-12 UInt8 (0) OPTIONAL,
-    spare-region-13 UInt8 (0) OPTIONAL,
-    spare-region-14 UInt8 (0) OPTIONAL,
-    spare-region-15 UInt8 (0) OPTIONAL,
-    spare-region-16 UInt8 (0) OPTIONAL,
-    spare-region-17 UInt8 (0) OPTIONAL,
-    spare-region-18 UInt8 (0) OPTIONAL,
-    spare-region-19 UInt8 (0) OPTIONAL,
-    spare-region-20 UInt8 (0) OPTIONAL,
-    spare-region-21 UInt8 (0) OPTIONAL,
-    spare-region-22 UInt8 (0) OPTIONAL,
-    spare-region-23 UInt8 (0) OPTIONAL,
-    spare-region-24 UInt8 (0) OPTIONAL,
-    spare-region-25 UInt8 (0) OPTIONAL,
-    spare-region-26 UInt8 (0) OPTIONAL,
-    spare-region-27 UInt8 (0) OPTIONAL,
-    spare-region-28 UInt8 (0) OPTIONAL,
-    spare-region-29 UInt8 (0) OPTIONAL,
-    spare-region-30 UInt8 (0) OPTIONAL
+    spare-region-tail SEQUENCE (SIZE (0..30)) OF UInt8 (0)
 }
 
 -- TS 24.501 9.11.3.14   Authentication failure parameter
@@ -1503,7 +1472,7 @@ CipheringKeyData ::= SEQUENCE {
 
 CipheringDataSet ::= SEQUENCE {
     ciphering-set-id UInt16,
-    ciphering-key OCTET STRING,
+    ciphering-key OCTET STRING (SIZE (16)),
     spare-region-1 UInt3 (0),
     c0-length UInt5 (0..16),
     c0 OCTET STRING (SIZE (0..16)),
@@ -1803,36 +1772,7 @@ PduSessionReactivationResult ::= SEQUENCE {
     psi-10 Boolean,
     psi-9 Boolean,
     psi-8 Boolean,
-    spare-region-1 UInt8 (0) OPTIONAL,
-    spare-region-2 UInt8 (0) OPTIONAL,
-    spare-region-3 UInt8 (0) OPTIONAL,
-    spare-region-4 UInt8 (0) OPTIONAL,
-    spare-region-5 UInt8 (0) OPTIONAL,
-    spare-region-6 UInt8 (0) OPTIONAL,
-    spare-region-7 UInt8 (0) OPTIONAL,
-    spare-region-8 UInt8 (0) OPTIONAL,
-    spare-region-9 UInt8 (0) OPTIONAL,
-    spare-region-10 UInt8 (0) OPTIONAL,
-    spare-region-11 UInt8 (0) OPTIONAL,
-    spare-region-12 UInt8 (0) OPTIONAL,
-    spare-region-13 UInt8 (0) OPTIONAL,
-    spare-region-14 UInt8 (0) OPTIONAL,
-    spare-region-15 UInt8 (0) OPTIONAL,
-    spare-region-16 UInt8 (0) OPTIONAL,
-    spare-region-17 UInt8 (0) OPTIONAL,
-    spare-region-18 UInt8 (0) OPTIONAL,
-    spare-region-19 UInt8 (0) OPTIONAL,
-    spare-region-20 UInt8 (0) OPTIONAL,
-    spare-region-21 UInt8 (0) OPTIONAL,
-    spare-region-22 UInt8 (0) OPTIONAL,
-    spare-region-23 UInt8 (0) OPTIONAL,
-    spare-region-24 UInt8 (0) OPTIONAL,
-    spare-region-25 UInt8 (0) OPTIONAL,
-    spare-region-26 UInt8 (0) OPTIONAL,
-    spare-region-27 UInt8 (0) OPTIONAL,
-    spare-region-28 UInt8 (0) OPTIONAL,
-    spare-region-29 UInt8 (0) OPTIONAL,
-    spare-region-30 UInt8 (0) OPTIONAL
+    spare-region-tail SEQUENCE (SIZE (0..30)) OF UInt8 (0)
 }
 
 -- TS 24.501 9.11.3.43   PDU session reactivation result error cause
@@ -1863,36 +1803,7 @@ PduSessionStatus ::= SEQUENCE {
     psi-10 Boolean,
     psi-9 Boolean,
     psi-8 Boolean,
-    spare-region-1 UInt8 (0) OPTIONAL,
-    spare-region-2 UInt8 (0) OPTIONAL,
-    spare-region-3 UInt8 (0) OPTIONAL,
-    spare-region-4 UInt8 (0) OPTIONAL,
-    spare-region-5 UInt8 (0) OPTIONAL,
-    spare-region-6 UInt8 (0) OPTIONAL,
-    spare-region-7 UInt8 (0) OPTIONAL,
-    spare-region-8 UInt8 (0) OPTIONAL,
-    spare-region-9 UInt8 (0) OPTIONAL,
-    spare-region-10 UInt8 (0) OPTIONAL,
-    spare-region-11 UInt8 (0) OPTIONAL,
-    spare-region-12 UInt8 (0) OPTIONAL,
-    spare-region-13 UInt8 (0) OPTIONAL,
-    spare-region-14 UInt8 (0) OPTIONAL,
-    spare-region-15 UInt8 (0) OPTIONAL,
-    spare-region-16 UInt8 (0) OPTIONAL,
-    spare-region-17 UInt8 (0) OPTIONAL,
-    spare-region-18 UInt8 (0) OPTIONAL,
-    spare-region-19 UInt8 (0) OPTIONAL,
-    spare-region-20 UInt8 (0) OPTIONAL,
-    spare-region-21 UInt8 (0) OPTIONAL,
-    spare-region-22 UInt8 (0) OPTIONAL,
-    spare-region-23 UInt8 (0) OPTIONAL,
-    spare-region-24 UInt8 (0) OPTIONAL,
-    spare-region-25 UInt8 (0) OPTIONAL,
-    spare-region-26 UInt8 (0) OPTIONAL,
-    spare-region-27 UInt8 (0) OPTIONAL,
-    spare-region-28 UInt8 (0) OPTIONAL,
-    spare-region-29 UInt8 (0) OPTIONAL,
-    spare-region-30 UInt8 (0) OPTIONAL
+    spare-region-tail SEQUENCE (SIZE (0..30)) OF UInt8 (0)
 }
 
 -- TS 24.501 9.11.3.45   PLMN list
@@ -2325,10 +2236,7 @@ UeSecurityCapability ::= SEQUENCE {
     eia5 Boolean OPTIONAL,
     eia6 Boolean OPTIONAL,
     eia7 Boolean OPTIONAL,
-    spare-region-1 UInt8 (0) OPTIONAL,
-    spare-region-2 UInt8 (0) OPTIONAL,
-    spare-region-3 UInt8 (0) OPTIONAL,
-    spare-region-4 UInt8 (0) OPTIONAL
+    spare-region-tail SEQUENCE (SIZE (0..4)) OF UInt8 (0)
 }
 
 -- TS 24.501 9.11.3.55   UE's usage setting
@@ -2362,36 +2270,7 @@ UplinkDataStatus ::= SEQUENCE {
     psi-10 Boolean,
     psi-9 Boolean,
     psi-8 Boolean,
-    spare-region-1 UInt8 (0) OPTIONAL,
-    spare-region-2 UInt8 (0) OPTIONAL,
-    spare-region-3 UInt8 (0) OPTIONAL,
-    spare-region-4 UInt8 (0) OPTIONAL,
-    spare-region-5 UInt8 (0) OPTIONAL,
-    spare-region-6 UInt8 (0) OPTIONAL,
-    spare-region-7 UInt8 (0) OPTIONAL,
-    spare-region-8 UInt8 (0) OPTIONAL,
-    spare-region-9 UInt8 (0) OPTIONAL,
-    spare-region-10 UInt8 (0) OPTIONAL,
-    spare-region-11 UInt8 (0) OPTIONAL,
-    spare-region-12 UInt8 (0) OPTIONAL,
-    spare-region-13 UInt8 (0) OPTIONAL,
-    spare-region-14 UInt8 (0) OPTIONAL,
-    spare-region-15 UInt8 (0) OPTIONAL,
-    spare-region-16 UInt8 (0) OPTIONAL,
-    spare-region-17 UInt8 (0) OPTIONAL,
-    spare-region-18 UInt8 (0) OPTIONAL,
-    spare-region-19 UInt8 (0) OPTIONAL,
-    spare-region-20 UInt8 (0) OPTIONAL,
-    spare-region-21 UInt8 (0) OPTIONAL,
-    spare-region-22 UInt8 (0) OPTIONAL,
-    spare-region-23 UInt8 (0) OPTIONAL,
-    spare-region-24 UInt8 (0) OPTIONAL,
-    spare-region-25 UInt8 (0) OPTIONAL,
-    spare-region-26 UInt8 (0) OPTIONAL,
-    spare-region-27 UInt8 (0) OPTIONAL,
-    spare-region-28 UInt8 (0) OPTIONAL,
-    spare-region-29 UInt8 (0) OPTIONAL,
-    spare-region-30 UInt8 (0) OPTIONAL
+    spare-region-tail SEQUENCE (SIZE (0..30)) OF UInt8 (0)
 }
 
 -- TS 24.501 9.11.3.68   UE radio capability ID
@@ -3113,6 +2992,7 @@ QosModificationTail ::= SEQUENCE {
 }
 
 QosFlowBinding ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
     segregation Boolean OPTIONAL,
     qos-flow-identifier UInt6
 }
@@ -3127,6 +3007,7 @@ PacketFilterList ::= SEQUENCE {
 }
 
 PacketFilter ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
     direction PacketFilterDirection,
     identifier UInt4,
     length-of-packet-filter-contents Length8,
@@ -3551,7 +3432,7 @@ PduAddress ::= SEQUENCE {
         pdu-address-ipv6 [2] PduAddressIpv6Information,
         pdu-address-ipv4v6 [3] PduAddressIpv4v6Information
     },
-    smf-ipv6-link-local-address OCTET STRING OPTIONAL
+    smf-ipv6-link-local-address OCTET STRING (SIZE (16)) OPTIONAL
 }
 
 PduAddressIpv4Information ::= SEQUENCE {
@@ -3604,18 +3485,7 @@ FiveGsmNetworkFeatureSupport ::= SEQUENCE {
     spare-region-1 UInt6 (0),
     naps Boolean,
     ept-s1 Boolean,
-    spare-region-2 UInt8 (0) OPTIONAL,
-    spare-region-3 UInt8 (0) OPTIONAL,
-    spare-region-4 UInt8 (0) OPTIONAL,
-    spare-region-5 UInt8 (0) OPTIONAL,
-    spare-region-6 UInt8 (0) OPTIONAL,
-    spare-region-7 UInt8 (0) OPTIONAL,
-    spare-region-8 UInt8 (0) OPTIONAL,
-    spare-region-9 UInt8 (0) OPTIONAL,
-    spare-region-10 UInt8 (0) OPTIONAL,
-    spare-region-11 UInt8 (0) OPTIONAL,
-    spare-region-12 UInt8 (0) OPTIONAL,
-    spare-region-13 UInt8 (0) OPTIONAL
+    spare-region-tail SEQUENCE (SIZE (0..12)) OF UInt8 (0)
 }
 
 -- TS 24.501 9.11.4.20   Serving PLMN rate control

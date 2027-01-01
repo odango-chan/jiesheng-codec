@@ -109,7 +109,6 @@ def project():
 
 def dump():
     print('Native definitions',len(types),len(products),flush=True)
-    print('Native format',types['QosRule'],types['SorPolygon'],flush=True)
     data=project()
     assert not any(s in data for s in ('(COMPONENT)','option (','extend google','import "'))
     (bindings/'nas_values.proto').write_text(data)
@@ -147,7 +146,8 @@ def compare():
         s['reordered_products']+=ordered!=[f.name for f in orig.field]
         s['choices']+=len(orig.oneof_decl)
         s['pure_choices']+=t['type']=='CHOICE'
-        s['fixed_regions']+=sum(f['name'].startswith('spare-region-') for f in t['members'])
+        s['fixed_regions']+=sum(f['size'][0][1] if f['name']=='spare-region-tail' else 1
+                                for f in t['members'] if f['name'].startswith('spare-region-'))
         for i,f in enumerate(orig.field):
             group,g=target[f.name]
             base=inner(g)
@@ -224,4 +224,5 @@ if __name__=='__main__':
     if '--compare' in sys.argv:
         compare()
     else:
-        dump()
+        from native_cases import verify
+        verify(dump(),types,products,bindings,reports)
