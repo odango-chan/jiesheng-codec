@@ -12,6 +12,51 @@ on:
 permissions:
   contents: read
 jobs:
+  admission-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3595259c995b954b29af2e56bf1a4ef5ceef70fe
+          persist-credentials: false
+          path: pinned-core
+          sparse-checkout: |
+            rust
+            examples/NAS
+      - name: Compile 58 ordinary RC1 inputs and the single direct closure without changes
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          diff -qr examples/NAS pinned-core/examples/NAS
+          mkdir -p admission/rc1
+          target="$GITHUB_WORKSPACE/admission"
+          export PATH="$RUNNER_TEMP/pb/bin:$PATH"
+          args=(-I. -I"$RUNNER_TEMP/pb/include" --include_imports)
+          (cd examples/NAS
+            for entry in entry/*.proto; do
+              protoc "${args[@]}" --descriptor_set_out="$target/rc1/$(basename "$entry" .proto).pb" "$entry"
+            done)
+          (cd examples/NAS-Protobuf
+            protoc "${args[@]}" --descriptor_set_out="$target/nas.pb" *.proto)
+      - name: Run external preflight against the pinned review candidate
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal --no-self-update
+          cargo +1.101.0 build --locked --manifest-path pinned-core/Cargo.toml --lib -p jiesheng-core --target-dir "$RUNNER_TEMP/compiled"
+          lib="$RUNNER_TEMP/compiled/debug"
+          rustc +1.101.0 --edition 2024 experiments/poc/nas-authoring-34/admission_probe.rs --extern jiesheng_core="$lib/libjiesheng_core.rlib" -L dependency="$lib/deps" -o "$RUNNER_TEMP/probe"
+          "$RUNNER_TEMP/probe" admission/rc1/*.pb admission/nas.pb | tee admission/load.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-admission-control
+          path: admission/load.tsv
+          if-no-files-found: warn
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
