@@ -4928,8 +4928,11 @@ fn lower_checks(
                     ));
                 };
                 let width = repeated.element.width;
-                let ordered_key_supported = repeated.element.primitive == PrimitiveType::Unsigned
-                    || (repeated.element.primitive == PrimitiveType::Boolean && width == 1);
+                let ordered_key_supported = match repeated.element.primitive {
+                    PrimitiveType::Unsigned | PrimitiveType::Enum => true,
+                    PrimitiveType::Boolean => width == 1,
+                    PrimitiveType::Signed => false,
+                };
                 if width == 0
                     || width > 64
                     || !ordered_key_supported
@@ -4943,6 +4946,11 @@ fn lower_checks(
                         path,
                     ));
                 }
+                let enum_values = if repeated.element.primitive == PrimitiveType::Enum {
+                    repeated.element.enum_values.clone()
+                } else {
+                    Vec::new()
+                };
                 if kind == 3 {
                     ExitCheckOp::FollowedBy {
                         list: repeated.field,
@@ -4950,6 +4958,7 @@ fn lower_checks(
                         a,
                         b,
                         physical: physical.unwrap_or(false),
+                        enum_values,
                     }
                 } else {
                     ExitCheckOp::AdjacentPairs {
@@ -4958,6 +4967,7 @@ fn lower_checks(
                         a,
                         b,
                         physical: physical.unwrap_or(false),
+                        enum_values,
                     }
                 }
             }

@@ -1128,6 +1128,7 @@ fn check_ordered_keys<'root, 'p>(
     a: u64,
     b: u64,
     adjacent: bool,
+    enum_values: &[crate::ir::EnumWireValue],
     _physical: bool,
     bit: BitOffset,
 ) -> Result<(), ExecError> {
@@ -1150,6 +1151,12 @@ fn check_ordered_keys<'root, 'p>(
                 value,
             } if u64::from(*actual) == width => *value,
             Value::Bool(value) if width == 1 => u64::from(*value),
+            Value::Enum { number, .. } => {
+                match enum_values.iter().find(|entry| entry.number == *number) {
+                    Some(entry) => entry.code,
+                    None => return Err(fail(call, &site, Code::InvalidConditionState, Some(bit))),
+                }
+            }
             _ => return Err(fail(call, &site, Code::InvalidConditionState, Some(bit))),
         };
         if adjacent {
@@ -2625,6 +2632,7 @@ fn decode_node<'p, 'root>(
                         a,
                         b,
                         physical,
+                        enum_values,
                     }
                     | ExitCheckOp::AdjacentPairs {
                         list,
@@ -2632,12 +2640,22 @@ fn decode_node<'p, 'root>(
                         a,
                         b,
                         physical,
+                        enum_values,
                     } => {
                         let adjacent = matches!(&check.op, ExitCheckOp::AdjacentPairs { .. });
                         let items = decode_repeated_items(*list, fields);
                         let bit = call.cursor_pos();
                         check_ordered_keys(
-                            call, site, items, *width, *a, *b, adjacent, *physical, bit,
+                            call,
+                            site,
+                            items,
+                            *width,
+                            *a,
+                            *b,
+                            adjacent,
+                            enum_values,
+                            *physical,
+                            bit,
                         )?;
                     }
                 }
@@ -4512,6 +4530,7 @@ fn encode_node<'p, 'root>(
                         a,
                         b,
                         physical,
+                        enum_values,
                     }
                     | ExitCheckOp::AdjacentPairs {
                         list,
@@ -4519,12 +4538,22 @@ fn encode_node<'p, 'root>(
                         a,
                         b,
                         physical,
+                        enum_values,
                     } => {
                         let adjacent = matches!(&check.op, ExitCheckOp::AdjacentPairs { .. });
                         let items = encode_repeated_items(*list, values);
                         let bit = BitOffset(*offset);
                         check_ordered_keys(
-                            call, site, items, *width, *a, *b, adjacent, *physical, bit,
+                            call,
+                            site,
+                            items,
+                            *width,
+                            *a,
+                            *b,
+                            adjacent,
+                            enum_values,
+                            *physical,
+                            bit,
                         )?;
                     }
                 }

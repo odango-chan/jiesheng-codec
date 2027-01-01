@@ -13118,3 +13118,129 @@ fn c2_value_refs_read_scalar_span_bodies() {
     let encode_reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(encode_reject_steps, 33);
 }
+
+#[test]
+fn c2_ordered_list_checks_accept_enum_repeated_elements() {
+    let followed_source = r#"syntax = "proto3";
+package pre;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pre.Ordered" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message Ordered {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "follow" KIND: FOLLOWED_BY SLOT: "colors" A: 5 B: 7 };
+  repeated Color colors = 1 [(codec.BITS) = 4, (codec.SEQUENCE_OF) = {
+    COUNT: { FIXED: 2 } MAX_PHYSICAL: 2
+  }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(followed_source);
+    let message = plan.contract.message("pre.Ordered").unwrap();
+    let color_id = plan.contract.enum_by_name("pre.Color").unwrap().id;
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x57], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 18);
+
+    let error = decode_plan(&plan, &[0x55], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "pre.Ordered.CHECK[follow]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 18);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::enum_number(color_id, 1),
+                Value::enum_number(color_id, 2),
+            ],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x57]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 18);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::enum_number(color_id, 1),
+                Value::enum_number(color_id, 1),
+            ],
+        ),
+    );
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.path, "pre.Ordered.CHECK[follow]");
+    let encode_reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_reject_steps, 18);
+
+    let adjacent_source = r#"syntax = "proto3";
+package pre;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pre.Ordered" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message Ordered {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "adjacent" KIND: ADJACENT_PAIRS SLOT: "colors" A: 5 B: 7 PHYSICAL: true
+  };
+  repeated Color colors = 1 [(codec.BITS) = 4, (codec.SEQUENCE_OF) = {
+    COUNT: { FIXED: 2 } MAX_PHYSICAL: 2
+  }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(adjacent_source);
+    let message = plan.contract.message("pre.Ordered").unwrap();
+    let color_id = plan.contract.enum_by_name("pre.Color").unwrap().id;
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x57], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 18);
+
+    let error = decode_plan(&plan, &[0x75], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "pre.Ordered.CHECK[adjacent]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 17);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::enum_number(color_id, 1),
+                Value::enum_number(color_id, 2),
+            ],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x57]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 18);
+}

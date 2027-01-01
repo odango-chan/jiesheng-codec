@@ -259,6 +259,7 @@ pub enum ExitCheckOp {
         a: u64,
         b: u64,
         physical: bool,
+        enum_values: Vec<EnumWireValue>,
     },
     AdjacentPairs {
         list: crate::value::FieldId,
@@ -266,6 +267,7 @@ pub enum ExitCheckOp {
         a: u64,
         b: u64,
         physical: bool,
+        enum_values: Vec<EnumWireValue>,
     },
 }
 
