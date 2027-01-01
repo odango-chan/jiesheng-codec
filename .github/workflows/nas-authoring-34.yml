@@ -62,6 +62,8 @@ jobs:
           done
       - name: Compare rule bodies, reconstruct bit layouts and run finite NAS differentials
         run: python -B "$TESTS/layout.py" "$OUT"
+      - name: Join archived rule decisions and audit local projections
+        run: python -B "$TESTS/rule_audit.py" "$OUT"
       - name: Test file defaults and deletion in private descriptor pools
         if: ${{ !cancelled() }}
         run: python -B "$TESTS/defaults.py" "$OUT/draft"
@@ -84,4 +86,5 @@ jobs:
             out-34/*/entries/
             out-34/*/*.json
             out-34/*.json
+            out-34/rule-audit/
           if-no-files-found: error
