@@ -17138,6 +17138,166 @@ message Item {
 }
 
 #[test]
+fn c6_count_map_distinct_logical_count_asserts_named_field() {
+    let source = r#"syntax = "proto3";
+package prcml;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prcml.MappedLogical" };
+message MappedLogical {
+  option (codec.SEQUENCE) = true;
+  uint32 logical = 1 [(codec.BITS) = 8];
+  repeated Item items = 2 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = {
+      COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4
+      LOGICAL: "logical"
+      MAP: { CODE: 2 PHYSICAL: 1 LOGICAL: 1 }
+      MAP: { CODE: 5 PHYSICAL: 3 LOGICAL: 2 }
+    }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prcml.MappedLogical").unwrap();
+    let item = plan.contract.message("prcml.Item").unwrap();
+    let (logical_field, list_field) = (list.fields[0].id, list.fields[1].id);
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x02, 0x05, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let error = decode_plan(&plan, &[0x03, 0x05, 0x11, 0x22, 0x33], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+
+    let mut three = EncodeInput::new();
+    three.insert(logical_field, Value::uint(8, 2).unwrap());
+    three.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(0x11), make_item(0x22), make_item(0x33)],
+        ),
+    );
+    let encoded = encode_plan(&plan, &three, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x05, 0x11, 0x22, 0x33]);
+
+    let mut wrong_logical = EncodeInput::new();
+    wrong_logical.insert(logical_field, Value::uint(8, 3).unwrap());
+    wrong_logical.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(0x11), make_item(0x22), make_item(0x33)],
+        ),
+    );
+    let error = encode_plan(&plan, &wrong_logical, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+
+    let missing_logical = source.replace("      LOGICAL: \"logical\"\n", "");
+    let bytes = compile_authoring(&missing_logical);
+    let error = PlanStore::default()
+        .load(
+            "missing-logical-field.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
+
+#[test]
+fn c6_field_ref_map_distinct_logical_count_asserts_named_field() {
+    let source = r#"syntax = "proto3";
+package prcmlr;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prcmlr.MappedLogical" };
+message MappedLogical {
+  option (codec.SEQUENCE) = true;
+  uint32 code = 1 [(codec.BITS) = 8];
+  uint32 logical = 2 [(codec.BITS) = 8];
+  repeated Item items = 3 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = {
+      COUNT: { FIELD_REF: "code" } MAX_PHYSICAL: 3
+      LOGICAL: "logical"
+      MAP: { CODE: 2 PHYSICAL: 1 LOGICAL: 1 }
+      MAP: { CODE: 5 PHYSICAL: 3 LOGICAL: 2 }
+    }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prcmlr.MappedLogical").unwrap();
+    let item = plan.contract.message("prcmlr.Item").unwrap();
+    let (code_field, logical_field, list_field) =
+        (list.fields[0].id, list.fields[1].id, list.fields[2].id);
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x05, 0x02, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let error = decode_plan(&plan, &[0x05, 0x03, 0x11, 0x22, 0x33], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+
+    let mut input = EncodeInput::new();
+    input.insert(code_field, Value::uint(8, 5).unwrap());
+    input.insert(logical_field, Value::uint(8, 2).unwrap());
+    input.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(0x11), make_item(0x22), make_item(0x33)],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x05, 0x02, 0x11, 0x22, 0x33]);
+
+    let mut wrong_code = EncodeInput::new();
+    wrong_code.insert(code_field, Value::uint(8, 2).unwrap());
+    wrong_code.insert(logical_field, Value::uint(8, 2).unwrap());
+    wrong_code.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(0x11), make_item(0x22), make_item(0x33)],
+        ),
+    );
+    let error = encode_plan(&plan, &wrong_code, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+}
+
+#[test]
 fn c6_finish_below_bits_consumes_message_list_residual_without_an_item() {
     let source = r#"syntax = "proto3";
 package prfb;

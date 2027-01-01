@@ -77,6 +77,7 @@ pub struct RepeatedMessageSpec {
     pub size: Option<(u64, u64)>,
     pub finish_below_bits: Option<u64>,
     pub count_map: Vec<RepeatCountMapRow>,
+    pub logical_field: Option<(FieldId, u64)>,
     pub body: Box<CheckedNode>,
 }
 

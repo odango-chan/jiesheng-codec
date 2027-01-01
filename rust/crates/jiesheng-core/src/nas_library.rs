@@ -1901,6 +1901,7 @@ fn nested_structured_body_inner(
                 size: None,
                 finish_below_bits: None,
                 count_map: Vec::new(),
+                logical_field: None,
                 body: Box::new(body),
             }));
         }

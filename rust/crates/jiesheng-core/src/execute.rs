@@ -3178,6 +3178,7 @@ fn decode_node<'p, 'root>(
             size,
             finish_below_bits,
             count_map,
+            logical_field,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -3206,14 +3207,52 @@ fn decode_node<'p, 'root>(
                             return Err(exec_error(&diagnostic, budget));
                         }
                     };
-                    let count = if count_map.is_empty() {
-                        code
+                    let (count, logical) = if count_map.is_empty() {
+                        (code, code)
                     } else {
                         let Some(row) = count_map.iter().find(|row| row.code == code) else {
                             return Err(fail(call, &site, Code::InvalidCount, Some(start)));
                         };
-                        row.physical
+                        (row.physical, row.logical)
                     };
+                    if let Some((field, width)) = logical_field {
+                        let actual = match fields.get(*field) {
+                            Some(Presence::Present(Value::UInt {
+                                width: actual,
+                                value,
+                            })) if u64::from(*actual) == *width => *value,
+                            Some(Presence::Present(Value::SInt {
+                                width: actual,
+                                value,
+                            })) if u64::from(*actual) == *width => match u64::try_from(*value) {
+                                Ok(value) => value,
+                                Err(_) => {
+                                    return Err(fail(
+                                        call,
+                                        &site,
+                                        Code::InvalidConditionState,
+                                        Some(start),
+                                    ));
+                                }
+                            },
+                            _ => {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(start),
+                                ));
+                            }
+                        };
+                        if actual != logical {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(start),
+                            ));
+                        }
+                    }
                     if count > *max_physical {
                         return Err(fail(call, &site, Code::InvalidCount, Some(start)));
                     }
@@ -3248,14 +3287,52 @@ fn decode_node<'p, 'root>(
                             ));
                         }
                     };
-                    let count = if count_map.is_empty() {
-                        code
+                    let (count, logical) = if count_map.is_empty() {
+                        (code, code)
                     } else {
                         let Some(row) = count_map.iter().find(|row| row.code == code) else {
                             return Err(fail(call, &site, Code::InvalidCount, Some(start)));
                         };
-                        row.physical
+                        (row.physical, row.logical)
                     };
+                    if let Some((field, width)) = logical_field {
+                        let actual = match fields.get(*field) {
+                            Some(Presence::Present(Value::UInt {
+                                width: actual,
+                                value,
+                            })) if u64::from(*actual) == *width => *value,
+                            Some(Presence::Present(Value::SInt {
+                                width: actual,
+                                value,
+                            })) if u64::from(*actual) == *width => match u64::try_from(*value) {
+                                Ok(value) => value,
+                                Err(_) => {
+                                    return Err(fail(
+                                        call,
+                                        &site,
+                                        Code::InvalidConditionState,
+                                        Some(start),
+                                    ));
+                                }
+                            },
+                            _ => {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(start),
+                                ));
+                            }
+                        };
+                        if actual != logical {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(start),
+                            ));
+                        }
+                    }
                     if count > *max_physical {
                         return Err(fail(call, &site, Code::InvalidCount, Some(start)));
                     }
@@ -6208,6 +6285,7 @@ fn encode_node<'p, 'root>(
             size,
             finish_below_bits: _,
             count_map,
+            logical_field,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -6284,8 +6362,8 @@ fn encode_node<'p, 'root>(
                             Some(BitOffset(*offset)),
                         ));
                     }
-                    let code = if count_map.is_empty() {
-                        count
+                    let (code, logical) = if count_map.is_empty() {
+                        (count, count)
                     } else {
                         let Some(row) = count_map.iter().find(|row| row.physical == count) else {
                             return Err(fail(
@@ -6295,8 +6373,47 @@ fn encode_node<'p, 'root>(
                                 Some(BitOffset(*offset)),
                             ));
                         };
-                        row.code
+                        (row.code, row.logical)
                     };
+                    if let Some((field, width)) = logical_field {
+                        let effective_values = encode_effective_values(plan, values);
+                        let actual = match effective_values.as_ref().unwrap_or(values).get(field) {
+                            Some(Value::UInt {
+                                width: actual,
+                                value,
+                            }) if u64::from(*actual) == *width => *value,
+                            Some(Value::SInt {
+                                width: actual,
+                                value,
+                            }) if u64::from(*actual) == *width => match u64::try_from(*value) {
+                                Ok(value) => value,
+                                Err(_) => {
+                                    return Err(fail(
+                                        call,
+                                        &site,
+                                        Code::InvalidConditionState,
+                                        Some(BitOffset(*offset)),
+                                    ));
+                                }
+                            },
+                            _ => {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(BitOffset(*offset)),
+                                ));
+                            }
+                        };
+                        if actual != logical {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(*offset)),
+                            ));
+                        }
+                    }
                     if *prefix_bits < 64 && code >= (1u64 << *prefix_bits) {
                         return Err(fail(
                             call,
@@ -6352,8 +6469,8 @@ fn encode_node<'p, 'root>(
                             ));
                         }
                     };
-                    let expected = if count_map.is_empty() {
-                        count
+                    let (expected, logical) = if count_map.is_empty() {
+                        (count, count)
                     } else {
                         let Some(row) = count_map.iter().find(|row| row.physical == count) else {
                             return Err(fail(
@@ -6363,8 +6480,46 @@ fn encode_node<'p, 'root>(
                                 Some(BitOffset(start)),
                             ));
                         };
-                        row.code
+                        (row.code, row.logical)
                     };
+                    if let Some((field, width)) = logical_field {
+                        let actual = match effective_values.as_ref().unwrap_or(values).get(field) {
+                            Some(Value::UInt {
+                                width: actual,
+                                value,
+                            }) if u64::from(*actual) == *width => *value,
+                            Some(Value::SInt {
+                                width: actual,
+                                value,
+                            }) if u64::from(*actual) == *width => match u64::try_from(*value) {
+                                Ok(value) => value,
+                                Err(_) => {
+                                    return Err(fail(
+                                        call,
+                                        &site,
+                                        Code::InvalidConditionState,
+                                        Some(BitOffset(start)),
+                                    ));
+                                }
+                            },
+                            _ => {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(BitOffset(start)),
+                                ));
+                            }
+                        };
+                        if actual != logical {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(start)),
+                            ));
+                        }
+                    }
                     if referenced != expected {
                         return Err(fail(
                             call,
