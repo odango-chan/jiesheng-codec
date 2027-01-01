@@ -8096,3 +8096,160 @@ fn c5_boolean_if_guard_controls_presence_in_both_directions() {
     assert_eq!(encoded.bytes, vec![0x23, 0x00, 0x42]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 38);
 }
+
+fn rest_message_source() -> &'static str {
+    r#"syntax = "proto3";
+package prst;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prst.Rest" };
+message Rest {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  Inner body = 2 [(codec.FRAME) = { REST: true RESERVE_BITS: 8 }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c3_rest_message_call_consumes_the_fixed_body_before_its_fixed_suffix() {
+    let (bytes, plan) = authoring_plan(rest_message_source());
+    let rest = plan.contract.message("prst.Rest").unwrap();
+    let inner = plan.contract.message("prst.Inner").unwrap();
+    let (head, tail) = (rest.fields[0].id, rest.fields[2].id);
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xAB, 0x12, 0x34, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(head),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAB
+        }))
+    );
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x12
+        }))
+    );
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x34
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x56
+        }))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 45);
+
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::uint(8, 0x34).unwrap());
+    input.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x12, 0x34, 0x56]);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::EvaluationSteps),
+        decode_steps
+    );
+
+    // Without an explicit reserve the fixed child is also accepted as the
+    // final field; this is the same executed frame as the explicit suffix.
+    let final_source = rest_message_source()
+        .replace(" REST: true RESERVE_BITS: 8", " REST: true")
+        .replace("  uint32 tail = 3 [(codec.BITS) = 8];\n", "");
+    let (bytes, plan) = authoring_plan(&final_source);
+    let rest = plan.contract.message("prst.Rest").unwrap();
+    let inner = plan.contract.message("prst.Inner").unwrap();
+    let (head, body) = (rest.fields[0].id, rest.fields[1].id);
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAB, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(body), None);
+    assert_eq!(
+        fields.get(head),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAB
+        }))
+    );
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x12
+        }))
+    );
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x34
+        }))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::uint(8, 0x34).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x12, 0x34]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 36);
+}
+
+#[test]
+fn c3_rest_message_call_rejects_wrong_reserve_and_nonfixed_suffixes_at_load() {
+    let base = rest_message_source();
+    let tail = "  uint32 tail = 3 [(codec.BITS) = 8];\n";
+    let cases = [
+        base.replace(" RESERVE_BITS: 8", ""),
+        base.replace("RESERVE_BITS: 8", "RESERVE_BITS: 7"),
+        base.replace(
+            tail,
+            "  bytes tail = 3 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];\n",
+        ),
+        base.replace("REST: true RESERVE_BITS: 8", "REST: true RESERVE_BITS: 8 UNIT: BITS"),
+        base.replace("REST: true RESERVE_BITS: 8", "REST: false RESERVE_BITS: 8"),
+        base.replace(
+            "REST: true RESERVE_BITS: 8",
+            "FIXED: 2 RESERVE_BITS: 8",
+        ),
+    ];
+    for source in cases {
+        let bytes = compile_authoring(&source);
+        let mut store = PlanStore::default();
+        let error = store
+            .load(
+                "rest.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    }
+}

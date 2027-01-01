@@ -1404,6 +1404,8 @@ fn lower_message_call(
     };
     let mut fixed = None;
     let mut prefix_bits = None;
+    let mut rest = None;
+    let mut reserve_bits = None;
     let mut unit = None;
     for option in &source.options.decoded {
         if option_suffix(&option.extension) == "WHEN" && allow_guard {
@@ -1457,6 +1459,30 @@ fn lower_message_call(
                         ));
                     }
                 },
+                "REST" => match field.value {
+                    DecodedValue::Bool(value) => rest = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.FRAME.REST", contract_field.full_name),
+                        ));
+                    }
+                },
+                "RESERVE_BITS" => match field.value {
+                    DecodedValue::Uint64(value) => reserve_bits = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.FRAME.RESERVE_BITS", contract_field.full_name),
+                        ));
+                    }
+                },
                 "UNIT" => match field.value {
                     DecodedValue::Enum { number, .. } => unit = Some(number),
                     _ => {
@@ -1481,7 +1507,12 @@ fn lower_message_call(
             }
         }
     }
-    if fixed.is_some() && prefix_bits.is_some() {
+    if (fixed.is_some() && prefix_bits.is_some())
+        || (rest.is_some_and(|value| !value)
+            && (reserve_bits.is_some() || fixed.is_some() || prefix_bits.is_some()))
+        || (rest != Some(true) && reserve_bits.is_some())
+        || (rest == Some(true) && (fixed.is_some() || prefix_bits.is_some() || unit.is_some()))
+    {
         return Err(plan_error(
             artifact,
             budget,
@@ -1540,6 +1571,24 @@ fn lower_message_call(
             child.full_name.clone(),
         ));
     };
+    if rest == Some(true) {
+        if body_bits == 0 {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        return Ok(CheckedNode::MessageCall {
+            message: message_id,
+            full_name: child.full_name.clone(),
+            region_bits: body_bits,
+            rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
+            body: Box::new(body),
+        });
+    }
     if let Some(prefix_bits) = prefix_bits {
         if prefix_bits == 0 || prefix_bits > 64 || body_bits == 0 || body_bits % unit_bits != 0 {
             return Err(plan_error(
@@ -1600,6 +1649,7 @@ fn lower_message_call(
         message: message_id,
         full_name: child.full_name.clone(),
         region_bits,
+        rest_reserve_bits: None,
         body: Box::new(body),
     })
 }
@@ -5238,6 +5288,46 @@ fn lower_sequence(
         ));
     }
     for (index, child) in children.iter().enumerate() {
+        let CheckedNode::MessageCall {
+            full_name,
+            rest_reserve_bits: Some(reserve_bits),
+            ..
+        } = child
+        else {
+            continue;
+        };
+        let mut suffix_bits = 0u64;
+        for next in &children[index + 1..] {
+            let Some(bits) = fixed_bits(next) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    full_name.clone(),
+                ));
+            };
+            suffix_bits = suffix_bits.checked_add(bits).ok_or_else(|| {
+                plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ArithmeticOverflow,
+                    full_name.clone(),
+                )
+            })?;
+        }
+        if suffix_bits != *reserve_bits {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                full_name.clone(),
+            ));
+        }
+    }
+    for (index, child) in children.iter().enumerate() {
         let CheckedNode::RepeatedScalar(repeated) = child else {
             continue;
         };
@@ -5620,6 +5710,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             full_name,
             region_bits,
             body,
+            ..
         } => {
             let body = emit_plan(body, nodes);
             let id = NodeId(nodes.len() as u32);
