@@ -83,11 +83,11 @@ pub enum PlanNode {
     LengthMessageCall {
         message: crate::value::MessageId,
         full_name: String,
-        region_bits: u64,
+        region_bits: Option<u64>,
         length_field: crate::value::FieldId,
         length_width: u64,
         unit_bits: u64,
-        length_units: u64,
+        length_units: Option<u64>,
         body: NodeId,
     },
     PrefixedMessageCall {
@@ -1741,7 +1741,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         CheckedNode::PrefixedOctets(_) => None,
         CheckedNode::LengthOctets(_) => None,
         CheckedNode::MessageCall { region_bits, .. } => Some(*region_bits),
-        CheckedNode::LengthMessageCall { region_bits, .. } => Some(*region_bits),
+        CheckedNode::LengthMessageCall { region_bits, .. } => *region_bits,
         CheckedNode::PrefixedMessageCall {
             prefix_bits,
             region_bits,
@@ -2039,16 +2039,17 @@ fn lower_message_call(
         scalar_fields,
         presence_fields,
     )?;
-    let Some(body_bits) = fixed_bits(&body) else {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            child.full_name.clone(),
-        ));
-    };
+    let body_bits = fixed_bits(&body);
     if rest == Some(true) {
+        let Some(body_bits) = body_bits else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                child.full_name.clone(),
+            ));
+        };
         if body_bits == 0 {
             return Err(plan_error(
                 artifact,
@@ -2067,7 +2068,7 @@ fn lower_message_call(
         });
     }
     if let Some(length_name) = length_ref {
-        if body_bits == 0 {
+        if body_bits == Some(0) {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2107,29 +2108,6 @@ fn lower_message_call(
             ));
         }
         let included_bits = included_bits.unwrap_or(0);
-        let total_bits = included_bits.checked_add(body_bits).ok_or_else(|| {
-            plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::ContradictoryOption,
-                contract_field.full_name.clone(),
-            )
-        })?;
-        let length_units = if unit_bits == 8 {
-            if total_bits % 8 != 0 {
-                return Err(plan_error(
-                    artifact,
-                    budget,
-                    Phase::Lower,
-                    Code::UnsupportedRequiredConstruct,
-                    contract_field.full_name.clone(),
-                ));
-            }
-            total_bits / 8
-        } else {
-            total_bits
-        };
         let capacity = if length.primitive == PrimitiveType::Signed {
             if length.width == 64 {
                 (1u64 << 63) - 1
@@ -2141,27 +2119,84 @@ fn lower_message_call(
         } else {
             (1u64 << length.width) - 1
         };
-        if length_units > capacity {
+        match body_bits {
+            Some(body_bits) => {
+                let total_bits = included_bits.checked_add(body_bits).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ContradictoryOption,
+                        contract_field.full_name.clone(),
+                    )
+                })?;
+                let length_units = if unit_bits == 8 {
+                    if total_bits % 8 != 0 {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            contract_field.full_name.clone(),
+                        ));
+                    }
+                    total_bits / 8
+                } else {
+                    total_bits
+                };
+                if length_units > capacity {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ContradictoryOption,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                return Ok(CheckedNode::LengthMessageCall {
+                    message: message_id,
+                    full_name: child.full_name.clone(),
+                    region_bits: Some(body_bits),
+                    length_field: length.field,
+                    length_width: length.width,
+                    unit_bits,
+                    length_units: Some(length_units),
+                    body: Box::new(body),
+                });
+            }
+            None => {
+                if included_bits != 0 {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                return Ok(CheckedNode::LengthMessageCall {
+                    message: message_id,
+                    full_name: child.full_name.clone(),
+                    region_bits: None,
+                    length_field: length.field,
+                    length_width: length.width,
+                    unit_bits,
+                    length_units: None,
+                    body: Box::new(body),
+                });
+            }
+        }
+    }
+    if let Some(prefix_bits) = prefix_bits {
+        let Some(body_bits) = body_bits else {
             return Err(plan_error(
                 artifact,
                 budget,
                 Phase::Lower,
-                Code::ContradictoryOption,
-                contract_field.full_name.clone(),
+                Code::UnsupportedRequiredConstruct,
+                child.full_name.clone(),
             ));
-        }
-        return Ok(CheckedNode::LengthMessageCall {
-            message: message_id,
-            full_name: child.full_name.clone(),
-            region_bits: body_bits,
-            length_field: length.field,
-            length_width: length.width,
-            unit_bits,
-            length_units,
-            body: Box::new(body),
-        });
-    }
-    if let Some(prefix_bits) = prefix_bits {
+        };
         let included_bits = included_bits.unwrap_or(0);
         let total_bits = included_bits.checked_add(body_bits).ok_or_else(|| {
             plan_error(
@@ -2210,6 +2245,15 @@ fn lower_message_call(
             contract_field.full_name.clone(),
         )
     })?;
+    let Some(body_bits) = body_bits else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            child.full_name.clone(),
+        ));
+    };
     let region_bits = fixed.checked_mul(unit_bits).ok_or_else(|| {
         plan_error(
             artifact,

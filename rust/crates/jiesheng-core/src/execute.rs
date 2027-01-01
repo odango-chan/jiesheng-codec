@@ -1372,7 +1372,22 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .and_then(|bits| spec.prefix_bits.checked_add(bits)),
         PlanNode::LengthOctets(spec) => spec.max_octets.checked_mul(8),
         PlanNode::MessageCall { region_bits, .. } => Some(*region_bits),
-        PlanNode::LengthMessageCall { region_bits, .. } => Some(*region_bits),
+        PlanNode::LengthMessageCall {
+            region_bits,
+            length_width,
+            unit_bits,
+            ..
+        } => match region_bits {
+            Some(bits) => Some(*bits),
+            None => {
+                let max_units = if *length_width == 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << *length_width) - 1
+                };
+                max_units.checked_mul(*unit_bits)
+            }
+        },
         PlanNode::PrefixedMessageCall {
             prefix_bits,
             region_bits,
@@ -1539,6 +1554,7 @@ fn decode_node<'p, 'root>(
             region_bits,
             length_field,
             length_width,
+            unit_bits,
             length_units,
             body,
             ..
@@ -1574,12 +1590,20 @@ fn decode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
-            if declared != *length_units {
+            if let Some(expected) = *length_units
+                && declared != expected
+            {
                 return Err(fail(call, &site, Code::InvalidLength, Some(start)));
             }
+            let region_bits = match *region_bits {
+                Some(bits) => bits,
+                None => declared
+                    .checked_mul(*unit_bits)
+                    .ok_or_else(|| fail(call, &site, Code::InvalidLength, Some(start)))?,
+            };
             let end = start
                 .0
-                .checked_add(*region_bits)
+                .checked_add(region_bits)
                 .ok_or_else(|| fail(call, &site, Code::ArithmeticOverflow, Some(start)))?;
             let Ok(region) = Region::new(start, BitPos(end)) else {
                 return Err(fail(call, &site, Code::InvalidSource, Some(start)));
@@ -2954,6 +2978,7 @@ fn encode_node<'p, 'root>(
             region_bits,
             length_field,
             length_width,
+            unit_bits,
             length_units,
             body,
             ..
@@ -2989,7 +3014,9 @@ fn encode_node<'p, 'root>(
                     ));
                 }
             };
-            if declared != *length_units {
+            if let Some(expected) = *length_units
+                && declared != expected
+            {
                 return Err(fail(
                     call,
                     &site,
@@ -3001,7 +3028,14 @@ fn encode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
-            let end = start.checked_add(*region_bits).ok_or_else(|| {
+            let variable_region = region_bits.is_none();
+            let region_bits = match *region_bits {
+                Some(bits) => bits,
+                None => declared.checked_mul(*unit_bits).ok_or_else(|| {
+                    fail(call, &site, Code::InvalidLength, Some(BitOffset(start)))
+                })?,
+            };
+            let end = start.checked_add(region_bits).ok_or_else(|| {
                 fail(
                     call,
                     &site,
@@ -3051,11 +3085,15 @@ fn encode_node<'p, 'root>(
                         values,
                         consumed,
                     )?;
-                    if local != *region_bits {
+                    if local != region_bits {
                         return Err(fail(
                             state,
                             &call_site,
-                            Code::InternalInvariantViolation,
+                            if variable_region {
+                                Code::InvalidLength
+                            } else {
+                                Code::InternalInvariantViolation
+                            },
                             Some(BitOffset(start)),
                         ));
                     }

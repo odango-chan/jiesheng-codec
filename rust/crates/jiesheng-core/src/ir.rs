@@ -302,11 +302,11 @@ pub enum CheckedNode {
     LengthMessageCall {
         message: MessageId,
         full_name: String,
-        region_bits: u64,
+        region_bits: Option<u64>,
         length_field: crate::value::FieldId,
         length_width: u64,
         unit_bits: u64,
-        length_units: u64,
+        length_units: Option<u64>,
         body: Box<CheckedNode>,
     },
     PrefixedMessageCall {
