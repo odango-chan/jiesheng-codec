@@ -177,7 +177,7 @@ fn check_operand_references(operand: &CheckOperand) -> u64 {
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             check_operand_references(left) + check_operand_references(right)
         }
-        CheckOperand::If { .. } => 0,
+        CheckOperand::If { .. } | CheckOperand::SignedIf { .. } => 0,
     }
 }
 
@@ -220,7 +220,7 @@ fn operand_has_if(operand: &CheckOperand) -> bool {
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             operand_has_if(left) || operand_has_if(right)
         }
-        CheckOperand::If { .. } => true,
+        CheckOperand::If { .. } | CheckOperand::SignedIf { .. } => true,
     }
 }
 
@@ -313,6 +313,11 @@ fn decode_check_operand_charged<'root, 'p>(
             condition,
             then_branch,
             else_branch,
+        }
+        | CheckOperand::SignedIf {
+            condition,
+            then_branch,
+            else_branch,
         } => {
             if decode_bool_expr(call, site, condition, fields)? {
                 decode_check_operand_charged(call, site, then_branch, fields)
@@ -376,6 +381,11 @@ fn encode_check_operand_charged<'root, 'p>(
             }
         }
         CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        }
+        | CheckOperand::SignedIf {
             condition,
             then_branch,
             else_branch,
@@ -858,6 +868,11 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64
             condition,
             then_branch,
             else_branch,
+        }
+        | CheckOperand::SignedIf {
+            condition,
+            then_branch,
+            else_branch,
         } => {
             if decode_bool_expr_value(condition, fields)? {
                 decode_check_operand(then_branch, fields)
@@ -910,6 +925,11 @@ fn encode_check_operand(
             apply_signed_arithmetic(*op, left, right)
         }
         CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        }
+        | CheckOperand::SignedIf {
             condition,
             then_branch,
             else_branch,

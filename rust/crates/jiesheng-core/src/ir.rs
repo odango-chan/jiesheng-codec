@@ -222,6 +222,11 @@ pub enum CheckOperand {
         then_branch: Box<CheckOperand>,
         else_branch: Box<CheckOperand>,
     },
+    SignedIf {
+        condition: Box<BoolExpr>,
+        then_branch: Box<CheckOperand>,
+        else_branch: Box<CheckOperand>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
