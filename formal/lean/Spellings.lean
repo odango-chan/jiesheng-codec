@@ -191,6 +191,29 @@ theorem arbitrary_field (s : Symbols) (p : Place) (e : Element) (u : Use π)
   have hc : (spell e).carrier = (author e u).options.carrier := by cases u <;> rfl
   rw [hc,spelling_exact _ _ _ h,faithful_slot _ _ he hu]
 
+theorem visible_binding {g : Imports.Graph} {r : Nat → Nat}
+    (hv : Imports.verified g r = true) (p : Place) (hp : p.file ∈ g.files)
+    (hd : g.declarations.Nodup)
+    (unique : ∀ a : Atom π,
+      (∃ d, Imports.VisibleToken g p.file (token a) d ∧ d.extensionId = label a) ∧
+      (∀ d d', Imports.VisibleToken g p.file (token a) d →
+        Imports.VisibleToken g p.file (token a) d' → d = d'))
+    (xs : List (Atom π)) :
+    (bindAll (Imports.symbols g r) (xs.map (write p))).bind (extract p) = some xs :=
+  explicit_binding _ _ _ (resolves_of_unique_visible hv hp hd unique)
+
+theorem visible_field {g : Imports.Graph} {r : Nat → Nat}
+    (hv : Imports.verified g r = true) (p : Place) (hp : p.file ∈ g.files)
+    (hd : g.declarations.Nodup)
+    (unique : ∀ a : Atom π,
+      (∃ d, Imports.VisibleToken g p.file (token a) d ∧ d.extensionId = label a) ∧
+      (∀ d d', Imports.VisibleToken g p.file (token a) d →
+        Imports.VisibleToken g p.file (token a) d' → d = d'))
+    (e : Element) (u : Use π) (he : legal e = true) (hu : useOK u = true) :
+    ∃ raw : List (Raw (Atom π)),
+      read (Imports.symbols g r) p (spell e).carrier (author e u).site raw = some (e,u) :=
+  arbitrary_field _ _ e u (resolves_of_unique_visible hv hp hd unique) he hu
+
 /- Concrete nonempty symbol environment using an ordinary direct import.
    This witness exercises all seven parameter families for arbitrary values.
    It only models the visible definitions needed by this fragment. -/
