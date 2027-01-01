@@ -1482,6 +1482,7 @@ enum PreparedTableArm<'a> {
     Scalar(u64),
     Octets(&'a [u8]),
     Bits(&'a [u8]),
+    PrefixedOctets { bytes: &'a [u8], prefix_value: u64 },
 }
 
 fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<PreparedTableArm<'a>> {
@@ -1506,6 +1507,21 @@ fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<Prepare
                     }
                 }
                 Some(PreparedTableArm::Bits(bytes))
+            }
+            _ => None,
+        },
+        TableArmSpec::PrefixedOctets(spec) => match value {
+            Value::Bytes(bytes) => {
+                let length = u64::try_from(bytes.len()).ok()?;
+                let prefix_value = (spec.included_bits / 8).checked_add(length)?;
+                let fits_prefix =
+                    spec.prefix_bits == 64 || prefix_value < (1u64 << spec.prefix_bits);
+                (fits_prefix && length >= spec.min_octets && length <= spec.max_octets).then_some(
+                    PreparedTableArm::PrefixedOctets {
+                        bytes,
+                        prefix_value,
+                    },
+                )
             }
             _ => None,
         },
@@ -2593,6 +2609,36 @@ fn decode_node<'p, 'root>(
                         length: spec.length_bits,
                         bytes,
                     }
+                }
+                TableArmSpec::PrefixedOctets(spec) => {
+                    let prefix = match call.read_bits(frame, arm_site, spec.prefix_bits) {
+                        Ok(prefix) => prefix,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    let total_bits = prefix
+                        .checked_mul(8)
+                        .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
+                    let payload_bits = total_bits
+                        .checked_sub(spec.included_bits)
+                        .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
+                    if payload_bits % 8 != 0 {
+                        return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+                    }
+                    let length = payload_bits / 8;
+                    if length < spec.min_octets || length > spec.max_octets {
+                        return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+                    }
+                    let bytes = match call.read_octets(frame, arm_site, length) {
+                        Ok(bytes) => bytes,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    Value::Bytes(bytes)
                 }
             };
             fields.insert(arm.field(), Presence::Present(value));
@@ -4713,6 +4759,7 @@ fn encode_node<'p, 'root>(
                     }
                 };
             }
+            let mut arm_bits = arm.width();
             match prepared {
                 PreparedTableArm::Scalar(raw) => {
                     let TableArmSpec::Scalar(spec) = arm else {
@@ -4743,9 +4790,69 @@ fn encode_node<'p, 'root>(
                         return Err(exec_error(&diagnostic, budget));
                     }
                 }
+                PreparedTableArm::PrefixedOctets {
+                    bytes,
+                    prefix_value,
+                } => {
+                    let TableArmSpec::PrefixedOctets(spec) = arm else {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InternalInvariantViolation,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    };
+                    if let Err(diagnostic) = call.write_bits(
+                        frame,
+                        arm_site,
+                        frame.relative(arm_start),
+                        spec.prefix_bits,
+                        prefix_value,
+                    ) {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    let body_start = arm_start.checked_add(spec.prefix_bits).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    if let Err(diagnostic) =
+                        call.write_octets(frame, arm_site, frame.relative(body_start), bytes)
+                    {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    arm_bits = spec
+                        .prefix_bits
+                        .checked_add(
+                            u64::try_from(bytes.len())
+                                .ok()
+                                .and_then(|length| length.checked_mul(8))
+                                .ok_or_else(|| {
+                                    fail(
+                                        call,
+                                        &arm_site,
+                                        Code::ArithmeticOverflow,
+                                        Some(BitOffset(arm_start)),
+                                    )
+                                })?,
+                        )
+                        .ok_or_else(|| {
+                            fail(
+                                call,
+                                &arm_site,
+                                Code::ArithmeticOverflow,
+                                Some(BitOffset(arm_start)),
+                            )
+                        })?;
+                }
             }
             consumed.insert(arm.field());
-            *offset = match arm_start.checked_add(arm.width()) {
+            *offset = match arm_start.checked_add(arm_bits) {
                 Some(end) => end,
                 None => {
                     return Err(fail(

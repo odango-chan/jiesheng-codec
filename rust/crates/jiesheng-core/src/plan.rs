@@ -3423,6 +3423,15 @@ fn lower_table_arm(
             OctetLowering::Fixed(spec) if spec.octets > 0 && spec.rest_reserve_bits.is_none() => {
                 Ok(TableArmSpec::Octets(spec))
             }
+            OctetLowering::Prefixed(spec)
+                if spec
+                    .max_octets
+                    .checked_mul(8)
+                    .and_then(|bits| spec.prefix_bits.checked_add(bits))
+                    .is_some() =>
+            {
+                Ok(TableArmSpec::PrefixedOctets(spec))
+            }
             _ => Err(plan_error(
                 artifact,
                 budget,
@@ -3682,6 +3691,18 @@ fn lower_table_choice(
         } else {
             None
         };
+        if matches!(&spec, Some(TableArmSpec::PrefixedOctets(_))) && row.frame_prefix_bits.is_some()
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                spec.as_ref()
+                    .map(|arm| arm.name().to_string())
+                    .unwrap_or_default(),
+            ));
+        }
         if let (Some(spec), Some(frame_bits)) = (&spec, row.frame_prefix_bits) {
             let width = spec.width();
             let Some(octets) = width.checked_div(8).filter(|_| width % 8 == 0) else {

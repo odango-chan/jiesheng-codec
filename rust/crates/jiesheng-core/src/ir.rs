@@ -140,6 +140,7 @@ pub enum TableArmSpec {
     Scalar(PrimitiveSpec),
     Octets(OctetStringSpec),
     Bits(BitStringSpec),
+    PrefixedOctets(PrefixedOctetsSpec),
 }
 
 impl TableArmSpec {
@@ -148,6 +149,7 @@ impl TableArmSpec {
             Self::Scalar(spec) => spec.field,
             Self::Octets(spec) => spec.field,
             Self::Bits(spec) => spec.field,
+            Self::PrefixedOctets(spec) => spec.field,
         }
     }
 
@@ -156,6 +158,7 @@ impl TableArmSpec {
             Self::Scalar(spec) => spec.width,
             Self::Octets(spec) => spec.octets * 8,
             Self::Bits(spec) => spec.octets * 8,
+            Self::PrefixedOctets(spec) => spec.prefix_bits + spec.max_octets * 8,
         }
     }
 
@@ -164,6 +167,7 @@ impl TableArmSpec {
             Self::Scalar(spec) => spec.name.as_str(),
             Self::Octets(spec) => spec.name.as_str(),
             Self::Bits(spec) => spec.name.as_str(),
+            Self::PrefixedOctets(spec) => spec.name.as_str(),
         }
     }
 }

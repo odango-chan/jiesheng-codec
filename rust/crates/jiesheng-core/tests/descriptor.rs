@@ -15499,3 +15499,89 @@ message Outer {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "pmlrb.Outer");
 }
+
+#[test]
+fn c4_table_prefixed_octet_value_arms_vary_lengths_and_validate() {
+    let source = r#"syntax = "proto3";
+package pmltpv;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pmltpv.Outer"
+  SET: {
+    NAME: "prefbytes" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 2 MEMBER: 3 }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "prefbytes" KEY: { REF: "key" } };
+    bytes a = 2 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 1 MAX: 2 }, (codec.FRAME).PREFIX_BITS = 8];
+    bytes b = 3 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 1 MAX: 2 }, (codec.FRAME).PREFIX_BITS = 8];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmltpv.Outer").unwrap();
+    let (key, a, b) = (outer.fields[0].id, outer.fields[1].id, outer.fields[2].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0x01, 0xAA], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::bytes_value(vec![0xAA])))
+    );
+    assert_eq!(fields.get(b), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+    let decoded = decode_plan(&plan, &[0x02, 0x02, 0xBB, 0xCC], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::bytes_value(vec![0xBB, 0xCC])))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 28);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(a, Value::bytes_value(vec![0xAA]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x01, 0xAA]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 27);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 2).unwrap());
+    input.insert(b, Value::bytes_value(vec![0xBB, 0xCC]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x02, 0xBB, 0xCC]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 29);
+    let error = decode_plan(&plan, &[0x01, 0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 24);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(a, Value::bytes_value(vec![0xAA, 0xBB, 0xCC]));
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+    let row_frame = source.replace(
+        r#"ROW: { ID: "a" KEY: 1 MEMBER: 2 }"#,
+        r#"ROW: { ID: "a" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }"#,
+    );
+    let bytes = compile_authoring(&row_frame);
+    let error = PlanStore::default()
+        .load(
+            "prefixed-row-frame.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmltpv.Outer.a");
+}
