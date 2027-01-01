@@ -237,6 +237,45 @@ theorem specsOf_fallback_mem (a : Authority) (site : Operands.Site) (n : Nat)
       rw [eq]
       exact List.mem_cons_self
 
+structure SourceView (X : Type) where
+  arm : Inverse.Arm
+  owner : RowOptions.Row → List Nat
+  frame : RowOptions.Row → Option Nat
+  edge : RowOptions.Row → Inverse.Edge
+  accepts : RowOptions.Row → X → Prop
+
+def LoweringExact (L : Lowering ws X t) (S : SourceView X) : Prop :=
+  L.arm = S.arm ∧
+    (∀ r, L.owner r = S.owner r ∧ L.frame r = S.frame r ∧
+      L.edge r = S.edge r ∧ ∀ x, L.accepts r x ↔ S.accepts r x) ∧
+    (∀ r, L.fallbackSource = some r →
+      L.fallback = some ⟨t.ordered.length,S.owner r,S.frame r,S.edge r,S.accepts r⟩)
+
+theorem lowering_exact_owner (L : Lowering ws X t) (S : SourceView X)
+    (h : LoweringExact L S) (r : RowOptions.Row) : L.owner r = S.owner r :=
+  (h.2.1 r).1
+
+theorem lowering_exact_frame (L : Lowering ws X t) (S : SourceView X)
+    (h : LoweringExact L S) (r : RowOptions.Row) : L.frame r = S.frame r :=
+  (h.2.1 r).2.1
+
+theorem lowering_exact_edge (L : Lowering ws X t) (S : SourceView X)
+    (h : LoweringExact L S) (r : RowOptions.Row) : L.edge r = S.edge r :=
+  (h.2.1 r).2.2.1
+
+theorem lowering_exact_accepts (L : Lowering ws X t) (S : SourceView X)
+    (h : LoweringExact L S) (r : RowOptions.Row) (x : X) :
+    L.accepts r x ↔ S.accepts r x :=
+  (h.2.1 r).2.2.2 x
+
+theorem compiled_identity_resolves_source {specs : List (RowSpec ws X)}
+    {j : Nat} {r : ObjectRows.Rule X} (h : (compile specs)[j]? = some r) :
+    ∃ s, specs[j]? = some s ∧ r.entry.id = j ∧
+      (specs[j]?).map (fun s => s.row.id) = some s.row.id := by
+  obtain ⟨s,hs,hid,_,_,_,_,_⟩ := compile_lookup h
+  refine ⟨s,hs,hid,?_⟩
+  simp [hs]
+
 theorem compiled_send_admitted (specs : List (RowSpec ws X))
     (dom : List ObjectRows.Key) (arm : Inverse.Arm)
     (evidence : ObjectRows.Key → Bool)
