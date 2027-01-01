@@ -15994,6 +15994,44 @@ fn nas_library_extracts_versioned_metadata_for_authentication_reject_and_request
                     && rule.kind == 1
                     && rule.readiness != 0)
         );
+        let width = library
+            .rules
+            .iter()
+            .find(|rule| rule.id == "R-EPCO-CONTAINER-LENGTH-WIDTH")
+            .unwrap()
+            .length_width
+            .as_ref()
+            .unwrap();
+        assert_eq!(width.default_width, Some(1));
+        assert!(
+            width
+                .cases
+                .iter()
+                .any(|case| case.when_value == Some(0x0023))
+        );
+        let paging_layout = library
+            .rules
+            .iter()
+            .find(|rule| rule.id == "R-5GMM-PAGING-RESTRICTION-LAYOUT")
+            .unwrap()
+            .element_layout
+            .as_ref()
+            .unwrap();
+        let conditions = paging_layout
+            .steps
+            .iter()
+            .find(|step| step.id == "masks-block")
+            .unwrap();
+        assert_eq!(
+            conditions.condition_rule_id.as_deref(),
+            Some("R-5GMM-PAGING-RESTRICTION-MASK-PRESENCE")
+        );
+        assert!(
+            conditions
+                .steps
+                .iter()
+                .any(|step| step.field.as_deref() == Some("pdu_session_masks"))
+        );
         let pco = library
             .rules
             .iter()

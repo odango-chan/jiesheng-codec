@@ -48,6 +48,7 @@ pub struct NasRule {
     pub spec_ref: String,
     pub element_layout: Option<NasLayoutRule>,
     pub length_derivation: Option<NasLengthDerivation>,
+    pub length_width: Option<NasLengthWidthRule>,
     pub condition: Option<NasConditionRule>,
 }
 
@@ -98,9 +99,25 @@ pub struct NasLayoutStep {
     pub kind: i32,
     pub field: Option<String>,
     pub element_layout_rule_id: Option<String>,
+    pub condition_rule_id: Option<String>,
     pub termination: Option<i32>,
     pub terminator_width_octets: Option<u64>,
     pub terminator_values: Vec<u64>,
+    pub steps: Vec<NasLayoutStep>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NasLengthWidthRule {
+    pub default_width: Option<i32>,
+    pub cases: Vec<NasLengthWidthCase>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NasLengthWidthCase {
+    pub discriminator_field: Option<String>,
+    pub when_value: Option<u64>,
+    pub width: Option<i32>,
+    pub direction: Option<i32>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -392,6 +409,45 @@ fn parse_condition_expression(
     Err(error("malformed_condition_expression", rule_id))
 }
 
+fn validate_layout_step(
+    contract: &SourceContract,
+    rules: &[NasRule],
+    element_message: &Option<String>,
+    step: &NasLayoutStep,
+    rule_id: &str,
+) -> Result<(), NasLibraryError> {
+    if let Some(field_name) = &step.field
+        && let Some(message_name) = element_message
+    {
+        let message = contract
+            .message(message_name)
+            .ok_or_else(|| error("missing_layout_element_message", rule_id))?;
+        if !message.fields.iter().any(|field| field.name == *field_name)
+            && !message.oneofs.iter().any(|oneof| oneof.name == *field_name)
+        {
+            return Err(error("missing_layout_field", rule_id));
+        }
+    }
+    if let Some(layout_id) = &step.element_layout_rule_id
+        && !rules
+            .iter()
+            .any(|rule| rule.id == *layout_id && rule.kind == 2)
+    {
+        return Err(error("missing_layout_rule", rule_id));
+    }
+    if let Some(condition_id) = &step.condition_rule_id
+        && !rules
+            .iter()
+            .any(|rule| rule.id == *condition_id && rule.kind == 1)
+    {
+        return Err(error("missing_layout_condition_rule", rule_id));
+    }
+    for nested in &step.steps {
+        validate_layout_step(contract, rules, element_message, nested, rule_id)?;
+    }
+    Ok(())
+}
+
 fn validate_condition_expression(
     contract: &SourceContract,
     expression: &NasConditionExpression,
@@ -481,6 +537,65 @@ fn uint_value(value: &DecodedValue) -> Option<u64> {
     }
 }
 
+fn parse_layout_step(
+    value: &DecodedValue,
+    rule_id: &str,
+) -> Result<NasLayoutStep, NasLibraryError> {
+    let DecodedValue::Message {
+        fields: step_fields,
+        ..
+    } = value
+    else {
+        return Err(error("malformed_layout_step", rule_id));
+    };
+    let id = string_field(step_fields, "id", rule_id)?
+        .ok_or_else(|| error("missing_layout_step_id", rule_id))?
+        .to_string();
+    let kind = enum_field(step_fields, "kind", rule_id)?
+        .ok_or_else(|| error("missing_layout_step_kind", rule_id))?;
+    let field = string_field(step_fields, "field", rule_id)?.map(str::to_string);
+    let element_layout_rule_id =
+        string_field(step_fields, "element_layout_rule_id", rule_id)?.map(str::to_string);
+    let condition_rule_id =
+        string_field(step_fields, "condition_rule_id", rule_id)?.map(str::to_string);
+    let termination = enum_field(step_fields, "termination", rule_id)?;
+    let terminator_width_octets = uint_field(step_fields, "terminator_width_octets", rule_id)?;
+    let mut terminator_values = Vec::new();
+    for value in step_fields
+        .iter()
+        .filter(|field| field.name == "terminator_values")
+    {
+        match &value.value {
+            DecodedValue::List(values) => {
+                for item in values {
+                    terminator_values.push(
+                        uint_value(item)
+                            .ok_or_else(|| error("malformed_terminator_value", rule_id))?,
+                    );
+                }
+            }
+            value => terminator_values.push(
+                uint_value(value).ok_or_else(|| error("malformed_terminator_value", rule_id))?,
+            ),
+        }
+    }
+    let mut steps = Vec::new();
+    for nested in step_fields.iter().filter(|field| field.name == "steps") {
+        steps.push(parse_layout_step(&nested.value, rule_id)?);
+    }
+    Ok(NasLayoutStep {
+        id,
+        kind,
+        field,
+        element_layout_rule_id,
+        condition_rule_id,
+        termination,
+        terminator_width_octets,
+        terminator_values,
+        steps,
+    })
+}
+
 fn parse_element_layout(
     rule_fields: &[crate::descriptor::DecodedField],
     rule_id: &str,
@@ -497,56 +612,48 @@ fn parse_element_layout(
     let element_message = string_field(fields, "element_message", rule_id)?.map(str::to_string);
     let mut steps = Vec::new();
     for step in fields.iter().filter(|field| field.name == "steps") {
-        let DecodedValue::Message {
-            fields: step_fields,
-            ..
-        } = &step.value
-        else {
-            return Err(error("malformed_layout_step", rule_id));
-        };
-        let id = string_field(step_fields, "id", rule_id)?
-            .ok_or_else(|| error("missing_layout_step_id", rule_id))?
-            .to_string();
-        let kind = enum_field(step_fields, "kind", rule_id)?
-            .ok_or_else(|| error("missing_layout_step_kind", rule_id))?;
-        let field = string_field(step_fields, "field", rule_id)?.map(str::to_string);
-        let element_layout_rule_id =
-            string_field(step_fields, "element_layout_rule_id", rule_id)?.map(str::to_string);
-        let termination = enum_field(step_fields, "termination", rule_id)?;
-        let terminator_width_octets = uint_field(step_fields, "terminator_width_octets", rule_id)?;
-        let mut terminator_values = Vec::new();
-        for value in step_fields
-            .iter()
-            .filter(|field| field.name == "terminator_values")
-        {
-            match &value.value {
-                DecodedValue::List(values) => {
-                    for item in values {
-                        terminator_values.push(
-                            uint_value(item)
-                                .ok_or_else(|| error("malformed_terminator_value", rule_id))?,
-                        );
-                    }
-                }
-                value => terminator_values.push(
-                    uint_value(value)
-                        .ok_or_else(|| error("malformed_terminator_value", rule_id))?,
-                ),
-            }
-        }
-        steps.push(NasLayoutStep {
-            id,
-            kind,
-            field,
-            element_layout_rule_id,
-            termination,
-            terminator_width_octets,
-            terminator_values,
-        });
+        steps.push(parse_layout_step(&step.value, rule_id)?);
     }
     Ok(Some(NasLayoutRule {
         element_message,
         steps,
+    }))
+}
+
+fn parse_length_width(
+    rule_fields: &[crate::descriptor::DecodedField],
+    rule_id: &str,
+) -> Result<Option<NasLengthWidthRule>, NasLibraryError> {
+    let Some(width) = rule_fields
+        .iter()
+        .find(|field| field.name == "length_width")
+    else {
+        return Ok(None);
+    };
+    let DecodedValue::Message { fields, .. } = &width.value else {
+        return Err(error("malformed_length_width", rule_id));
+    };
+    let default_width = enum_field(fields, "default_width", rule_id)?;
+    let mut cases = Vec::new();
+    for case in fields.iter().filter(|field| field.name == "cases") {
+        let DecodedValue::Message {
+            fields: case_fields,
+            ..
+        } = &case.value
+        else {
+            return Err(error("malformed_length_width_case", rule_id));
+        };
+        cases.push(NasLengthWidthCase {
+            discriminator_field: string_field(case_fields, "discriminator_field", rule_id)?
+                .map(str::to_string),
+            when_value: uint_field(case_fields, "when_value", rule_id)?,
+            width: enum_field(case_fields, "width", rule_id)?,
+            direction: enum_field(case_fields, "direction", rule_id)?,
+        });
+    }
+    Ok(Some(NasLengthWidthRule {
+        default_width,
+        cases,
     }))
 }
 
@@ -705,6 +812,7 @@ pub fn inspect(
                     .to_string();
                 let element_layout = parse_element_layout(rule_fields, &id)?;
                 let length_derivation = parse_length_derivation(rule_fields, &id)?;
+                let length_width = parse_length_width(rule_fields, &id)?;
                 let condition = parse_condition(rule_fields, &id)?;
                 rules.push(NasRule {
                     id,
@@ -713,6 +821,7 @@ pub fn inspect(
                     spec_ref,
                     element_layout,
                     length_derivation,
+                    length_width,
                     condition,
                 });
             }
@@ -727,25 +836,7 @@ pub fn inspect(
     for rule in &rules {
         if let Some(layout) = &rule.element_layout {
             for step in &layout.steps {
-                if let Some(field_name) = &step.field
-                    && let Some(message_name) = &layout.element_message
-                {
-                    let message = contract
-                        .message(message_name)
-                        .ok_or_else(|| error("missing_layout_element_message", &rule.id))?;
-                    if !message.fields.iter().any(|field| field.name == *field_name)
-                        && !message.oneofs.iter().any(|oneof| oneof.name == *field_name)
-                    {
-                        return Err(error("missing_layout_field", &rule.id));
-                    }
-                }
-                if let Some(layout_id) = &step.element_layout_rule_id
-                    && !rules
-                        .iter()
-                        .any(|rule| rule.id == *layout_id && rule.kind == 2)
-                {
-                    return Err(error("missing_layout_rule", &rule.id));
-                }
+                validate_layout_step(contract, &rules, &layout.element_message, step, &rule.id)?;
             }
         }
         if let Some(condition) = &rule.condition {
