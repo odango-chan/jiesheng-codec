@@ -3683,7 +3683,7 @@ fn lower_table_choice(
             || table
                 .rows
                 .iter()
-                .any(|row| row.otherwise && row.member.is_some())
+                .any(|row| row.otherwise && row.member.is_some() && !row.receive_only)
             || table.rows.iter().any(|row| {
                 (row.member.is_some() && row.skip)
                     || (row.member.is_none() && !row.skip && row.frame_prefix_bits.is_some())
@@ -3962,7 +3962,10 @@ fn lower_table_choice(
             frame_prefix_bits: row.frame_prefix_bits,
         });
     }
-    let value_rows = rows.iter().filter(|row| row.spec.is_some()).count();
+    let value_rows = rows
+        .iter()
+        .filter(|row| row.spec.is_some() && !(row.otherwise && row.receive_only))
+        .count();
     if arm_specs.len() != members.len() || (prefix_bits.is_some() && value_rows != members.len()) {
         return Err(plan_error(
             artifact,

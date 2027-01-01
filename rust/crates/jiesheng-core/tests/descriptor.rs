@@ -16892,6 +16892,85 @@ message Item {
 }
 
 #[test]
+fn c4_prefix_table_otherwise_value_receive_only_decodes_unmatched_keys() {
+    let source = r#"syntax = "proto3";
+package ptpc;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ptpc.PrefixedValue"
+  SET: {
+    NAME: "prefixed" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 7 MEMBER: 3 }
+    ROW: { ID: "other" OTHERWISE: true MEMBER: 2 RECEIVE_ONLY: true }
+  }
+};
+message PrefixedValue {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "prefixed" PREFIX_BITS: 8 };
+    uint32 a = 2 [(codec.BITS) = 8];
+    uint32 b = 3 [(codec.BITS) = 8];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("ptpc.PrefixedValue").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    let decoded = decode_plan(&plan, &[0x09, 0xCC], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xCC
+        }))
+    );
+    assert_eq!(fields.get(b), None);
+
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA]);
+    let mut input = EncodeInput::new();
+    input.insert(b, Value::uint(8, 0xBB).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x07, 0xBB]);
+
+    let error = encode_plan(&plan, &EncodeInput::new(), limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+
+    let writable = source.replace(" RECEIVE_ONLY: true", "");
+    let bytes = compile_authoring(&writable);
+    let error = PlanStore::default()
+        .load(
+            "writable-prefix-complement.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
+#[test]
 fn c6_count_map_maps_codes_to_physical_message_counts() {
     let source = r#"syntax = "proto3";
 package prcm;
