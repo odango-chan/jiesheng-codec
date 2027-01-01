@@ -159,4 +159,49 @@ theorem ref_origin {i : Input} {p : Program} {e : Events} {root : Nat} {calls : 
   obtain ⟨_,_,_,_,_,_,_,_,all⟩ := hp
   exact ⟨present_in_source (i := i) (p := p) (e := e) path,d,b,eq,all _ hm,legal,domain⟩
 
+theorem typed_present_source {i : Input} {p : Program} {e : Events}
+    {root : Nat} {calls : List Nat} {u : Use} {f id : Nat} {ks : List Nat}
+    (h : Lexical.Typed (Operands.present (site i p e root calls u)) f ks id) :
+    ∃ m ∈ i.source.messages, ∃ d ∈ m.schema.fields, d.id = id := by
+  induction h with
+  | @last f k id hc ha ht =>
+      have eq : candidates (Lexical.terminal
+          (Operands.present (site i p e root calls u))) f k =
+          candidates (lexical i p e) f k := by
+        simp only [candidates,Lexical.terminal,Lexical.finalSource,Operands.present,
+          site,lexical,SourceDecl.membersOf]
+      have hc' : candidates (lexical i p e) f k = [id] := by
+        rw [← eq]
+        exact hc
+      have hm : id ∈ membersOf (lexical i p e) f := by
+        have hmem : id ∈ candidates (lexical i p e) f k := by simp [hc']
+        exact (List.mem_filter.mp hmem).1
+      obtain ⟨fid,hfid,hid⟩ := List.mem_map.mp hm
+      cases fid with
+      | mk idx =>
+          change idx = id at hid
+          subst idx
+          obtain ⟨m,hmem,eqf,d,hd,eqd⟩ := (membership i.source f id).mp hfid
+          exact ⟨m,hmem,d,hd,eqd⟩
+  | @more f k i child ks out hc ha hm _ ih =>
+      exact ih
+
+theorem present_origin {i : Input} {p : Program} {e : Events} {root : Nat} {calls : List Nat}
+    {u : Use} {word : Names.Word} {v : Operands.Binding}
+    (ok : covers p e = true)
+    (h : Operands.bind (site i p e root calls u) word true = some v) :
+    e.rank v.event < e.rank u.event ∧ v.activation = true ∧ v.spelling = word ∧
+    (∃ m ∈ i.source.messages, ∃ d ∈ m.schema.fields, d.id = v.occurrence) := by
+  have valid := ok
+  simp only [covers,Bool.and_eq_true,decide_eq_true_eq] at valid
+  have hm : (Operands.activationPath (site i p e root calls u) word).map
+      (Operands.decision (site i p e root calls u) word) = some v := by
+    simpa [Operands.bind] using h
+  obtain ⟨id,hid,rfl⟩ := (Codebooks.mapped _ _ _).mp hm
+  obtain ⟨q,safe,ks,ht,fs,hchain,f,hf,typed⟩ :=
+    (Operands.activation_exact (site i p e root calls u) word id valid.1.2.1).mp hid
+  have event := (Lexical.type_and_event typed).2
+  have source := typed_present_source typed
+  exact ⟨event,rfl,rfl,source⟩
+
 end SchemaReads
