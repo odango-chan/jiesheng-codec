@@ -620,3 +620,225 @@ theorem conflict_rejected :
   exact ⟨conflict_not_legal,
     A2Contract.illegal_rejected (toAuthor conflictAuthoring) hnAL,
     AuthorLegal.no_admitted_of_not_legal (toAuthor conflictAuthoring) hnAL⟩
+
+/- Intent-request certification: the field-level requests generated from
+   legal intents bind under the resolved imported symbols and are formed
+   at the enclosing depth.  The supplied header declarations are kept as
+   a separate prefix, so the remaining whole-list obligation is explicit. -/
+
+theorem binds_append {s : OptionGroups.Symbols} {xs ys : List (OptionGroups.Raw α)}
+    {as bs : List (OptionGroups.Bound α)}
+    (hx : OptionGroups.Binds s xs as) (hy : OptionGroups.Binds s ys bs) :
+    OptionGroups.Binds s (xs ++ ys) (as ++ bs) := by
+  induction hx with
+  | nil => exact hy
+  | cons hn hh _ ih => exact .cons hn hh ih
+
+theorem atomRequest_formed (s : Authoring) (owner : Nat)
+    (a : Spellings.Atom Vocabulary.Tree)
+    (hspell : Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+      (s.fileOf owner) (s.spellOf owner (Spellings.label a)) = [Spellings.label a])
+    (hdesc : Printable.descriptor s.environment.depth
+      (PrimitiveOptions.serialize a) = true) :
+    OptionGroups.Binds (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      [atomRequest s owner a]
+      [OptionGroups.assign (atomRequest s owner a) (Spellings.label a)] ∧
+    OptionTrees.Formed s.environment.depth
+      (OptionGroups.assign (atomRequest s owner a) (Spellings.label a)) := by
+  have hhost : (OptionGroups.host (Spellings.label a)) = .field := by
+    cases a <;> rfl
+  have hbind : OptionGroups.Binds
+      (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      [atomRequest s owner a]
+      [OptionGroups.assign (atomRequest s owner a) (Spellings.label a)] :=
+    .cons hspell hhost.symm .nil
+  have htyped : Vocabulary.Typed s.environment.depth
+      (Vocabulary.extensionSpec (Spellings.label a)).2.kind
+      (PrimitiveOptions.payload a) := by
+    have hd : Printable.descriptor s.environment.depth
+        (PrimitiveOptions.serialize a) = true := hdesc
+    simpa [Printable.descriptor,PrimitiveOptions.serialize] using
+      (Vocabulary.typed_exact _ _ _).mp hd
+  have hlocal : OptionTrees.localRule (Spellings.label a)
+      (PrimitiveOptions.payload a) = true := by
+    cases a <;> rfl
+  refine ⟨hbind,?_⟩
+  unfold OptionTrees.Formed
+  dsimp only [OptionGroups.assign,atomRequest]
+  refine ⟨?_,hlocal,htyped⟩
+  rw [PrimitiveOptions.tag]
+  cases a <;> rfl
+
+theorem atomRequests_certified (s : Authoring) (owner : Nat)
+    (as : List (Spellings.Atom Vocabulary.Tree))
+    (hspell : ∀ a ∈ as,
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        (s.fileOf owner) (s.spellOf owner (Spellings.label a)) = [Spellings.label a])
+    (hdesc : ∀ a ∈ as, Printable.descriptor s.environment.depth
+      (PrimitiveOptions.serialize a) = true) :
+    ∃ ys, OptionGroups.Binds
+        (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+        (as.map (atomRequest s owner)) ys ∧
+      ∀ y ∈ ys, OptionTrees.Formed s.environment.depth y := by
+  induction as with
+  | nil => exact ⟨[],.nil,by simp⟩
+  | cons a as ih =>
+    obtain ⟨hb,hformA⟩ := atomRequest_formed s owner a
+      (hspell a (by simp))
+      (hdesc a (by simp))
+    obtain ⟨ys,hys,hform⟩ := ih
+      (fun b hb => hspell b (by simp [hb]))
+      (fun b hb => hdesc b (by simp [hb]))
+    have hhost : (OptionGroups.host (Spellings.label a)) = .field := by
+      cases a <;> rfl
+    refine ⟨OptionGroups.assign (atomRequest s owner a) (Spellings.label a) :: ys,?_,
+      ?_⟩
+    · simpa [List.map_cons] using
+        (OptionGroups.Binds.cons (x := atomRequest s owner a)
+          (e := Spellings.label a) (xs := as.map (atomRequest s owner)) (ys := ys)
+          (hspell a (by simp)) hhost.symm hys)
+    · intro y hy
+      rcases List.mem_cons.mp hy with rfl | hy'
+      · exact hformA
+      · exact hform y hy'
+
+theorem intentRequests_certified (s : Authoring) (x : AuthorFields.Intent)
+    (hlegal : AuthorFields.Legal s.environment x)
+    (hspell : ∀ a ∈ Spellings.printSlot
+      (Types.author x.element (AuthorFields.term s.environment x)),
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+        [Spellings.label a]) :
+    ∃ ys, OptionGroups.Binds
+        (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+        (intentRequests s x) ys ∧
+      ∀ y ∈ ys, OptionTrees.Formed s.environment.depth y := by
+  obtain ⟨_,_,_,_,_,hArm⟩ := hlegal
+  apply atomRequests_certified s x.field.id
+  · exact hspell
+  · intro a ha
+    have hem : PrimitiveOptions.serialize a ∈ (ArmLists.emit x.element
+        (AuthorFields.term s.environment x)).options := by
+      change PrimitiveOptions.serialize a ∈ ((Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x))).map
+          PrimitiveOptions.serialize)
+      exact List.mem_map.mpr ⟨a,ha,rfl⟩
+    exact hArm (PrimitiveOptions.serialize a) (by simpa [ArmLists.emit] using hem)
+
+theorem intentsRequests_certified (s : Authoring)
+    (hlegal : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a]) :
+    ∃ ys, OptionGroups.Binds
+        (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+        (s.intents.flatMap (intentRequests s)) ys ∧
+      ∀ y ∈ ys, OptionTrees.Formed s.environment.depth y := by
+  let xs := s.intents
+  have hlegal' : ∀ x ∈ xs, AuthorFields.Legal s.environment x := by
+    simpa [xs] using hlegal
+  have hspell' : ∀ x ∈ xs,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a] := by
+    simpa [xs] using hspell
+  change ∃ ys, OptionGroups.Binds
+      (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      (xs.flatMap (intentRequests s)) ys ∧
+    ∀ y ∈ ys, OptionTrees.Formed s.environment.depth y
+  revert hlegal' hspell'
+  induction xs with
+  | nil => intro _ _; exact ⟨[],.nil,by simp⟩
+  | cons x xs ih =>
+    intro hlegal hspell
+    obtain ⟨yx,hx,hfx⟩ := intentRequests_certified s x
+      (hlegal x (by simp)) (hspell x (by simp))
+    obtain ⟨ys,hys,hfys⟩ := ih
+      (fun y hy => hlegal y (List.mem_cons_of_mem _ hy))
+      (fun y hy => hspell y (List.mem_cons_of_mem _ hy))
+    refine ⟨yx ++ ys,?_,?_⟩
+    · simpa [List.flatMap_cons] using binds_append hx hys
+    · intro y hy
+      rcases List.mem_append.mp hy with hy' | hy'
+      · exact hfx y hy'
+      · exact hfys y hy'
+
+theorem binds_split {s : OptionGroups.Symbols}
+    {xs ys : List (OptionGroups.Raw α)} {zs : List (OptionGroups.Bound α)}
+    (h : OptionGroups.Binds s (xs ++ ys) zs) :
+    ∃ as bs, OptionGroups.Binds s xs as ∧ OptionGroups.Binds s ys bs ∧
+      zs = as ++ bs := by
+  induction xs generalizing zs with
+  | nil => exact ⟨[],zs,.nil,h,rfl⟩
+  | cons x xs ih =>
+    cases h with
+    | cons hn hh htail =>
+      obtain ⟨as,bs,ha,hb,eq⟩ := ih htail
+      exact ⟨OptionGroups.assign x _ :: as,bs,.cons hn hh ha,hb,by simp [eq]⟩
+
+theorem requests_binds_of_header (s : Authoring)
+    (hlegal : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a])
+    {header : List OptionTrees.Item}
+    (hheader : OptionGroups.Binds
+      (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      s.declarationRequests header)
+    (hformed : ∀ y ∈ header, OptionTrees.Formed s.environment.depth y) :
+    ∃ ys, OptionGroups.Binds
+        (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+        (requests s) ys ∧
+      ∀ y ∈ ys, OptionTrees.Formed s.environment.depth y := by
+  obtain ⟨ys,hys,hform⟩ := intentsRequests_certified s hlegal hspell
+  refine ⟨header ++ ys,?_ ,?_⟩
+  · simpa [requests] using binds_append hheader hys
+  · intro y hy
+    rcases List.mem_append.mp hy with hy' | hy'
+    · exact hformed y hy'
+    · exact hform y hy'
+
+theorem requests_valid_of_header (s : Authoring)
+    (hlegal : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a])
+    (hver : Imports.verified s.source.graph
+      (ImportRanks.rank s.source.graph) = true)
+    (hroot : s.source.root ∈ s.source.graph.files)
+    (hroutes : ∀ x ∈ requests s,
+      Imports.Route s.source.graph .closure s.source.root x.file)
+    {header ys : List OptionTrees.Item}
+    (hheader : OptionGroups.Binds
+      (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      s.declarationRequests header)
+    (hformed : ∀ y ∈ header, OptionTrees.Formed s.environment.depth y)
+    (hbinds : OptionGroups.Binds
+      (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      (requests s) ys)
+    (hnodup : (OptionTrees.singletonKeys ys).Nodup) :
+    OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requests s) ys := by
+  obtain ⟨as,bs,ha,hb,rfl⟩ := binds_split (xs := s.declarationRequests)
+    (ys := s.intents.flatMap (intentRequests s)) hbinds
+  have hheaderEq := OptionGroups.binding_unique ha hheader
+  subst as
+  obtain ⟨gs,hgs,hform⟩ := intentsRequests_certified s hlegal hspell
+  have hgsEq := OptionGroups.binding_unique hb hgs
+  subst bs
+  refine ⟨hver,hroot,hroutes,binds_append hheader hb,hnodup,?_⟩
+  intro y hy
+  rcases List.mem_append.mp hy with hy' | hy'
+  · exact hformed y hy'
+  · exact hform y hy'

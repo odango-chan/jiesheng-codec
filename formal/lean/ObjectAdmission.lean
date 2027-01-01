@@ -1,6 +1,7 @@
 import ObjectSets
 import BoundRows
 import OneChoice
+import CallPaths
 
 namespace ObjectAdmission
 open ObjectSets RowOptions Vocabulary ObjectRows BoundRows Inverse
@@ -608,5 +609,221 @@ theorem selector_paid (a : Authority) (site : Operands.Site) (n : Nat)
         ObjectRows.EffectiveRow r.rows r.complement k e) ∧
       (∀ d, Prefixes.required b fees d ≤ lim d) ∧ Prefixes.finish b fees = c :=
   OneChoice.paid _ x lim b c k e
+
+/- Source first matching row versus the compiled lookup. -/
+
+theorem first_cons (r : ObjectRows.Rule X) (rs : List (ObjectRows.Rule X))
+    (k : ObjectRows.Key) :
+    ObjectRows.first k (r :: rs) =
+      if ObjectRows.tuple r.tests k then some r.entry else ObjectRows.first k rs := by
+  unfold ObjectRows.first ObjectRows.compile
+  rw [List.map_cons]
+  simp only [Decision.select]
+  split <;> rfl
+
+theorem first_compileFrom (i : Nat) (specs : List (RowSpec ws X))
+    (k : ObjectRows.Key) :
+    ObjectRows.first k (compileFrom i specs) =
+      match specs with
+      | [] => none
+      | s :: ss =>
+        if ObjectRows.tuple s.tests k then
+          some ⟨i,s.owner,s.frame,s.edge,s.accepts⟩
+        else ObjectRows.first k (compileFrom (i+1) ss) := by
+  induction specs generalizing i with
+  | nil => rfl
+  | cons s ss ih =>
+    simp only [compileFrom,first_cons]
+
+theorem find_split {α : Type} (p : α → Bool) (xs : List α) (x : α)
+    (h : xs.find? p = some x) :
+    ∃ pre post, xs = pre ++ x :: post ∧ ∀ a ∈ pre, p a = false := by
+  induction xs with
+  | nil => simp at h
+  | cons a as ih =>
+    by_cases hp : p a = true
+    · have hx : a = x := by
+        simp [List.find?,hp] at h
+        exact h
+      subst hx
+      exact ⟨[],as,rfl,by simp⟩
+    · have hfalse : p a = false := by
+        cases hb : p a <;> simp [hb] at hp ⊢
+      have htail : as.find? p = some x := by
+        simpa [List.find?,hfalse] using h
+      obtain ⟨pre,post,eq,no⟩ := ih htail
+      refine ⟨a :: pre,post,by simp [eq],?_⟩
+      intro b hb
+      rcases List.mem_cons.mp hb with rfl | hb'
+      · exact hfalse
+      · exact no b hb'
+
+theorem first_compileFrom_exact (i : Nat) (specs : List (RowSpec ws X))
+    (k : ObjectRows.Key) (e : ObjectRows.Entry X) :
+    ObjectRows.first k (compileFrom i specs) = some e ↔
+      ∃ pre s post, specs = pre ++ s :: post ∧
+        (∀ a ∈ pre, ¬ ObjectRows.matchesKey a.tests k) ∧
+        ObjectRows.matchesKey s.tests k ∧
+        e = ⟨i + pre.length,s.owner,s.frame,s.edge,s.accepts⟩ := by
+  induction specs generalizing i with
+  | nil =>
+    simp [compileFrom,ObjectRows.first,Decision.select]
+  | cons s ss ih =>
+    by_cases ht : ObjectRows.matchesKey s.tests k
+    · have hb : ObjectRows.tuple s.tests k = true :=
+        (ObjectRows.tuple_exact _ _).mpr ht
+      have hfirst : ObjectRows.first k (compileFrom i (s :: ss)) =
+          some ⟨i,s.owner,s.frame,s.edge,s.accepts⟩ := by
+        rw [first_compileFrom]
+        simp [hb]
+      rw [hfirst]
+      simp only [Option.some.injEq]
+      constructor
+      · intro he
+        refine ⟨[],s,ss,rfl,by simp,ht,he.symm⟩
+      · rintro ⟨pre,r,post,eq,no,hm,he⟩
+        cases pre with
+        | nil =>
+          simp only [List.nil_append,List.cons.injEq] at eq
+          obtain ⟨rfl,rfl⟩ := eq
+          exact he.symm
+        | cons a pre =>
+          simp only [List.cons_append,List.cons.injEq] at eq
+          obtain ⟨rfl,eq⟩ := eq
+          have hno := (List.forall_mem_cons.mp no).1
+          exact (hno ht).elim
+    · have hb : ObjectRows.tuple s.tests k = false := by
+        cases h : ObjectRows.tuple s.tests k
+        · rfl
+        · exact (ht ((ObjectRows.tuple_exact _ _).mp h)).elim
+      have hfirst : ObjectRows.first k (compileFrom i (s :: ss)) =
+          ObjectRows.first k (compileFrom (i+1) ss) := by
+        rw [first_compileFrom]
+        simp [hb]
+      rw [hfirst,ih]
+      constructor
+      · rintro ⟨pre,r,post,eq,no,hm,he⟩
+        refine ⟨s :: pre,r,post,by simp [eq],?_ ,hm,?_⟩
+        · intro a ha
+          rcases List.mem_cons.mp ha with rfl | ha'
+          · exact ht
+          · exact no a ha'
+        · have hlen : i + (pre.length + 1) = i + 1 + pre.length := by omega
+          simpa [List.length_cons,hlen] using he
+      · rintro ⟨pre,r,post,eq,no,hm,he⟩
+        cases pre with
+        | nil =>
+          simp only [List.nil_append,List.cons.injEq] at eq
+          obtain ⟨rfl,rfl⟩ := eq
+          exact (ht hm).elim
+        | cons a pre =>
+          simp only [List.cons_append,List.cons.injEq] at eq
+          obtain ⟨rfl,eq⟩ := eq
+          refine ⟨pre,r,post,eq,?_ ,hm,?_⟩
+          · intro b hb'
+            exact no b (by simp [hb'])
+          · have hlen : i + (pre.length + 1) = i + 1 + pre.length := by omega
+            simpa only [List.length_cons,hlen] using he
+
+theorem source_hits_spec (specs : List (RowSpec ws X))
+    (k : ObjectRows.Key) :
+    (specs.map RowSpec.row).find? (CallPaths.hitsKey ws k) =
+      (specs.find? (fun s => ObjectRows.tuple s.tests k)).map RowSpec.row := by
+  induction specs with
+  | nil => rfl
+  | cons s ss ih =>
+    have hh : CallPaths.hitsKey ws k s.row = ObjectRows.tuple s.tests k := by
+      simp [CallPaths.hitsKey,s.testExact]
+    by_cases h : ObjectRows.tuple s.tests k = true
+    · simp only [List.map_cons,List.find?,hh,h]
+      rfl
+    · have hf : ObjectRows.tuple s.tests k = false := by
+        cases hb : ObjectRows.tuple s.tests k <;> simp_all
+      simp only [List.map_cons,List.find?,hh,hf]
+      exact ih
+
+theorem compiled_first_exact (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (k : ObjectRows.Key) (e : ObjectRows.Entry X) :
+    let specs := specsOf (X := X) a site n keys xs t ht L
+    ObjectRows.first k (compile specs) = some e ↔
+      ∃ pre s post, specs = pre ++ s :: post ∧
+        (∀ a ∈ pre, ¬ ObjectRows.matchesKey a.tests k) ∧
+        ObjectRows.matchesKey s.tests k ∧
+        e = ⟨pre.length,L.owner s.row,L.frame s.row,L.edge s.row,L.accepts s.row⟩ := by
+  intro specs
+  rw [compile,first_compileFrom_exact]
+  constructor
+  · rintro ⟨pre,s,post,eq,no,hm,he⟩
+    have hsmem : s ∈ specs := by
+      rw [eq]
+      exact List.mem_append_right _ (by simp)
+    have hfld := specsOf_fields a site n keys xs t ht L s hsmem
+    refine ⟨pre,s,post,eq,no,hm,?_⟩
+    rw [he]
+    simp only [Nat.zero_add]
+    rw [hfld.1,hfld.2.1,hfld.2.2.1]
+    congr 1
+    funext x
+    exact propext (hfld.2.2.2 x)
+  · rintro ⟨pre,s,post,eq,no,hm,he⟩
+    refine ⟨pre,s,post,eq,no,hm,?_⟩
+    have hsmem : s ∈ specs := by
+      rw [eq]
+      exact List.mem_append_right _ (by simp)
+    have hfld := specsOf_fields a site n keys xs t ht L s hsmem
+    rw [he]
+    simp only [Nat.zero_add]
+    rw [← hfld.1,← hfld.2.1,← hfld.2.2.1]
+    congr 1
+    funext x
+    exact propext (hfld.2.2.2 x).symm
+
+theorem compiled_first_source (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (k : ObjectRows.Key) (r : RowOptions.Row)
+    (hfind : t.ordered.find? (CallPaths.hitsKey t.widths k) = some r) :
+    let specs := specsOf (X := X) a site n keys xs t ht L
+    ∃ e, ObjectRows.first k (compile specs) = some e ∧
+      e.owner = L.owner r ∧ e.frame = L.frame r ∧ e.edge = L.edge r ∧
+      (∀ x, e.accepts x ↔ L.accepts r x) := by
+  intro specs
+  have hrows := specsOf_rows (X := X) a site n keys xs t ht L
+  have hmapfind : (specs.map RowSpec.row).find?
+      (CallPaths.hitsKey t.widths k) = some r := by
+    rw [hrows]
+    exact hfind
+  have hspecfind : (specs.find?
+      (fun s => ObjectRows.tuple s.tests k)).map RowSpec.row = some r := by
+    rw [← source_hits_spec (X := X) (ws := t.widths) specs k]
+    exact hmapfind
+  cases hspec : specs.find? (fun s => ObjectRows.tuple s.tests k) with
+  | none => simp [hspec] at hspecfind
+  | some s =>
+    have hsr : s.row = r := by simpa [hspec] using hspecfind
+    obtain ⟨pre,post,eq,no⟩ := find_split _ specs s hspec
+    have hhm : ObjectRows.matchesKey s.tests k :=
+      (ObjectRows.tuple_exact _ _).mp
+        (List.find?_some (p := fun x : RowSpec t.widths X => ObjectRows.tuple x.tests k) hspec)
+    have hfirst : ObjectRows.first k (compile specs) =
+        some ⟨pre.length,s.owner,s.frame,s.edge,s.accepts⟩ := by
+      rw [compile,first_compileFrom_exact]
+      refine ⟨pre,s,post,eq,?_ ,hhm,?_⟩
+      · intro q hq
+        have hfalse := no q hq
+        intro hk
+        have htup : ObjectRows.tuple q.tests k = true :=
+          (ObjectRows.tuple_exact _ _).mpr hk
+        simp [htup] at hfalse
+      · simp
+    refine ⟨⟨pre.length,s.owner,s.frame,s.edge,s.accepts⟩,hfirst,?_⟩
+    have hsmem : s ∈ specs := by
+      rw [eq]
+      exact List.mem_append_right _ (by simp)
+    have hfld := specsOf_fields a site n keys xs t ht L s hsmem
+    rw [hsr] at hfld
+    exact ⟨hfld.1,hfld.2.1,hfld.2.2.1,hfld.2.2.2⟩
 
 end ObjectAdmission
