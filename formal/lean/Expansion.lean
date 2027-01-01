@@ -105,6 +105,43 @@ theorem declaration_unique {rs : List Rule} {x : Call π σ} {a b : Decl π σ}
     (ha : Denotes rs x a) (hb : Denotes rs x b) : a = b :=
   Option.some.inj (((expansion_exact _ _ _).mpr ha).symm.trans ((expansion_exact _ _ _).mpr hb))
 
+theorem expand_none_iff (rs : List Rule) (x : Call π σ) :
+    expand rs x = none ↔
+      (∀ d, suppliedBy rs x ≠ [d]) ∨
+      ∃ d, suppliedBy rs x = [d] ∧
+        ¬((spell d.value).carrier = x.carrier ∧ legal d.value = true ∧
+          useOK x.useSite = true) := by
+  unfold expand
+  by_cases hsingle : ∃ d, suppliedBy rs x = [d]
+  · obtain ⟨d,hd⟩ := hsingle
+    rw [hd]
+    by_cases ok : (spell d.value).carrier = x.carrier ∧
+        legal d.value = true ∧ useOK x.useSite = true
+    · simp [ok]
+    · simp [ok]
+      intro hA hB
+      cases hu : useOK x.useSite with
+      | false => rfl
+      | true => exact False.elim (ok ⟨hA,hB,hu⟩)
+  · have hnone : (match suppliedBy rs x with
+        | [d] => if (spell d.value).carrier = x.carrier ∧
+            legal d.value = true ∧ useOK x.useSite = true
+          then (some ⟨x.site,x.source,d.source,x.context,author d.value x.useSite⟩ :
+            Option (Written π σ))
+          else none
+        | _ => none) = none := by
+      cases hs : suppliedBy rs x with
+      | nil => rfl
+      | cons d ds =>
+        cases ds with
+        | nil => exact False.elim (hsingle ⟨d,hs⟩)
+        | cons => rfl
+    rw [hnone]
+    simp only [true_iff]
+    left
+    intro d hd
+    exact hsingle ⟨d,hd⟩
+
 def sequence {α β : Type} (f : α → Option β) : List α → Option (List β)
   | [] => some []
   | a :: xs => do
@@ -122,6 +159,30 @@ theorem sequence_fusion {α β γ : Type} (f : α → Option β) (g : β → Opt
     | none => simp [sequence,hf]
     | some b =>
       cases hs : sequence f xs <;> cases hg : g b <;> simp [sequence,hf,← ih,hs,hg]
+
+theorem sequence_none_iff {α β : Type} (f : α → Option β) (xs : List α) :
+    sequence f xs = none ↔ ∃ a ∈ xs, f a = none := by
+  induction xs with
+  | nil => simp [sequence]
+  | cons a xs ih =>
+    constructor
+    · intro hn
+      cases hf : f a with
+      | none => exact ⟨a,by simp,hf⟩
+      | some b =>
+        cases hs : sequence f xs with
+        | none =>
+          obtain ⟨c,hc,hn'⟩ := ih.mp hs
+          exact ⟨c,List.mem_cons_of_mem _ hc,hn'⟩
+        | some ys => simp [sequence,hf,hs] at hn
+    · rintro ⟨a',ha',hf⟩
+      rcases List.mem_cons.mp ha' with rfl | htail
+      · simp [sequence,hf]
+      · cases ha : f a with
+        | none => simp [sequence,ha]
+        | some b =>
+          have hz : sequence f xs = none := ih.mpr ⟨a',htail,hf⟩
+          simp [sequence,ha,hz]
 
 inductive Program (rs : List Rule) : List (Call π σ) → List (Decl π σ) → Prop
   | nil : Program rs [] []
@@ -159,6 +220,24 @@ theorem all_observations {rs : List Rule} {xs : List (Call π σ)} {ys : List (D
       observe ys := by
   rw [(program_exact _ _ _).mpr h]
   simp
+
+theorem program_none_iff (rs : List Rule) (xs : List (Call π σ)) :
+    (sequence (expand rs) xs).bind (sequence parse) = none ↔
+      ∃ x ∈ xs, expand rs x = none ∨
+        ∃ y, expand rs x = some y ∧ parse y = none := by
+  rw [sequence_fusion,sequence_none_iff]
+  constructor
+  · rintro ⟨x,hx,h⟩
+    cases he : expand rs x with
+    | none => exact ⟨x,hx,Or.inl he⟩
+    | some y =>
+      refine ⟨x,hx,Or.inr ⟨y,he,?_⟩⟩
+      simpa [he] using h
+  · rintro ⟨x,hx,h⟩
+    refine ⟨x,hx,?_⟩
+    rcases h with he | ⟨y,he,hp⟩
+    · simp [he]
+    · simp [he,hp]
 
 def exampleCall : Call Nat (Option Nat) :=
   ⟨⟨1,4,7,3⟩,⟨9,[7]⟩,.boolean,none,.singular,some 0⟩
