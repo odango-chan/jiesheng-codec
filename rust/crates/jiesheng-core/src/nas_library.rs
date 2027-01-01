@@ -1381,6 +1381,9 @@ fn condition_expression_to_bool(
             condition_expression_to_bool(contract, expression, field_specs, max_start)?,
         ))),
         NasConditionExpression::Operand(operand) => {
+            if operand.kind == 3 {
+                return field_presence_expression(operand, field_specs, max_start);
+            }
             if operand.kind != 2 {
                 return None;
             }
@@ -1456,6 +1459,23 @@ fn condition_expression_to_bool(
                 _ => None,
             }
         }
+    }
+}
+
+fn field_presence_expression(
+    operand: &NasConditionOperand,
+    field_specs: &BTreeMap<String, (PrimitiveSpec, u64)>,
+    max_start: Option<u64>,
+) -> Option<BoolExpr> {
+    let (spec, start) = field_specs.get(operand.field.as_ref()?)?;
+    if max_start.is_some_and(|limit| *start >= limit) {
+        return None;
+    }
+    let present = BoolExpr::Present(spec.field);
+    match operand.operator {
+        7 => Some(present),
+        8 => Some(BoolExpr::Not(Box::new(present))),
+        _ => None,
     }
 }
 
@@ -2520,4 +2540,50 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
         tail: SequenceTail::Exact,
         checks: Vec::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn field_presence_condition_converts_present_and_absent() {
+        let spec = PrimitiveSpec {
+            field: FieldId(7),
+            name: "flag".to_string(),
+            width: 1,
+            primitive: PrimitiveType::Boolean,
+            byte_order: ByteOrder::Big,
+            bit_order: BitOrder::MsbFirst,
+            at_bit: None,
+            constraint: None,
+            enum_id: None,
+            enum_values: Vec::new(),
+        };
+        let mut specs = BTreeMap::new();
+        specs.insert("flag".to_string(), (spec, 0u64));
+        let base = NasConditionOperand {
+            kind: 3,
+            operator: 7,
+            context_key: None,
+            message: None,
+            field: Some("flag".to_string()),
+            integer_values: Vec::new(),
+            enum_values: Vec::new(),
+            directions: Vec::new(),
+        };
+        assert_eq!(
+            field_presence_expression(&base, &specs, Some(8)),
+            Some(BoolExpr::Present(FieldId(7)))
+        );
+        let absent = NasConditionOperand {
+            operator: 8,
+            ..base.clone()
+        };
+        assert_eq!(
+            field_presence_expression(&absent, &specs, Some(8)),
+            Some(BoolExpr::Not(Box::new(BoolExpr::Present(FieldId(7)))))
+        );
+        assert_eq!(field_presence_expression(&base, &specs, Some(0)), None);
+    }
 }
