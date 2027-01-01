@@ -192,6 +192,55 @@ theorem compose_duplicate_explicit [DecidableEq α] (ls : List (Attach α))
   dsimp only
   rw [h]
 
+theorem compose_selected [DecidableEq α] (ls : List (Attach α)) (x : α)
+    (h : compose ls = some (some x)) :
+    (∀ l ∈ ls, l.accepts x = true) ∧
+      ((ls.flatMap Attach.explicit = [x] ∧
+          (ls.filterMap Attach.fallback).length ≤ 1) ∨
+       (ls.flatMap Attach.explicit = [] ∧
+          ls.filterMap Attach.fallback = [x])) := by
+  unfold compose at h
+  dsimp only at h
+  cases hx : ls.flatMap Attach.explicit with
+  | nil =>
+    cases hd : ls.filterMap Attach.fallback with
+    | nil => simp [hx,hd] at h
+    | cons d rest =>
+      cases rest with
+      | cons d2 rest2 => simp [hx,hd] at h
+      | nil =>
+        simp only [hx,hd] at h
+        split at h
+        · rename_i ok
+          have hdx : d = x := Option.some.inj (Option.some.inj h)
+          subst x
+          exact ⟨List.all_eq_true.mp ok,Or.inr ⟨rfl,rfl⟩⟩
+        · simp at h
+  | cons x0 xs =>
+    cases xs with
+    | cons y ys => simp [hx] at h
+    | nil =>
+      cases hd : ls.filterMap Attach.fallback with
+      | nil =>
+        simp only [hx,hd] at h
+        split at h
+        · rename_i ok
+          have hdx : x0 = x := Option.some.inj (Option.some.inj h)
+          subst x0
+          exact ⟨List.all_eq_true.mp ok,Or.inl ⟨rfl,by simp⟩⟩
+        · simp at h
+      | cons d rest =>
+        cases rest with
+        | cons d2 rest2 => simp [hx,hd] at h
+        | nil =>
+          simp only [hx,hd] at h
+          split at h
+          · rename_i ok
+            have hdx : x0 = x := Option.some.inj (Option.some.inj h)
+            subst x0
+            exact ⟨List.all_eq_true.mp ok,Or.inl ⟨rfl,by simp⟩⟩
+          · simp at h
+
 theorem agree_false_of_distinct [DecidableEq α] (xs : List α) {d e : α}
     (hd : d ∈ xs) (he : e ∈ xs) (hne : d ≠ e) : agree xs = false := by
   cases h : agree xs with
