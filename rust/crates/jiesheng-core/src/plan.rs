@@ -4104,13 +4104,7 @@ fn parse_check_operand(
                 PrimitiveType::Unsigned => Ok((CheckOperand::Field(spec.clone()), 1)),
                 PrimitiveType::Boolean => Ok((CheckOperand::BooleanField(spec.clone()), 1)),
                 PrimitiveType::Signed => Ok((CheckOperand::SignedField(spec.clone()), 1)),
-                _ => Err(plan_error(
-                    artifact,
-                    budget,
-                    Phase::Lower,
-                    Code::UnsupportedRequiredConstruct,
-                    contract_message.full_name.clone(),
-                )),
+                PrimitiveType::Enum => Ok((CheckOperand::EnumField(spec.clone()), 1)),
             }
         }
         "U" => {
@@ -4165,6 +4159,7 @@ fn operand_has_boolean(operand: &CheckOperand) -> bool {
         CheckOperand::Field(_)
         | CheckOperand::SignedField(_)
         | CheckOperand::Signed(_)
+        | CheckOperand::EnumField(_)
         | CheckOperand::Unsigned(_) => false,
         CheckOperand::Arithmetic { left, right, .. } => {
             operand_has_boolean(left) || operand_has_boolean(right)
@@ -4183,6 +4178,7 @@ fn operand_has_signed(operand: &CheckOperand) -> bool {
         CheckOperand::Field(_)
         | CheckOperand::BooleanField(_)
         | CheckOperand::Boolean(_)
+        | CheckOperand::EnumField(_)
         | CheckOperand::Unsigned(_) => false,
         CheckOperand::Arithmetic { left, right, .. } => {
             operand_has_signed(left) || operand_has_signed(right)
@@ -4313,8 +4309,23 @@ fn parse_check_expr(
         (CheckOperand::Arithmetic { .. }, _) | (_, CheckOperand::Arithmetic { .. }) => {}
         (CheckOperand::If { .. }, _) | (_, CheckOperand::If { .. }) => {}
         (CheckOperand::Field(_), CheckOperand::Field(_)) => {}
+        (CheckOperand::Field(_), CheckOperand::EnumField(_))
+        | (CheckOperand::EnumField(_), CheckOperand::Field(_))
+        | (CheckOperand::EnumField(_), CheckOperand::EnumField(_)) => {}
         (CheckOperand::Field(field), CheckOperand::Unsigned(value))
         | (CheckOperand::Unsigned(value), CheckOperand::Field(field)) => {
+            if field.width < 64 && *value >= (1u64 << field.width) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            }
+        }
+        (CheckOperand::EnumField(field), CheckOperand::Unsigned(value))
+        | (CheckOperand::Unsigned(value), CheckOperand::EnumField(field)) => {
             if field.width < 64 && *value >= (1u64 << field.width) {
                 return Err(plan_error(
                     artifact,

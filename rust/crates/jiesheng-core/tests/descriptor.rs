@@ -11429,3 +11429,176 @@ message SignedGuard {
     let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     eprintln!("signed guard absent encode steps: {absent_encode_steps}");
 }
+
+fn enum_compare_check_source() -> &'static str {
+    r#"syntax = "proto3";
+package pec;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pec.EnumCompare" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message EnumCompare {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "cmp" TEST_EXPR: __EXPR__ };
+  Color color = 1 [(codec.BITS) = 4];
+  uint32 tail = 2 [(codec.BITS) = 4];
+}
+"#
+}
+
+#[test]
+fn c2_enum_refs_compare_through_their_mapped_unsigned_codes() {
+    let expressions = [
+        "{ OP: EQ ARG: { REF: \"color\" } ARG: { U: 5 } }",
+        "{ OP: LT ARG: { REF: \"color\" } ARG: { U: 6 } }",
+        "{ OP: EQ ARG: { OP: MASK ARG: { REF: \"color\" } ARG: { U: 3 } } ARG: { U: 1 } }",
+    ];
+    for expression in expressions {
+        let source = enum_compare_check_source().replace("__EXPR__", expression);
+        let (bytes, plan) = authoring_plan(&source);
+        let message = plan.contract.message("pec.EnumCompare").unwrap();
+        let color_id = plan.contract.enum_by_name("pec.Color").unwrap().id;
+        let (color, tail) = (message.fields[0].id, message.fields[1].id);
+        let limits = roomy_call(bytes.len());
+
+        let decoded = decode_plan(&plan, &[0x5A], limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(8));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(color),
+            Some(&Presence::Present(Value::Enum {
+                enum_id: color_id,
+                number: 1
+            }))
+        );
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("enum check valid decode steps ({expression}): {decode_steps}");
+
+        let mut input = EncodeInput::new();
+        input.insert(color, Value::enum_number(color_id, 1));
+        input.insert(tail, Value::uint(4, 0xA).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, vec![0x5A]);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("enum check valid encode steps ({expression}): {encode_steps}");
+
+        let error = decode_plan(&plan, &[0x7A], limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidConditionState);
+        assert_eq!(error.bit, Some(BitOffset(8)));
+        let invalid_decode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("enum check invalid decode steps ({expression}): {invalid_decode_steps}");
+
+        let mut invalid = EncodeInput::new();
+        invalid.insert(color, Value::enum_number(color_id, 2));
+        invalid.insert(tail, Value::uint(4, 0xA).unwrap());
+        let error = encode_plan(&plan, &invalid, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidConditionState);
+        assert_eq!(error.bit, Some(BitOffset(8)));
+        let invalid_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("enum check invalid encode steps ({expression}): {invalid_encode_steps}");
+    }
+
+    let base = enum_compare_check_source().replace(
+        "__EXPR__",
+        "{ OP: EQ ARG: { REF: \"color\" } ARG: { U: 5 } }",
+    );
+    for expression in [
+        "{ OP: EQ ARG: { REF: \"color\" } ARG: { B: true } }",
+        "{ OP: EQ ARG: { REF: \"color\" } ARG: { S: 5 } }",
+    ] {
+        let source = base.replace(
+            "{ OP: EQ ARG: { REF: \"color\" } ARG: { U: 5 } }",
+            expression,
+        );
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "bad-enum-compare.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::InvalidSource, "expression: {expression}");
+    }
+}
+
+#[test]
+fn c5_enum_equality_guards_control_guarded_scalar_presence() {
+    let source = r#"syntax = "proto3";
+package pegg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pegg.EnumGuard" };
+enum Kind {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message EnumGuard {
+  option (codec.SEQUENCE) = true;
+  Kind kind = 1 [(codec.BITS) = 4];
+  uint32 value = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "kind" } ARG: { U: 5 } }
+    RECEIVE: { OP: EQ ARG: { REF: "kind" } ARG: { U: 5 } }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 4];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pegg.EnumGuard").unwrap();
+    let kind_id = plan.contract.enum_by_name("pegg.Kind").unwrap().id;
+    let (kind, value, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x5A, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    let present_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("enum guard present decode steps: {present_decode_steps}");
+
+    let mut present = EncodeInput::new();
+    present.insert(kind, Value::enum_number(kind_id, 1));
+    present.insert(value, Value::uint(8, 0xAA).unwrap());
+    present.insert(tail, Value::uint(4, 0xA).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x5A, 0xAA]);
+    let present_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("enum guard present encode steps: {present_encode_steps}");
+
+    let decoded = decode_plan(&plan, &[0x7A], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(value).is_none());
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("enum guard absent decode steps: {absent_decode_steps}");
+
+    let mut absent = EncodeInput::new();
+    absent.insert(kind, Value::enum_number(kind_id, 2));
+    absent.insert(tail, Value::uint(4, 0xA).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x7A]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("enum guard absent encode steps: {absent_encode_steps}");
+}

@@ -205,6 +205,7 @@ pub enum CheckOperand {
     Boolean(bool),
     SignedField(PrimitiveSpec),
     Signed(i64),
+    EnumField(PrimitiveSpec),
     Unsigned(u64),
     Arithmetic {
         op: ArithmeticOp,
