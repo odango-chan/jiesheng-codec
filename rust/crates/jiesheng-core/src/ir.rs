@@ -257,6 +257,7 @@ pub enum CheckOperand {
         offset: u64,
         width: u64,
     },
+    RemainingBits,
     Arithmetic {
         op: ArithmeticOp,
         left: Box<CheckOperand>,

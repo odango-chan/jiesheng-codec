@@ -15396,3 +15396,106 @@ message Outer {
     let (_, plan) = authoring_plan(&unrestricted);
     assert!(!plan.restricted);
 }
+
+#[test]
+fn c5_receive_guard_remaining_bits_is_exact_and_rejects_send_check() {
+    let source = r#"syntax = "proto3";
+package pmlrb;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlrb.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  optional uint32 extra = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REMAINING_BITS: true } ARG: { U: 8 } }
+  }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmlrb.Outer").unwrap();
+    let (flags, extra) = (outer.fields[0].id, outer.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0x22], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x22
+        }))
+    );
+    let present = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    let decoded = decode_plan(&plan, &[0x01], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(extra), None);
+    let absent = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(present, 25);
+    assert_eq!(absent, 16);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(extra, Value::uint(8, 0x22).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x22]);
+    let epresent = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00]);
+    let eabsent = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(epresent, 25);
+    assert_eq!(eabsent, 16);
+
+    let send_source = source.replace(
+        r#"SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }"#,
+        r#"SEND: { OP: EQ ARG: { REMAINING_BITS: true } ARG: { U: 8 } }"#,
+    );
+    let bytes = compile_authoring(&send_source);
+    let error = PlanStore::default()
+        .load(
+            "remaining-send.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmlrb.Outer.extra.WHEN.SEND");
+    let check_source = r#"syntax = "proto3";
+package pmlrbc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlrbc.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "remaining" TEST_EXPR: { OP: EQ ARG: { REMAINING_BITS: true } ARG: { U: 0 } } };
+  uint32 flags = 1 [(codec.BITS) = 8];
+}
+"#;
+    let bytes = compile_authoring(check_source);
+    let error = PlanStore::default()
+        .load(
+            "remaining-check.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmlrbc.Outer.CHECK[remaining]");
+    let false_source = source.replace("REMAINING_BITS: true", "REMAINING_BITS: false");
+    let bytes = compile_authoring(&false_source);
+    let error = PlanStore::default()
+        .load(
+            "remaining-false.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmlrb.Outer");
+}

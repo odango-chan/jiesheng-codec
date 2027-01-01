@@ -4158,7 +4158,7 @@ fn lower_guard(
         scalar_fields,
         presence_fields,
     )?;
-    if parsed_check_has_peek(&send_tree) {
+    if parsed_check_has_peek(&send_tree) || parsed_check_has_remaining(&send_tree) {
         return Err(plan_error(
             artifact,
             budget,
@@ -4488,6 +4488,18 @@ fn parse_check_operand(
                 0,
             ))
         }
+        "REMAINING_BITS" => {
+            let DecodedValue::Bool(true) = fields[0].value else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            Ok((CheckOperand::RemainingBits, 0))
+        }
         "B" => {
             let DecodedValue::Bool(value) = fields[0].value else {
                 return Err(plan_error(
@@ -4530,7 +4542,8 @@ fn operand_has_boolean(operand: &CheckOperand) -> bool {
         | CheckOperand::Signed(_)
         | CheckOperand::EnumField(_)
         | CheckOperand::Unsigned(_)
-        | CheckOperand::Peek { .. } => false,
+        | CheckOperand::Peek { .. }
+        | CheckOperand::RemainingBits => false,
         CheckOperand::Arithmetic { left, right, .. } => {
             operand_has_boolean(left) || operand_has_boolean(right)
         }
@@ -4706,7 +4719,16 @@ fn parse_check_expr(
         | (CheckOperand::EnumField(_), CheckOperand::Peek { .. })
         | (CheckOperand::Peek { .. }, CheckOperand::Unsigned(_))
         | (CheckOperand::Unsigned(_), CheckOperand::Peek { .. })
-        | (CheckOperand::Peek { .. }, CheckOperand::Peek { .. }) => {}
+        | (CheckOperand::Peek { .. }, CheckOperand::Peek { .. })
+        | (CheckOperand::RemainingBits, CheckOperand::Field(_))
+        | (CheckOperand::Field(_), CheckOperand::RemainingBits)
+        | (CheckOperand::RemainingBits, CheckOperand::EnumField(_))
+        | (CheckOperand::EnumField(_), CheckOperand::RemainingBits)
+        | (CheckOperand::RemainingBits, CheckOperand::Unsigned(_))
+        | (CheckOperand::Unsigned(_), CheckOperand::RemainingBits)
+        | (CheckOperand::RemainingBits, CheckOperand::Peek { .. })
+        | (CheckOperand::Peek { .. }, CheckOperand::RemainingBits)
+        | (CheckOperand::RemainingBits, CheckOperand::RemainingBits) => {}
         (CheckOperand::BooleanField(_), _)
         | (_, CheckOperand::BooleanField(_))
         | (CheckOperand::Boolean(_), _)
@@ -4737,7 +4759,8 @@ fn operand_has_peek(operand: &CheckOperand) -> bool {
         | CheckOperand::SignedField(_)
         | CheckOperand::Signed(_)
         | CheckOperand::EnumField(_)
-        | CheckOperand::Unsigned(_) => false,
+        | CheckOperand::Unsigned(_)
+        | CheckOperand::RemainingBits => false,
         CheckOperand::Arithmetic { left, right, .. }
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             operand_has_peek(left) || operand_has_peek(right)
@@ -4774,6 +4797,82 @@ fn bool_expr_has_peek(expr: &BoolExpr) -> bool {
         }
         BoolExpr::Or(children) | BoolExpr::And(children) => children.iter().any(bool_expr_has_peek),
         BoolExpr::Not(child) => bool_expr_has_peek(child),
+    }
+}
+
+fn operand_has_remaining(operand: &CheckOperand) -> bool {
+    match operand {
+        CheckOperand::RemainingBits => true,
+        CheckOperand::Field(_)
+        | CheckOperand::BooleanField(_)
+        | CheckOperand::Boolean(_)
+        | CheckOperand::SignedField(_)
+        | CheckOperand::Signed(_)
+        | CheckOperand::EnumField(_)
+        | CheckOperand::Unsigned(_)
+        | CheckOperand::Peek { .. } => false,
+        CheckOperand::Arithmetic { left, right, .. }
+        | CheckOperand::SignedArithmetic { left, right, .. } => {
+            operand_has_remaining(left) || operand_has_remaining(right)
+        }
+        CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        }
+        | CheckOperand::SignedIf {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            bool_expr_has_remaining(condition)
+                || operand_has_remaining(then_branch)
+                || operand_has_remaining(else_branch)
+        }
+    }
+}
+
+fn bool_expr_has_remaining(expr: &BoolExpr) -> bool {
+    match expr {
+        BoolExpr::Comparison(test) => {
+            operand_has_remaining(&test.left) || operand_has_remaining(&test.right)
+        }
+        BoolExpr::Present(_) => false,
+        BoolExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            bool_expr_has_remaining(condition)
+                || bool_expr_has_remaining(then_branch)
+                || bool_expr_has_remaining(else_branch)
+        }
+        BoolExpr::Or(children) | BoolExpr::And(children) => {
+            children.iter().any(bool_expr_has_remaining)
+        }
+        BoolExpr::Not(child) => bool_expr_has_remaining(child),
+    }
+}
+
+fn parsed_check_has_remaining(expr: &ParsedCheckExpr) -> bool {
+    match expr {
+        ParsedCheckExpr::Test(test) => {
+            operand_has_remaining(&test.left) || operand_has_remaining(&test.right)
+        }
+        ParsedCheckExpr::Present(_) => false,
+        ParsedCheckExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            parsed_check_has_remaining(condition)
+                || parsed_check_has_remaining(then_branch)
+                || parsed_check_has_remaining(else_branch)
+        }
+        ParsedCheckExpr::Or(children) | ParsedCheckExpr::And(children) => {
+            children.iter().any(parsed_check_has_remaining)
+        }
+        ParsedCheckExpr::Not(child) => parsed_check_has_remaining(child),
     }
 }
 
@@ -5281,7 +5380,7 @@ fn lower_checks(
                     scalar_fields,
                     presence_fields,
                 )?;
-                if parsed_check_has_peek(&tree) {
+                if parsed_check_has_peek(&tree) || parsed_check_has_remaining(&tree) {
                     return Err(plan_error(
                         artifact,
                         budget,

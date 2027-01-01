@@ -226,7 +226,8 @@ fn check_operand_references(operand: &CheckOperand) -> u64 {
         CheckOperand::Unsigned(_)
         | CheckOperand::Boolean(_)
         | CheckOperand::Signed(_)
-        | CheckOperand::Peek { .. } => 0,
+        | CheckOperand::Peek { .. }
+        | CheckOperand::RemainingBits => 0,
         CheckOperand::Arithmetic { left, right, .. }
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             check_operand_references(left) + check_operand_references(right)
@@ -264,7 +265,10 @@ fn charge_check_test<'root, 'p>(
 
 fn operand_has_if(operand: &CheckOperand) -> bool {
     match operand {
-        CheckOperand::Field(_) | CheckOperand::Unsigned(_) | CheckOperand::Peek { .. } => false,
+        CheckOperand::Field(_)
+        | CheckOperand::Unsigned(_)
+        | CheckOperand::Peek { .. }
+        | CheckOperand::RemainingBits => false,
         CheckOperand::BooleanField(_)
         | CheckOperand::Boolean(_)
         | CheckOperand::SignedField(_)
@@ -291,7 +295,8 @@ fn operand_has_peek(operand: &CheckOperand) -> bool {
         | CheckOperand::SignedField(_)
         | CheckOperand::Signed(_)
         | CheckOperand::EnumField(_)
-        | CheckOperand::Unsigned(_) => false,
+        | CheckOperand::Unsigned(_)
+        | CheckOperand::RemainingBits => false,
         CheckOperand::Arithmetic { left, right, .. }
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             operand_has_peek(left) || operand_has_peek(right)
@@ -333,6 +338,64 @@ fn bool_expr_has_peek(expr: &BoolExpr) -> bool {
 
 fn test_has_operand_peek(test: &CheckTest) -> bool {
     operand_has_peek(&test.left) || operand_has_peek(&test.right)
+}
+
+fn operand_has_remaining(operand: &CheckOperand) -> bool {
+    match operand {
+        CheckOperand::RemainingBits => true,
+        CheckOperand::Field(_)
+        | CheckOperand::BooleanField(_)
+        | CheckOperand::Boolean(_)
+        | CheckOperand::SignedField(_)
+        | CheckOperand::Signed(_)
+        | CheckOperand::EnumField(_)
+        | CheckOperand::Unsigned(_)
+        | CheckOperand::Peek { .. } => false,
+        CheckOperand::Arithmetic { left, right, .. }
+        | CheckOperand::SignedArithmetic { left, right, .. } => {
+            operand_has_remaining(left) || operand_has_remaining(right)
+        }
+        CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        }
+        | CheckOperand::SignedIf {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            bool_expr_has_remaining(condition)
+                || operand_has_remaining(then_branch)
+                || operand_has_remaining(else_branch)
+        }
+    }
+}
+
+fn bool_expr_has_remaining(expr: &BoolExpr) -> bool {
+    match expr {
+        BoolExpr::Comparison(test) => {
+            operand_has_remaining(&test.left) || operand_has_remaining(&test.right)
+        }
+        BoolExpr::Present(_) => false,
+        BoolExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            bool_expr_has_remaining(condition)
+                || bool_expr_has_remaining(then_branch)
+                || bool_expr_has_remaining(else_branch)
+        }
+        BoolExpr::Or(children) | BoolExpr::And(children) => {
+            children.iter().any(bool_expr_has_remaining)
+        }
+        BoolExpr::Not(child) => bool_expr_has_remaining(child),
+    }
+}
+
+fn test_has_operand_remaining(test: &CheckTest) -> bool {
+    operand_has_remaining(&test.left) || operand_has_remaining(&test.right)
 }
 
 fn charge_eval_steps<'root, 'p>(
@@ -387,6 +450,19 @@ fn decode_check_operand_charged<'root, 'p>(
                     let budget = call.budget();
                     Err(exec_error(&diagnostic, budget))
                 }
+            }
+        }
+        CheckOperand::RemainingBits => {
+            charge_eval_steps(call, site, 1)?;
+            let cursor = call.cursor_pos();
+            match frame.region().end().0.checked_sub(cursor.0) {
+                Some(remaining) => Ok(remaining),
+                None => Err(fail(
+                    call,
+                    &site,
+                    Code::InternalInvariantViolation,
+                    Some(cursor),
+                )),
             }
         }
         CheckOperand::Arithmetic { op, left, right } => {
@@ -472,7 +548,7 @@ fn encode_check_operand_charged<'root, 'p>(
         CheckOperand::Unsigned(value) => Ok(*value),
         CheckOperand::Boolean(value) => Ok(u64::from(*value)),
         CheckOperand::Signed(value) => Ok(*value as u64),
-        CheckOperand::Peek { .. } => Err(fail(
+        CheckOperand::Peek { .. } | CheckOperand::RemainingBits => Err(fail(
             call,
             &site,
             Code::InternalInvariantViolation,
@@ -539,7 +615,8 @@ fn eval_decode_test<'root, 'p>(
     test: &CheckTest,
     fields: &FieldMap,
 ) -> Result<bool, ExecError> {
-    if test_has_operand_if(test) || test_has_operand_peek(test) {
+    if test_has_operand_if(test) || test_has_operand_peek(test) || test_has_operand_remaining(test)
+    {
         charge_eval_steps(call, site, 1)?;
         let left = decode_check_operand_charged(call, frame, site, &test.left, fields)?;
         let right = decode_check_operand_charged(call, frame, site, &test.right, fields)?;
@@ -981,7 +1058,7 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64
             _ => Err(CheckEvalError::Missing),
         },
         CheckOperand::Unsigned(value) => Ok(*value),
-        CheckOperand::Peek { .. } => Err(CheckEvalError::Missing),
+        CheckOperand::Peek { .. } | CheckOperand::RemainingBits => Err(CheckEvalError::Missing),
         CheckOperand::Arithmetic { op, left, right } => {
             let left = decode_check_operand(left, fields)?;
             let right = decode_check_operand(right, fields)?;
@@ -1042,7 +1119,7 @@ fn encode_check_operand(
             _ => Err(CheckEvalError::Missing),
         },
         CheckOperand::Unsigned(value) => Ok(*value),
-        CheckOperand::Peek { .. } => Err(CheckEvalError::Missing),
+        CheckOperand::Peek { .. } | CheckOperand::RemainingBits => Err(CheckEvalError::Missing),
         CheckOperand::Arithmetic { op, left, right } => {
             let left = encode_check_operand(left, values)?;
             let right = encode_check_operand(right, values)?;
