@@ -15297,3 +15297,62 @@ message Outer {
     assert_eq!(encoded.bytes, vec![0x01, 0xAA, 0xBB]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 18);
 }
+
+#[test]
+fn c4_table_multi_column_peek_keys_select_fixed_octet_arms() {
+    let source = r#"syntax = "proto3";
+package pmlptm;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pmlptm.Outer"
+  SET: {
+    NAME: "twopeek" WIDTH: 4 WIDTH: 4
+    ROW: { ID: "a" KEY: 1 KEY: 2 MEMBER: 2 RECEIVE_ONLY: true }
+    ROW: { ID: "b" KEY: 3 KEY: 4 MEMBER: 3 RECEIVE_ONLY: true }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = {
+      TABLE: "twopeek"
+      KEY: { PEEK: { OFFSET: 0 WIDTH: 4 } }
+      KEY: { PEEK: { OFFSET: 4 WIDTH: 4 } }
+    };
+    bytes a = 2 [(codec.OCTET_STRING).SIZE.FIXED = 1];
+    bytes b = 3 [(codec.OCTET_STRING).SIZE.FIXED = 1];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmlptm.Outer").unwrap();
+    let (a, b) = (outer.fields[0].id, outer.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x12], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12])))
+    );
+    assert_eq!(fields.get(b), None);
+    let as_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    let decoded = decode_plan(&plan, &[0x34], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(a), None);
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::bytes_value(vec![0x34])))
+    );
+    let bs_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(as_steps, 18);
+    assert_eq!(bs_steps, 19);
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::bytes_value(vec![0x12]));
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+}
