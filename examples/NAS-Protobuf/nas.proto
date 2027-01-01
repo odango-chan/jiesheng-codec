@@ -626,7 +626,7 @@ message RelayAuthenticationResponse {
 }
 
 message PduSessionModificationRequest {
-  option (MESSAGE) = { name: "PDU SESSION MODIFICATION REQUEST" clause: "8.3.7" table: "8.3.7.1.1" message_type_code: 0 extended_protocol_discriminator: 0 direction: "UE to network" significance: "dual" };
+  option (MESSAGE) = { name: "PDU SESSION MODIFICATION REQUEST" clause: "8.3.7" table: "8.3.7.1.1" message_type_code: 0xC9 extended_protocol_discriminator: 0x2E direction: "UE to network" significance: "dual" };
   Code8.ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: EPD}];
   UInt8 pdu_session_identity = 2 [(M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: HEADER}];
   UInt8 procedure_transaction_identity = 3 [(M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: HEADER}];

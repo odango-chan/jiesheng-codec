@@ -168,6 +168,10 @@ def study():
         assert pending is None,k
         if len(seq)==1 and seq[0]['type']=='CHOICE':
             types[k]=seq[0]
+    assert all(m.GetOptions().Extensions[opt.MESSAGE].extended_protocol_discriminator in (46,126)
+               for k,m in products.items() if k in roots)
+    assert sum(m.GetOptions().Extensions[opt.MESSAGE].message_type_code>0
+               for k,m in products.items() if k in roots)==57
     print('PB graph',dict(s),flush=True)
     assert (len(products),len(roots),s['ies'],s['lists'],s['choices'],s['arms'],s['bindings'])==(474,58,178,100,39,183,32)
     return types
