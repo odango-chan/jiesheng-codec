@@ -10519,3 +10519,120 @@ message GuardedAtBit {
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
+
+fn guarded_repeat_presence_source() -> &'static str {
+    r#"syntax = "proto3";
+package pgrp;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgrp.GuardedRepeatPresence" };
+message GuardedRepeatPresence {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "one-present" TEST_EXPR: { OP: OR ARG: { PRESENT: "values" } ARG: { PRESENT: "after" } } };
+  option (codec.CHECK) = { ID: "at-most-one" KIND: AT_MOST_ONE SLOT: "values" SLOT: "after" };
+  uint32 flags = 1 [(codec.BITS) = 8];
+  repeated uint32 values = 2 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+  uint32 after = 3 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: NOT ARG: { PRESENT: "values" } }
+    RECEIVE: { OP: NOT ARG: { PRESENT: "values" } }
+  }];
+}
+"#
+}
+
+#[test]
+fn c2_c5_guarded_repeated_presence_is_visible_to_guards_and_checks() {
+    let (bytes, plan) = authoring_plan(guarded_repeat_presence_source());
+    let message = plan.contract.message("pgrp.GuardedRepeatPresence").unwrap();
+    let (flags, values, after) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        )))
+    );
+    assert!(fields.get(after).is_none());
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 49);
+    assert_eq!(decoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0x11, 0x22]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 49);
+    assert_eq!(encoded.budget.usage().get(Dimension::RepeatInstances), 2);
+
+    let decoded = decode_plan(&plan, &[0x00, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(values).is_none());
+    assert_eq!(
+        fields.get(after),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x33
+        }))
+    );
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_decode_steps, 32);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 0).unwrap());
+    absent.insert(after, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x33]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_encode_steps, 32);
+
+    let mut false_supply = EncodeInput::new();
+    false_supply.insert(flags, Value::uint(8, 0).unwrap());
+    false_supply.insert(
+        values,
+        Value::repeated(values, vec![Value::uint(8, 0x11).unwrap()]),
+    );
+    false_supply.insert(after, Value::uint(8, 0x33).unwrap());
+    let error = encode_plan(&plan, &false_supply, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+
+    let mut rejected_after = EncodeInput::new();
+    rejected_after.insert(flags, Value::uint(8, 1).unwrap());
+    rejected_after.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    rejected_after.insert(after, Value::uint(8, 0x33).unwrap());
+    let error = encode_plan(&plan, &rejected_after, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(32)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 44);
+}

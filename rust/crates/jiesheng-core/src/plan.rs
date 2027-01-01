@@ -5886,6 +5886,10 @@ fn lower_sequence(
                     body_fields: vec![contract_field.id],
                     direct_field: true,
                 });
+                presence_fields.insert(
+                    short_field_name(&contract_field.name).to_string(),
+                    contract_field.id,
+                );
                 field_index += 1;
                 continue;
             }
