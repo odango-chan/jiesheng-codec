@@ -18,7 +18,8 @@ def catalog(path):
 
 
 files = catalog(root/'gen/all.pb')
-native = root.name == 'native'
+candidate = root.name == 'candidate'
+native = root.name in ('native', 'candidate')
 if native:
     assert 'nas_rules.proto' not in files
     assert len(list((root/'src').rglob('*.proto'))) == 69
@@ -43,7 +44,7 @@ for path in entries:
     if native:
         assert 'nas_rules.proto' not in unit
         assert {n for n in files if not n.startswith('entry/')} <= set(unit)
-        assert sum(len(f.message_type) for f in unit.values() if f.options.HasExtension(lib.MODULE)) == 461
+        assert sum(len(f.message_type) for f in unit.values() if f.options.HasExtension(lib.MODULE)) == (474 if candidate else 461)
     else:
         check.closed(list(unit.values()), lib, rules)
 print(root.name, '58 entry closures;', 0 if native else len(rules), 'registry rows', flush=True)
@@ -113,8 +114,11 @@ for path, f in files.items():
     if counts:
         defaults[path] = dict(counts)
 print(root.name, stats, defaults, flush=True)
-assert (stats['classes'], len(result), stats['implicit'], stats['repeated']) == (461, 1930, 303, 94)
-if native:
+expected = (474, 1973, 309, 100) if candidate else (461, 1930, 303, 94)
+assert (stats['classes'], len(result), stats['implicit'], stats['repeated']) == expected
+if candidate:
+    assert [stats[x] for x in ('Boolean', 'UInt3', 'UInt4', 'UInt8')] == [360, 7, 58, 38]
+elif native:
     assert [stats[x] for x in ('Boolean', 'UInt3', 'UInt4', 'UInt8')] == [362, 7, 58, 37]
     assert json.loads((root.parent/'base/presence.json').read_text()) == result
 (root/'presence.json').write_text(json.dumps(result, indent=2, sort_keys=True))

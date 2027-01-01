@@ -291,7 +291,7 @@ message PortManagementInformationContainer {
 // The clause delegates the value part to TS 24.008 clause 10.5.6.3A, which is
 // in turn TS 24.008 clause 10.5.6.3 from octet 3 onwards.
 // ---------------------------------------------------------------------------
-message ExtendedProtocolConfigurationOptions {
+message UplinkExtendedProtocolConfigurationOptions {
   option (IE) = {
     name: "Extended protocol configuration options"
     clause: "9.11.4.6"
@@ -302,6 +302,30 @@ message ExtendedProtocolConfigurationOptions {
 
     notes: "value part equals octet 3 and above of the TS 24.008 PCO IE; the configuration protocol options list is followed by the additional parameters list"
   };
+  EpcoHeader header = 1;
+  repeated ProtocolConfigurationOption protocol_options = 2;
+  repeated UplinkAdditionalParameter additional_parameters = 3;
+  reserved 4 to 15;
+}
+
+message DownlinkExtendedProtocolConfigurationOptions {
+  option (IE) = {
+    name: "Extended protocol configuration options"
+    clause: "9.11.4.6"
+    table: "9.11.4.6"
+    value_min_octets: 1
+    value_max_octets: 65535
+    definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.6.3A"
+
+    notes: "value part equals octet 3 and above of the TS 24.008 PCO IE; the configuration protocol options list is followed by the additional parameters list"
+  };
+  EpcoHeader header = 1;
+  repeated ProtocolConfigurationOption protocol_options = 2;
+  repeated DownlinkAdditionalParameter additional_parameters = 3;
+  reserved 4 to 15;
+}
+
+message EpcoHeader {
   option (STRUCTURE) = {
     fixed_bit_regions {
       bit_octet: 1
@@ -324,108 +348,63 @@ message ExtendedProtocolConfigurationOptions {
   // Value octet 1: configuration protocol in bits 3..1, spare bits 4..7, and
   // the extension bit in bit 8 (coded as 1).
   UInt3 configuration_protocol = 1;
+}
 
-  // Configuration protocol options list: protocol identifier, one-octet
-  // length, and protocol identifier contents.
-  repeated ProtocolConfigurationOption protocol_options = 2;
-
-  // Additional parameters list. Its boundary with the configuration protocol
-  // options list is a semantic rule based on the identifier value.
-  repeated AdditionalParameter additional_parameters = 3;
-
-  reserved 4 to 15;
+// TS 24.008 table 10.5.154. Only these protocol IDs have an established
+// protocol-list interpretation here. Unknown units need an independent bound.
+enum EpcoProtocol {
+  EPCO_PROTOCOL_UNSPECIFIED = 0;
+  EPCO_LCP = 0xC021;
+  EPCO_PAP = 0xC023;
+  EPCO_CHAP = 0xC223;
+  EPCO_IPCP = 0x8021;
 }
 
 message ProtocolConfigurationOption {
-  // Two-octet protocol identifier, e.g. 0xC021 (LCP), 0xC023 (PAP),
-  // 0xC223 (CHAP), 0x8021 (IPCP), per IETF RFC 3232.
-  uint32 protocol_identifier = 1 [(COMPONENT) = {bit_width: 16}];
-
-  // One-octet length of the protocol identifier contents.
-  uint32 length = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_octet: 3 bit_width: 8 value_source: "derived"}];
-
-  // Protocol-specific contents (for example PPP LCP/PAP/CHAP/IPCP). The
-  // structure is owned by the referenced protocol specification, not by NAS.
-  bytes contents = 3;
+  EpcoProtocol protocol_identifier = 1 [(COMPONENT) = {bit_width: 16}];
+  bytes contents = 2 [(COMPONENT) = {format: LV}];
 }
 
-message AdditionalParameter {
-  // Two-octet container identifier, e.g. 0x0023 and 0x0024 (two-octet-length
-  // QoS rules / QoS flow descriptions support indicators in the MS-to-network
-  // direction) or 0x0041 (Service-level-AA container with two-octet length).
-  uint32 container_identifier = 1 [(COMPONENT) = {bit_width: 16}];
-
-  // Container length octet(s). The field is always present; only its width
-  // depends on the identifier and direction. This draft cannot resolve it.
-  uint32 length = 2 [features.field_presence = IMPLICIT, (M) = {bit_octet: 3 bit_width: 8 value_source: "derived"}];
-
-  // Typed container value for container identifiers that this UE-to-network
-  // message can carry with a modelled structure; unknown containers stay
-  // representable. Direction matters: in the MS-to-network direction (the
-  // direction of PDU SESSION MODIFICATION REQUEST) container IDs 0023H/0024H
-  // are support indicators with empty contents, while the same IDs in the
-  // network-to-MS direction would carry QoS rules / QoS flow descriptions
-  // value parts (TS 24.008 clause 10.5.6.3A, table 10.5.6.3A.1). This schema models
-  // the UE-to-network message only, so the network-to-MS value form is not
-  // declared and would be preserved by the UnknownAdditionalParameter fallback.
+// TS 24.008 figure 10.5.136. Each arm owns its tag and length.
+// The untagged common group adds no wrapper octet.
+message UplinkAdditionalParameter {
   oneof value {
-    EpcoSupportIndicator qos_rules_two_octet_length_support = 3
-        [(COMPONENT) = {
-          discriminator: 35
-          discriminator_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "container_identifier"
-        }];
-
-    EpcoSupportIndicator qos_flow_descriptions_two_octet_length_support = 4
-        [(COMPONENT) = {
-          discriminator: 36
-          discriminator_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "container_identifier"
-        }];
-
-    ServiceLevelAaContainer service_level_aa_container = 5
-        [(COMPONENT) = {
-          discriminator: 65
-          discriminator_kind: NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "container_identifier"
-        }];
-
-    UnknownAdditionalParameter unknown = 6
-        [(COMPONENT) = {
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "container_identifier"
-        }];
+    EpcoSupportIndicator dns_ipv4_request = 1 [(COMPONENT) = {iei: 0x000D iei_width_bits: 16 format: TLV}];
+    EpcoSupportIndicator qos_rules_support = 2 [(COMPONENT) = {iei: 0x0023 iei_width_bits: 16 format: TLV}];
+    EpcoSupportIndicator qos_flows_support = 3 [(COMPONENT) = {iei: 0x0024 iei_width_bits: 16 format: TLV}];
+    CommonAdditionalParameter common = 4;
   }
 }
 
-// Empty container contents of an ePCO additional-parameter support indicator.
-// In the MS-to-network direction (the direction modelled by this package)
-// container IDs 0023H and 0024H only signal that the sender supports receiving
-// the two-octet-length form: the contents field is empty and the length field
-// is zero (TS 24.008 clause 10.5.6.3A, table 10.5.6.3A.1). The message is intentionally empty;
-// the presence of the selected oneof member carries the information.
-message EpcoSupportIndicator {
-  option (STRUCTURE) = {
-    value_octets: 0
-    notes: "support indicator with empty contents and zero length"
-  };
+message DownlinkAdditionalParameter {
+  oneof value {
+    bytes dns_ipv4 = 1 [(COMPONENT) = {iei: 0x000D iei_width_bits: 16 format: TLV value_min_octets: 4 value_max_octets: 4}];
+    RequestedQosRules qos_rules = 2 [(COMPONENT) = {iei: 0x0023 iei_width_bits: 16 format: TLV_E}];
+    RequestedQosFlowDescriptions qos_flows = 3 [(COMPONENT) = {iei: 0x0024 iei_width_bits: 16 format: TLV_E}];
+    bytes atsss_response = 4 [(COMPONENT) = {iei: 0x0030 iei_width_bits: 16 format: TLV_E}];
+    bytes dns_security = 5 [(COMPONENT) = {iei: 0x0031 iei_width_bits: 16 format: TLV_E}];
+    bytes ecs_address = 6 [(COMPONENT) = {iei: 0x0032 iei_width_bits: 16 format: TLV_E}];
+    CommonAdditionalParameter common = 7;
+  }
 }
 
+message CommonAdditionalParameter {
+  oneof value {
+    ServiceLevelAaContainer service_level_aa_container = 1 [(COMPONENT) = {iei: 0x0041 iei_width_bits: 16 format: TLV_E}];
+    bytes sdnaepc_eap = 2 [(COMPONENT) = {iei: 0x0051 iei_width_bits: 16 format: TLV_E}];
+    bytes ue_policy = 3 [(COMPONENT) = {iei: 0x0056 iei_width_bits: 16 format: TLV_E}];
+    UnknownAdditionalParameter unknown = 4;
+  }
+}
+
+message EpcoSupportIndicator {
+  option (STRUCTURE) = {value_octets: 0};
+}
+
+// Only for remaining short-length containers. Never shadow a known tag.
 message UnknownAdditionalParameter {
-  option (STRUCTURE) = {
-
-    notes: "the container length field is modelled on AdditionalParameter; this message carries only the length-delimited container value"
-  };
-
-  // Container value octets. The length field that delimits them belongs to the
-  // enclosing AdditionalParameter message, so an untyped container is framed
-  // exactly like a typed one and its contents are preserved verbatim.
-  bytes contents = 3;
-
-  reserved 1, 2;
+  uint32 container_identifier = 1 [(COMPONENT) = {bit_width: 16}];
+  bytes contents = 2 [(COMPONENT) = {format: LV}];
 }
 
 // ---------------------------------------------------------------------------
@@ -531,72 +510,70 @@ message RequestedQosRules {
 }
 
 message QosRule {
-  // QoS rule identifier: value octet 1.
-  UInt8 qos_rule_identifier = 1 [(COMPONENT) = {value_min: 0 value_max: 255}];
-
-  // Length of QoS rule: value octets 2 and 3. It counts the octets after the
-  // length field. It is a real wire field and is derived on encode.
+  UInt8 qos_rule_identifier = 1;
   uint32 length_of_qos_rule = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {value_source: "derived" bit_width: 16}];
-
-  // Rule operation code: bits 8..6 of the operation octet; the DQR bit and the
-  // number of packet filters share the same octet.
-  QosRuleOperationCode rule_operation_code = 3 [(COMPONENT) = {bit_width: 3}];
+  QosRuleOperationCode rule_operation_code = 3 [features.field_presence = IMPLICIT, (COMPONENT) = {value_source: "derived" bit_width: 3}];
   Boolean dqr = 4;
-  uint32 number_of_packet_filters = 5
-      [features.field_presence = IMPLICIT, (COMPONENT) = {
-        bit_width: 4
-        value_source: "derived"
-        value_min: 0
-        value_max: 15
-      }];
 
-  // The packet filter list encoding depends on the rule operation:
-  // delete existing -> empty list (length of QoS rule set to one);
-  // modify-existing-and-delete-filters -> identifiers only;
-  // create / replace / add -> full packet filters;
-  // modify-without-modifying -> no list.
-  oneof packet_filter_list {
-    PacketFilterIdentifiers packet_filter_identifiers = 6
-        [(C) = {
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "rule_operation_code"
-        }];
-
-    PacketFilterList packet_filters = 7
-        [(C) = {
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "rule_operation_code"
-        }];
+  // Table 9.11.4.13.1. The selected arm supplies the operation code.
+  // Each body starts with the low four bits of the same octet.
+  oneof operation {
+    QosCreate create = 5 [(COMPONENT) = {discriminator: 1 discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
+    QosDelete delete_rule = 6 [(COMPONENT) = {discriminator: 2 discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
+    QosAddFilters add_filters = 7 [(COMPONENT) = {discriminator: 3 discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
+    QosReplaceFilters replace_filters = 8 [(COMPONENT) = {discriminator: 4 discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
+    QosDeleteFilters delete_filters = 9 [(COMPONENT) = {discriminator: 5 discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
+    QosModifyWithoutFilters modify_without_filters = 10 [(COMPONENT) = {discriminator: 6 discriminator_source_kind: SIBLING discriminator_source_field: "rule_operation_code"}];
   }
-
-  // QoS rule precedence: trailer octet after the packet filter list. Absent for
-  // the delete operation.
-  uint32 qos_rule_precedence = 8 [(C) = {encoding_order: 8 variable_position: true value_min: 0 value_max: 255}];
-
-  // Segregation bit and QoS flow identifier share the last trailer octet.
-  // Neither octet is present for the delete operation.
-  Boolean segregation = 9 [(C) = {encoding_order: 9 bit_octet: 1 bit_msb: 7 variable_position: true}];
-  uint32 qos_flow_identifier = 10
-      [(C) = {
-        encoding_order: 10
-        bit_octet: 1
-        bit_msb: 6
-        bit_width: 6
-        variable_position: true
-        value_min: 1
-        value_max: 63
-      }];
-
   reserved 11 to 31;
 }
 
-// Packet filter identifier list used by the "modify existing QoS rule and
-// delete packet filters" operation. Each identifier is one octet with a
-// four-bit spare field and a four-bit value. The "delete existing QoS rule"
-// operation does not carry this list: its packet filter list is empty and the
-// length of the QoS rule is set to one.
-message PacketFilterIdentifiers {
-  repeated PacketFilterIdentifier identifiers = 1;
+message QosCreate {
+  uint32 count = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_width: 4 value_source: "derived" value_min: 0 value_max: 15}];
+  repeated PacketFilter filters = 2 [(COMPONENT) = {count_source_field: "count"}];
+  UInt8 precedence = 3;
+  QosFlowBinding flow = 4;
+}
+
+message QosDelete {
+  uint32 count = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_width: 4 value_source: "derived" value_min: 0 value_max: 0}];
+}
+
+message QosAddFilters {
+  uint32 count = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_width: 4 value_source: "derived" value_min: 1 value_max: 15}];
+  repeated PacketFilter filters = 2 [(COMPONENT) = {count_source_field: "count"}];
+  QosModificationTail tail = 3 [(C) = {}];
+}
+
+message QosReplaceFilters {
+  uint32 count = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_width: 4 value_source: "derived" value_min: 0 value_max: 15}];
+  repeated PacketFilter filters = 2 [(COMPONENT) = {count_source_field: "count"}];
+  QosModificationTail tail = 3 [(C) = {}];
+}
+
+message QosDeleteFilters {
+  uint32 count = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_width: 4 value_source: "derived" value_min: 1 value_max: 15}];
+  repeated PacketFilterIdentifier identifiers = 2 [(COMPONENT) = {count_source_field: "count"}];
+  QosModificationTail tail = 3 [(C) = {}];
+}
+
+message QosModifyWithoutFilters {
+  uint32 count = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {bit_width: 4 value_source: "derived" value_min: 0 value_max: 0}];
+  QosModificationTail tail = 3 [(C) = {}];
+}
+
+// NOTE 1. The second octet can occur only after precedence.
+// The enclosing rule's remaining size selects absent, one or two octets.
+message QosModificationTail {
+  UInt8 precedence = 1;
+  QosFlowBinding flow = 2 [(C) = {}];
+}
+
+// Bit 7 is spare downlink. Zero denotes unassigned and is forbidden on
+// network transmission. Precedence 80 is reserved in both directions.
+message QosFlowBinding {
+  Boolean segregation = 1 [(C) = {bit_octet: 1 bit_msb: 7}];
+  uint32 qos_flow_identifier = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 6 bit_width: 6 value_min: 0 value_max: 63}];
 }
 
 // One packet filter identifier list element. The value is the low half octet;
@@ -934,10 +911,10 @@ message ExtendedVlanPcpDeiComponent {
       notes: "bits 8..7 are spare and coded as zero"
     }
   };
-  Boolean pcp_present = 1;
-  Boolean dei_present = 2;
-  UInt3 pcp = 3 [(C) = {}];
-  Boolean dei = 4 [(C) = {}];
+  // Figures 9.11.4.13.7/8. The two bits after spare are a presence
+  // bitmap in declaration order. Inactive slots still occupy their bits.
+  UInt3 pcp = 1 [(C) = {bit_octet: 1 bit_msb: 4}];
+  Boolean dei = 2 [(C) = {bit_octet: 1 bit_msb: 1}];
 }
 
 message EthertypeComponent {

@@ -96,7 +96,7 @@ def py(root,k):
                 expr=fd.name[:-6]+'_pb2.'+msg.name+'().'+f.name+'.value'
                 queries.append(('value',len(lines),expr.rindex('.')+1,shared,'value',rows[wrapper]))
                 lines.append(expr)
-    assert len(queries)==2390+463,len(queries)
+    assert len(queries)==474+1972+462,len(queries)
     shim=path/'access.py'
     shim.write_text('from nas_5gmm_ies_pb2 import FiveGsRegistrationType\ndef get_for(x: FiveGsRegistrationType) -> bool:\n    return getattr(x, "for").value\n')
     cache[shim]=shim.read_text().splitlines()
@@ -118,7 +118,7 @@ def py(root,k):
         counts[typ+'-'+result]+=1
     c.close()
     print('LSP',k,'pyright',dict(counts),flush=True)
-    assert counts['class-hit']==461 and counts['field-hit']==1929 and counts['shim-hit']==1 and counts['value-hit']==463
+    assert counts['class-hit']==474 and counts['field-hit']==1972 and counts['shim-hit']==1 and counts['value-hit']==462
 
 def buf(root,k):
     path=root/'buf-work'
@@ -152,7 +152,7 @@ def buf(root,k):
                 test('extension',ext.start(1),ext[1])
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
-    assert counts['wrapper-hit']==464 and counts['type-hit']==737 and counts['extension-hit']==1498 and counts['enum-hit']==257
+    assert counts['wrapper-hit']==463 and counts['type-hit']==761 and counts['extension-hit']==1536 and counts['enum-hit']==258
     assert all(x.endswith('-hit') for x in counts)
 
 
@@ -166,6 +166,6 @@ if __name__ == '__main__':
         files[fd.name]=fd
         for m in fd.message_type:
             fields.extend(dict(owner=m.name,field=f.name) for f in m.field)
-    assert len(fields)==1930
+    assert len(fields)==1973
     py(root,root.name)
     buf(root,root.name)
