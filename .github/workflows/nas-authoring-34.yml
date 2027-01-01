@@ -12,37 +12,6 @@ on:
 permissions:
   contents: read
 jobs:
-  protocol-tables:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Verify selected TS 24.501 V19.6.2 table positions
-        run: |
-          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
-          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
-          if ! command -v pdftotext; then
-            sudo apt-get update -qq
-            sudo apt-get install -y poppler-utils
-          fi
-          pdftotext -layout nas.pdf nas.txt
-          python - <<'PY'
-          import re
-          for i,page in enumerate(open('nas.txt').read().split('\f'),1):
-              ls=page.splitlines()
-              for j,l in enumerate(ls):
-                  s=' '.join(l.split())
-                  if not s: continue
-                  if (i in (1087,1089) and re.search('length|octet|protocol|remote UE context list|minimum',s,re.I)) or (i in (1111,1112,1113) and re.search('filter|9.11.4.37|ignore|non-3gpp delay|entry|present|number of|QFI',s,re.I)) or (655<=i<=770 and re.search(r'non-3gpp delay budget|reserved value for a packet filter component|syntactical errors in (?:the )?requested QoS',s,re.I)) or (i in (653,696,744) and re.search('reserved|filter|error|rule|diagnose',s,re.I)) or (i>=760 and i<=780 and re.search(r'(?:comprehension required|7.5.1|7.5.2|syntactically incorrect)',s,re.I)) or (i>=871 and i<=877 and re.search('included|contain only|order|as the first|parameters.*shall|type.*shall',s,re.I)):
-                      print('N',i,j,s)
-          PY
-          curl -fsSL --retry 3 --max-time 60 https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf -o fmt.pdf
-          echo "708502ece5dc2233593f1bcf253e458c9c86b63bf02f561a88083018981ba3dd  fmt.pdf" | sha256sum -c -
-          pdftotext -layout -f 119 -l 120 fmt.pdf fmt.txt
-          python - <<'PY'
-          for n,ln in enumerate(open("fmt.txt")):
-              if 42<=n<=63 or 'spare bit' in ln.lower():
-                  print('F',n,' '.join(ln.split()))
-          PY
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
@@ -128,6 +97,8 @@ jobs:
           python -B "$TESTS/protobuf_author.py" "$OUT" --compare
       - name: Audit residual CHOICE paths and VLAN against the unchanged authoring source
         run: python -B "$TESTS/choice_witnesses.py" "$GITHUB_WORKSPACE/out-pb"
+      - name: Check source scope, unknown item disposition and limits of exact replay
+        run: python -B "$TESTS/receive_witnesses.py" "$GITHUB_WORKSPACE/out-pb"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
