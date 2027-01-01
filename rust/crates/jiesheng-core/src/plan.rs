@@ -6317,6 +6317,7 @@ fn lower_sequence(
         }
     }
     let mut group: Option<(Vec<PrimitiveSpec>, u64, u64)> = None;
+    let mut message_leaf_fields: Vec<crate::value::FieldId> = Vec::new();
     let mut field_index = 0usize;
     while field_index < contract_message.fields.len() {
         let contract_field = &contract_message.fields[field_index];
@@ -6413,6 +6414,19 @@ fn lower_sequence(
                 )?;
                 let mut body_fields = Vec::new();
                 collect_checked_fields(&child, &mut body_fields);
+                if body_fields
+                    .iter()
+                    .any(|field| message_leaf_fields.contains(field))
+                {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_message.full_name.clone(),
+                    ));
+                }
+                message_leaf_fields.extend(body_fields.iter().copied());
                 register_message_leaf_presence(
                     contract,
                     contract_message,
@@ -6713,6 +6727,19 @@ fn lower_sequence(
             )?;
             let mut body_fields = Vec::new();
             collect_checked_fields(&child, &mut body_fields);
+            if body_fields
+                .iter()
+                .any(|field| message_leaf_fields.contains(field))
+            {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            message_leaf_fields.extend(body_fields.iter().copied());
             register_message_leaf_presence(
                 contract,
                 contract_message,

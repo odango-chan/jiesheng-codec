@@ -14431,3 +14431,32 @@ message Inner {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
 }
+
+#[test]
+fn c8_duplicate_message_leaf_instances_are_rejected_at_load() {
+    let source = r#"syntax = "proto3";
+package pmi;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmi.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Child first = 1 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+  Child second = 2 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+}
+message Child {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let bytes = compile_authoring(source);
+    let error = PlanStore::default()
+        .load(
+            "duplicate-message.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmi.Outer");
+}
