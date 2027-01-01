@@ -59,6 +59,49 @@ def finish (s : Book) (cap : Vector) (p w : Nat) (r : Response V) : Result V :=
     | .exactUsage => check p w r.reply,
    a.1,a.2,1⟩
 
+theorem finish_cases (s : Book) (cap : Vector) (p w : Nat) (r : Response V) :
+    let a := settle (reserve s cap) cap r.usage
+    (a.2 = .upperBound ∧
+        finish s cap p w r = ⟨.badUsage,a.1,.upperBound,1⟩) ∨
+    (a.2 = .exactUsage ∧
+      match r.reply with
+      | .wrongType =>
+          finish s cap p w r = ⟨.invalid,a.1,.exactUsage,1⟩
+      | .error code i =>
+          (i ≤ w ∧ finish s cap p w r =
+            ⟨.child code (p+i),a.1,.exactUsage,1⟩) ∨
+          (w < i ∧ finish s cap p w r =
+            ⟨.invalid,a.1,.exactUsage,1⟩)
+      | .success n v =>
+          (n = w ∧ finish s cap p w r =
+            ⟨.staged v,a.1,.exactUsage,1⟩) ∨
+          (n ≠ w ∧ finish s cap p w r =
+            ⟨.invalid,a.1,.exactUsage,1⟩)) := by
+  rcases r with ⟨usage, reply⟩
+  dsimp only
+  cases hst : (settle (reserve s cap) cap usage).2 with
+  | upperBound =>
+    left
+    exact ⟨rfl,by unfold finish; simp [hst]⟩
+  | exactUsage =>
+    right
+    refine ⟨rfl,?_⟩
+    cases reply with
+    | wrongType =>
+      simp [finish,check,hst]
+    | error code i =>
+      by_cases hi : i ≤ w
+      · left
+        exact ⟨hi,by simp [finish,check,hst,hi]⟩
+      · right
+        exact ⟨Nat.lt_of_not_le hi,by simp [finish,check,hst,hi]⟩
+    | success n v =>
+      by_cases hn : n = w
+      · left
+        exact ⟨hn,by simp [finish,check,hst,hn]⟩
+      · right
+        exact ⟨hn,by simp [finish,check,hst,hn]⟩
+
 def call (lim cap : Vector) (s : Book) (p w : Nat)
     (external : I → Nat → Vector → Response V) (input : I) : Result V :=
   match scan lim s (request cap) order with
@@ -70,6 +113,39 @@ theorem denied (lim cap : Vector) (s : Book) (p w : Nat)
     (h : scan lim s (request cap) order = some d) :
     call lim cap s p w external input = ⟨.exhausted d,s,.exactUsage,0⟩ := by
   rw [call,h]
+
+theorem call_cases (lim cap : Vector) (s : Book) (p w : Nat)
+    (external : I → Nat → Vector → Response V) (input : I) :
+    (∃ d, scan lim s (request cap) order = some d ∧
+      call lim cap s p w external input =
+        ⟨.exhausted d,s,.exactUsage,0⟩) ∨
+    (scan lim s (request cap) order = none ∧
+      let r := external input w cap
+      let a := settle (reserve s cap) cap r.usage
+      (a.2 = .upperBound ∧
+          call lim cap s p w external input =
+            ⟨.badUsage,a.1,.upperBound,1⟩) ∨
+      (a.2 = .exactUsage ∧
+        match r.reply with
+        | .wrongType =>
+            call lim cap s p w external input =
+              ⟨.invalid,a.1,.exactUsage,1⟩
+        | .error code i =>
+            (i ≤ w ∧ call lim cap s p w external input =
+              ⟨.child code (p+i),a.1,.exactUsage,1⟩) ∨
+            (w < i ∧ call lim cap s p w external input =
+              ⟨.invalid,a.1,.exactUsage,1⟩)
+        | .success n v =>
+            (n = w ∧ call lim cap s p w external input =
+              ⟨.staged v,a.1,.exactUsage,1⟩) ∨
+            (n ≠ w ∧ call lim cap s p w external input =
+              ⟨.invalid,a.1,.exactUsage,1⟩))) := by
+  cases h : scan lim s (request cap) order with
+  | some d =>
+    exact Or.inl ⟨d,rfl,denied lim cap s p w external input d h⟩
+  | none =>
+    refine Or.inr ⟨rfl,?_⟩
+    simpa [call,h] using finish_cases s cap p w (external input w cap)
 
 theorem selected (lim cap : Vector) (s : Book) (p w : Nat)
     (external : I → Nat → Vector → Response V) (input : I)
