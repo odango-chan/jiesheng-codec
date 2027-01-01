@@ -1,5 +1,6 @@
 """Disposable parameterisation experiments for PR 68. Never imported by Load."""
 from collections import Counter
+import csv
 import json
 from pathlib import Path
 import re
@@ -14,7 +15,7 @@ from protobuf_author import root, save, opt
 from pb_witnesses import fragments
 
 mode=sys.argv[2]
-families=('Length','Size','Count','Selector','Fixed','Spare')
+families=('Length','ItemLength','Count','Selector','Fixed','Spare')
 graph=b.all_types
 public=b.public.DESCRIPTOR
 out=root/'review'
@@ -35,7 +36,7 @@ def parameters(t):
         return 'Fixed',f'b{w}_v{v}_'
     m=re.fullmatch('(Length|Size|Count|Selector|Spare)([0-9]+)',t)
     assert m,t
-    return m[1],f'b{m[2]}_'
+    return ('ItemLength' if m[1]=='Size' else m[1]),f'b{m[2]}_'
 
 
 def recover(t,name):
@@ -55,7 +56,7 @@ def recover(t,name):
             return ('One' if bits==1 else 'Ones')+w,n
         assert number.bit_length()==bits
         return 'Fixed'+v,n
-    return t+w,n
+    return ('Size' if t=='ItemLength' else t)+w,n
 
 
 def evidence(m,f):
@@ -142,7 +143,7 @@ def application(m):
         assert 0<=fixed<2**bits
         return recover(family,f'b{bits}_v{fixed}_value')[0],None
     size=args.get('Size')
-    t=family+str(bits)
+    t=('Size' if family=='ItemLength' else family)+str(bits)
     if size:
         assert family=='Count' and size['MIN'] in (1,3) and size['MAX']==2**bits-1
         return ('Positive' if size['MIN']==1 else 'Min3')+t,(size['MIN'],size['MAX'])
@@ -360,6 +361,71 @@ def host_checks():
     print('Parameters host',mode,dict(stats),flush=True)
 
 
+
+def boundaries(domains):
+    # Old range comments are only the reference for transcription. Candidate
+    # values and tests below come from compiled declarations, never comments.
+    from nas_ies_pb2 import (SnssaiLocationValidityNsAos as Location,
+                            MaxNumberOfSupportedPacketFilters as MaxFilters,
+                            QosAddFilters, SorPolygon, SorGeographicalAreaDescription as Area,
+                            QosRule)
+    rows=[]
+    for key,(lo,hi) in domains.items():
+        cases={0,lo,max(0,lo-1),lo+1}
+        if hi is not None:
+            cases.update([hi-1,hi,hi+1])
+        for n in sorted(cases):
+            ok=(lo<=n and (hi is None or n<=hi))
+            rows.append(dict(target=key,value=n,allowed=ok))
+    save('parameter-edges',rows)
+    def valid(key,n):
+        lo,hi=domains[key]
+        return n>=lo and (hi is None or n<=hi)
+    tests=Counter()
+    for cls,field,lo,hi in [(Location,'nr_cgis',1,300),(SorPolygon,'points',3,15),
+                             (QosAddFilters,'filters',1,15),
+                             (MaxFilters,'maximum_number_of_supported_packet_filters',17,1024)]:
+        key=cls.DESCRIPTOR.name+'.'+field
+        for n in sorted({0,lo-1,lo,hi,hi+1}):
+            x=cls()
+            if cls==MaxFilters:
+                getattr(x,field).value=n
+            else:
+                for _ in range(n):
+                    getattr(x,field).add()
+            y=cls.FromString(x.SerializeToString())
+            value=getattr(y,field)
+            got=value.value if cls==MaxFilters else len(value)
+            assert got==n and valid(key,got)==(lo<=n<=hi)
+            tests['host_ok']+=1
+            tests['domain_reject']+=int(not valid(key,got))
+    x=QosRule()
+    assert x.WhichOneof('operation') is None
+    x.delete_rule.SetInParent()
+    assert x.WhichOneof('operation')=='delete_rule'
+    x.add_filters.SetInParent()
+    assert x.WhichOneof('operation')=='add_filters' and not x.HasField('delete_rule')
+    y=Area()
+    assert y.WhichOneof('shape') is None
+    y.point.value=bytes(6)
+    assert y.WhichOneof('shape')=='point'
+    assert b.keymap(Area.DESCRIPTOR,Area.DESCRIPTOR.oneofs[0])['point']==0
+    print('Parameters boundary',mode,len(rows),dict(tests),flush=True)
+
+
+def syntax_checks():
+    # Native grammar negative controls. Keep them out of the authored sources.
+    cases=['message T { Count<4> n = 1; }','message T { bytes token = 1 (SIZE (1..15)); }',
+           'message T { uint32 (17..1024) n = 1; }','message T { CHOICE { uint32 x = 1; } }']
+    for source in cases:
+        (out/'test.proto').write_text('edition = "2023";\nmessage Count {}\n'+source+'\n')
+        proc=subprocess.run(['protoc','-I.','--descriptor_set_out=negative.pb','test.proto'],
+                            cwd=out,stderr=subprocess.PIPE,text=True)
+        assert proc.returncode and 'test.proto:3:' in proc.stderr
+        (out/'test.proto').unlink()
+        print('Parameters invalid syntax',source,proc.stderr.splitlines()[0],flush=True)
+
+
 def type_check():
     folder=root/'bindings'
     lines=['import nas_ies_pb2 as m','from typing import assert_type',
@@ -411,6 +477,10 @@ def wire_checks(ds):
 def trials():
     host_checks()
     ds,domains,stats=project()
+    if mode=='reference':
+        syntax_checks()
+    else:
+        boundaries(domains)
     w=wire_checks(ds)
     type_check()
     stats.update(source=sum(p.stat().st_size for p in (root/'source').glob('*.proto')),
@@ -447,6 +517,12 @@ def trials():
                                     break
                             break
         assert ref==projection
+        with (check/'parameter-edges.csv').open() as stream:
+            points=list(csv.DictReader(stream))
+        for test in points:
+            lo,hi=expected[test['target']]
+            point=int(test['value'])
+            assert (test['allowed']=='True')==(lo<=point and (hi is None or point<=hi))
         print('Parameters equal',label,'5 files',len(expected),'ranges',flush=True)
 
 
