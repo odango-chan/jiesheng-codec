@@ -58,11 +58,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `4bb477d4`: 311 tests in debug and 311 in release.
+- Local Rust 1.101.0 on code candidate `3301a79d`: 311 tests in debug and 311 in release.
   - `budget` 10, `call` 12, `descriptor` 246, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `4bb477d4`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `3301a79d`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -149,8 +149,8 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 05 C6 SIZE on message lists: COUNT.PREFIX_BITS with SIZE 2..3 rejects one or four items, END with SIZE 1..2 rejects three at termination, prefixed with SIZE FIXED 2 rejects one at decode end/encode start, and COUNT.FIXED 2 with SIZE FIXED 1 rejects Load as ContradictoryOption.
 - 05 C6 FIELD_REF message list: earlier 8-bit count field and MAX_PHYSICAL 4 round-trip 02 11 22 for two items and 00 for an explicit empty list; decode count 5 and encode count 3 against two items fail InvalidCount; missing count fails MissingRequiredField.
 - 05 C6 count-prefixed message list: COUNT.PREFIX_BITS 8/MAX 4 around fixed 8-bit Items round-trips 02 11 22; count 00 is an explicit empty list; count 5 and five encoded items fail InvalidCount. COUNT.FIXED 2 round-trips 11 22, rejects one item and truncation; FIXED 0 admits empty bytes.
-- 05 C6 bounded prefixed repeated message list: PREFIX_BITS 8 element frame, END and MAX_PHYSICAL 3 around Items with nested PREFIX_BITS 8 payloads decode/encode 02 01 AA 03 02 AA BB as two independent items; four items reject InvalidCount; empty lists fail; ALLOW_EMPTY true rejects at Load.
-- 05 C6 bounded repeated message list: fixed 8-bit Item elements with END and MAX_PHYSICAL 4 decode/encode 11 22 33 as three items with independent field maps; five encode items reject InvalidCount; empty decode fails InvalidLength; missing MAX_PHYSICAL and ALLOW_EMPTY true reject at Load.
+- 05 C6 bounded prefixed repeated message list: PREFIX_BITS 8 element frame, END and MAX_PHYSICAL 3 around Items with nested PREFIX_BITS 8 payloads decode/encode 02 01 AA 03 02 AA BB as two independent items; four items reject InvalidCount; empty lists fail unless ALLOW_EMPTY true, which authorizes empty decode/encode.
+- 05 C6 bounded repeated message list: fixed 8-bit Item elements with END and MAX_PHYSICAL 4 decode/encode 11 22 33 as three items with independent field maps; five encode items reject InvalidCount; empty decode fails InvalidLength unless ALLOW_EMPTY true, which authorizes empty decode/encode; missing MAX_PHYSICAL rejects at Load.
 - 05 C6 repeated element constraints: BITS8 UNSIGNED_RANGE MIN2 MAX4 count2 values2/4 tail33 decode/encode 02 02 04 33 in40 steps; values1/5 decode InvalidStructuredValue bit8 after21, encoding5 bit8 after13; UNSIGNED_VALUE256/reversed range Load InvalidSource; signed RANGE still Unsupported.
 - 05 C3 PREFIX INCLUDED_BITS: octet prefix8 with payload2 uses prefix3 and decodes/encodes 03 12 34 in 16 steps; preceding8+prefix8 included gives AA 04 12 34 in 25; message prefix OCTETS3/BITS24 gives 03/18 12 34 in 35; partial7/unbacked16 reject Load.
 - 05 C5 guarded LENGTH INCLUDED_BITS: flags1/length3/data2/tail42 decode/encode 01 03 12 34 42 in 38 steps for bytes and 57 for fixed message; flags0 keeps length3/tail42 and omits body to 00 03 42 in 34 steps.
