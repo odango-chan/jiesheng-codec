@@ -12700,3 +12700,56 @@ message ChoicePresence {
     let b_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(b_encode_steps, 18);
 }
+
+#[test]
+fn c2_parent_scope_references_read_earlier_unconditional_scalars() {
+    let source = r#"syntax = "proto3";
+package puni;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".puni.Parent" };
+message Parent {
+  option (codec.SEQUENCE) = true;
+  uint32 flag = 1 [(codec.BITS) = 8];
+  Child child = 2 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+}
+message Child {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "parent" TEST_EXPR: { OP: EQ ARG: { REF: "../flag" } ARG: { U: 1 } } };
+  uint32 payload = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let parent = plan.contract.message("puni.Parent").unwrap();
+    let child = plan.contract.message("puni.Child").unwrap();
+    let flag = parent.fields[0].id;
+    let payload = child.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 29);
+
+    let mut input = EncodeInput::new();
+    input.insert(flag, Value::uint(8, 1).unwrap());
+    input.insert(payload, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 29);
+
+    let error = decode_plan(&plan, &[0x00, 0xAA], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.path, "puni.Child.CHECK[parent]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 28);
+
+    let mut invalid = EncodeInput::new();
+    invalid.insert(flag, Value::uint(8, 0).unwrap());
+    invalid.insert(payload, Value::uint(8, 0xAA).unwrap());
+    let error = encode_plan(&plan, &invalid, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 28);
+}

@@ -2019,7 +2019,15 @@ fn lower_message_call(
             child.full_name.clone(),
         )
     })?;
-    let body = lower_sequence(artifact, budget, contract, child, child_source, tables)?;
+    let body = lower_sequence(
+        artifact,
+        budget,
+        contract,
+        child,
+        child_source,
+        tables,
+        scalar_fields,
+    )?;
     let Some(body_bits) = fixed_bits(&body) else {
         return Err(plan_error(
             artifact,
@@ -5812,6 +5820,7 @@ fn lower_sequence(
     contract_message: &ContractMessage,
     source: &MessageDescriptor,
     tables: &BTreeMap<String, TableSpec>,
+    parent_scalars: Option<&BTreeMap<String, PrimitiveSpec>>,
 ) -> Result<CheckedNode, DescriptorError> {
     let mut ordered = false;
     let mut check_values = Vec::new();
@@ -5864,6 +5873,11 @@ fn lower_sequence(
     }
     let mut children = Vec::new();
     let mut scalar_fields: BTreeMap<String, PrimitiveSpec> = BTreeMap::new();
+    if let Some(parent) = parent_scalars {
+        for (name, spec) in parent {
+            scalar_fields.insert(format!("../{name}"), spec.clone());
+        }
+    }
     let mut presence_fields: BTreeMap<String, crate::value::FieldId> = BTreeMap::new();
     let mut group: Option<(Vec<PrimitiveSpec>, u64, u64)> = None;
     let mut field_index = 0usize;
@@ -6715,6 +6729,7 @@ impl ProfilePlan {
             contract_message,
             source,
             &tables,
+            None,
         )?;
         if let Some(bits) = fixed_bits(&node)
             && !bits.is_multiple_of(8)
