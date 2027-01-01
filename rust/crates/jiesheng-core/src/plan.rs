@@ -5891,6 +5891,34 @@ fn lower_sequence(
             ));
         }
     }
+    let mut fixed_offset = Some(0u64);
+    for child in &children {
+        if let CheckedNode::Primitive(spec) = child
+            && let Some(at_bit) = spec.at_bit
+        {
+            if at_bit.checked_add(spec.width).is_none() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    spec.name.clone(),
+                ));
+            }
+            if fixed_offset.is_some_and(|offset| offset != at_bit) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    spec.name.clone(),
+                ));
+            }
+        }
+        if let Some(offset) = fixed_offset {
+            fixed_offset = fixed_bits(child).and_then(|bits| offset.checked_add(bits));
+        }
+    }
     for (index, child) in children.iter().enumerate() {
         let CheckedNode::RepeatedScalar(repeated) = child else {
             continue;

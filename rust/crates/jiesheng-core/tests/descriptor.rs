@@ -9402,3 +9402,28 @@ fn c5_guarded_message_length_supports_included_bits() {
     assert_eq!(encoded.bytes, vec![0, 3, 0x42]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 34);
 }
+
+#[test]
+fn c7_at_bit_rejects_statically_impossible_positions_at_load() {
+    let base = rv02_child_source();
+    let cases = [
+        base.replace("AT_BIT = 8", "AT_BIT = 7"),
+        base.replace(
+            "uint32 first = 1 [(codec.BITS) = 8];",
+            "uint32 first = 1 [(codec.BITS) = 8, (codec.LAYOUT).AT_BIT = 8];",
+        ),
+        base.replace("AT_BIT = 8", "AT_BIT = 18446744073709551615"),
+    ];
+    for source in cases {
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "at-bit.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::InvalidSource);
+    }
+}
