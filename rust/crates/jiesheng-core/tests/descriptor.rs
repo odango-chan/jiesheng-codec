@@ -16971,6 +16971,115 @@ message PrefixedValue {
 }
 
 #[test]
+fn c2_match_item_test_supports_boolean_and_present_on_guarded_fields() {
+    let source = r#"syntax = "proto3";
+package prmp;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prmp.MatchPresent" };
+message MatchPresent {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "two_present_matches"
+    TEST_EXPR: {
+      OP: EQ
+      ARG: {
+        MATCH: {
+          PATH: "items[]"
+          TEST: {
+            OP: AND
+            ARG: { PRESENT: "extra" }
+            ARG: { OP: EQ ARG: { REF: "value" } ARG: { U: 1 } }
+          }
+          CAP: 2
+        }
+      }
+      ARG: { U: 2 }
+    }
+  };
+  repeated Item items = 1 [
+    (codec.FRAME) = { PREFIX_BITS: 8 },
+    (codec.SEQUENCE_OF) = { END: true MAX_PHYSICAL: 4 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  optional uint32 extra = 2 [
+    (codec.BITS) = 8,
+    (codec.WHEN) = {
+      SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    }
+  ];
+  uint32 value = 3 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prmp.MatchPresent").unwrap();
+    let item = plan.contract.message("prmp.Item").unwrap();
+    let list_field = list.fields[0].id;
+    let (flags, extra, value) = (item.fields[0].id, item.fields[1].id, item.fields[2].id);
+    let limits = roomy_call(bytes.len());
+    let make_item = |with_extra: bool, extra_value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            flags,
+            Presence::Present(Value::UInt {
+                width: 8,
+                value: u64::from(with_extra),
+            }),
+        );
+        if with_extra {
+            fields.insert(
+                extra,
+                Presence::Present(Value::UInt {
+                    width: 8,
+                    value: extra_value,
+                }),
+            );
+        }
+        fields.insert(value, Presence::Present(Value::UInt { width: 8, value: 1 }));
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(
+        &plan,
+        &[0x03, 0x01, 0xAA, 0x01, 0x03, 0x01, 0xBB, 0x01],
+        limits,
+    )
+    .unwrap();
+    assert_eq!(decoded.end, BitOffset(64));
+    let error =
+        decode_plan(&plan, &[0x03, 0x01, 0xAA, 0x01, 0x02, 0x00, 0x01], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(true, 0xAA), make_item(true, 0xBB)],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(
+        encoded.bytes,
+        vec![0x03, 0x01, 0xAA, 0x01, 0x03, 0x01, 0xBB, 0x01]
+    );
+
+    let mut short = EncodeInput::new();
+    short.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(true, 0xAA), make_item(false, 0)]),
+    );
+    let error = encode_plan(&plan, &short, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+}
+
+#[test]
 fn c6_count_map_maps_codes_to_physical_message_counts() {
     let source = r#"syntax = "proto3";
 package prcm;
