@@ -58,11 +58,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `08223735`: 313 tests in debug and 313 in release.
+- Local Rust 1.101.0 on code candidate `066a15dc`: 314 tests in debug and 314 in release.
   - `budget` 10, `call` 12, `descriptor` 246, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `08223735`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `066a15dc`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -146,6 +146,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 05 C6 signed/Boolean repeated elements: repeated sint32 SIGNED_RANGE MIN-2 MAX2 count2 -2/2 tail33 decode/encode 02 FE 02 33 in40 steps; value3 decode bit8 after21 / encode bit8 after13; repeated bool VALUE true COUNT.FIXED1 + tail7 decode/encode A3 in15 steps, false decode bit0 after6 / encode bit0 after5.
 - 05 C2 singular intermediate MATCH: singular fixed16 Container with fixed-count two-item list; container.items[] CAP2/expected2 accepts 01 01 and rejects 01 02 at exit bit16; encode mirrors; missing child and singular-final path reject at Load.
 - 05 C6 FINISH_BELOW_BITS message list: prefix4 + END fixed8 Item list threshold5 decodes A5 5F as prefix A plus one 0x55 item with consumed 4-bit residual; without threshold the residual fails InvalidLength; threshold9 rejects Load as InvalidSource.
+- 05 C2 MATCH ABSENT_EMPTY: guarded list false guard -> absent, MATCH zero; true guard with explicit zero-count -> zero and encodes 01 00; true guard with two matches fails zero threshold; without ABSENT_EMPTY absent guarded list fails InvalidConditionState.
 - 05 C2 nested MATCH: two fixed16 Group items each with a fixed-count two-item list projected by groups[].items[]; CAP3/expected3 accepts four matches, one group rejects at exit bit16, encode mirrors; missing nested child rejects at Load.
 - 05 C2 MATCH: repeated Item list with END/MAX_PHYSICAL 4 and CHECK MATCH items[] value==1 CAP 2 accepts two or three matching items (saturated) and rejects one at exit bit8; encode accepts two/three and rejects one; bad nested path and CAP0 reject at Load.
 - 05 C6 SIZE on message lists: COUNT.PREFIX_BITS with SIZE 2..3 rejects one or four items, END with SIZE 1..2 rejects three at termination, prefixed with SIZE FIXED 2 rejects one at decode end/encode start, and COUNT.FIXED 2 with SIZE FIXED 1 rejects Load as ContradictoryOption.
