@@ -42,6 +42,9 @@ def sources():
         def source(t, *names):
             fields = b.all_types[t].fields_by_name
             return ' + '.join(scopes[t]+'.'+fields[n].name for n in names)
+        if 'UplinkAdditionalParameter' in scopes or 'DownlinkAdditionalParameter' in scopes:
+            direction = b.all_types[root].GetOptions().Extensions[b.opt.MESSAGE].direction
+            assert direction == ('UE to network' if 'UplinkAdditionalParameter' in scopes else 'network to UE')
         if k == 'FiveGsMobileIdentity':
             key = source(k, 'type_of_identity')
         elif k == 'SuciIdentity':
@@ -82,8 +85,69 @@ def sources():
                          enclosing=group if k in ('ServiceLevelAaParameter','PacketFilterComponent') else '',
                          direction=b.all_types[root].GetOptions().Extensions[b.opt.MESSAGE].direction if root in b.roots else 'seed'))
     assert len(seen) == len({r['path'] for r in seen}) == 152
+    assert [counts['aa_path_'+key] for key in ('epco','mandatory','optional')] == [15,2,9]
+    assert [counts['filter_path_'+key] for key in ('epco','PduSessionEstablishmentAccept',
+             'PduSessionModificationCommand','PduSessionModificationRequest','delay_budget')] == [24,3,3,3,1]
     save('evidence-scopes',seen)
     print('Scopes',dict(counts),flush=True)
+
+
+
+def binding_controls():
+    # Parent format selection and child payload may separately be valid PB.
+    # No attempt is made to validate the delegated NAI or subscriber data.
+    def suci_matches(x):
+        if not x.HasField('type_of_identity') or x.type_of_identity != 1 or x.WhichOneof('identity') != 'suci':
+            return False
+        if not x.HasField('supi_format'):
+            return False
+        child = x.suci
+        if x.supi_format in (1,2,3):
+            return child.WhichOneof('suci_content') == 'suci_nai'
+        if child.WhichOneof('suci_content') != 'suci_imsi':
+            return False
+        imsi = child.suci_imsi
+        if not imsi.HasField('protection_scheme_id'):
+            return False
+        scheme = imsi.protection_scheme_id
+        if scheme not in (0,1,2,12,13,14,15):
+            return False
+        return imsi.WhichOneof('scheme_output') == ('msin_digits' if scheme == 0 else 'encrypted_scheme_output')
+
+    left = ies.FiveGsMobileIdentity(type_of_identity=1,supi_format=0)
+    left.suci.suci_imsi.protection_scheme_id = 0
+    left.suci.suci_imsi.msin_digits = b'\x21'
+    right = ies.FiveGsMobileIdentity(type_of_identity=1,supi_format=2)
+    right.suci.suci_nai.suci_nai = b'n@example.org'
+    assert suci_matches(pb(left)) and suci_matches(pb(right))
+    for field in ('type_of_identity','supi_format','scheme','foreign_arm','missing_scheme','no_selection'):
+        bad = pb(left)
+        if field in ('type_of_identity','supi_format'):
+            bad.ClearField(field)
+        elif field == 'scheme':
+            bad.suci.suci_imsi.protection_scheme_id = 1
+        elif field == 'foreign_arm':
+            bad.suci.CopyFrom(right.suci)
+        elif field == 'missing_scheme':
+            bad.suci.suci_imsi.ClearField('protection_scheme_id')
+        else:
+            bad.suci.ClearField('suci_content')
+        assert not suci_matches(pb(bad))
+        counts['suci_conflicts'] += 1
+
+    # A known local or shared code must not be tunnelled through an unknown arm.
+    common = direct(ies.CommonAdditionalParameter)
+    for cls in (ies.UplinkAdditionalParameter,ies.DownlinkAdditionalParameter):
+        known = direct(cls) | common
+        for key in known:
+            v = cls()
+            v.common.unknown.container_identifier.value = key
+            v.common.unknown.contents.value = b''
+            y = pb(v)
+            assert y.WhichOneof('value')=='common' and y.common.WhichOneof('value')=='unknown'
+            assert y.common.unknown.container_identifier.value in known
+            counts['epco_shadowed'] += 1
+    assert counts['epco_shadowed']==15
 
 
 def aa_view(raw):
@@ -169,6 +233,8 @@ def aa():
         rows.append(dict(key=f'{h:02X}', width=width, raw=raw.hex(), lv=as_declared.hex(),
                          matches=int(raw == as_declared), retained=view.hex()))
     assert len(rows)==234 and sum(r['matches'] for r in rows)==107
+    assert [counts['aa_shape_'+str(i)] for i in range(3)]==[112,107,15]
+    assert counts['aa_truncated']==625
     assert len({r['retained'] for r in rows})==1
     save('aa-projection',rows)
     for h in range(113,128):
@@ -410,6 +476,7 @@ def remote():
 
 if __name__ == '__main__':
     sources()
+    binding_controls()
     aa()
     filters()
     remote()
