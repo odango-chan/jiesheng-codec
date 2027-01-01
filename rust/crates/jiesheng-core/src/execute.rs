@@ -1379,6 +1379,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             prefix_bits,
             unit_bits,
             region_bits,
+            included_bits,
             ..
         } => match region_bits {
             Some(bits) => prefix_bits.checked_add(*bits),
@@ -1388,7 +1389,9 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
                 } else {
                     (1u64 << *prefix_bits) - 1
                 };
-                let max_body = max_units.checked_mul(*unit_bits)?;
+                let max_body = max_units
+                    .checked_mul(*unit_bits)?
+                    .checked_sub(*included_bits)?;
                 prefix_bits.checked_add(max_body)
             }
         },
@@ -1475,6 +1478,7 @@ fn decode_node<'p, 'root>(
             full_name,
             prefix_bits,
             unit_bits,
+            included_bits,
             region_bits,
             length_units,
             body,
@@ -1506,14 +1510,17 @@ fn decode_node<'p, 'root>(
             }
             let region_bits = match *region_bits {
                 Some(bits) => bits,
-                None => length.checked_mul(*unit_bits).ok_or_else(|| {
-                    fail(
-                        call,
-                        &boundary_site,
-                        Code::InvalidLength,
-                        Some(prefix_start),
-                    )
-                })?,
+                None => length
+                    .checked_mul(*unit_bits)
+                    .and_then(|bits| bits.checked_sub(*included_bits))
+                    .ok_or_else(|| {
+                        fail(
+                            call,
+                            &boundary_site,
+                            Code::InvalidLength,
+                            Some(prefix_start),
+                        )
+                    })?,
             };
             let start = call.cursor_pos();
             let end = start
@@ -2841,6 +2848,7 @@ fn encode_node<'p, 'root>(
             full_name,
             prefix_bits,
             unit_bits,
+            included_bits,
             region_bits,
             length_units,
             body,
@@ -3001,7 +3009,15 @@ fn encode_node<'p, 'root>(
                     },
                     |diagnostic, budget| exec_error(diagnostic, budget),
                 )?;
-                if local % *unit_bits != 0 {
+                let total_bits = local.checked_add(*included_bits).ok_or_else(|| {
+                    fail(
+                        call,
+                        &prefix_site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?;
+                if total_bits % *unit_bits != 0 {
                     return Err(fail(
                         call,
                         &prefix_site,
@@ -3009,7 +3025,7 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(start)),
                     ));
                 }
-                let length = local / *unit_bits;
+                let length = total_bits / *unit_bits;
                 if *prefix_bits < 64 && length >= (1u64 << *prefix_bits) {
                     return Err(fail(
                         call,

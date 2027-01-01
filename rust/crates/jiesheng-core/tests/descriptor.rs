@@ -14292,3 +14292,59 @@ message Inner {
         assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
     }
 }
+
+#[test]
+fn c8_variable_prefix_messages_accept_included_bits() {
+    let base = r#"syntax = "proto3";
+package ppvi;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".ppvi.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Inner inner = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#;
+    for (unit, prefix) in [
+        (" INCLUDED_BITS: 8", 4u8),
+        (" INCLUDED_BITS: 8 UNIT: BITS", 32),
+    ] {
+        let source = base.replace(
+            "Inner inner = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }]",
+            &format!("Inner inner = 1 [(codec.FRAME) = {{ PREFIX_BITS: 8{unit} }}]"),
+        );
+        let (bytes, plan) = authoring_plan(&source);
+        let outer = plan.contract.message("ppvi.Outer").unwrap();
+        let inner = plan.contract.message("ppvi.Inner").unwrap();
+        let tail = outer.fields[1].id;
+        let (a, data) = (inner.fields[0].id, inner.fields[1].id);
+        let limits = roomy_call(bytes.len());
+        let wire = [prefix, 0xAA, 0x01, 0xBB, 0x44];
+
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(40));
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, 46);
+
+        let mut input = EncodeInput::new();
+        input.insert(a, Value::uint(8, 0xAA).unwrap());
+        input.insert(data, Value::bytes_value(vec![0xBB]));
+        input.insert(tail, Value::uint(8, 0x44).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, 46);
+
+        let mut short = wire;
+        short[0] = 0;
+        let error = decode_plan(&plan, &short, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidLength);
+        assert_eq!(error.bit, Some(BitOffset(0)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+    }
+}

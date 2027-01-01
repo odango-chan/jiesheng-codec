@@ -96,6 +96,7 @@ pub enum PlanNode {
         full_name: String,
         prefix_bits: u64,
         unit_bits: u64,
+        included_bits: u64,
         region_bits: Option<u64>,
         length_units: Option<u64>,
         body: NodeId,
@@ -2222,13 +2223,14 @@ fn lower_message_call(
                     full_name: child.full_name.clone(),
                     prefix_bits,
                     unit_bits,
+                    included_bits,
                     region_bits: Some(body_bits),
                     length_units: Some(length),
                     body: Box::new(body),
                 });
             }
             None => {
-                if prefix_bits == 0 || prefix_bits > 64 || included_bits != 0 {
+                if prefix_bits == 0 || prefix_bits > 64 {
                     return Err(plan_error(
                         artifact,
                         budget,
@@ -2237,11 +2239,35 @@ fn lower_message_call(
                         contract_field.full_name.clone(),
                     ));
                 }
+                let max_units = if prefix_bits == 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << prefix_bits) - 1
+                };
+                let max_bits = max_units.checked_mul(unit_bits).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ContradictoryOption,
+                        contract_field.full_name.clone(),
+                    )
+                })?;
+                if included_bits > max_bits {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ContradictoryOption,
+                        contract_field.full_name.clone(),
+                    ));
+                }
                 return Ok(CheckedNode::PrefixedMessageCall {
                     message: message_id,
                     full_name: child.full_name.clone(),
                     prefix_bits,
                     unit_bits,
+                    included_bits,
                     region_bits: None,
                     length_units: None,
                     body: Box::new(body),
@@ -7371,6 +7397,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             full_name,
             prefix_bits,
             unit_bits,
+            included_bits,
             region_bits,
             length_units,
             body,
@@ -7382,6 +7409,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 full_name: full_name.clone(),
                 prefix_bits: *prefix_bits,
                 unit_bits: *unit_bits,
+                included_bits: *included_bits,
                 region_bits: *region_bits,
                 length_units: *length_units,
                 body,
