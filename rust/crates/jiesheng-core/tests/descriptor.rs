@@ -14633,3 +14633,97 @@ message Inner { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) =
     let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(es, 31);
 }
+
+#[test]
+fn c2_present_can_observe_message_wrappers_with_guaranteed_leaf_witnesses() {
+    let direct_source = r#"syntax = "proto3";
+package pmlw;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlw.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "present" TEST_EXPR: { PRESENT: "child" } };
+  Inner child = 1 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+}
+message Inner { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 8]; }
+"#;
+    let (bytes, plan) = authoring_plan(direct_source);
+    let inner = plan.contract.message("pmlw.Inner").unwrap();
+    let value = inner.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 19);
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 19);
+
+    let guarded_source = r#"syntax = "proto3";
+package pmlwg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlwg.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "present" TEST_EXPR: { PRESENT: "child" } };
+  uint32 flags = 1 [(codec.BITS) = 8];
+  Inner child = 2 [(codec.FRAME) = { PREFIX_BITS: 8 }, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+}
+message Inner { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 8]; }
+"#;
+    let (bytes, plan) = authoring_plan(guarded_source);
+    let inner = plan.contract.message("pmlwg.Inner").unwrap();
+    let outer = plan.contract.message("pmlwg.Outer").unwrap();
+    let (value, flags) = (inner.fields[0].id, outer.fields[0].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0x01, 0xAA], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 39);
+    let error = decode_plan(&plan, &[0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(value, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x01, 0xAA]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 39);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+
+    let witnessless = r#"syntax = "proto3";
+package pmlwn;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlwn.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "present" TEST_EXPR: { PRESENT: "child" } };
+  Inner child = 1 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 xs = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF).COUNT.FIXED = 2];
+}
+"#;
+    let bytes = compile_authoring(witnessless);
+    let error = PlanStore::default()
+        .load(
+            "wrapperless.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmlwn.Outer");
+}

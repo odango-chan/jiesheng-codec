@@ -6239,6 +6239,38 @@ fn collect_unconditional_scalar_specs(node: &CheckedNode, out: &mut Vec<Primitiv
     }
 }
 
+fn guaranteed_presence_leaf(node: &CheckedNode) -> Option<crate::value::FieldId> {
+    match node {
+        CheckedNode::Primitive(spec) => Some(spec.field),
+        CheckedNode::AtomicGroup { members, .. } => members.first().map(|spec| spec.field),
+        CheckedNode::MessageCall { body, .. }
+        | CheckedNode::LengthMessageCall { body, .. }
+        | CheckedNode::PrefixedMessageCall { body, .. } => guaranteed_presence_leaf(body),
+        CheckedNode::Sequence { children, .. } => {
+            children.iter().find_map(guaranteed_presence_leaf)
+        }
+        _ => None,
+    }
+}
+
+fn register_message_wrapper_presence(
+    contract_message: &ContractMessage,
+    contract_field: &ContractField,
+    child: &CheckedNode,
+    presence_fields: &mut BTreeMap<String, crate::value::FieldId>,
+) {
+    let name = short_field_name(&contract_field.name).to_string();
+    if contract_message.fields.iter().any(|candidate| {
+        candidate.id != contract_field.id && short_field_name(&candidate.name) == name
+    }) {
+        return;
+    }
+    let Some(witness) = guaranteed_presence_leaf(child) else {
+        return;
+    };
+    presence_fields.entry(name).or_insert(witness);
+}
+
 fn register_message_leaf_presence(
     contract: &SourceContract,
     contract_message: &ContractMessage,
@@ -6454,6 +6486,12 @@ fn lower_sequence(
                     contract,
                     contract_message,
                     &body_fields,
+                    &mut presence_fields,
+                );
+                register_message_wrapper_presence(
+                    contract_message,
+                    contract_field,
+                    &child,
                     &mut presence_fields,
                 );
                 children.push(CheckedNode::GuardedNode {
@@ -6767,6 +6805,12 @@ fn lower_sequence(
                 contract,
                 contract_message,
                 &body_fields,
+                &mut presence_fields,
+            );
+            register_message_wrapper_presence(
+                contract_message,
+                contract_field,
+                &child,
                 &mut presence_fields,
             );
             let mut scalar_specs = Vec::new();
