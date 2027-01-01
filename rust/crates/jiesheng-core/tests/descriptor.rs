@@ -8660,10 +8660,6 @@ fn c3_length_octets_rejects_unsupported_sources_and_units_at_load() {
     let cases = [
         base.replace(
             "LENGTH: { REF: \"length\" }",
-            "LENGTH: { REF: \"length\" } UNIT: BITS",
-        ),
-        base.replace(
-            "LENGTH: { REF: \"length\" }",
             "LENGTH: { REF: \"length\" } RESERVE_BITS: 8",
         ),
         base.replace(
@@ -8775,4 +8771,93 @@ fn c5_guarded_bytes_can_use_length_framing() {
     assert_eq!(error.code, Code::InvalidLength);
     assert_eq!(error.bit, Some(BitOffset(16)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 26);
+}
+
+#[test]
+fn c3_length_octets_supports_bits_unit_and_checks_octet_alignment() {
+    let source = length_octet_source().replace(
+        "LENGTH: { REF: \"length\" }",
+        "LENGTH: { REF: \"length\" } UNIT: BITS",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("plc.LengthCase").unwrap();
+    let (length, data, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x10, 0x12, 0x34, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    let mut input = EncodeInput::new();
+    input.insert(length, Value::uint(8, 16).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x10, 0x12, 0x34, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    for wire in [
+        &[0x0Fu8, 0x12, 0x34, 0x42][..],
+        &[0x28, 0x12, 0x34, 0x42][..],
+    ] {
+        let error = decode_plan(&plan, wire, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidLength);
+        assert_eq!(error.bit, Some(BitOffset(8)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
+    }
+
+    let mut mismatch = EncodeInput::new();
+    mismatch.insert(length, Value::uint(8, 15).unwrap());
+    mismatch.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    mismatch.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &mismatch, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+
+    // With BITS and no SIZE.MAX, the effective maximum is the source-width
+    // capacity converted to whole octets.
+    let source = source.replace(
+        "SIZE: { RANGE: { MIN: 1 MAX: 4 } }",
+        "SIZE: { RANGE: { MIN: 1 } }",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x10, 0x12, 0x34, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let message = plan.contract.message("plc.LengthCase").unwrap();
+    let (length, data, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let mut input = EncodeInput::new();
+    input.insert(length, Value::uint(8, 16).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x10, 0x12, 0x34, 0x42]);
+
+    // A width-8 bits source cannot express 32 whole octets (256 bits).
+    let source = source.replace("SIZE: { RANGE: { MIN: 1 } }", "SIZE: { FIXED: 32 }");
+    let bytes = compile_authoring(&source);
+    let error = PlanStore::default()
+        .load(
+            "length.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
 }

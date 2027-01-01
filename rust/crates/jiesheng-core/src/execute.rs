@@ -1555,6 +1555,14 @@ fn decode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
+            let length = if spec.unit_bits == 8 {
+                length
+            } else {
+                if length % 8 != 0 {
+                    return Err(fail(call, &site, Code::InvalidLength, Some(field_start)));
+                }
+                length / 8
+            };
             if length < spec.min_octets || length > spec.max_octets {
                 return Err(fail(call, &site, Code::InvalidLength, Some(field_start)));
             }
@@ -2981,7 +2989,19 @@ fn encode_node<'p, 'root>(
                     ));
                 }
             };
-            if supplied != length {
+            let expected = if spec.unit_bits == 8 {
+                length
+            } else {
+                length.checked_mul(8).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?
+            };
+            if supplied != expected {
                 return Err(fail(
                     call,
                     &site,

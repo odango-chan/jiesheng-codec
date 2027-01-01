@@ -1341,7 +1341,7 @@ fn lower_octets(
             }
         }
     }
-    if unit.is_some() && (length_ref.is_none() || unit != Some(0)) {
+    if unit.is_some() && (length_ref.is_none() || !matches!(unit, Some(0 | 1))) {
         return Err(plan_error(
             artifact,
             budget,
@@ -1415,13 +1415,19 @@ fn lower_octets(
                     contract_field.full_name.clone(),
                 ));
             }
-            let cap = if length.width == 64 {
+            let unit_bits = if unit == Some(1) { 1 } else { 8 };
+            let cap_bits = if length.width == 64 {
                 u64::MAX
             } else {
                 (1u64 << length.width) - 1
             };
+            let cap_octets = if unit_bits == 8 {
+                cap_bits
+            } else {
+                cap_bits / 8
+            };
             let (min_octets, max_octets) = if let Some(octets) = fixed {
-                if octets > cap {
+                if octets > cap_octets {
                     return Err(plan_error(
                         artifact,
                         budget,
@@ -1441,7 +1447,14 @@ fn lower_octets(
                         contract_field.full_name.clone(),
                     ));
                 };
-                (min_octets, max_octets.unwrap_or(cap))
+                (
+                    min_octets,
+                    match max_octets {
+                        Some(max) if unit_bits == 1 => max.min(cap_octets),
+                        Some(max) => max,
+                        None => cap_octets,
+                    },
+                )
             };
             if min_octets > max_octets {
                 return Err(plan_error(
@@ -1466,6 +1479,7 @@ fn lower_octets(
                 name: contract_field.full_name.clone(),
                 length_field: length.field,
                 length_width: length.width,
+                unit_bits,
                 min_octets,
                 max_octets,
             }))
