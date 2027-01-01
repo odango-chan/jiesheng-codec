@@ -470,6 +470,34 @@ def snapshot(mode):
     return keep.SerializeToString(deterministic=True)
 
 
+
+def send_alternatives(mode):
+    # Two complete alternatives in one occurrence. Never combine the
+    # presence predicate of one case with the code of another.
+    f=b.all_types['SecurityModeComplete'].fields_by_name['non_imeisv_pei']
+    rules=guards_for(f.GetOptions(),mode)
+    assert [(r.code,list(r.present)) for r in rules]==[(6,['mac_address']),(7,['eui64'])]
+    checked=ok=0
+    for arm in (None,*(a.name for a in f.message_type.oneofs_by_name['identity'].fields)):
+        for code in (None,*range(8)):
+            x=ies.FiveGsMobileIdentity()
+            if arm is not None:
+                getattr(x,arm).SetInParent()
+            if code is not None:
+                x.type_of_identity=code
+            z=ies.FiveGsMobileIdentity.FromString(x.SerializeToString())
+            got=any(z.HasField(r.selector) and getattr(z,r.selector)==r.code
+                    and all(z.HasField(k) for k in r.present)
+                    and not any(z.HasField(k) for k in r.absent) for r in rules)
+            assert got==((arm,code) in (('mac_address',6),('eui64',7)))
+            checked+=1
+            ok+=int(got)
+    assert (checked,ok)==(72,2)
+    assert hasattr(opt,'SEND')==(mode!='fold')
+    assert hasattr(ies.SnssaiLocationValidityNsAos,'Size')==(mode not in moved)
+    assert hasattr(ies.MaxNumberOfSupportedPacketFilters,'Range')==(mode not in moved)
+    return checked
+
 def worker(mode,base):
     from parameter_trials import type_check
     report.mkdir(exist_ok=True)
@@ -478,7 +506,7 @@ def worker(mode,base):
     dump('exchange',exchange())
     (report/'business.pb').write_bytes(snapshot(mode))
     files=sorted((root/'source').glob('*.proto'))
-    row=dict(mode=mode,extensions=len(opt.DESCRIPTOR.extensions_by_name),
+    row=dict(mode=mode,invalid_controls=0,guard_cases=send_alternatives(mode),extensions=len(opt.DESCRIPTOR.extensions_by_name),
              source=sum(p.stat().st_size for p in files),
              options=(root/'source'/'nas_options.proto').stat().st_size,
              stubs=sum(p.stat().st_size for p in (root/'bindings').glob('*.pyi')),
@@ -515,6 +543,10 @@ def main():
     assert not failures,failures
     for name in ('normalized.json','option-wire.json'):
         assert len({(tmp/m/'review'/name).read_bytes() for m in modes[1:]})==1
+    for row in summary:
+        row['saved_source']=summary[0]['source']-row['source']
+        row['delta_descriptor']=row['descriptor']-summary[0]['descriptor']
+        row['delta_stubs']=row['stubs']-summary[0]['stubs']
     b.save('option-results',summary)
 
 
