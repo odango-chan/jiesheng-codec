@@ -5897,7 +5897,7 @@ fn lower_sequence(
                 source_field,
                 true,
             )?;
-            if group_bits.is_some() || spec.primitive != PrimitiveType::Unsigned {
+            if group_bits.is_some() || spec.at_bit.is_some() {
                 return Err(plan_error(
                     artifact,
                     budget,

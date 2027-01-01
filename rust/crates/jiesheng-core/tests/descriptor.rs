@@ -10371,3 +10371,151 @@ message BadEnumLayout {
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
+
+fn guarded_scalar_kinds_source() -> &'static str {
+    r#"syntax = "proto3";
+package pgk;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgk.GuardedKinds" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+}
+message GuardedKinds {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  sint32 signed = 2 [(codec.BITS) = 3, (codec.INTEGER) = { SIGNED_RANGE: { MIN: -2 MAX: 2 } }, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+  bool enabled = 3 [(codec.BITS) = 1, (codec.BOOLEAN) = { VALUE: true }, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+  Color color = 4 [(codec.BITS) = 4, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+  uint32 tail = 5 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c5_guarded_scalars_support_signed_boolean_and_enum_fields() {
+    let (bytes, plan) = authoring_plan(guarded_scalar_kinds_source());
+    let message = plan.contract.message("pgk.GuardedKinds").unwrap();
+    let color_id = plan.contract.enum_by_name("pgk.Color").unwrap().id;
+    let (flags, signed, enabled, color, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+        message.fields[4].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xD5, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(signed),
+        Some(&Presence::Present(Value::sint(3, -2).unwrap()))
+    );
+    assert_eq!(
+        fields.get(enabled),
+        Some(&Presence::Present(Value::Bool(true)))
+    );
+    assert_eq!(
+        fields.get(color),
+        Some(&Presence::Present(Value::Enum {
+            enum_id: color_id,
+            number: 1
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 42);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(signed, Value::sint(3, -2).unwrap());
+    input.insert(enabled, Value::Bool(true));
+    input.insert(color, Value::enum_number(color_id, 1));
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xD5, 0x42]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 42);
+
+    let decoded = decode_plan(&plan, &[0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(signed).is_none());
+    assert!(fields.get(enabled).is_none());
+    assert!(fields.get(color).is_none());
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_decode_steps, 31);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 0).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x42]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_encode_steps, 31);
+
+    let mut false_supply = EncodeInput::new();
+    false_supply.insert(flags, Value::uint(8, 0).unwrap());
+    false_supply.insert(signed, Value::sint(3, -2).unwrap());
+    false_supply.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &false_supply, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+}
+
+#[test]
+fn c5_guarded_scalar_rejects_at_bit_at_load() {
+    let source = r#"syntax = "proto3";
+package pga;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pga.GuardedAtBit" };
+message GuardedAtBit {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8, (codec.LAYOUT) = { AT_BIT: 8 }, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+}
+"#;
+    let bytes = compile_authoring(source);
+    let error = PlanStore::default()
+        .load(
+            "guarded-at-bit.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
