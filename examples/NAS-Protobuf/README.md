@@ -2,6 +2,8 @@
 
 [全部消息](nas.proto) · [全部 IE 和辅助类型](nas_ies.proto) · [常用类型](nas_types.proto) · [协议枚举](nas_numbers.proto) · [现有 NAS 选项子集](nas_options.proto)
 
+**[公共构造、SIZE、范围和 CHOICE 的四版试验](parameter-trials.md)** 对照六类语义、149 处约束、五套 Python 绑定与编解码证据。试验均未替换本目录的源文件。
+
 **[派生长度、计数和选择码能否省略](derived-slots.md)** 包含 29 类、264 处逐项索引，分开验证结构推导和依赖外框名称的写法。另列 NR CGI 数量上限缺口。原稿不依赖任何试验脚本。
 
 **[公共类型、备用位和外框审计](slot-costs.md)** 对照 75 个公共类型、121 处备用、14 类外框及三版临时稿，列明 QoS 反例与服务级 AA 的 UAS 位序缺口。这五份源文件仍为原稿，试验未写回。
