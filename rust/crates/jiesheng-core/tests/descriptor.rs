@@ -13074,3 +13074,47 @@ message Child {
     let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(encode_steps, 41);
 }
+
+#[test]
+fn c2_value_refs_read_scalar_span_bodies() {
+    let with_check = |source: &str, value: u64| {
+        source.replace(
+            "  option (codec.SEQUENCE) = true;",
+            &format!(
+                "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = {{ ID: \"body\" TEST_EXPR: {{ OP: EQ ARG: {{ REF: \"body\" }} ARG: {{ U: {value} }} }} }};"
+            ),
+        )
+    };
+
+    let source = with_check(span_case_source(), 7);
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("psc.SpanCase").unwrap();
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0x07], limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 33);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::uint(8, 7).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 33);
+
+    let source = with_check(span_case_source(), 8);
+    let (bytes, plan) = authoring_plan(&source);
+    let limits = roomy_call(bytes.len());
+    let error = decode_plan(&plan, &[0x02, 0x01, 0x07], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.path, "psc.SpanCase.CHECK[body]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 33);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::uint(8, 7).unwrap());
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    let encode_reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_reject_steps, 33);
+}

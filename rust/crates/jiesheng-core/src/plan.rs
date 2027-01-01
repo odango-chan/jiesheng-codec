@@ -6229,6 +6229,7 @@ fn lower_sequence(
                 let (body, prefix_bits, ignore_suffix) =
                     lower_scalar_span_body(artifact, budget, next_field, next_source)?;
                 presence_fields.insert(short_field_name(&next_field.name).to_string(), body.field);
+                scalar_fields.insert(short_field_name(&next_field.name).to_string(), body.clone());
                 children.push(CheckedNode::ScalarSpanAssert {
                     carrier,
                     body,
