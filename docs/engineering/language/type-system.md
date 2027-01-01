@@ -60,3 +60,21 @@ The only string adapter in this edition is explicit COMPONENT utf8 true on a sin
 **Text.** The explicit-only string rule above still governs the frozen edition. For the proposed edition, an encoding family may give the [bounded text default](encoding-rules.md#authoring-text). Where applicable, an omitted adapter supplies exactly the conversion, rejection, measurement, budget and failure behavior of the explicit true adapter above. Keep omission distinct in the extracted artifact. An explicit true selects the same conversion once. False, duplicate, conflicting and incompatible declarations remain errors. Outside that default, omission still fails. A PB string alone makes no assertion about a protocol alphabet.
 
 For an independent bound of 255 octets, 85 copies of U+754C fit and 86 exceed the bound. An initial U+FEFF is data. A present empty value differs from an absent field even when the former fails a size minimum. A malformed byte sequence fails in its bounded value region. No normalization, replacement character or resynchronization is introduced.
+
+<a id="sized-values"></a>
+### Proposed V1 shorthand for fixed values
+
+Within the [proposed edition](language-design.md#authoring-v1), a shared declaration may package one existing constrained value. Resolve that declaration by identity and check its member and constraints. A spelling such as UInt4 does not make an arbitrary message a numeric type. No prefix matching, new extension, alias file or runtime dispatch is involved.
+
+| Shorthand | Abstract value | Existing representation and NAS interpretation |
+|---|---|---|
+| Boolean | BOOLEAN | One bool, false or true, one bit |
+| UIntN | INTEGER (0..2ᴺ−1) | One unsigned host with BITS N, 1 ≤ N ≤ 64 and within host capacity. Emit exactly N bits, high bit first |
+| BitN | BIT STRING (SIZE (N)) | One bytes value with BIT_STRING.SIZE.FIXED N. Count significant bits, preserve leading zeroes, require zero unused low bits in the PB container |
+| Fixed octets | OCTET STRING (SIZE (k)) | One bytes value constrained to k octets. Preserve all octets. A size in bits divisible by eight does not by itself select this type |
+
+These are library conventions. N and k stand for concrete sizes. The NAS encoding family fixes the unsigned representation. ASN.1 subtype notation alone does not prescribe that encoding. A four-bit unsigned 10 and the four-bit string 1010 have equal transmitted bits. Their PB values are the integer 10 and the single octet A0 respectively. The octet 0A is invalid storage for that bit string because its unused low bits are nonzero. UInt1, Boolean and Bit1 have different value domains even when they occupy one bit. An enum retains its symbolic identity, unknown-code policy and independent wire map.
+
+Use a shared type when the same meaning recurs. Do not generate one wrapper per field, range or protocol role. Keep narrower independent constraints such as 0..9 on a four-bit decimal digit. A fixed opaque octet sequence needs no conversion to a number or a bit string. A singleton that already consumes an independently fixed whole region needs no additional width carrier.
+
+For a proposed transparent value wrapper the outer presence occupies the old slot. A present outer message must have a present inner value, including for zero, false and all-zero octets. An empty wrapper has no scalar preimage and fails value admission. Neither implicit PB defaults nor the absence of an outer field can stand in for it. Do not migrate an implicit derived field by this rule. This proposal is confined to proven value correspondences and does not silently change existing structured wrappers.

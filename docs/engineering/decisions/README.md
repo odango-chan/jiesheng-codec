@@ -38,3 +38,9 @@ Use a record to explain the engineering choice. The linked contract determines i
 Compare retaining explicit facts, dropping every annotation, and using [structural defaults](../language/language-design.md#authoring-v1) where an independent witness exists. The last approach preserves the distinction between the shape of a value and its wire interpretation. Two different bit splits and two opposite assignments of tagged arms can produce the same unannotated PB structure. Moving those facts to another option, external table or implementation would not eliminate them. Keep the explicit form where the default lacks a unique interpretation. Revisit broader omission only with a discriminator, boundary and outcome argument independent of member names and old rules.
 
 [Experimental evidence](../../../experiments/poc/nas-authoring-34/component_audit.py) · [Assurance and edition impact](../language/language-implementation-proof.md).
+
+### Constrained values and the remaining sites
+
+Keep [UIntN and BitN](../language/type-system.md#sized-values) as distinct shorthands under the proposal. Prefer an already bounded sole member over any new wrapper. Otherwise compare shared declarations against repeated width annotations and the additional PB states. Keep raw octets distinct from significant bits. Do not turn a one-use protocol fact into a special type solely to reduce a field-option count.
+
+The [residual study](../../../experiments/poc/nas-authoring-34/residual.py) contrasts shared types, fixed-product reuse, and complete erasure after restructuring. Only the first two have scoped positive evidence. The last loses independent count domains and frame choices even after the width changes. No migration of existing examples, new encoding edition binding or production implementation follows from this comparison.

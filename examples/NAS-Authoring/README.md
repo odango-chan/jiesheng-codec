@@ -22,6 +22,20 @@
 
 这四层分别回答“从哪开始、消息有哪些 IE、IE 内有什么、值如何表示”。`*_common.proto` 主要给数值命名，`nas_common_ies.proto` 定义完整 IE，`common/types.proto` 只管基础表示。三个 common 的作用不同。
 
+## UIntN 和 BitN 是什么
+
+[Language V1 修订草案](../../docs/engineering/language/type-system.md#sized-values) 允许把常用约束封装一次。N 代表具体位数。名称仅供阅读，实际表示由类型定义给出。现有公共文件只有上表的四个类型，BitN 和更多宽度目前仅在隔离实验中验证。
+
+| 简写 | ASN.1 值语义 | 作者填写的值 |
+|---|---|---|
+| `Boolean` | BOOLEAN | 真或假 |
+| `UIntN` | INTEGER (0..2ᴺ−1) | 非负整数，NAS 以 N 位无符号二进制传输。更窄的协议值域另行保留 |
+| `BitN` | BIT STRING (SIZE (N)) | 固定 N 个有效位，按高位在前存入 bytes，末尾未用低位补零 |
+
+例如 `UInt4` 的整数 10 和 `Bit4` 的位串 1010 都传输四位 1010。前者填写整数 10，后者在 PB 中存一个字节 `A0`，不能写成 `0A`。固定长度的地址或原始内容仍先按 OCTET STRING 看待，SIZE 按字节计。类型相同也不能决定一个值是列表项数还是字节长度。
+
+对由显式标量转换的包装，外层缺席、内层显式零和外层存在但内层缺失必须区分。最后一种状态在旧标量里没有对应值，草案要求拒绝。已有独立固定区域且唯一成员占满时，优先保留原字段，不为消掉一个标注新增包装。
+
 ## 哪些信息写在哪里
 
 - **结构跟着类型走。** 按协议位序读声明。把 `message`、`oneof`、`repeated` 分别理解为 ASN.1 的 SEQUENCE、CHOICE 和 SEQUENCE OF 的结构对应。PB 允许 oneof 未选择，也不替 NAS 校验外部判别码。字段号只标识 PB 字段，不能拿来当 IEI、位偏移或发送顺序。
@@ -54,3 +68,5 @@ protoc -Iexamples/NAS-Authoring -Iexamples/NAS --include_imports \
 [Actions](../../.github/workflows/nas-authoring-34.yml) 先独立编译新版和 RC1，再取历史提交作对照。工件 `nas-authoring-34` 的 `candidate/` 是新版生成类、描述符和验证结果。[片段测试](../../experiments/poc/nas-authoring-34/fragments.py) 把各入口的差异写入 `candidate/review/roots.csv`，局部结果写入 `candidate/review/results.json`。工件的 `comparison/` 只记录 [797af25c](https://github.com/odango-chan/jiesheng-codec/tree/797af25cd082f53c56cac5268ccffe5013a6034a/examples/NAS-Authoring) 及更早版本的对照结果，不能当作本版结果或编码输入。
 
 **清理判断（基线 797af25c）。** 58 个入口各有独立用途。其余 8 个文件均有消息路径引用。只看消息会漏掉 6 个独立 IE 入口及其专属结构。唯一没有字段直接使用的业务枚举是 `PacketFilterComponentType`，其 25 个非零值与 `PacketFilterComponent` 的 25 个显式分支键一致。它仍能提供生成代码中的符号名，删除前需检查外部调用。未知分支的边界也不能从这组枚举值推出。
+
+[剩余字段实验](../../experiments/poc/nas-authoring-34/residual.py) 只在 Actions 临时目录编译候选。`candidate/review/residual-521.csv` 记录各字段的原始属性、候选类型和坐标，`residual-reach.csv` 按 64 个入口统计，`residual-summary.json` 汇总两种方案。它们不作为编解码输入。

@@ -111,13 +111,14 @@ def declaration(name):
     return 'message '+name+' {\n  option (codec.SEQUENCE) = true;\n  '+t+' value = 1 ['+opt+'];\n}\n'
 
 
-def compile_shadow(out, selected, existing):
+def compile_shadow(out, selected, existing, order=None):
     # Whole source closure. Only change the selected type references and
     # remove whole annotations. No edits to M/C/O, enum or other options.
     seen = set()
     with TemporaryDirectory() as folder:
         root = Path(folder)/'src'
         shutil.copytree(out/'candidate/src',root)
+        net = 0
         def product(match):
             k = match[1]
             def member(line):
@@ -127,14 +128,23 @@ def compile_shadow(out, selected, existing):
                 assert key not in seen
                 seen.add(key)
                 return selected[key]+' '+line[2]+' = '+line[3]+';'
-            return re.sub(r'\b(\w+)\s+(\w+)\s*=\s*(\d+)\s*\[\s*\(COMPONENT\)\s*=\s*\{[^}]*\}\s*\]\s*;',member,match[0])
+            result = re.sub(r'\b(\w+)\s+(\w+)\s*=\s*(\d+)\s*\[\s*\(COMPONENT\)\s*=\s*\{[^}]*\}\s*\]\s*;',member,match[0])
+            if order and k in order:
+                pattern = r'(?m)^  UInt4 (\w+) = \d+;$'
+                lines = {x[1]:x[0] for x in re.finditer(pattern,result)}
+                replacement = iter(lines[n] for n in order[k])
+                assert len(lines)==len(order[k])
+                result = re.sub(pattern,lambda _:next(replacement),result)
+            return result
         for path in root.glob('nas_*.proto'):
             s = path.read_text()
-            path.write_text(re.sub(r'(?ms)^message (\w+) \{.*?^}',product,s))
+            updated = re.sub(r'(?ms)^message (\w+) \{.*?^}',product,s)
+            net += len(s)-len(updated)
+            path.write_text(updated)
         assert seen==set(selected),set(selected)-seen
         # Bit3/Bit4/Bit8/Bit64 serve as independent unit and padding controls.
         controls = {'Bit3','Bit4','Bit8','Bit64'}
-        additions = sorted(set(selected.values())-set(existing))
+        additions = sorted(set(selected.values())-set(existing)-{'bytes'})
         common = root/'common/types.proto'
         extra = ''.join('\n'+declaration(n) for n in additions)
         common.write_text(common.read_text()+extra+''.join('\n'+declaration(n) for n in sorted(controls)))
@@ -144,7 +154,7 @@ def compile_shadow(out, selected, existing):
                         '--include_imports','--descriptor_set_out=../trial.pb','--python_out=..','--pyi_out=..',*sources],
                        cwd=root,check=True)
         ds = FileDescriptorSet.FromString((root.parent/'trial.pb').read_bytes())
-        return ds, additions, len(extra)
+        return ds, additions, len(extra), net-len(extra)
 
 
 def image(kind,n,x):
@@ -356,7 +366,7 @@ def audit(out,dest,entries):
     assert len(rows)==521
     original,lib0 = modules(baseline),library(baseline)
     chosen,coords = targets(baseline,rows)
-    trial,added,chars = compile_shadow(out,chosen,lib0)
+    trial,added,chars,net = compile_shadow(out,chosen,lib0)
     lib,types = library(trial),modules(trial)
     assert original.keys()==types.keys()
     bit_controls(lib)
@@ -428,7 +438,7 @@ def audit(out,dest,entries):
         r.update(route=labels[key],trial=chosen.get(key,''))
         for name in ('predicted','declared','ordered'):
             r.setdefault(name,'')
-    save(dest,'residual-521',list(rows.values()))
+
     paths = Counter()
     def walk(k,total):
         for f in types[k].field:
@@ -450,6 +460,9 @@ def audit(out,dest,entries):
         paths.update(hits)
     assert paths['paths']==9238
     assert paths['trial']==sum(int(rows[key]['expanded']) for key in chosen)
+    refined = rerun(out,baseline,chosen,Counter(),rows,reach)
+    print('Residual refined',dict(refined['validation']),flush=True)
+    save(dest,'residual-521',list(rows.values()))
     save(dest,'residual-reach',reach)
     cost['trial_roots'] = sum(r['trial']>0 for r in reach)
     cost['residual_roots'] = sum(r['residual']>0 for r in reach)
@@ -463,4 +476,141 @@ def audit(out,dest,entries):
                 added_chars=chars,probes=cost,scope='local types and structure only, no Load or whole-codec equality')
     for name,v in data.items():
         print('Residual',name,dict(v) if isinstance(v,Counter) else v,flush=True)
+    data['refined'] = refined
     (dest/'residual-summary.json').write_text(json.dumps(data,indent=2,sort_keys=True))
+
+def streamlined(base,chosen):
+    # Prefer an already fixed local product to introducing a wrapper. Test
+    # reorder only for whole products of explicitly anchored nibbles.
+    trial = dict(chosen)
+    order = {}
+    for k,m in modules(base).items():
+        if len(m.field)==1 and m.options.HasExtension(nas.STRUCTURE):
+            f = m.field[0]
+            s = m.options.Extensions[nas.STRUCTURE]
+            if (k,f.name) in trial and f.type==f.TYPE_BYTES and s.value_octets and not s.fixed_bit_regions:
+                assert s.value_octets*8 == options(f).bit_width
+                trial[k,f.name] = 'bytes'
+        if not m.field or not all(f.type==f.TYPE_UINT32 and f.options.HasExtension(nas.COMPONENT)
+                                  and set(facts(options(f))) <= {'bit_width','bit_octet','bit_msb'}
+                                  and options(f).bit_width==4 and options(f).bit_octet for f in m.field):
+            continue
+        offsets = [at(options(f)) for f in m.field]
+        if sorted(offsets)!=list(range(0,4*len(offsets),4)) or offsets==sorted(offsets):
+            continue
+        assert not m.oneof_decl and not m.options.HasExtension(nas.STRUCTURE)
+        order[k] = [f.name for f in sorted(m.field,key=lambda f:at(options(f)))]
+        for f in m.field:
+            trial[k,f.name]='UInt4'
+    return trial,order
+
+
+def rerun(out,base,chosen,cost,rows,reach):
+    selected,order = streamlined(base,chosen)
+    assert list(order)==['PlmnIdentity']
+    trial,added,chars,net = compile_shadow(out,selected,library(base),order)
+    old,new = modules(base),modules(trial)
+    lib = library(trial)
+    a,b = classes(base),classes(trial)
+    cost['source_chars_saved'] = net
+    cost['new_type_count'] = len(added)
+    cost['new_type_chars'] = chars
+    cost['trial_sites'] = len(selected)
+    cost['trial_attributes'] = sum(len(json.loads(rows[key]['attributes'])) for key in selected)
+    for k,m in old.items():
+        assert fields(m).keys()==fields(new[k]).keys()
+        for f in m.field:
+            g = fields(new[k])[f.name]
+            key = k,f.name
+            assert g.number==f.number
+            if key not in selected:
+                assert f==g
+                assert pb_image(a[k],f)==pb_image(b[k],g)
+                continue
+            assert not g.options.HasExtension(nas.COMPONENT)
+            if selected[key]=='bytes':
+                assert g.type==g.TYPE_BYTES and pb_image(a[k],f)==pb_image(b[k],g)
+                n = new[k].options.Extensions[nas.STRUCTURE].value_octets
+                assert n*8==options(f).bit_width
+                cost['bare_structures'] += 1
+                for length in (0,n-1,n,n+1):
+                    value = bytes(range(length))
+                    x = a[k](**{f.name:value})
+                    y = b[k](**{f.name:value})
+                    assert x.SerializeToString()==y.SerializeToString()
+                    assert (len(value)*8==options(f).bit_width)==(length==n)
+                    assert (image('octets',n*8,value) is not None)==(length==n)
+                    cost['bare_length_cases'] += 1
+                for i in range(n*8):
+                    value = (1<<i).to_bytes(n,'big')
+                    assert inverse('octets',n*8,image('octets',n*8,value))==value
+                    cost['bare_vectors'] += 1
+            else:
+                assert child(g)==selected[key]
+                check_slot(k,f,g,lib,a[k],b[k],cost)
+        if k not in order:
+            assert [f.name for f in m.field]==[g.name for g in new[k].field]
+            chains(k,m,new[k],lib,selected,cost)
+        else:
+            assert order[k]==[g.name for g in new[k].field]
+            assert order[k][0]!=m.field[0].name
+            for pair in range(3):
+                for byte in range(256):
+                    raw = byte<<(8*(2-pair))
+                    ref = {f.name:(raw>>(20-at(options(f))))&15 for f in m.field}
+                    obj = b[k]()
+                    for g in new[k].field:
+                        getattr(obj,g.name).value = ref[g.name]
+                    obj = b[k].FromString(obj.SerializeToString())
+                    data = ''.join(image('uint',4,getattr(obj,g.name).value) for g in new[k].field)
+                    assert int(data,2)==raw
+                    assert {g.name:inverse('uint',4,data[4*i:]) for i,g in enumerate(new[k].field)}==ref
+                    cost['nibble_pairs'] += 1
+    chosen_types = Counter(selected.values())
+    cost['shared_sites'] = sum(n for name,n in chosen_types.items() if name not in added or n>1)
+    cost['remaining_expanded'] = sum(int(r['expanded']) for key,r in rows.items() if key not in selected)
+    cost['trial_expanded'] = sum(int(rows[key]['expanded']) for key in selected)
+    cost['still_annotated'] = sum(f.options.HasExtension(nas.COMPONENT) for m in new.values() for f in m.field)
+    assert cost['still_annotated']==553-len(selected)
+    # Check the actual graph after erasing everything else. This is NOT a
+    # positive NAS oracle. Two different required facts still collide.
+    from component_audit import erase
+    from copy import deepcopy
+    stripped = erase(trial)
+    z = classes(stripped)
+    assert all(not f.options.HasExtension(nas.COMPONENT) for m in modules(stripped).values() for f in m.field)
+    for k,m in new.items():
+        for f in m.field:
+            assert pb_image(b[k],f)==pb_image(z[k],f)
+            cost['zero_pb_images'] += 1
+    for k,attr in [('QosAddFilters','value_min'),('DownlinkAdditionalParameter','format')]:
+        mutated = deepcopy(trial)
+        member = fields(modules(mutated)[k])['count' if attr=='value_min' else 'qos_rules']
+        p = options(member)
+        if attr=='value_min':
+            assert p.value_min==1
+            p.value_min = 0
+        else:
+            assert p.format==nas.TLV_E
+            p.format = nas.TLV
+        assert mutated!=trial and erase(mutated)==stripped
+        cost['surviving_collisions'] += 1
+    def visit(k):
+        sites = 0
+        for f in new[k].field:
+            sites += int((k,f.name) in selected)
+            if child(f) in new:
+                sites += visit(child(f))
+        return sites
+    for r in reach:
+        n = visit(r['root'])
+        r['refined_trial'] = n
+        r['refined_outstanding'] = r['residual']-n
+        cost['trial_roots'] += n>0
+        cost['outstanding_roots'] += r['residual']>n
+    assert sum(r['refined_trial'] for r in reach)==cost['trial_expanded']
+    for key,r in rows.items():
+        r['refined_trial'] = selected.get(key,'')
+        r['prior_order_changed'] = key[0] in order
+    print('Residual refined types',dict(chosen_types),flush=True)
+    return dict(types=chosen_types,added=added,order=order,validation=cost)
