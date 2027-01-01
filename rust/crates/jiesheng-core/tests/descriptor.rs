@@ -14108,3 +14108,85 @@ message Inner {
         }
     }
 }
+
+#[test]
+fn c5_guarded_message_children_accept_variable_length_and_prefix_bodies() {
+    let length_source = guarded_length_message_source().replace(
+        "  uint32 b = 2 [(codec.BITS) = 8];",
+        "  bytes b = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];",
+    );
+    let (bytes, plan) = authoring_plan(&length_source);
+    let outer = plan.contract.message("pglm.GuardedLengthMessage").unwrap();
+    let inner = plan.contract.message("pglm.Inner").unwrap();
+    let (flags, length, tail) = (outer.fields[0].id, outer.fields[1].id, outer.fields[3].id);
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let present_wire = [1, 3, 0x12, 0x01, 0x34, 0x42];
+    let absent_wire = [0, 3, 0x42];
+
+    let decoded = decode_plan(&plan, &present_wire, limits).unwrap();
+    let present_decode = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(present_decode, 59);
+    let decoded = decode_plan(&plan, &absent_wire, limits).unwrap();
+    let absent_decode = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_decode, 34);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(length, Value::uint(8, 3).unwrap());
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::bytes_value(vec![0x34]));
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, present_wire);
+    let present_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(present_encode, 59);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    input.insert(length, Value::uint(8, 3).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, absent_wire);
+    let absent_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_encode, 34);
+
+    let prefix_source = guarded_message_source().replace(
+        "  uint32 value = 1 [(codec.BITS) = 8];",
+        "  uint32 a = 1 [(codec.BITS) = 8];\n  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];",
+    );
+    let (bytes, plan) = authoring_plan(&prefix_source);
+    let outer = plan.contract.message("pgm.GuardedMessage").unwrap();
+    let inner = plan.contract.message("pgm.Inner").unwrap();
+    let (flags, tail) = (outer.fields[0].id, outer.fields[2].id);
+    let (a, data) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let present_decode_wire = [1, 3, 0xAA, 0x01, 0xBB, 0x42];
+    let present_encode_wire = [3, 3, 0xAA, 0x01, 0xBB, 0x42];
+    let absent_wire = [0, 0x42];
+
+    let decoded = decode_plan(&plan, &present_decode_wire, limits).unwrap();
+    let present_decode = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(present_decode, 58);
+    let decoded = decode_plan(&plan, &absent_wire, limits).unwrap();
+    let absent_decode = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_decode, 25);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 3).unwrap());
+    input.insert(a, Value::uint(8, 0xAA).unwrap());
+    input.insert(data, Value::bytes_value(vec![0xBB]));
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, present_encode_wire);
+    let present_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(present_encode, 58);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, absent_wire);
+    let absent_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_encode, 25);
+}
