@@ -7,8 +7,9 @@
 use crate::contract::{ContractField, SourceContract, TypeRef};
 use crate::descriptor::{DecodedValue, FieldKind, MessageDescriptor, OptionsBag};
 use crate::ir::{
-    CheckedNode, EnumWireValue, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType,
-    RestOctetsSpec, SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec,
+    BoolExpr, CheckOperand, CheckTest, CheckedNode, ComparisonOp, EnumWireValue, GuardExpr,
+    GuardSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RestOctetsSpec,
+    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::FieldId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -615,6 +616,99 @@ fn single_leaf_v(contract: &SourceContract, field: &ContractField) -> Option<Pri
     primitive(contract, contract_leaf, width, None)
 }
 
+fn push_node_fields(node: &CheckedNode, out: &mut Vec<FieldId>) {
+    match node {
+        CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => {
+            if !out.contains(&spec.field) {
+                out.push(spec.field);
+            }
+        }
+        CheckedNode::Sequence { children, .. } => {
+            for child in children {
+                push_node_fields(child, out);
+            }
+        }
+        CheckedNode::GuardedNode { child, .. } => push_node_fields(child, out),
+        _ => {}
+    }
+}
+
+fn nested_structured_body(
+    contract: &SourceContract,
+    wrapper: &ContractField,
+) -> Option<CheckedNode> {
+    let TypeRef::Message(message_id) = wrapper.type_ref? else {
+        return None;
+    };
+    let message = contract.message_by_id(message_id)?;
+    let file = contract
+        .descriptor
+        .files
+        .iter()
+        .find(|file| file.name == message.file)?;
+    let source = find_message(&file.messages, &message.full_name)?;
+    let mut children = Vec::new();
+    let mut cursor = 0u64;
+    for source_field in source.fields.iter().filter(|field| {
+        field.extendee.is_none()
+            && field.real_oneof.is_none()
+            && field.label != crate::descriptor::Label::Repeated
+    }) {
+        let contract_field = message
+            .fields
+            .iter()
+            .find(|candidate| candidate.number == source_field.number)?;
+        let mut selected = None;
+        for (suffix, optional) in [("COMPONENT", false), ("M", false), ("O", true), ("C", true)] {
+            let name = format!("{NAS_PREFIX}{suffix}");
+            if let Some(component) = option(&source_field.options, &name) {
+                if selected.is_some() {
+                    return None;
+                }
+                selected = Some((component, optional));
+            }
+        }
+        let (component_option, optional) = selected?;
+        let component = parse_component(component_option).ok()?;
+        let width = component.bit_width?;
+        let octet = component.bit_octet?;
+        let msb = component.bit_msb?;
+        if width == 0 || octet == 0 || msb == 0 || msb > 8 {
+            return None;
+        }
+        let start = (octet - 1)
+            .checked_mul(8)?
+            .checked_add(8u64.checked_sub(msb)?)?;
+        if start != cursor {
+            return None;
+        }
+        let spec = primitive(contract, contract_field, width, None)?;
+        cursor = cursor.checked_add(width)?;
+        if optional {
+            let guard = GuardSpec {
+                send: GuardExpr::General(Box::new(BoolExpr::Present(spec.field))),
+                receive: GuardExpr::Not(CheckTest {
+                    left: CheckOperand::RemainingBits,
+                    right: CheckOperand::Unsigned(width),
+                    comparison: ComparisonOp::Lt,
+                    signed: false,
+                }),
+            };
+            children.push(CheckedNode::GuardedScalar { spec, guard });
+        } else {
+            children.push(CheckedNode::Primitive(spec));
+        }
+    }
+    if children.is_empty() || !cursor.is_multiple_of(8) {
+        return None;
+    }
+    Some(CheckedNode::Sequence {
+        children,
+        tail: SequenceTail::Exact,
+        checks: Vec::new(),
+    })
+}
+
 #[derive(Clone, Debug)]
 struct NasEnvelope {
     role: i32,
@@ -1121,22 +1215,50 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                 }
             }
             5 | 7 => {
-                let carrier = leaf.or_else(|| {
-                    (minimum == maximum && field.kind == FieldKind::Message).then_some(field.id)
-                });
-                TableArmSpec::PrefixedOctets(PrefixedOctetsSpec {
-                    field: carrier
-                        .ok_or_else(|| lower_error("unsupported_nested_ie", &field.full_name))?,
-                    name: field.full_name.clone(),
-                    prefix_bits: if format == 5 { 8 } else { 16 },
-                    included_bits: 0,
-                    min_octets: minimum,
-                    max_octets: maximum,
-                })
+                if let Some(leaf) = leaf {
+                    TableArmSpec::PrefixedOctets(PrefixedOctetsSpec {
+                        field: leaf,
+                        name: field.full_name.clone(),
+                        prefix_bits: if format == 5 { 8 } else { 16 },
+                        included_bits: 0,
+                        min_octets: minimum,
+                        max_octets: maximum,
+                    })
+                } else if let Some(body) = nested_structured_body(contract, contract_field) {
+                    TableArmSpec::PrefixedMessage {
+                        field: field.id,
+                        name: field.full_name.clone(),
+                        prefix_bits: if format == 5 { 8 } else { 16 },
+                        min_octets: minimum,
+                        max_octets: maximum,
+                        body: Box::new(body),
+                        plan_node: None,
+                    }
+                } else {
+                    let carrier = (minimum == maximum && field.kind == FieldKind::Message)
+                        .then_some(field.id)
+                        .ok_or_else(|| lower_error("unsupported_nested_ie", &field.full_name))?;
+                    TableArmSpec::PrefixedOctets(PrefixedOctetsSpec {
+                        field: carrier,
+                        name: field.full_name.clone(),
+                        prefix_bits: if format == 5 { 8 } else { 16 },
+                        included_bits: 0,
+                        min_octets: minimum,
+                        max_octets: maximum,
+                    })
+                }
             }
             _ => return Err(lower_error("unsupported_optional_ie", &field.full_name)),
         };
         let arm_field = arm.field();
+        let supplied_fields = match &arm {
+            TableArmSpec::PrefixedMessage { body, .. } => {
+                let mut fields = Vec::new();
+                push_node_fields(body, &mut fields);
+                fields
+            }
+            _ => vec![arm_field],
+        };
         children.push(CheckedNode::TableChoice(TableChoiceSpec {
             selectors: Vec::new(),
             selector_name: field.full_name.clone(),
@@ -1146,7 +1268,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                     case: iei,
                     row_id: format!("iei_{iei:02x}"),
                     spec: Some(arm),
-                    body_fields: vec![arm_field],
+                    body_fields: supplied_fields.clone(),
                     receive_only: false,
                     otherwise: false,
                     mask: if iei_bits == 64 {
@@ -1173,7 +1295,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                     frame_prefix_bits: None,
                 },
             ],
-            arm_fields: vec![arm_field],
+            arm_fields: supplied_fields,
         }));
     }
     if children.is_empty() {

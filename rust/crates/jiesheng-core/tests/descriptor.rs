@@ -16469,3 +16469,110 @@ fn nas_real_security_protected_envelope_round_trips_rest_octets() {
         "selector rejects plain security header"
     );
 }
+
+#[test]
+fn nas_real_ulnas_transport_round_trips_nested_snssai_length_forms() {
+    let bytes = nas_entry_descriptor("UlNasTransport");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "UlNasTransport.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let root = plan
+        .contract
+        .message("ca.protocol.nas.v1.UlNasTransport")
+        .unwrap();
+    let epd = root.fields[0].id;
+    let security = root.fields[1].id;
+    let spare = root.fields[2].id;
+    let code = root.fields[3].id;
+    let payload_type = root.fields[4].id;
+    let spare2 = root.fields[5].id;
+    let payload = plan
+        .contract
+        .message("ca.protocol.nas.v1.PayloadContainer")
+        .unwrap()
+        .fields
+        .iter()
+        .find(|field| field.name == "payload_content")
+        .unwrap()
+        .id;
+    let snssai = plan.contract.message("ca.protocol.nas.v1.Snssai").unwrap();
+    let sst = snssai
+        .fields
+        .iter()
+        .find(|field| field.name == "sst")
+        .unwrap()
+        .id;
+    let sd = snssai
+        .fields
+        .iter()
+        .find(|field| field.name == "sd")
+        .unwrap()
+        .id;
+    let epd_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.ExtendedProtocolDiscriminator")
+        .unwrap()
+        .id;
+    let security_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.SecurityHeaderType")
+        .unwrap()
+        .id;
+    let message_type_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.Nas5gmmMessageType")
+        .unwrap()
+        .id;
+    let limits = roomy_call(bytes.len());
+
+    for tail in [vec![0x01], vec![0x01, 0x02, 0x03, 0x04]] {
+        let mut wire = vec![
+            0x7E,
+            0x00,
+            0x67,
+            0x00,
+            0x00,
+            0x01,
+            0xAB,
+            0x22,
+            tail.len() as u8,
+        ];
+        wire.extend_from_slice(&tail);
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(sst),
+            Some(&Presence::Present(Value::uint(8, 1).unwrap()))
+        );
+        if tail.len() == 1 {
+            assert!(fields.get(sd).is_none());
+        } else {
+            assert_eq!(
+                fields.get(sd),
+                Some(&Presence::Present(Value::uint(24, 0x020304).unwrap()))
+            );
+        }
+        let mut input = EncodeInput::new();
+        input.insert(epd, Value::enum_number(epd_enum, 126));
+        input.insert(security, Value::enum_number(security_enum, 0));
+        input.insert(spare, Value::uint(4, 0).unwrap());
+        input.insert(code, Value::enum_number(message_type_enum, 103));
+        input.insert(payload_type, Value::uint(4, 0).unwrap());
+        input.insert(spare2, Value::uint(4, 0).unwrap());
+        input.insert(payload, Value::Bytes(vec![0xAB]));
+        input.insert(sst, Value::uint(8, 1).unwrap());
+        if tail.len() > 1 {
+            input.insert(sd, Value::uint(24, 0x020304).unwrap());
+        }
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+    }
+}

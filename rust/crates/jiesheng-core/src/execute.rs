@@ -1533,7 +1533,7 @@ fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<Prepare
             }
             _ => None,
         },
-        TableArmSpec::Message { .. } => None,
+        TableArmSpec::Message { .. } | TableArmSpec::PrefixedMessage { .. } => None,
         TableArmSpec::LengthOctets(spec) => match value {
             Value::Bytes(bytes) => {
                 let length = u64::try_from(bytes.len()).ok()?;
@@ -2485,6 +2485,7 @@ fn decode_node<'p, 'root>(
         PlanNode::TableChoice(spec) => {
             let site = named_site(plan, &spec.selector_name, next_event(event));
             let start = call.cursor_pos();
+            let prefix_cursor = call.cursor();
             let optional_prefix_absent = spec.prefix_bits.is_some()
                 && call.cursor_pos().0 == frame.region().end().0
                 && spec.rows.iter().any(|row| {
@@ -2553,15 +2554,16 @@ fn decode_node<'p, 'root>(
                         && !row.unsupported
                         && !row.denied
                 });
-                if spec.prefix_bits.is_some() && empty_otherwise.is_some() {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::UnknownWireDiscriminator,
-                        Some(start),
-                    ));
+                if spec.prefix_bits.is_some()
+                    && let Some(row) = empty_otherwise
+                {
+                    if !optional_prefix_absent {
+                        call.restore_cursor(prefix_cursor);
+                    }
+                    selected = Some(row);
+                } else {
+                    selected = spec.rows.iter().find(|row| row.otherwise);
                 }
-                selected = spec.rows.iter().find(|row| row.otherwise);
             }
             let Some(row) = selected else {
                 return Err(fail(
@@ -2647,6 +2649,65 @@ fn decode_node<'p, 'root>(
             if let Err(diagnostic) = call.charge_steps(arm_site, 1) {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
+            }
+            if let TableArmSpec::PrefixedMessage {
+                plan_node,
+                prefix_bits,
+                min_octets,
+                max_octets,
+                ..
+            } = arm
+            {
+                let Some(node) = *plan_node else {
+                    return Err(fail(
+                        call,
+                        &arm_site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    ));
+                };
+                let prefix_start = call.cursor_pos();
+                let length = match call.read_bits(frame, arm_site, *prefix_bits) {
+                    Ok(length) => length,
+                    Err(diagnostic) => {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                };
+                if length < *min_octets || length > *max_octets {
+                    return Err(fail(
+                        call,
+                        &arm_site,
+                        Code::InvalidLength,
+                        Some(prefix_start),
+                    ));
+                }
+                let region_bits = length.checked_mul(8).ok_or_else(|| {
+                    fail(
+                        call,
+                        &arm_site,
+                        Code::ArithmeticOverflow,
+                        Some(prefix_start),
+                    )
+                })?;
+                let body_start = call.cursor_pos();
+                let end = body_start.0.checked_add(region_bits).ok_or_else(|| {
+                    fail(call, &arm_site, Code::ArithmeticOverflow, Some(body_start))
+                })?;
+                let Ok(region) = Region::new(body_start, BitPos(end)) else {
+                    return Err(fail(call, &arm_site, Code::InvalidLength, Some(body_start)));
+                };
+                let call_site = named_site(plan, arm.name(), next_event(event));
+                call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        decode_node(plan, NodeId(node), state, child_frame, event, fields)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+                return Ok(());
             }
             if let TableArmSpec::Message { plan_node, .. } = arm {
                 let Some(node) = *plan_node else {
@@ -2801,7 +2862,7 @@ fn decode_node<'p, 'root>(
                     };
                     Value::Bytes(bytes)
                 }
-                TableArmSpec::Message { .. } => {
+                TableArmSpec::Message { .. } | TableArmSpec::PrefixedMessage { .. } => {
                     return Err(fail(
                         call,
                         &arm_site,
@@ -4775,7 +4836,7 @@ fn encode_node<'p, 'root>(
                 let mut supplied = spec.rows.iter().filter(|row| {
                     row.body_fields
                         .iter()
-                        .any(|field| values.contains_key(field))
+                        .any(|field| values.contains_key(field) && !consumed.contains(field))
                 });
                 let supplied_row = supplied.next();
                 if supplied.next().is_some() {
@@ -4889,7 +4950,7 @@ fn encode_node<'p, 'root>(
                 if spec
                     .arm_fields
                     .iter()
-                    .any(|field| values.contains_key(field))
+                    .any(|field| values.contains_key(field) && !consumed.contains(field))
                 {
                     return Err(fail(
                         call,
@@ -4901,10 +4962,11 @@ fn encode_node<'p, 'root>(
                 return Ok(());
             };
             if spec.rows.iter().any(|other| {
-                other
-                    .body_fields
-                    .iter()
-                    .any(|field| !row.body_fields.contains(field) && values.contains_key(field))
+                other.body_fields.iter().any(|field| {
+                    !row.body_fields.contains(field)
+                        && values.contains_key(field)
+                        && !consumed.contains(field)
+                })
             }) {
                 return Err(fail(
                     call,
@@ -4914,7 +4976,8 @@ fn encode_node<'p, 'root>(
                 ));
             }
             let message_node = match arm {
-                TableArmSpec::Message { plan_node, .. } => Some(*plan_node),
+                TableArmSpec::Message { plan_node, .. }
+                | TableArmSpec::PrefixedMessage { plan_node, .. } => Some(*plan_node),
                 _ => None,
             };
             let message_value = if message_node.is_some() {
@@ -5072,6 +5135,135 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(arm_start)),
                     ));
                 };
+                if let TableArmSpec::PrefixedMessage {
+                    prefix_bits,
+                    min_octets,
+                    max_octets,
+                    ..
+                } = arm
+                {
+                    let origin = frame.region().start().0;
+                    let body_start = arm_start.checked_add(*prefix_bits).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    let abs_start = origin.checked_add(body_start).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    let available =
+                        frame
+                            .region()
+                            .end()
+                            .0
+                            .checked_sub(abs_start)
+                            .ok_or_else(|| {
+                                fail(
+                                    call,
+                                    &arm_site,
+                                    Code::OutOfRegion,
+                                    Some(BitOffset(arm_start)),
+                                )
+                            })?;
+                    let max_bits = max_octets.checked_mul(8).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    let region_bits = available.min(max_bits);
+                    let abs_end = abs_start.checked_add(region_bits).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    let Ok(region) = Region::new(BitPos(abs_start), BitPos(abs_end)) else {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InvalidSource,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    };
+                    let call_site = named_site(plan, arm.name(), next_event(event));
+                    let local = call.with_child_exec(
+                        frame,
+                        region,
+                        call_site,
+                        |state, child_frame| {
+                            let mut local = 0u64;
+                            encode_node(
+                                plan,
+                                NodeId(node),
+                                state,
+                                child_frame,
+                                event,
+                                &mut local,
+                                values,
+                                consumed,
+                            )?;
+                            Ok::<u64, ExecError>(local)
+                        },
+                        |diagnostic, budget| exec_error(diagnostic, budget),
+                    )?;
+                    if local % 8 != 0 {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InvalidLength,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    }
+                    let length = local / 8;
+                    if length < *min_octets || length > *max_octets {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InvalidLength,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    }
+                    if *prefix_bits < 64 && length >= (1u64 << *prefix_bits) {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InvalidLength,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    }
+                    if let Err(diagnostic) = call.write_bits(
+                        frame,
+                        arm_site,
+                        frame.relative(arm_start),
+                        *prefix_bits,
+                        length,
+                    ) {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    *offset = body_start.checked_add(local).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    return Ok(());
+                }
                 encode_node(
                     plan,
                     NodeId(node),

@@ -267,6 +267,10 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         self.cursor.pos()
     }
 
+    pub fn restore_cursor(&mut self, cursor: Cursor<'root>) {
+        self.cursor = cursor;
+    }
+
     pub const fn budget(&self) -> Budget {
         self.budget
     }

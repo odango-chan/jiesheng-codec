@@ -3861,7 +3861,7 @@ fn lower_table_choice(
     let mut arm_fields = Vec::new();
     for spec in arm_specs.values() {
         let fields = match spec {
-            TableArmSpec::Message { body, .. } => {
+            TableArmSpec::Message { body, .. } | TableArmSpec::PrefixedMessage { body, .. } => {
                 let mut fields = Vec::new();
                 collect_checked_fields(body, &mut fields);
                 fields
@@ -8373,12 +8373,17 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::TableChoice(spec) => {
             let mut spec = spec.clone();
             for row in &mut spec.rows {
-                if let Some(TableArmSpec::Message {
-                    body, plan_node, ..
-                }) = &mut row.spec
-                {
-                    let child = emit_plan(body, nodes);
-                    *plan_node = Some(child.0);
+                match &mut row.spec {
+                    Some(TableArmSpec::Message {
+                        body, plan_node, ..
+                    })
+                    | Some(TableArmSpec::PrefixedMessage {
+                        body, plan_node, ..
+                    }) => {
+                        let child = emit_plan(body, nodes);
+                        *plan_node = Some(child.0);
+                    }
+                    _ => {}
                 }
             }
             let id = NodeId(nodes.len() as u32);
