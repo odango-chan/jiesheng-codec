@@ -12,44 +12,6 @@ on:
 permissions:
   contents: read
 jobs:
-  protocol-tables:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Verify selected TS 24.501 V19.6.2 table positions
-        run: |
-          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
-          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
-          if ! command -v pdftotext; then
-            sudo apt-get update -qq
-            sudo apt-get install -y poppler-utils
-          fi
-          pdftotext -layout nas.pdf full.txt
-          python - <<'PY'
-          import re
-          for i,page in enumerate(open('full.txt').read().split('\f'),1):
-              lines=page.splitlines()
-              for j,l in enumerate(lines):
-                  s=' '.join(l.split())
-                  if (1067<=i<=1081 and re.search(r'Figure |9\.11\.4\.13\.[78]\b|presence|C-TAG|S-TAG|PCP|DEI|spare.*spare|octet [a-z].*1',s,re.I)) or (i==790 and 12<=j<=24) or (i==832 and 40<=j<=58) or (i==1091 and j>=53) or (i==1090 and 3<=j<=18) or (i in (1088,1089,1092) and 'NOTE' in s):
-                      if s: print('Bits',i,j,l)
-          PY
-          curl -fsSL --retry 3 --max-time 65 https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf -o fmt.pdf
-          sha256sum fmt.pdf
-          pdftotext -layout fmt.pdf fmt.txt
-          python - <<'PY'
-          import re
-          for i,page in enumerate(open('fmt.txt').read().split('\f'),1):
-              lines=page.splitlines()
-              if i<70: continue
-              show=set()
-              for j,l in enumerate(lines):
-                  s=' '.join(l.split())
-                  if re.search(r'comprehension required|comprehension is required|11\.2\.4|11\.2\.5|spare bits|IEI format|IEI values|0 1 1 1|1 1 1 0',s,re.I):
-                      show.update(range(max(0,j-1),min(len(lines),j+4)))
-              for j in sorted(show):
-                  if lines[j].strip(): print('F',i,j,' '.join(lines[j].split())[:156])
-          PY
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
@@ -133,6 +95,8 @@ jobs:
           protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=../previous/all.pb --python_out=../previous $(find . -name '*.proto' | sort)
           cd "$GITHUB_WORKSPACE"
           python -B "$TESTS/protobuf_author.py" "$OUT" --compare
+      - name: Audit residual CHOICE paths and VLAN against the unchanged authoring source
+        run: python -B "$TESTS/choice_witnesses.py" "$GITHUB_WORKSPACE/out-pb"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
