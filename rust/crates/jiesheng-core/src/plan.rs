@@ -8190,11 +8190,6 @@ fn lower_sequence(
         let Some(TypeRef::Message(message_id)) = contract_field.type_ref else {
             continue;
         };
-        if codec_options(&source.fields[index].options.decoded)
-            .any(|option| option_suffix(&option.extension) == "WHEN")
-        {
-            continue;
-        }
         message_type_instances
             .entry(message_id)
             .or_default()
@@ -8366,7 +8361,7 @@ fn lower_sequence(
                 continue;
             }
             if contract_field.kind == FieldKind::Message {
-                let child = lower_message_call(
+                let mut child = lower_message_call(
                     artifact,
                     budget,
                     contract,
@@ -8378,6 +8373,36 @@ fn lower_sequence(
                     Some(&presence_fields),
                     &contiguous_preceding_suffixes(&children),
                 )?;
+                if scoped_message_fields[field_index] {
+                    match &mut child {
+                        CheckedNode::MessageCall { field, scoped, .. } => {
+                            *field = contract_field.id;
+                            *scoped = true;
+                        }
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                contract_field.full_name.clone(),
+                            ));
+                        }
+                    }
+                    presence_fields.insert(
+                        short_field_name(&contract_field.name).to_string(),
+                        contract_field.id,
+                    );
+                    children.push(CheckedNode::GuardedNode {
+                        guard,
+                        child: Box::new(child),
+                        field: contract_field.id,
+                        body_fields: vec![contract_field.id],
+                        direct_field: false,
+                    });
+                    field_index += 1;
+                    continue;
+                }
                 let mut body_fields = Vec::new();
                 collect_checked_fields(&child, &mut body_fields);
                 if body_fields

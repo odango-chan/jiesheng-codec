@@ -14570,6 +14570,100 @@ message Child {
 }
 
 #[test]
+fn c8_guarded_duplicate_message_instances_use_scoped_values() {
+    let source = r#"syntax = "proto3";
+package pmg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmg.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  Child first = 2 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.WHEN) = {
+      SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    }
+  ];
+  Child second = 3 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.WHEN) = {
+      SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    }
+  ];
+}
+message Child {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmg.Outer").unwrap();
+    let child = plan.contract.message("pmg.Child").unwrap();
+    let (flags, first, second) = (outer.fields[0].id, outer.fields[1].id, outer.fields[2].id);
+    let child_value = child.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_child = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            child_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: child.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x01, 0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(first),
+        Some(&Presence::Present(make_child(0x11)))
+    );
+    assert_eq!(
+        fields.get(second),
+        Some(&Presence::Present(make_child(0x22)))
+    );
+
+    let decoded = decode_plan(&plan, &[0x00], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(first), None);
+    assert_eq!(fields.get(second), None);
+
+    let mut present = EncodeInput::new();
+    present.insert(flags, Value::uint(8, 1).unwrap());
+    present.insert(first, make_child(0x11));
+    present.insert(second, make_child(0x22));
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x11, 0x22]);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 0).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00]);
+
+    let mut false_with_child = EncodeInput::new();
+    false_with_child.insert(flags, Value::uint(8, 0).unwrap());
+    false_with_child.insert(first, make_child(0x11));
+    let error = encode_plan(&plan, &false_with_child, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+
+    let mut true_missing = EncodeInput::new();
+    true_missing.insert(flags, Value::uint(8, 1).unwrap());
+    true_missing.insert(first, make_child(0x11));
+    let error = encode_plan(&plan, &true_missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+}
+
+#[test]
 fn c2_ref_can_read_unconditional_scalar_leaves_of_direct_message_children() {
     let direct_source = r#"syntax = "proto3";
 package pmlr;
