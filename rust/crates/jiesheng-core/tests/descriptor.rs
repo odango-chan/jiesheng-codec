@@ -3610,10 +3610,6 @@ fn c2_at_most_one_rejects_bad_slot_sets_at_load() {
   };"#;
     let cases = [
         (
-            base.replace(check, r#"option (codec.CHECK) = { ID: "at_most_one" KIND: AT_MOST_ONE SLOT: "extra" };"#),
-            Code::UnsupportedRequiredConstruct,
-        ),
-        (
             base.replace(check, r#"option (codec.CHECK) = { ID: "at_most_one" KIND: AT_MOST_ONE SLOT: "extra" SLOT: "extra" };"#),
             Code::InvalidSource,
         ),
@@ -3639,6 +3635,55 @@ fn c2_at_most_one_rejects_bad_slot_sets_at_load() {
             .unwrap_err();
         assert_eq!(error.code, expected);
     }
+}
+
+#[test]
+fn c2_at_most_one_admits_empty_and_single_slot_sets() {
+    let source = r#"syntax = "proto3";
+package pats;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pats.AtMostSmall" };
+message AtMostSmall {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "empty" KIND: AT_MOST_ONE };
+  option (codec.CHECK) = { ID: "one" KIND: AT_MOST_ONE SLOT: "flags" };
+  uint32 flags = 1 [(codec.BITS) = 8];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pats.AtMostSmall").unwrap();
+    let (flags, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x05, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 25);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 5).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x05, 0x42]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 25);
+
+    let baseline = source.replace(
+        "  option (codec.CHECK) = { ID: \"empty\" KIND: AT_MOST_ONE };\n  option (codec.CHECK) = { ID: \"one\" KIND: AT_MOST_ONE SLOT: \"flags\" };\n",
+        "",
+    );
+    let (base_bytes, base_plan) = authoring_plan(&baseline);
+    let limits = roomy_call(base_bytes.len());
+    let decoded = decode_plan(&base_plan, &[0x05, 0x42], limits).unwrap();
+    let baseline_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(baseline_decode_steps, 22);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 5).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&base_plan, &input, limits).unwrap();
+    let baseline_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(baseline_encode_steps, 22);
 }
 
 fn directional_guard_source() -> String {

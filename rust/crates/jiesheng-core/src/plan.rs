@@ -4691,12 +4691,7 @@ fn lower_checks(
                 check_expr_from_tree(tree)
             }
             1 => {
-                if a_value.is_some()
-                    || b_value.is_some()
-                    || physical.is_some()
-                    || test.is_some()
-                    || slots.len() < 2
-                {
+                if a_value.is_some() || b_value.is_some() || physical.is_some() || test.is_some() {
                     return Err(plan_error(
                         artifact,
                         budget,
