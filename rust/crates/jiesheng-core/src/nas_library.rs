@@ -1884,6 +1884,7 @@ fn nested_structured_body_inner(
                     min_physical: 0,
                     max_physical: u64::MAX,
                     size: None,
+                    at_bit: None,
                     body: Box::new(body),
                 },
             ));
@@ -1905,6 +1906,7 @@ fn nested_structured_body_inner(
                 finish_below_bits: None,
                 count_map: Vec::new(),
                 logical_field: None,
+                at_bit: None,
                 body: Box::new(body),
             }));
         }

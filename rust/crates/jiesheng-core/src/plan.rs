@@ -6512,10 +6512,47 @@ fn lower_repeated_message(
     let mut finish_below_bits = None;
     let mut count_map = Vec::new();
     let mut logical = None;
+    let mut at_bit = None;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
             "FRAME" => {}
+            "LAYOUT" => {
+                let DecodedValue::Message { fields, .. } = &option.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.LAYOUT", contract_field.full_name),
+                    ));
+                };
+                for field in fields {
+                    match field.name.as_str() {
+                        "AT_BIT" => match field.value {
+                            DecodedValue::Uint64(value) => at_bit = Some(value),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.AT_BIT", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                format!("{}.LAYOUT.{}", contract_field.full_name, field.name),
+                            ));
+                        }
+                    }
+                }
+            }
             "SEQUENCE_OF" => {
                 if saw_sequence {
                     return Err(plan_error(
@@ -7171,7 +7208,7 @@ fn lower_repeated_message(
         &element_source,
         tables,
         false,
-        false,
+        true,
         None,
         None,
         &[],
@@ -7219,6 +7256,7 @@ fn lower_repeated_message(
                 finish_below_bits,
                 count_map,
                 logical_field,
+                at_bit,
                 body: Box::new(CheckedNode::MessageCall {
                     message: call_message,
                     full_name,
@@ -7298,6 +7336,7 @@ fn lower_repeated_message(
                     min_physical: if allow_empty { 0 } else { 1 },
                     max_physical,
                     size,
+                    at_bit,
                     body,
                 },
             )))
@@ -9528,6 +9567,12 @@ fn lower_sequence(
             CheckedNode::RepeatedScalar(spec) => {
                 spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
             }
+            CheckedNode::RepeatedMessage(spec) => {
+                spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
+            }
+            CheckedNode::RepeatedPrefixedMessage(spec) => {
+                spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
+            }
             CheckedNode::RestOctets(spec) => {
                 spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
             }
@@ -10411,7 +10456,13 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 size: spec.size,
                 body,
             });
-            id
+            if let Some(at_bit) = spec.at_bit {
+                let wrapped = NodeId(nodes.len() as u32);
+                nodes.push(PlanNode::AtBit { at_bit, child: id });
+                wrapped
+            } else {
+                id
+            }
         }
         CheckedNode::RepeatedMessage(spec) => {
             let body = emit_plan(&spec.body, nodes);
@@ -10430,7 +10481,13 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 logical_field: spec.logical_field,
                 body,
             });
-            id
+            if let Some(at_bit) = spec.at_bit {
+                let wrapped = NodeId(nodes.len() as u32);
+                nodes.push(PlanNode::AtBit { at_bit, child: id });
+                wrapped
+            } else {
+                id
+            }
         }
         CheckedNode::TableChoice(spec) => {
             let mut spec = spec.clone();

@@ -82,6 +82,7 @@ pub struct RepeatedMessageSpec {
     pub count_map: Vec<RepeatCountMapRow>,
     pub logical_field: Option<(FieldId, u64)>,
     pub body: Box<CheckedNode>,
+    pub at_bit: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -98,6 +99,7 @@ pub struct RepeatedPrefixedMessageSpec {
     pub max_physical: u64,
     pub size: Option<(u64, u64)>,
     pub body: Box<CheckedNode>,
+    pub at_bit: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

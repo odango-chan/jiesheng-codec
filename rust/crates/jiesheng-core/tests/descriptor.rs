@@ -17487,6 +17487,79 @@ message ChildB {
 }
 
 #[test]
+fn c6_repeated_message_at_bit_asserts_list_start() {
+    let source = r#"syntax = "proto3";
+package prma;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prma.AtList" };
+message AtList {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  repeated Item items = 2 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.LAYOUT) = { AT_BIT: 8 },
+    (codec.SEQUENCE_OF) = { END: true MAX_PHYSICAL: 4 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prma.AtList").unwrap();
+    let item = plan.contract.message("prma.Item").unwrap();
+    let (head, items) = (list.fields[0].id, list.fields[1].id);
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0xAB, 0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(items),
+        Some(&Presence::Present(Value::Repeated {
+            field: items,
+            items: vec![make_item(0x11), make_item(0x22)]
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(
+        items,
+        Value::repeated(items, vec![make_item(0x11), make_item(0x22)]),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x11, 0x22]);
+
+    let mismatch = source.replace("AT_BIT: 8", "AT_BIT: 16");
+    let bytes = compile_authoring(&mismatch);
+    let error = PlanStore::default()
+        .load(
+            "repeated-message-at-bit-static.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
+
+#[test]
 fn c6_end_terminated_fixed_message_list_round_trips_with_item_isolation() {
     let source = r#"syntax = "proto3";
 package prm;
