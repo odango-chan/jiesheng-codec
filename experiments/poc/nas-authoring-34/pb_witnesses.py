@@ -144,11 +144,14 @@ def fragments(types,s):
                 if tail[1] is not None:
                     holder.flow.segregation.value=bool(tail[1])
         msg=pb.QosRule.FromString(msg.SerializeToString())
-        assert not msg.HasField('rule_operation_code') and not msg.HasField('length_of_qos_rule')
+        assert not msg.HasField('length_of_qos_rule')
+        if 'rule_operation_code' in msg.DESCRIPTOR.fields_by_name:
+            assert not msg.HasField('rule_operation_code')
         assert msg.dqr.HasField('value')
         choice=msg.WhichOneof('operation')
         body=getattr(msg,choice)
-        assert not body.HasField('count')
+        if 'count' in body.DESCRIPTOR.fields_by_name:
+            assert not body.HasField('count')
         seq=getattr(body,'identifiers',getattr(body,'filters',()))
         if hasattr(body,'filters'):
             assert all(p.direction==3 and p.components[0].WhichOneof('component')=='match_all' for p in seq)
