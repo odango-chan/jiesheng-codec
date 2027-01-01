@@ -27,6 +27,27 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03b byte-component rerun (2027-01-01)
+
+Candidate `bbf2fffa` produces [load-58-relay-20270101.tsv](load-58-relay-20270101.tsv).
+This supersedes the corrected 26-root evidence:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 27 |
+| Load failure | 31 |
+| Not attempted | 0 |
+
+RelayKeyAccept is the new Load-success root and has a real round trip for a
+RelayKeyResponseParameters LV_E body: fixed 32-octet key, 16-octet nonce and a
+variable CP-PRUK ID tail bounded by the enclosing 49-octet minimum. Nested
+byte components with full-octet widths now emit Octets; a final width-less
+bytes component emits RestOctets. Scalar fields retain sub-octet widths, and
+the prior 26 Load successes remain accepted. Earlier 27-root evidence containing
+RemoteUeReport remains invalid and superseded. Repeated containers and padded
+or non-contiguous layouts are still incomplete; 03c remains partial.
+
 ## 03b repeated-message correction rerun (2027-01-01)
 
 Candidate `ffe9fb8a` produces [load-58-repeated-20270101.tsv](load-58-repeated-20270101.tsv).
