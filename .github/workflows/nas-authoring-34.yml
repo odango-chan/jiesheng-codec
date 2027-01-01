@@ -11,47 +11,6 @@ on:
 permissions:
   contents: read
 jobs:
-  source-locations:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
-    steps:
-      - name: Locate targeted field evidence in the pinned ETSI edition
-        run: |
-          set -euo pipefail
-          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
-          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
-          if ! command -v pdftotext; then
-            sudo apt-get update -qq
-            sudo apt-get install -y poppler-utils
-          fi
-          pdftotext -layout -f 130 -l 1121 nas.pdf nas.txt
-          python - <<'PY'
-          import re
-          for page,body in enumerate(open('nas.txt').read().split('\f'),130):
-              needles=[]
-              if page<540:
-                  needles=['alternative nssai']
-              if page in (1109,1110):
-                  needles=['number of n3qai','identifiers are specified','number of qfis','GFBR uplink','priority level','periodicity']
-              if page==1063:
-                  needles=['E bit','parameters list is included','reserved','operation code']
-              if page in (1118,1119,1120,1121):
-                  needles=['prefix','port ranges','pdu session type']
-              if page in (877,878,1091,1092):
-                  needles=['address type','session id type','type of multicast','ipv4v6']
-              if page in (976,977,978):
-                  needles=['length of sor-cmci contents','zero']
-              if page in (954,955,956,957,958,959,960):
-                  needles=['number of optional','payload container type (']
-              lines=[' '.join(x.split()) for x in body.splitlines() if x.strip()]
-              for i,t in enumerate(lines):
-                  if any(a in t.lower() for a in needles):
-                      ctx=' '.join(lines[max(i-1,0):i+3])
-                      if page>=540 or 'zero' in ctx.lower() or 'length' in ctx.lower():
-                          print("E",page,ctx[:310])
-                  if page==1110 and re.match('^[01] [01] ',t):
-                      print('K',page,t[:96])
-          PY
   authoring:
     env:
       TESTS: experiments/poc/nas-authoring-34

@@ -509,7 +509,7 @@ def audit(out,dest,entries):
         paths.update(hits)
     assert paths['paths']==9238
     assert paths['trial']==sum(int(rows[key]['expanded']) for key in chosen)
-    refined = rerun(out,baseline,chosen,Counter(),rows,reach)
+    refined = rerun(out,baseline,chosen,Counter(),rows,reach,dest)
     print('Residual refined',dict(refined['validation']),flush=True)
     save(dest,'residual-lengths',final_bytes(original,labels,cost))
     rest = Counter(labels[key] for key,r in rows.items() if not r['refined_trial'])
@@ -559,7 +559,7 @@ def streamlined(base,chosen):
     return trial,order
 
 
-def rerun(out,base,chosen,cost,rows,reach):
+def rerun(out,base,chosen,cost,rows,reach,dest):
     selected,order = streamlined(base,chosen)
     assert list(order)==['PlmnIdentity']
     trial,added,chars,net = compile_shadow(out,selected,library(base),order)
@@ -666,5 +666,7 @@ def rerun(out,base,chosen,cost,rows,reach):
     for key,r in rows.items():
         r['refined_trial'] = selected.get(key,'')
         r['prior_order_changed'] = key[0] in order
+    from relations import audit as check_relations
+    check_relations(trial,rows,reach,dest)
     print('Residual refined types',dict(chosen_types),flush=True)
     return dict(types=chosen_types,added=added,order=order,validation=cost)
