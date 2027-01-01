@@ -16033,6 +16033,36 @@ fn nas_library_extracts_versioned_metadata_for_authentication_reject_and_request
             length.length_width_rule_id.as_deref(),
             Some("R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH")
         );
+        let eap_condition = library
+            .rules
+            .iter()
+            .find(|rule| rule.id == "R-AUTHREJ-EAP-MESSAGE")
+            .unwrap()
+            .condition
+            .as_ref()
+            .unwrap();
+        assert_eq!(eap_condition.bindings.len(), 1);
+        assert_eq!(
+            eap_condition.bindings[0].message.as_deref(),
+            Some("ca.protocol.nas.v1.AuthenticationReject")
+        );
+        assert_eq!(
+            eap_condition.bindings[0].field.as_deref(),
+            Some("eap_message")
+        );
+        assert!(eap_condition.bindings[0].scope.is_some());
+        assert!(eap_condition.bindings[0].presence_relation.is_some());
+        let ue_id = library
+            .rules
+            .iter()
+            .find(|rule| rule.id == "R-5GMM-RELAYKEY-REQUEST-UE-ID-VARIANT")
+            .unwrap()
+            .condition
+            .as_ref()
+            .unwrap();
+        assert_eq!(ue_id.bindings.len(), 2);
+        assert_eq!(ue_id.bindings[0].field.as_deref(), Some("suci"));
+        assert_eq!(ue_id.bindings[1].field.as_deref(), Some("cp_pruk_id"));
         assert_eq!(message.name, expected_name);
         assert_eq!(message.message_type_code, Some(expected_code));
         assert_eq!(message.extended_protocol_discriminator, 126);

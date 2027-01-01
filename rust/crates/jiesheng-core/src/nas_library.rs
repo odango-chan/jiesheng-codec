@@ -48,6 +48,21 @@ pub struct NasRule {
     pub spec_ref: String,
     pub element_layout: Option<NasLayoutRule>,
     pub length_derivation: Option<NasLengthDerivation>,
+    pub condition: Option<NasConditionRule>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NasConditionRule {
+    pub context_description: Option<String>,
+    pub bindings: Vec<NasConditionBinding>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NasConditionBinding {
+    pub message: Option<String>,
+    pub field: Option<String>,
+    pub scope: Option<i32>,
+    pub presence_relation: Option<i32>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -209,6 +224,53 @@ fn enum_field(
         return Err(error("malformed_native_field", format!("{path}.{name}")));
     };
     Ok(Some(*number))
+}
+
+fn parse_condition(
+    rule_fields: &[crate::descriptor::DecodedField],
+    rule_id: &str,
+) -> Result<Option<NasConditionRule>, NasLibraryError> {
+    let Some(condition) = rule_fields.iter().find(|field| field.name == "condition") else {
+        return Ok(None);
+    };
+    let DecodedValue::Message { fields, .. } = &condition.value else {
+        return Err(error("malformed_condition", rule_id));
+    };
+    let context_description =
+        string_field(fields, "context_description", rule_id)?.map(str::to_string);
+    let mut bindings = Vec::new();
+    for binding in fields.iter().filter(|field| field.name == "bindings") {
+        let DecodedValue::Message {
+            fields: binding_fields,
+            ..
+        } = &binding.value
+        else {
+            return Err(error("malformed_condition_binding", rule_id));
+        };
+        let mut message = None;
+        let mut field = None;
+        if let Some(reference) = binding_fields.iter().find(|field| field.name == "field") {
+            let DecodedValue::Message {
+                fields: reference_fields,
+                ..
+            } = &reference.value
+            else {
+                return Err(error("malformed_condition_field", rule_id));
+            };
+            message = string_field(reference_fields, "message", rule_id)?.map(str::to_string);
+            field = string_field(reference_fields, "field", rule_id)?.map(str::to_string);
+        }
+        bindings.push(NasConditionBinding {
+            message,
+            field,
+            scope: enum_field(binding_fields, "scope", rule_id)?,
+            presence_relation: enum_field(binding_fields, "presence_relation", rule_id)?,
+        });
+    }
+    Ok(Some(NasConditionRule {
+        context_description,
+        bindings,
+    }))
 }
 
 fn uint_value(value: &DecodedValue) -> Option<u64> {
@@ -443,6 +505,7 @@ pub fn inspect(
                     .to_string();
                 let element_layout = parse_element_layout(rule_fields, &id)?;
                 let length_derivation = parse_length_derivation(rule_fields, &id)?;
+                let condition = parse_condition(rule_fields, &id)?;
                 rules.push(NasRule {
                     id,
                     kind,
@@ -450,6 +513,7 @@ pub fn inspect(
                     spec_ref,
                     element_layout,
                     length_derivation,
+                    condition,
                 });
             }
         }
@@ -481,6 +545,18 @@ pub fn inspect(
                         .any(|rule| rule.id == *layout_id && rule.kind == 2)
                 {
                     return Err(error("missing_layout_rule", &rule.id));
+                }
+            }
+        }
+        if let Some(condition) = &rule.condition {
+            for binding in &condition.bindings {
+                if let (Some(message_name), Some(field_name)) = (&binding.message, &binding.field) {
+                    let message = contract
+                        .message(message_name)
+                        .ok_or_else(|| error("missing_condition_message", &rule.id))?;
+                    if !message.fields.iter().any(|field| field.name == *field_name) {
+                        return Err(error("missing_condition_field", &rule.id));
+                    }
                 }
             }
         }
