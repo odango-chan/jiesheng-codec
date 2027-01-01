@@ -4877,6 +4877,7 @@ fn lower_repeated_scalar(
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    allow_guard: bool,
 ) -> Result<Option<RepeatedScalarSpec>, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Repeated {
         return Ok(None);
@@ -4934,6 +4935,7 @@ fn lower_repeated_scalar(
     let mut max_physical = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
+            "WHEN" if allow_guard => {}
             "BITS" => match option.value {
                 DecodedValue::Uint32(value) => width = Some(u64::from(value)),
                 _ => {
@@ -5761,6 +5763,44 @@ fn lower_sequence(
                 field_index += 1;
                 continue;
             }
+            if contract_field.label == crate::descriptor::Label::Repeated {
+                if group.is_some() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        contract_message.full_name.clone(),
+                    ));
+                }
+                let repeated = lower_repeated_scalar(
+                    artifact,
+                    budget,
+                    contract,
+                    contract_field,
+                    source_field,
+                    &scalar_fields,
+                    true,
+                )?
+                .ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    )
+                })?;
+                children.push(CheckedNode::GuardedNode {
+                    guard,
+                    child: Box::new(CheckedNode::RepeatedScalar(repeated)),
+                    field: contract_field.id,
+                    body_fields: vec![contract_field.id],
+                    direct_field: true,
+                });
+                field_index += 1;
+                continue;
+            }
             let (spec, group_bits) = lower_primitive(
                 artifact,
                 budget,
@@ -5793,6 +5833,7 @@ fn lower_sequence(
             contract_field,
             source_field,
             &scalar_fields,
+            false,
         )? {
             if group.is_some() {
                 return Err(plan_error(
