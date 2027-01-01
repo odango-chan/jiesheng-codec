@@ -6378,13 +6378,21 @@ fn lower_sequence(
         ));
     }
     for (index, child) in children.iter().enumerate() {
-        let CheckedNode::MessageCall {
-            full_name,
-            rest_reserve_bits: Some(reserve_bits),
-            ..
-        } = child
-        else {
-            continue;
+        let (full_name, reserve_bits) = match child {
+            CheckedNode::MessageCall {
+                full_name,
+                rest_reserve_bits: Some(reserve_bits),
+                ..
+            } => (full_name, *reserve_bits),
+            CheckedNode::GuardedNode { child, .. } => match child.as_ref() {
+                CheckedNode::MessageCall {
+                    full_name,
+                    rest_reserve_bits: Some(reserve_bits),
+                    ..
+                } => (full_name, *reserve_bits),
+                _ => continue,
+            },
+            _ => continue,
         };
         let mut suffix_bits = 0u64;
         for next in &children[index + 1..] {
@@ -6407,7 +6415,7 @@ fn lower_sequence(
                 )
             })?;
         }
-        if suffix_bits != *reserve_bits {
+        if suffix_bits != reserve_bits {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -6418,12 +6426,15 @@ fn lower_sequence(
         }
     }
     for (index, child) in children.iter().enumerate() {
-        let CheckedNode::Octets(spec) = child else {
-            continue;
+        let spec = match child {
+            CheckedNode::Octets(spec) if spec.rest_reserve_bits.is_some() => spec,
+            CheckedNode::GuardedNode { child, .. } => match child.as_ref() {
+                CheckedNode::Octets(spec) if spec.rest_reserve_bits.is_some() => spec,
+                _ => continue,
+            },
+            _ => continue,
         };
-        let Some(reserve_bits) = spec.rest_reserve_bits else {
-            continue;
-        };
+        let reserve_bits = spec.rest_reserve_bits.expect("checked above");
         let mut suffix_bits = 0u64;
         for next in &children[index + 1..] {
             let Some(bits) = fixed_bits(next) else {

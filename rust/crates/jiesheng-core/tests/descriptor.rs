@@ -11974,3 +11974,146 @@ message EnumLayoutRepeats {
     let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     eprintln!("repeated enum lsb encode steps: {encode_steps}");
 }
+
+#[test]
+fn c3_c5_guarded_fixed_rest_frames_validate_suffix_and_execute() {
+    let message_source = r#"syntax = "proto3";
+package pgrst;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgrst.GuardedRestMsg" };
+message GuardedRestMsg {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  Inner body = 2 [(codec.FRAME) = { REST: true RESERVE_BITS: 8 }, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "head" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "head" } ARG: { U: 1 } }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(message_source);
+    let rest = plan.contract.message("pgrst.GuardedRestMsg").unwrap();
+    let inner = plan.contract.message("pgrst.Inner").unwrap();
+    let (head, tail) = (rest.fields[0].id, rest.fields[2].id);
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x12, 0x34, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 48);
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 1).unwrap());
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::uint(8, 0x34).unwrap());
+    input.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x12, 0x34, 0x56]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 48);
+
+    let decoded = decode_plan(&plan, &[0x00, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(a).is_none());
+    assert!(fields.get(b).is_none());
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_decode_steps, 25);
+    let mut absent = EncodeInput::new();
+    absent.insert(head, Value::uint(8, 0).unwrap());
+    absent.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x56]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_encode_steps, 25);
+
+    let bad_source = message_source.replace("RESERVE_BITS: 8", "RESERVE_BITS: 16");
+    let bytes = compile_authoring(&bad_source);
+    let error = PlanStore::default()
+        .load(
+            "guarded-rest-message-mismatch.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+
+    let octet_source = r#"syntax = "proto3";
+package pgrst;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgrst.GuardedRestOctet" };
+message GuardedRestOctet {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { FIXED: 2 } }, (codec.FRAME) = { REST: true RESERVE_BITS: 8 }, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "head" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "head" } ARG: { U: 1 } }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(octet_source);
+    let message = plan.contract.message("pgrst.GuardedRestOctet").unwrap();
+    let (head, data, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x12, 0x34, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    let octet_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(octet_decode_steps, 28);
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 1).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x12, 0x34, 0x56]);
+    let octet_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(octet_encode_steps, 28);
+
+    let decoded = decode_plan(&plan, &[0x00, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(data).is_none());
+    let octet_absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(octet_absent_decode_steps, 25);
+    let mut absent = EncodeInput::new();
+    absent.insert(head, Value::uint(8, 0).unwrap());
+    absent.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x56]);
+    let octet_absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(octet_absent_encode_steps, 25);
+
+    let bad_source = octet_source.replace("RESERVE_BITS: 8", "RESERVE_BITS: 16");
+    let bytes = compile_authoring(&bad_source);
+    let error = PlanStore::default()
+        .load(
+            "guarded-rest-octet-mismatch.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
