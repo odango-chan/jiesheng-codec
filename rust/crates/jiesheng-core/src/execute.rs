@@ -1748,6 +1748,8 @@ fn decode_node<'p, 'root>(
             included_bits,
             region_bits,
             length_units,
+            min_units,
+            max_units,
             body,
             ..
         } => {
@@ -1767,6 +1769,16 @@ fn decode_node<'p, 'root>(
             }
             if let Some(expected) = *length_units
                 && length != expected
+            {
+                return Err(fail(
+                    call,
+                    &boundary_site,
+                    Code::InvalidLength,
+                    Some(prefix_start),
+                ));
+            }
+            if min_units.is_some_and(|minimum| length < minimum)
+                || max_units.is_some_and(|maximum| length > maximum)
             {
                 return Err(fail(
                     call,
@@ -3393,6 +3405,8 @@ fn encode_node<'p, 'root>(
             included_bits,
             region_bits,
             length_units,
+            min_units,
+            max_units,
             body,
             ..
         } => {
@@ -3568,6 +3582,16 @@ fn encode_node<'p, 'root>(
                     ));
                 }
                 let length = total_bits / *unit_bits;
+                if min_units.is_some_and(|minimum| length < minimum)
+                    || max_units.is_some_and(|maximum| length > maximum)
+                {
+                    return Err(fail(
+                        call,
+                        &prefix_site,
+                        Code::InvalidLength,
+                        Some(BitOffset(start)),
+                    ));
+                }
                 if *prefix_bits < 64 && length >= (1u64 << *prefix_bits) {
                     return Err(fail(
                         call,

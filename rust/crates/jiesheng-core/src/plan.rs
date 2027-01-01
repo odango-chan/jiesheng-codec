@@ -102,6 +102,8 @@ pub enum PlanNode {
         included_bits: u64,
         region_bits: Option<u64>,
         length_units: Option<u64>,
+        min_units: Option<u64>,
+        max_units: Option<u64>,
         body: NodeId,
     },
     SpanAssert {
@@ -2238,6 +2240,8 @@ fn lower_message_call(
                     included_bits,
                     region_bits: Some(body_bits),
                     length_units: Some(length),
+                    min_units: None,
+                    max_units: None,
                     body: Box::new(body),
                 });
             }
@@ -2282,6 +2286,8 @@ fn lower_message_call(
                     included_bits,
                     region_bits: None,
                     length_units: None,
+                    min_units: None,
+                    max_units: None,
                     body: Box::new(body),
                 });
             }
@@ -8321,6 +8327,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             included_bits,
             region_bits,
             length_units,
+            min_units,
+            max_units,
             body,
         } => {
             let body = emit_plan(body, nodes);
@@ -8333,6 +8341,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 included_bits: *included_bits,
                 region_bits: *region_bits,
                 length_units: *length_units,
+                min_units: *min_units,
+                max_units: *max_units,
                 body,
             });
             id

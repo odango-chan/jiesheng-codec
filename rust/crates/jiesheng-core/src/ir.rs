@@ -408,6 +408,8 @@ pub enum CheckedNode {
         included_bits: u64,
         region_bits: Option<u64>,
         length_units: Option<u64>,
+        min_units: Option<u64>,
+        max_units: Option<u64>,
         body: Box<CheckedNode>,
     },
     SpanAssert {

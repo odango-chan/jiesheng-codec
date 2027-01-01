@@ -16576,3 +16576,93 @@ fn nas_real_ulnas_transport_round_trips_nested_snssai_length_forms() {
         assert_eq!(encoded.bytes, wire);
     }
 }
+
+#[test]
+fn nas_real_network_slice_command_bounds_mandatory_snssai_lv() {
+    let bytes = nas_entry_descriptor("NetworkSliceSpecificAuthenticationCommand");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "NetworkSliceSpecificAuthenticationCommand.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let root = plan
+        .contract
+        .message("ca.protocol.nas.v1.NetworkSliceSpecificAuthenticationCommand")
+        .unwrap();
+    let epd = root.fields[0].id;
+    let security = root.fields[1].id;
+    let spare = root.fields[2].id;
+    let code = root.fields[3].id;
+    let snssai = plan.contract.message("ca.protocol.nas.v1.Snssai").unwrap();
+    let sst = snssai
+        .fields
+        .iter()
+        .find(|field| field.name == "sst")
+        .unwrap()
+        .id;
+    let eap = plan
+        .contract
+        .message("ca.protocol.nas.v1.EapMessage")
+        .unwrap()
+        .fields[0]
+        .id;
+    let epd_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.ExtendedProtocolDiscriminator")
+        .unwrap()
+        .id;
+    let security_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.SecurityHeaderType")
+        .unwrap()
+        .id;
+    let message_type_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.Nas5gmmMessageType")
+        .unwrap()
+        .id;
+    let limits = roomy_call(bytes.len());
+    let wire = [
+        0x7E, 0x00, 0x50, 0x01, 0x01, 0x00, 0x04, 0xAA, 0xBB, 0xCC, 0xDD,
+    ];
+
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(sst),
+        Some(&Presence::Present(Value::uint(8, 1).unwrap()))
+    );
+    assert_eq!(
+        fields.get(eap),
+        Some(&Presence::Present(Value::Bytes(vec![
+            0xAA, 0xBB, 0xCC, 0xDD
+        ])))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(epd, Value::enum_number(epd_enum, 126));
+    input.insert(security, Value::enum_number(security_enum, 0));
+    input.insert(spare, Value::uint(4, 0).unwrap());
+    input.insert(code, Value::enum_number(message_type_enum, 80));
+    input.insert(sst, Value::uint(8, 1).unwrap());
+    input.insert(eap, Value::Bytes(vec![0xAA, 0xBB, 0xCC, 0xDD]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+
+    let err = decode_plan(
+        &plan,
+        &[0x7E, 0x00, 0x50, 0x05, 0x01, 0x02, 0x03, 0x04, 0x05],
+        limits,
+    )
+    .unwrap_err();
+    assert_eq!(
+        err.code,
+        Code::InvalidLength,
+        "mandatory S-NSSAI LV must enforce the declared four-octet maximum"
+    );
+}

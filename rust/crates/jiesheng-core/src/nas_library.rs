@@ -1107,23 +1107,45 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
         if field.family == NasFieldFamily::M {
             match field.component.format {
                 Some(4 | 6) => {
-                    let carrier = leaf.or_else(|| {
-                        (minimum == maximum && field.kind == FieldKind::Message).then_some(field.id)
-                    });
-                    children.push(CheckedNode::PrefixedOctets(PrefixedOctetsSpec {
-                        field: carrier.ok_or_else(|| {
-                            lower_error("unsupported_nested_ie", &field.full_name)
-                        })?,
-                        name: field.full_name.clone(),
-                        prefix_bits: if field.component.format == Some(4) {
-                            8
-                        } else {
-                            16
-                        },
-                        included_bits: 0,
-                        min_octets: minimum,
-                        max_octets: maximum,
-                    }));
+                    if let Some(body) = nested_structured_body(contract, contract_field)
+                        && let Some(TypeRef::Message(message_id)) = contract_field.type_ref
+                    {
+                        children.push(CheckedNode::PrefixedMessageCall {
+                            message: message_id,
+                            full_name: field.full_name.clone(),
+                            prefix_bits: if field.component.format == Some(4) {
+                                8
+                            } else {
+                                16
+                            },
+                            unit_bits: 8,
+                            included_bits: 0,
+                            region_bits: None,
+                            length_units: None,
+                            min_units: Some(minimum),
+                            max_units: Some(maximum),
+                            body: Box::new(body),
+                        });
+                    } else {
+                        let carrier = leaf.or_else(|| {
+                            (minimum == maximum && field.kind == FieldKind::Message)
+                                .then_some(field.id)
+                        });
+                        children.push(CheckedNode::PrefixedOctets(PrefixedOctetsSpec {
+                            field: carrier.ok_or_else(|| {
+                                lower_error("unsupported_nested_ie", &field.full_name)
+                            })?,
+                            name: field.full_name.clone(),
+                            prefix_bits: if field.component.format == Some(4) {
+                                8
+                            } else {
+                                16
+                            },
+                            included_bits: 0,
+                            min_octets: minimum,
+                            max_octets: maximum,
+                        }));
+                    }
                 }
                 Some(1) if contract_field.kind == FieldKind::Message => {
                     if let Some(spec) = single_leaf_v(contract, contract_field) {
