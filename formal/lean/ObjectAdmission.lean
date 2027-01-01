@@ -190,6 +190,17 @@ theorem specsOf_edge (a : Authority) (site : Operands.Site) (n : Nat)
   obtain ⟨a,ha,rfl⟩ := hr
   simp [specOf]
 
+theorem specsOf_fields (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (s : RowSpec t.widths X)
+    (hs : s ∈ specsOf (X := X) a site n keys xs t ht L) :
+    s.owner = L.owner s.row ∧ s.frame = L.frame s.row ∧
+      s.edge = L.edge s.row ∧ ∀ x, s.accepts x ↔ L.accepts s.row x := by
+  simp only [specsOf,List.mem_map] at hs
+  obtain ⟨p,hp,rfl⟩ := hs
+  simp [specOf]
+
 theorem specsOf_edgeOK (a : Authority) (site : Operands.Site) (n : Nat)
     (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
     (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t) :
@@ -288,6 +299,56 @@ theorem lowering_exact_accepts (L : Lowering ws X t) (S : SourceView X)
     (h : LoweringExact L S) (r : RowOptions.Row) (x : X) :
     L.accepts r x ↔ S.accepts r x :=
   (h.2.1 r).2.2.2 x
+
+theorem compile_lookup_source_exact (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (S : SourceView X) (hExact : LoweringExact L S)
+    {j : Nat} {r : ObjectRows.Rule X} (h : (compile (specsOf (X := X) a site n keys xs t ht L))[j]? = some r) :
+    ∃ s : RowSpec t.widths X, (specsOf (X := X) a site n keys xs t ht L)[j]? = some s ∧
+      r.entry.id = j ∧ r.entry.owner = S.owner s.row ∧
+      r.entry.frame = S.frame s.row ∧ r.entry.edge = S.edge s.row ∧
+      ∀ x, r.entry.accepts x ↔ S.accepts s.row x := by
+  obtain ⟨s,hs,hid,htests,howner,hframe,hedge,haccept⟩ := compile_lookup h
+  obtain ⟨hsowner,hsframe,hsedged,hacc⟩ :=
+    specsOf_fields a site n keys xs t ht L s (List.mem_of_getElem? hs)
+  have heowner : r.entry.owner = S.owner s.row := by
+    rw [howner,hsowner]
+    exact (hExact.2.1 s.row).1
+  have heframe : r.entry.frame = S.frame s.row := by
+    rw [hframe,hsframe]
+    exact (hExact.2.1 s.row).2.1
+  have heedge : r.entry.edge = S.edge s.row := by
+    rw [hedge,hsedged]
+    exact (hExact.2.1 s.row).2.2.1
+  have heaccept : ∀ x, r.entry.accepts x ↔ S.accepts s.row x := by
+    intro x
+    rw [haccept, hacc]
+    exact (hExact.2.1 s.row).2.2.2 x
+  exact ⟨s,hs,hid,heowner,heframe,heedge,heaccept⟩
+
+theorem fallback_source_exact (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (S : SourceView X) (hExact : LoweringExact L S)
+    {e : ObjectRows.Entry X} (he : L.fallback = some e) :
+    ∃ r : RowOptions.Row, L.fallbackSource = some r ∧ r ∈ t.otherwiseRows ∧
+      e.id = t.ordered.length ∧ e.owner = S.owner r ∧
+      e.frame = S.frame r ∧ e.edge = S.edge r ∧
+      ∀ x, e.accepts x ↔ S.accepts r x := by
+  cases hs : L.fallbackSource with
+  | none =>
+      have hb : L.fallback = none := by simpa [hs] using L.fallbackBuild.symm
+      rw [hb] at he
+      contradiction
+  | some r =>
+      have hb : L.fallback = some ⟨t.ordered.length,S.owner r,S.frame r,S.edge r,S.accepts r⟩ :=
+        (hExact.2.2 r hs)
+      have eeq : e = ⟨t.ordered.length,S.owner r,S.frame r,S.edge r,S.accepts r⟩ :=
+        Option.some.inj (he.symm.trans hb)
+      refine ⟨r,rfl,?_⟩
+      rw [eeq]
+      exact ⟨specsOf_fallback_mem a site n keys xs t ht L hs,rfl,rfl,rfl,rfl,fun _ => Iff.rfl⟩
 
 theorem compiled_identity_resolves_source {specs : List (RowSpec ws X)}
     {j : Nat} {r : ObjectRows.Rule X} (h : (compile specs)[j]? = some r) :
