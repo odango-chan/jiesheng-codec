@@ -3492,7 +3492,7 @@ fn c2_exit_check_rejects_unsupported_shapes_at_load() {
                 "uint32 b = 2 [(codec.BITS) = 8];",
                 "sint32 b = 2 [(codec.BITS) = 8];",
             ),
-            Code::UnsupportedRequiredConstruct,
+            Code::InvalidSource,
         ),
         (
             base.replace(
@@ -11262,4 +11262,170 @@ fn c5_boolean_equality_guards_control_guarded_scalar_presence() {
     assert_eq!(encoded.bytes, vec![0x2A]);
     let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     eprintln!("boolean eq guard absent encode steps: {absent_encode_steps}");
+}
+
+fn signed_check_source() -> &'static str {
+    r#"syntax = "proto3";
+package psgn;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psgn.SignedCheck" };
+message SignedCheck {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "signed-cmp" TEST_EXPR: __EXPR__ };
+  sint32 value = 1 [(codec.BITS) = 8];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c2_signed_comparisons_use_signed_64_bit_domain() {
+    let expressions = [
+        "{ OP: LT ARG: { REF: \"value\" } ARG: { S: 0 } }",
+        "{ OP: EQ ARG: { REF: \"value\" } ARG: { S: -2 } }",
+    ];
+    for expression in expressions {
+        let source = signed_check_source().replace("__EXPR__", expression);
+        let (bytes, plan) = authoring_plan(&source);
+        let message = plan.contract.message("psgn.SignedCheck").unwrap();
+        let (value, tail) = (message.fields[0].id, message.fields[1].id);
+        let limits = roomy_call(bytes.len());
+
+        let decoded = decode_plan(&plan, &[0xFE, 0x42], limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(16));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(value),
+            Some(&Presence::Present(Value::sint(8, -2).unwrap()))
+        );
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("signed check valid decode steps ({expression}): {decode_steps}");
+
+        let mut input = EncodeInput::new();
+        input.insert(value, Value::sint(8, -2).unwrap());
+        input.insert(tail, Value::uint(8, 0x42).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, vec![0xFE, 0x42]);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("signed check valid encode steps ({expression}): {encode_steps}");
+
+        let error = decode_plan(&plan, &[0x02, 0x42], limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidConditionState);
+        assert_eq!(error.bit, Some(BitOffset(16)));
+        let invalid_decode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("signed check invalid decode steps ({expression}): {invalid_decode_steps}");
+
+        let mut invalid = EncodeInput::new();
+        invalid.insert(value, Value::sint(8, 2).unwrap());
+        invalid.insert(tail, Value::uint(8, 0x42).unwrap());
+        let error = encode_plan(&plan, &invalid, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidConditionState);
+        assert_eq!(error.bit, Some(BitOffset(16)));
+        let invalid_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+        eprintln!("signed check invalid encode steps ({expression}): {invalid_encode_steps}");
+    }
+
+    let good = "{ OP: EQ ARG: { REF: \"value\" } ARG: { S: -2 } }";
+    let base = signed_check_source().replace("__EXPR__", good);
+    let bad = [
+        "{ OP: EQ ARG: { REF: \"value\" } ARG: { U: 2 } }",
+        "{ OP: EQ ARG: { OP: ADD ARG: { REF: \"value\" } ARG: { S: 1 } } ARG: { S: 0 } }",
+        "{ OP: EQ ARG: { OP: IF ARG: { PRESENT: \"value\" } ARG: { REF: \"value\" } ARG: { S: 0 } } ARG: { S: 0 } }",
+    ];
+    for expression in bad {
+        let source = base.replace(good, expression);
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "bad-signed.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::InvalidSource, "expression: {expression}");
+    }
+
+    let unsigned = base
+        .replace("sint32 value = 1", "uint32 value = 1")
+        .replace(good, "{ OP: EQ ARG: { REF: \"value\" } ARG: { S: -2 } }");
+    let bytes = compile_authoring(&unsigned);
+    let error = PlanStore::default()
+        .load(
+            "bad-signed-constant.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
+
+#[test]
+fn c5_signed_lt_guards_control_guarded_scalar_presence() {
+    let source = r#"syntax = "proto3";
+package psgg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psgg.SignedGuard" };
+message SignedGuard {
+  option (codec.SEQUENCE) = true;
+  sint32 boundary = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: LT ARG: { REF: "boundary" } ARG: { S: 0 } }
+    RECEIVE: { OP: LT ARG: { REF: "boundary" } ARG: { S: 0 } }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("psgg.SignedGuard").unwrap();
+    let (boundary, value, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xFE, 0xAA, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    let present_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("signed guard present decode steps: {present_decode_steps}");
+
+    let mut present = EncodeInput::new();
+    present.insert(boundary, Value::sint(8, -2).unwrap());
+    present.insert(value, Value::uint(8, 0xAA).unwrap());
+    present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xFE, 0xAA, 0x42]);
+    let present_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("signed guard present encode steps: {present_encode_steps}");
+
+    let decoded = decode_plan(&plan, &[0x02, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(value).is_none());
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("signed guard absent decode steps: {absent_decode_steps}");
+
+    let mut absent = EncodeInput::new();
+    absent.insert(boundary, Value::sint(8, 2).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x42]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("signed guard absent encode steps: {absent_encode_steps}");
 }

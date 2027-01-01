@@ -4002,7 +4002,11 @@ fn parse_check_operand(
                 scalar_fields,
                 presence_fields,
             )?;
-            if operand_has_boolean(&then_branch) || operand_has_boolean(&else_branch) {
+            if operand_has_boolean(&then_branch)
+                || operand_has_boolean(&else_branch)
+                || operand_has_signed(&then_branch)
+                || operand_has_signed(&else_branch)
+            {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -4045,7 +4049,11 @@ fn parse_check_operand(
             scalar_fields,
             presence_fields,
         )?;
-        if operand_has_boolean(&left) || operand_has_boolean(&right) {
+        if operand_has_boolean(&left)
+            || operand_has_boolean(&right)
+            || operand_has_signed(&left)
+            || operand_has_signed(&right)
+        {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -4095,6 +4103,7 @@ fn parse_check_operand(
             match spec.primitive {
                 PrimitiveType::Unsigned => Ok((CheckOperand::Field(spec.clone()), 1)),
                 PrimitiveType::Boolean => Ok((CheckOperand::BooleanField(spec.clone()), 1)),
+                PrimitiveType::Signed => Ok((CheckOperand::SignedField(spec.clone()), 1)),
                 _ => Err(plan_error(
                     artifact,
                     budget,
@@ -4128,6 +4137,18 @@ fn parse_check_operand(
             };
             Ok((CheckOperand::Boolean(value), 0))
         }
+        "S" => match fields[0].value {
+            DecodedValue::Sint64(value) | DecodedValue::Int64(value) => {
+                Ok((CheckOperand::Signed(value), 0))
+            }
+            _ => Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                contract_message.full_name.clone(),
+            )),
+        },
         _ => Err(plan_error(
             artifact,
             budget,
@@ -4141,7 +4162,10 @@ fn parse_check_operand(
 fn operand_has_boolean(operand: &CheckOperand) -> bool {
     match operand {
         CheckOperand::BooleanField(_) | CheckOperand::Boolean(_) => true,
-        CheckOperand::Field(_) | CheckOperand::Unsigned(_) => false,
+        CheckOperand::Field(_)
+        | CheckOperand::SignedField(_)
+        | CheckOperand::Signed(_)
+        | CheckOperand::Unsigned(_) => false,
         CheckOperand::Arithmetic { left, right, .. } => {
             operand_has_boolean(left) || operand_has_boolean(right)
         }
@@ -4150,6 +4174,24 @@ fn operand_has_boolean(operand: &CheckOperand) -> bool {
             else_branch,
             ..
         } => operand_has_boolean(then_branch) || operand_has_boolean(else_branch),
+    }
+}
+
+fn operand_has_signed(operand: &CheckOperand) -> bool {
+    match operand {
+        CheckOperand::SignedField(_) | CheckOperand::Signed(_) => true,
+        CheckOperand::Field(_)
+        | CheckOperand::BooleanField(_)
+        | CheckOperand::Boolean(_)
+        | CheckOperand::Unsigned(_) => false,
+        CheckOperand::Arithmetic { left, right, .. } => {
+            operand_has_signed(left) || operand_has_signed(right)
+        }
+        CheckOperand::If {
+            then_branch,
+            else_branch,
+            ..
+        } => operand_has_signed(then_branch) || operand_has_signed(else_branch),
     }
 }
 
@@ -4240,8 +4282,18 @@ fn parse_check_expr(
         &right,
         CheckOperand::BooleanField(_) | CheckOperand::Boolean(_)
     );
-    if left_boolean || right_boolean {
-        if left_boolean != right_boolean || comparison == ComparisonOp::Lt {
+    let left_signed = matches!(
+        &left,
+        CheckOperand::SignedField(_) | CheckOperand::Signed(_)
+    );
+    let right_signed = matches!(
+        &right,
+        CheckOperand::SignedField(_) | CheckOperand::Signed(_)
+    );
+    if left_boolean || right_boolean || left_signed || right_signed {
+        let both_boolean = left_boolean && right_boolean;
+        let both_signed = left_signed && right_signed;
+        if !(both_boolean || both_signed) || (both_boolean && comparison == ComparisonOp::Lt) {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -4254,6 +4306,7 @@ fn parse_check_expr(
             left,
             right,
             comparison,
+            signed: both_signed,
         });
     }
     match (&left, &right) {
@@ -4276,12 +4329,17 @@ fn parse_check_expr(
         (CheckOperand::BooleanField(_), _)
         | (_, CheckOperand::BooleanField(_))
         | (CheckOperand::Boolean(_), _)
-        | (_, CheckOperand::Boolean(_)) => {}
+        | (_, CheckOperand::Boolean(_))
+        | (CheckOperand::SignedField(_), _)
+        | (_, CheckOperand::SignedField(_))
+        | (CheckOperand::Signed(_), _)
+        | (_, CheckOperand::Signed(_)) => {}
     }
     Ok(CheckTest {
         left,
         right,
         comparison,
+        signed: false,
     })
 }
 

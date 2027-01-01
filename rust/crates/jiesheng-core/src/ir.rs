@@ -203,6 +203,8 @@ pub enum CheckOperand {
     Field(PrimitiveSpec),
     BooleanField(PrimitiveSpec),
     Boolean(bool),
+    SignedField(PrimitiveSpec),
+    Signed(i64),
     Unsigned(u64),
     Arithmetic {
         op: ArithmeticOp,
@@ -227,6 +229,7 @@ pub struct CheckTest {
     pub left: CheckOperand,
     pub right: CheckOperand,
     pub comparison: ComparisonOp,
+    pub signed: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
