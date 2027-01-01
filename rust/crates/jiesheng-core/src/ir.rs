@@ -138,6 +138,7 @@ pub struct RepeatedScalarSpec {
     pub count_map: Vec<RepeatCountMapRow>,
     pub termination: RepeatTermination,
     pub element: PrimitiveSpec,
+    pub at_bit: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

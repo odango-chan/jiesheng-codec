@@ -7380,6 +7380,7 @@ fn lower_repeated_scalar(
     let mut boolean = None;
     let mut size = None;
     let mut max_physical = None;
+    let mut at_bit = None;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
@@ -7416,6 +7417,18 @@ fn lower_repeated_scalar(
                                     Phase::Lower,
                                     Code::InvalidSource,
                                     format!("{}.LAYOUT.LSB_FIRST", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        "AT_BIT" => match field.value {
+                            DecodedValue::Uint64(value) => at_bit = Some(value),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.AT_BIT", contract_field.full_name),
                                 ));
                             }
                         },
@@ -8272,6 +8285,7 @@ fn lower_repeated_scalar(
             enum_id,
             enum_values,
         },
+        at_bit,
     }))
 }
 
@@ -9511,6 +9525,9 @@ fn lower_sequence(
                     spec.name.as_str(),
                 )
             }),
+            CheckedNode::RepeatedScalar(spec) => {
+                spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
+            }
             CheckedNode::RestOctets(spec) => {
                 spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
             }
@@ -10361,7 +10378,13 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::RepeatedScalar(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::RepeatedScalar(spec.clone()));
-            id
+            if let Some(at_bit) = spec.at_bit {
+                let wrapped = NodeId(nodes.len() as u32);
+                nodes.push(PlanNode::AtBit { at_bit, child: id });
+                wrapped
+            } else {
+                id
+            }
         }
         CheckedNode::PaddingBits(spec) => {
             let id = NodeId(nodes.len() as u32);

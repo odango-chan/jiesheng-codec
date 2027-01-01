@@ -10953,6 +10953,65 @@ fn c6_repeated_scalar_elements_use_declared_byte_and_bit_order() {
     assert_eq!(encode_steps, 83);
 }
 
+#[test]
+fn c6_repeated_scalar_at_bit_asserts_list_start() {
+    let source = r#"syntax = "proto3";
+package prla;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prla.AtList" };
+message AtList {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  repeated uint32 values = 2 [
+    (codec.BITS) = 8,
+    (codec.LAYOUT) = { AT_BIT: 8 },
+    (codec.SEQUENCE_OF) = { COUNT: { FIXED: 2 } }
+  ];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("prla.AtList").unwrap();
+    let (head, values) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xAB, 0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::Repeated {
+            field: values,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(
+        values,
+        Value::Repeated {
+            field: values,
+            items: vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        },
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x11, 0x22]);
+
+    let mismatch = source.replace("AT_BIT: 8", "AT_BIT: 16");
+    let bytes = compile_authoring(&mismatch);
+    let error = PlanStore::default()
+        .load(
+            "repeated-scalar-at-bit-static.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
+
 fn repeated_layout_reject_source(field: &str) -> String {
     format!(
         r#"syntax = "proto3";
@@ -10980,10 +11039,6 @@ fn c6_repeated_scalar_layout_rejects_unsupported_or_invalid_elements_at_load() {
         ),
         (
             "repeated uint32 values = 1 [(codec.BITS) = 8, (codec.LAYOUT) = { GROUP_BITS: 8 }, (codec.SEQUENCE_OF) = { COUNT: { FIXED: 1 } }];",
-            Code::UnsupportedRequiredConstruct,
-        ),
-        (
-            "repeated uint32 values = 1 [(codec.BITS) = 8, (codec.LAYOUT) = { AT_BIT: 8 }, (codec.SEQUENCE_OF) = { COUNT: { FIXED: 1 } }];",
             Code::UnsupportedRequiredConstruct,
         ),
     ];
