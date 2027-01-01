@@ -17172,6 +17172,20 @@ fn nas_library_extracts_alternate_iei_and_condition_reference() {
             .iter()
             .any(|rule| rule.id == "R-MAPPED-EPS-LEGACY-IEI-7F" && rule.kind == 5)
     );
+    let rule = library
+        .rules
+        .iter()
+        .find(|rule| rule.id == "R-MAPPED-EPS-LEGACY-IEI-7F")
+        .unwrap();
+    let rule_alternate = rule.alternate_iei.as_ref().unwrap();
+    assert_eq!(rule_alternate.primary_iei, Some(0x75));
+    assert_eq!(rule_alternate.alternate_iei, Some(0x7F));
+    assert_eq!(rule_alternate.iei_width_bits, Some(8));
+    assert_eq!(rule_alternate.message_type_code, Some(0xC9));
+    assert_eq!(
+        rule_alternate.message_name.as_deref(),
+        Some("PDU SESSION MODIFICATION REQUEST")
+    );
 }
 
 #[test]

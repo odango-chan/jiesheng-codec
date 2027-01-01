@@ -49,7 +49,17 @@ pub struct NasRule {
     pub element_layout: Option<NasLayoutRule>,
     pub length_derivation: Option<NasLengthDerivation>,
     pub length_width: Option<NasLengthWidthRule>,
+    pub alternate_iei: Option<NasAlternateIeiRule>,
     pub condition: Option<NasConditionRule>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NasAlternateIeiRule {
+    pub primary_iei: Option<u64>,
+    pub alternate_iei: Option<u64>,
+    pub iei_width_bits: Option<u64>,
+    pub message_type_code: Option<u64>,
+    pub message_name: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -643,6 +653,28 @@ fn parse_element_layout(
     }))
 }
 
+fn parse_alternate_iei_rule(
+    rule_fields: &[crate::descriptor::DecodedField],
+    rule_id: &str,
+) -> Result<Option<NasAlternateIeiRule>, NasLibraryError> {
+    let Some(alternate) = rule_fields
+        .iter()
+        .find(|field| field.name == "alternate_iei")
+    else {
+        return Ok(None);
+    };
+    let DecodedValue::Message { fields, .. } = &alternate.value else {
+        return Err(error("malformed_alternate_iei_rule", rule_id));
+    };
+    Ok(Some(NasAlternateIeiRule {
+        primary_iei: uint_field(fields, "primary_iei", rule_id)?,
+        alternate_iei: uint_field(fields, "alternate_iei", rule_id)?,
+        iei_width_bits: uint_field(fields, "iei_width_bits", rule_id)?,
+        message_type_code: uint_field(fields, "message_type_code", rule_id)?,
+        message_name: string_field(fields, "message_name", rule_id)?.map(str::to_string),
+    }))
+}
+
 fn parse_length_width(
     rule_fields: &[crate::descriptor::DecodedField],
     rule_id: &str,
@@ -855,6 +887,7 @@ pub fn inspect(
                 let element_layout = parse_element_layout(rule_fields, &id)?;
                 let length_derivation = parse_length_derivation(rule_fields, &id)?;
                 let length_width = parse_length_width(rule_fields, &id)?;
+                let alternate_iei = parse_alternate_iei_rule(rule_fields, &id)?;
                 let condition = parse_condition(rule_fields, &id)?;
                 rules.push(NasRule {
                     id,
@@ -864,6 +897,7 @@ pub fn inspect(
                     element_layout,
                     length_derivation,
                     length_width,
+                    alternate_iei,
                     condition,
                 });
             }
@@ -1021,12 +1055,26 @@ pub fn inspect(
             }
         }
         for alternate in &field.component.alternate_iei {
-            if let Some(condition) = &alternate.condition_rule_id
-                && !rules
-                    .iter()
-                    .any(|rule| rule.id == *condition && rule.kind == 5)
-            {
+            let Some(condition) = &alternate.condition_rule_id else {
                 return Err(error("missing_alternate_condition_rule", &field.full_name));
+            };
+            let Some(rule) = rules
+                .iter()
+                .find(|rule| rule.id == *condition && rule.kind == 5)
+            else {
+                return Err(error("missing_alternate_condition_rule", &field.full_name));
+            };
+            let Some(rule_alternate) = &rule.alternate_iei else {
+                return Err(error("malformed_alternate_iei_rule", &field.full_name));
+            };
+            if rule_alternate.primary_iei != field.component.iei
+                || rule_alternate.alternate_iei != Some(alternate.iei)
+                || rule_alternate
+                    .iei_width_bits
+                    .zip(alternate.iei_width_bits)
+                    .is_some_and(|(rule_width, field_width)| rule_width != field_width)
+            {
+                return Err(error("alternate_iei_binding_mismatch", &field.full_name));
             }
         }
     }
