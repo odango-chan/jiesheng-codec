@@ -3,6 +3,7 @@ on:
   pull_request:
     branches: [dev]
     paths:
+      - 'examples/NAS-ASN1/**'
       - 'examples/NAS/**'
       - 'examples/NAS-Authoring/**'
       - '.github/workflows/nas-authoring-34.yml'
@@ -11,6 +12,27 @@ on:
 permissions:
   contents: read
 jobs:
+  native-probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          python3 -m pip install asn1tools==0.167.0
+          python3 - <<'PY'
+          import asn1tools as a
+          s="""Study DEFINITIONS AUTOMATIC TAGS ::= BEGIN
+          UInt8 ::= INTEGER (0..255)
+          Boolean ::= BOOLEAN
+          Bit3 ::= BIT STRING (SIZE(3))
+          LV {T} ::= SEQUENCE { value T }
+          Reason ::= INTEGER { ok(1), deny(5) } (0..7)
+          Q ::= CHOICE { foo [1] UInt8, bar [2] LV {Reason}, other [PRIVATE 0] OCTET STRING }
+          Msg ::= SEQUENCE { a UInt8 (3..9), b SEQUENCE (SIZE (0..15)) OF Boolean, c [16] LV {Q} OPTIONAL }
+          END"""
+          mods=a.parse_string(s)
+          print('PARSED',mods)
+          c=a.compile_string(s,'uper')
+          print('RESULT',c.decode('Msg',c.encode('Msg',{'a':3,'b':[True],'c':{'value':('foo',6)}})))
+          PY
   authoring:
     env:
       TESTS: experiments/poc/nas-authoring-34
