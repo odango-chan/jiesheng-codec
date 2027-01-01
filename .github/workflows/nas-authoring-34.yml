@@ -36,7 +36,7 @@ jobs:
                       r'NR.CGI|300|Length of rejected|length of the rejected|octets? [134] to [356]|shall be set to zero|packet filters field|shall be greater|packet filters shall|number of packet|supported plmn information contents|length of ecsp',l,re.I):
                       print('E',i,j,l[:156])
           PY
-  protobuf:  protobuf:
+  protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
       OUT: ${{ github.workspace }}/out-pb
