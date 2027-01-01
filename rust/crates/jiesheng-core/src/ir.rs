@@ -213,6 +213,7 @@ pub enum TableArmSpec {
         name: String,
         prefix_bits: u64,
         unit_bits: u64,
+        included_bits: u64,
         min_units: u64,
         max_units: u64,
         body: Box<CheckedNode>,
@@ -246,9 +247,12 @@ impl TableArmSpec {
             Self::PrefixedMessage {
                 prefix_bits,
                 unit_bits,
+                included_bits,
                 max_units,
                 ..
-            } => prefix_bits.saturating_add(max_units.saturating_mul(*unit_bits)),
+            } => prefix_bits
+                .saturating_add(max_units.saturating_mul(*unit_bits))
+                .saturating_sub(*included_bits),
         }
     }
 

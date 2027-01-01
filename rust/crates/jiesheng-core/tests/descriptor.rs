@@ -16280,7 +16280,7 @@ message ChildB { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) 
 }
 
 #[test]
-fn c4_prefix_framed_message_arms_accept_bit_unit_and_reject_included_bits() {
+fn c4_prefix_framed_message_arms_accept_bit_unit_and_back_included_bits() {
     let source = r#"syntax = "proto3";
 package pmb;
 import "core/options.proto";
@@ -16362,10 +16362,60 @@ message ChildB {
         "PREFIX_BITS: 8 UNIT: BITS",
         "PREFIX_BITS: 8 UNIT: BITS INCLUDED_BITS: 8",
     );
-    let bytes = compile_authoring(&included);
+    let (bytes, plan) = authoring_plan(&included);
+    let outer = plan.contract.message("pmb.Outer").unwrap();
+    let child_a = plan.contract.message("pmb.ChildA").unwrap();
+    let child_b = plan.contract.message("pmb.ChildB").unwrap();
+    let (key, a_payload, b_payload) = (
+        outer.fields[0].id,
+        child_a.fields[0].id,
+        child_b.fields[0].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x18, 0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a_payload),
+        Some(&Presence::Present(Value::Bytes(vec![0xAA])))
+    );
+
+    let decoded = decode_plan(&plan, &[0x02, 0x20, 0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b_payload),
+        Some(&Presence::Present(Value::Bytes(vec![0xAA, 0xBB])))
+    );
+
+    let error = decode_plan(&plan, &[0x01, 0x10, 0x01, 0xAA], limits).unwrap_err();
+    assert_eq!(error.code, Code::OutOfRegion);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(a_payload, Value::Bytes(vec![0xAA]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x18, 0x01, 0xAA]);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 2).unwrap());
+    input.insert(b_payload, Value::Bytes(vec![0xAA, 0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x20, 0x02, 0xAA, 0xBB]);
+
+    let unbacked = source.replace(
+        "PREFIX_BITS: 8 UNIT: BITS",
+        "PREFIX_BITS: 8 UNIT: BITS INCLUDED_BITS: 24",
+    );
+    let bytes = compile_authoring(&unbacked);
     let error = PlanStore::default()
         .load(
-            "included-prefixed-bit-message-arm.pb",
+            "unbacked-included-prefixed-bit-message-arm.pb",
             &bytes,
             roomy_limits(bytes.len()),
             DescriptorLimits::default(),

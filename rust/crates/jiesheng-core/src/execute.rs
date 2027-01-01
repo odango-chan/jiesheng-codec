@@ -2988,6 +2988,7 @@ fn decode_node<'p, 'root>(
                 plan_node,
                 prefix_bits,
                 unit_bits,
+                included_bits,
                 min_units,
                 max_units,
                 ..
@@ -3017,14 +3018,12 @@ fn decode_node<'p, 'root>(
                         Some(prefix_start),
                     ));
                 }
-                let region_bits = length.checked_mul(*unit_bits).ok_or_else(|| {
-                    fail(
-                        call,
-                        &arm_site,
-                        Code::ArithmeticOverflow,
-                        Some(prefix_start),
-                    )
-                })?;
+                let region_bits = length
+                    .checked_mul(*unit_bits)
+                    .and_then(|bits| bits.checked_sub(*included_bits))
+                    .ok_or_else(|| {
+                        fail(call, &arm_site, Code::InvalidLength, Some(prefix_start))
+                    })?;
                 let body_start = call.cursor_pos();
                 let end = body_start.0.checked_add(region_bits).ok_or_else(|| {
                     fail(call, &arm_site, Code::ArithmeticOverflow, Some(body_start))
@@ -6168,6 +6167,7 @@ fn encode_node<'p, 'root>(
                 if let TableArmSpec::PrefixedMessage {
                     prefix_bits,
                     unit_bits,
+                    included_bits,
                     min_units,
                     max_units,
                     ..
@@ -6204,14 +6204,17 @@ fn encode_node<'p, 'root>(
                                     Some(BitOffset(arm_start)),
                                 )
                             })?;
-                    let max_bits = max_units.checked_mul(*unit_bits).ok_or_else(|| {
-                        fail(
-                            call,
-                            &arm_site,
-                            Code::ArithmeticOverflow,
-                            Some(BitOffset(arm_start)),
-                        )
-                    })?;
+                    let max_bits = max_units
+                        .checked_mul(*unit_bits)
+                        .and_then(|bits| bits.checked_sub(*included_bits))
+                        .ok_or_else(|| {
+                            fail(
+                                call,
+                                &arm_site,
+                                Code::InvalidLength,
+                                Some(BitOffset(arm_start)),
+                            )
+                        })?;
                     let region_bits = available.min(max_bits);
                     let abs_end = abs_start.checked_add(region_bits).ok_or_else(|| {
                         fail(
@@ -6250,7 +6253,15 @@ fn encode_node<'p, 'root>(
                         },
                         |diagnostic, budget| exec_error(diagnostic, budget),
                     )?;
-                    if local % *unit_bits != 0 {
+                    let total_bits = local.checked_add(*included_bits).ok_or_else(|| {
+                        fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        )
+                    })?;
+                    if total_bits % *unit_bits != 0 {
                         return Err(fail(
                             call,
                             &arm_site,
@@ -6258,7 +6269,7 @@ fn encode_node<'p, 'root>(
                             Some(BitOffset(arm_start)),
                         ));
                     }
-                    let length = local / *unit_bits;
+                    let length = total_bits / *unit_bits;
                     if length < *min_units || length > *max_units {
                         return Err(fail(
                             call,

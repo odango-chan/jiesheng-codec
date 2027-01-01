@@ -3486,6 +3486,7 @@ fn parse_key_selector(value: &DecodedValue) -> Option<KeySelector> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_table_arm(
     artifact: &str,
     budget: Budget,
@@ -3494,6 +3495,7 @@ fn lower_table_arm(
     source: &crate::descriptor::FieldDescriptor,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     tables: &BTreeMap<String, TableSpec>,
+    preceding_suffixes: &[u64],
 ) -> Result<TableArmSpec, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || contract_field.proto3_optional
@@ -3521,7 +3523,7 @@ fn lower_table_arm(
             false,
             Some(scalar_fields),
             None,
-            &[],
+            preceding_suffixes,
         )?;
         return match child {
             CheckedNode::MessageCall {
@@ -3610,16 +3612,25 @@ fn lower_table_arm(
             CheckedNode::PrefixedMessageCall {
                 prefix_bits,
                 unit_bits,
-                included_bits: 0,
+                included_bits,
                 region_bits,
                 body,
                 ..
             } => {
                 let (min_units, max_units) = match region_bits {
                     Some(bits) => {
-                        let Some(units) = bits
+                        let Some(total_bits) = bits.checked_add(included_bits) else {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::ArithmeticOverflow,
+                                contract_field.full_name.clone(),
+                            ));
+                        };
+                        let Some(units) = total_bits
                             .checked_div(unit_bits)
-                            .filter(|_| bits % unit_bits == 0)
+                            .filter(|_| total_bits % unit_bits == 0)
                         else {
                             return Err(plan_error(
                                 artifact,
@@ -3640,7 +3651,11 @@ fn lower_table_arm(
                         },
                     ),
                 };
-                if min_units > max_units || max_units.checked_mul(unit_bits).is_none() {
+                if min_units > max_units
+                    || max_units
+                        .checked_mul(unit_bits)
+                        .is_none_or(|bits| included_bits > bits)
+                {
                     return Err(plan_error(
                         artifact,
                         budget,
@@ -3654,6 +3669,7 @@ fn lower_table_arm(
                     name: contract_field.full_name.clone(),
                     prefix_bits,
                     unit_bits,
+                    included_bits,
                     min_units,
                     max_units,
                     body,
@@ -3742,6 +3758,7 @@ fn lower_table_choice(
     table_name: &str,
     key_selectors: &[KeySelector],
     prefix_bits: Option<u64>,
+    preceding_suffixes: &[u64],
 ) -> Result<CheckedNode, DescriptorError> {
     let Some(table) = tables.get(table_name) else {
         return Err(plan_error(
@@ -3965,6 +3982,7 @@ fn lower_table_choice(
                     source_field,
                     scalar_fields,
                     tables,
+                    preceding_suffixes,
                 )?;
                 if let Some(width) = arm_width {
                     if width != spec.width() {
@@ -4109,6 +4127,7 @@ fn lower_inline_choice(
     members: &[usize],
     tables: &BTreeMap<String, TableSpec>,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    preceding_suffixes: &[u64],
 ) -> Result<CheckedNode, DescriptorError> {
     let oneof = source.oneofs.get(oneof_index).ok_or_else(|| {
         plan_error(
@@ -4272,6 +4291,7 @@ fn lower_inline_choice(
             &table_name,
             &key_selectors,
             table_prefix_bits,
+            preceding_suffixes,
         );
     }
     if !key_selectors.is_empty() || table_prefix_bits.is_some() {
@@ -8352,6 +8372,7 @@ fn lower_sequence(
                 &members,
                 tables,
                 &scalar_fields,
+                &contiguous_preceding_suffixes(&children),
             )?;
             match &choice {
                 CheckedNode::InlineChoice(spec) => {
