@@ -78,3 +78,12 @@ These are library conventions. N and k stand for concrete sizes. The NAS encodin
 Use a shared type when the same meaning recurs. Do not generate one wrapper per field, range or protocol role. Keep narrower independent constraints such as 0..9 on a four-bit decimal digit. A fixed opaque octet sequence needs no conversion to a number or a bit string. A singleton that already consumes an independently fixed whole region needs no additional width carrier.
 
 For a proposed transparent value wrapper the outer presence occupies the old slot. A present outer message must have a present inner value, including for zero, false and all-zero octets. An empty wrapper has no scalar preimage and fails value admission. Neither implicit PB defaults nor the absence of an outer field can stand in for it. Do not migrate an implicit derived field by this rule. This proposal is confined to proven value correspondences and does not silently change existing structured wrappers.
+
+<a id="direct-pb-domain"></a>
+### Proposed V1 revision · direct PB value domains
+
+The [direct source](language-design.md#direct-pb) uses ordinary nested PB enum declarations for finite endpoints. Their members declare constants. They add neither a data field nor a choice arm. In a business product, `Size` narrows the cardinality of the sole repeated field and `Range` narrows the sole singular UIntN field. Require exactly one eligible target outside a union. An ambiguous owner cannot use this shorthand. No field spelling or field number selects a target.
+
+The two forms in this candidate require exactly three distinct symbols, the zero sentinel SIZE_UNSET or RANGE_UNSET, MIN and MAX. The sentinel supplies no bound. Require positive ordered endpoints within the independently established host and transfer domains. The candidate uses distinct endpoint numbers and no aliases. These two finite forms do not specify arbitrary constraints. A local domain must be a nonempty subset of its inherited domain. It cannot authorize a wider wire value or an alternative receive action.
+
+For example, the NS-AoS list narrows 1..65535 to 1..300 without changing its prefix. The supported packet filter quantity narrows a UInt11 to 17..1024. Both constraints apply to semantic values even if the PB API admits a wider value. Wire interpretation belongs to [direct transfer](encoding-rules.md#direct-pb-transfer).

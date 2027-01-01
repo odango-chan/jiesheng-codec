@@ -223,6 +223,13 @@ def field_type(f):
     return f.type_name.rsplit('.',1)[-1]
 
 
+def public_position(field):
+    d=public.message_types_by_name[field_type(field)]
+    position=pb.DescriptorProto()
+    d.CopyToProto(position)
+    return position
+
+
 def read_domain(e,m):
     # The adopted source uses only a single eligible target per scope.
     # Field-qualified names below belong to historical experiments.
@@ -231,7 +238,7 @@ def read_domain(e,m):
         assert set(values)=={e.name.upper()+'_UNSET','MIN','MAX'} and len(e.value)==3
         assert values[e.name.upper()+'_UNSET']==0
         lo,hi=values['MIN'],values['MAX']
-        assert 0<=lo<=hi
+        assert 0<lo<hi
         if e.name=='Size':
             target,=[f for f in m.field if f.label==f.LABEL_REPEATED]
         else:
@@ -239,6 +246,15 @@ def read_domain(e,m):
                      re.fullmatch(r'UInt[0-9]+',field_type(f))]
             assert hi<1<<int(field_type(target)[4:])
         assert not target.HasField('oneof_index')
+        if e.name=='Size':
+            positions=[public_position(f) for f in m.field[:list(m.field).index(target)]
+                       if field_type(f) in public.message_types_by_name]
+            count,=[d for d in positions if any(e.name=='Count' for e in d.enum_type)]
+            _,inherited=application(count)
+            width=next(v.number for e in count.enum_type if e.name=='Count'
+                       for v in e.value if v.name=='BITS')
+            lower,upper=inherited or (0,2**width-1)
+            assert lower<=lo<=hi<=upper
         return target.name,lo,hi
     tag,name=e.name.split('_',1)
     fields={f.name:f for f in m.field}

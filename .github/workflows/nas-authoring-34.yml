@@ -32,6 +32,8 @@ jobs:
           unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
           echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
           python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Check document links and engineering examples
+        run: python3 tools/check_docs.py
       - name: Compile the five authored PB files in isolation
         run: |
           mkdir -p "$GITHUB_WORKSPACE/out-pb"/{source,bindings,review}
@@ -48,7 +50,11 @@ jobs:
           ref: b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c
           path: reference-68
           persist-credentials: false
-          sparse-checkout: examples/NAS-Protobuf
+          sparse-checkout: |
+            examples/NAS-Protobuf
+            experiments/poc/nas-authoring-34/instances
+      - name: Confirm promotion of the tested public library without divergence
+        run: cmp examples/NAS-Protobuf/nas_types.proto "reference-68/$TESTS/instances/nas_types.proto"
       - name: Compile the pre-adoption control in isolation
         run: |
           mkdir -p "$OUT"/{source,bindings,review}

@@ -83,3 +83,7 @@ For the generated NAS profile, join SHAPE_TABLE to the existing BOUNDARY by rule
 4. Record each inferred fact with its original declaration, unit, source of evidence and default rule. Preserve supplied facts as supplied. Reject conflicting interpretations, unresolved necessary facts or unsupported combinations through existing admission categories. Perform the normal static checks before any plan is published.
 
 For example a preceding derived integer and a repeated child are insufficient to choose an element count over a byte extent. Require the missing relationship. Keep direction, boundary and call-specific obligations distinct even when a child type is shared. Generation loss must not be repaired by guessing a default.
+
+### Direct PB candidate under #68 · proposed admission
+
+Resolve the [public role](encoding-rules.md#direct-pb-transfer) and [subtype target](type-system.md#direct-pb-domain) in separate descriptor scopes. Check role uniqueness, parameter shape, representability and domain inclusion before laying out bits. A missing or ambiguous target, conflicting declaration or unowned position blocks admission. Preserve field identity and declaration order separately. Never substitute a local limit for a shared width, recover a missing endpoint from a comment, or discard a constraint when normalizing a descriptor. A normalized comparison needs a separate comparison of every removed fact. This proposal makes no change to the frozen RC1 reader.

@@ -7,7 +7,7 @@
 <a id="instances"></a>
 ## 固定实例库和 ASN.1 阅读稿
 
-[公共库完整试稿](nas_types.proto) · [独立验证程序](../../experiments/poc/nas-authoring-34/instance_trials.py) · [验证日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/job/164626614741) · [全量试稿与逐项证据](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/artifacts/18410602428)
+[已采用的公共库](nas_types.proto) · [独立验证程序](../../experiments/poc/nas-authoring-34/instance_trials.py) · [验证日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/job/164626614741) · [全量试稿与逐项证据](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/artifacts/18410602428)
 
 **建议保留能跳转到定义的公共实例，业务层使用原生 PB，阅读层标注 ASN.1 语义。** 固定库试验只换 [8be368bf 作者稿](https://github.com/odango-chan/jiesheng-codec/tree/8be368bfe0f94f8981eb6af51e0a70c209f56f6e/examples/NAS-Protobuf) 中的一份 nas_types.proto。四份业务和选项文件逐字沿用。与下文 public 试稿的主要区别是业务层没有增加 114 个局部域枚举，也没有把注释解析为规则。未修改正式源文件、Language V1 或运行时。
 
@@ -26,7 +26,7 @@ message QosAddFilters {
 ```
 
 - 作者决定这里有一列过滤器，至少一个，计数占四位。选择 PositiveCount4 即可复用公共下限。Python 使用 `rule.add_filters.filters.add()`，不用再给 count 填值。原有 SIZE 注释没有成为执行输入。
-- [QosRule](nas_ies.proto#L2059) 使用 `oneof operation` 表示 CHOICE，保留有业务含义的组名和 OperationKey。应用用 `WhichOneof("operation")` 取得选择结果。Selector3 显示判别码在 DQR 前面，Length16 规定长度前缀用两字节。
+- [QosRule](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2059) 使用 `oneof operation` 表示 CHOICE，保留有业务含义的组名和 OperationKey。应用用 `WhichOneof("operation")` 取得选择结果。Selector3 显示判别码在 DQR 前面，Length16 规定长度前缀用两字节。
 - `Length8` 与 `Size8` 分别测量区域后缀和紧邻的一项。两者宽度相同，仅比较位数会错误合并。Size8 的公共构造名为 ItemLength。ASN.1 的 SIZE 约束值域，不能决定测量对象。
 - 对发送固定为零的四位，`Zero4` 用于单值，例如没有过滤器的删除操作。`Spare4` 标示备用区，非零输入由接收规则另行处理。原始字段仍有 PB Presence。空对象被显式设置不等于满足协议条件。
 
@@ -51,12 +51,12 @@ Actions 的 asn-reading 目录包含整套可编译的阅读稿。按源位置�
 
 | 作者看到的协议事实 | 实例选择 | 使用前需确认 |
 |---|---|---|
-| [后缀长度](nas_types.proto#L61) | Length4、8、16、24 | 量到哪一层末尾，若共享首字节从哪里起量 |
-| [一个目标的字节长度](nas_types.proto#L67) | Size8、Size16 | 目标之后是否还有兄弟字段 |
-| [项数](nas_types.proto#L71) | Count4、6、8，PositiveCount4、8、16，Min3Count4 | 列表下限和上限，是否有独立出现条件 |
-| [判别码位置](nas_types.proto#L92) | Selector3、4、8、16 | 键来自哪个 CHOICE，能否由已有枚举唯一确定 |
-| [常量](nas_types.proto#L98) | Zero4、One1、Ones4、Fixed30 | 固定值和位宽。Fixed30 是五位的数值 30 |
-| [备用区](nas_types.proto#L116) | Spare1 至 Spare8 | 占位方向、非零输入处置，不能自动并入相邻字段 |
+| [后缀长度](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_types.proto#L61) | Length4、8、16、24 | 量到哪一层末尾，若共享首字节从哪里起量 |
+| [一个目标的字节长度](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_types.proto#L67) | Size8、Size16 | 目标之后是否还有兄弟字段 |
+| [项数](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_types.proto#L71) | Count4、6、8，PositiveCount4、8、16，Min3Count4 | 列表下限和上限，是否有独立出现条件 |
+| [判别码位置](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_types.proto#L92) | Selector3、4、8、16 | 键来自哪个 CHOICE，能否由已有枚举唯一确定 |
+| [常量](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_types.proto#L98) | Zero4、One1、Ones4、Fixed30 | 固定值和位宽。Fixed30 是五位的数值 30 |
+| [备用区](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_types.proto#L116) | Spare1 至 Spare8 | 占位方向、非零输入处置，不能自动并入相邻字段 |
 
 **稳定性按引用图检验。** 264 处声明共展开 1,911 次。沿 5GMM 和 5GSM 消息分别可达 20 和 21 种，其中 15 种共享，合计 26 种。单一消息入口引用的范围和单一 IE 的范围不同。
 
@@ -184,7 +184,7 @@ message PositiveCount4 {
 
 ### 对照协议，区分范围和传输布局
 
-- [QoS，TS 24.501 §9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1072) 的添加和删除指定过滤器需要 1..15，创建和替换允许 0。保持 [OperationKey 与 oneof](nas_ies.proto#L2059) 同时存在。把操作码从 CHOICE 取出不决定它在 DQR 前还是后。上轮共享头的试验和 40 处高位补零没有叠加。
+- [QoS，TS 24.501 §9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1072) 的添加和删除指定过滤器需要 1..15，创建和替换允许 0。保持 [OperationKey 与 oneof](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2059) 同时存在。把操作码从 CHOICE 取出不决定它在 DQR 前还是后。上轮共享头的试验和 40 处高位补零没有叠加。
 - [NR CGI，§9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1035) 的两字节计数仍有 1..300 的限制。public 先读共享范围 1..65,535，再取用处的 1..300。301 在 PB 中能往返，候选域判定拒绝。该项需求没有扩散成一个 NR 专用类型。
 - [最大支持过滤器数，§9.11.4.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1057) 以 11 位表达 17..1024。仅用 UInt11 会额外允许 0..16 和 1025..2047。区间不改变传输宽度，剩余备用位仍在低侧。
 - [SOR，TS 23.032 表 2a](https://www.etsi.org/deliver/etsi_ts/123000_123099/123032/19.00.00_60/ts_123032v190000p.pdf#page=21) 的 shape 编号 0 表示点。实测 oneof 未选择与显式选择 point 可区分。多边形按原稿的 3..15 独立测试。零码、下限和备用位不能从 oneof 默认值推出。

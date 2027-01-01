@@ -1,5 +1,7 @@
 # #68 · 空消息、备用位与嵌套外框的成本
 
+> 本页保留迁移前的计数和结论。源码行号指向旧稿，现行作者稿见 [README](README.md)。
+
 基线为 [678b382d 的五份 Editions 源文件](https://github.com/odango-chan/jiesheng-codec/tree/678b382d1c41eb932a8007ab71abaab5637c79a4/examples/NAS-Protobuf)。本轮只在 Actions 临时目录生成候选，原作者稿保持不变。继续采用 Protobuf 原生语法、ASN.1 的值语义和一组有限的 NAS 编码约定。
 
 **已有部分复杂度从字段标注移入名义类型。** 75 个公共类型里有 29 个空消息。它们在 PB 中都允许空内容和外层 Presence。区分长度、计数、固定值和判别位置依赖额外的公共 NAS 约定。类型名称及类型身份仍是作者必须理解的信息。删掉 COMPONENT 的数量不能当作消除的事实数。
@@ -25,13 +27,13 @@
 
 | 类型 | 直接 / 展开 | 独立事实与反例 |
 |---|---:|---|
-| [Length16](nas_ies.proto#L2059) | 29 / 172 | 24 个业务前缀、5 个外框声明。§9.11.4.13 的删除操作局部样本为 `01 00 01 40`，改用一字节长度会变成 `01 01 40`。即使实际长度只有 1，仍须知道传输宽度。SIZE 只限定值域 |
-| [Selector3](nas_ies.proto#L2059) | 1 / 11 | oneof 决定操作，枚举决定码。选择码位于 DQR 之前。若移到其后，删除操作、DQR 为零的首字节会从 `40` 变为 `20`。六种操作、两个 DQR 值、16 个计数的 192 个原始头全部不同。这里包含不可发送的计数组合 |
-| [PositiveCount4](nas_ies.proto#L2094) | 2 / 22 | 四位计数给出 0..15。添加和删除指定过滤器下限为 1，创建和全部替换允许 0。若两处均改成 Count4，在旧结构判据下两个操作 × 三种尾长 × 两种 DQR × 两个方向多出 24 个零项组合。repeated 本身可为空 |
+| [Length16](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2059) | 29 / 172 | 24 个业务前缀、5 个外框声明。§9.11.4.13 的删除操作局部样本为 `01 00 01 40`，改用一字节长度会变成 `01 01 40`。即使实际长度只有 1，仍须知道传输宽度。SIZE 只限定值域 |
+| [Selector3](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2059) | 1 / 11 | oneof 决定操作，枚举决定码。选择码位于 DQR 之前。若移到其后，删除操作、DQR 为零的首字节会从 `40` 变为 `20`。六种操作、两个 DQR 值、16 个计数的 192 个原始头全部不同。这里包含不可发送的计数组合 |
+| [PositiveCount4](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2094) | 2 / 22 | 四位计数给出 0..15。添加和删除指定过滤器下限为 1，创建和全部替换允许 0。若两处均改成 Count4，在旧结构判据下两个操作 × 三种尾长 × 两种 DQR × 两个方向多出 24 个零项组合。repeated 本身可为空 |
 
 这三类事实需要保留。空消息只是一种承载方式。若值域已有独立可执行的 SIZE (1..15)，可以只保留 Count4 的计数与位宽语义。当前稿中的 SIZE 注释不会进入描述符。若计划让选择码随 oneof 隐式写出，仍须能说明其在 DQR 之前的准确位置。依赖最大枚举值只能给出容纳码值的最少位数。
 
-[TS 24.501 §9.11.4.13 图表及计数正文](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1067) 和 [操作约束](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1072) 是上述对照依据。沿用上轮 32 个计数绑定、65 个局部后缀长度与 13 个单项目标的核对结果。Length 与 Size 只在最后一个目标恰好消费全部剩余区域时重合。[Extended LADN](nas_ies.proto#L1677) 的前两个目标不满足该条件。
+[TS 24.501 §9.11.4.13 图表及计数正文](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1067) 和 [操作约束](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1072) 是上述对照依据。沿用上轮 32 个计数绑定、65 个局部后缀长度与 13 个单项目标的核对结果。Length 与 Size 只在最后一个目标恰好消费全部剩余区域时重合。[Extended LADN](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1677) 的前两个目标不满足该条件。
 
 ## 2. 121 个命名备用区
 
@@ -52,7 +54,7 @@
 
 ### 额外发现，不能算成第 41 个删减
 
-独立回推额外命中 [ServiceLevelAaServiceStatusIndication](nas_ies.proto#L2462)。基线写了长度 1 字节和一个 Boolean，缺少该布尔值落在低位的结构证据。旧 COMPONENT 标注保留了 bit 1。[§9.11.2.18 表](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=881) 确认 bit 1 为 UAS，bit 2..8 发送为零。[原文复核](https://github.com/odango-chan/jiesheng-codec/actions/runs/53157191088/job/164609369670) 后，三份试稿均用推导位置验证 `50 01 00` 与 `50 01 01`。该类型展开 26 次。这是补全遗漏的独立协议事实，不能用来证明原稿无差异，也未断言生产实现存在相同缺陷。
+独立回推额外命中 [ServiceLevelAaServiceStatusIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2462)。基线写了长度 1 字节和一个 Boolean，缺少该布尔值落在低位的结构证据。旧 COMPONENT 标注保留了 bit 1。[§9.11.2.18 表](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=881) 确认 bit 1 为 UAS，bit 2..8 发送为零。[原文复核](https://github.com/odango-chan/jiesheng-codec/actions/runs/53157191088/job/164609369670) 后，三份试稿均用推导位置验证 `50 01 00` 与 `50 01 01`。该类型展开 26 次。这是补全遗漏的独立协议事实，不能用来证明原稿无差异，也未断言生产实现存在相同缺陷。
 
 ## 3. 14 个外框能否复用
 
@@ -66,7 +68,7 @@
 
 ## 4. 可以直接用 bytes 的位置
 
-限定为一个必需载荷、IE 已有相同且为正的最小和最大长度、所有使用处都明确为整字节 TV、LV、TLV 或扩展长度格式。由 IE 独立重建 OCTET STRING (SIZE (N))，排除 TV4、嵌套使用及未定界项。scalar 将 19 处 OctetsN 改为原生 bytes，影响 49 条展开路径。其他地方还在使用大多数 OctetsN，只有 [鉴权失败参数](nas_ies.proto#L437) 使用的 Octets14 可随之删除。
+限定为一个必需载荷、IE 已有相同且为正的最小和最大长度、所有使用处都明确为整字节 TV、LV、TLV 或扩展长度格式。由 IE 独立重建 OCTET STRING (SIZE (N))，排除 TV4、嵌套使用及未定界项。scalar 将 19 处 OctetsN 改为原生 bytes，影响 49 条展开路径。其他地方还在使用大多数 OctetsN，只有 [鉴权失败参数](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L437) 使用的 Octets14 可随之删除。
 
 两种生成类各自回写 19 个合法长度样本，也都接受了 49 个越界样本。NAS 需要按已有上下界验证。直接 bytes 保留缺席与显式空串的区分，消除了外层存在而内层 value 缺席的状态。改动会影响 PB 序列化及调用方式。其主要收益是减少一层访问。
 
@@ -96,39 +98,39 @@ trim 只移除 9 个未引用类型和 40 个高位补零声明。后两行分�
 
 | PDF 起始页 | 区域 | 类型、高位补零数与条款 |
 |---|---|---|
-| [869](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=869) | 4 bit | [AccessType](nas_ies.proto#L14)（补 2 位） §9.11.2.1A |
-| [878](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=878) | 8 bit | [ServiceLevelAaResponse](nas_ies.proto#L2444)（补 4 位） §9.11.2.14 |
-| [880](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=880) | 4 bit | [ServiceLevelAaPendingIndication](nas_ies.proto#L2456)（补 3 位） §9.11.2.17 |
-| [896](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=896) | 8 bit | [FiveGsDrxParameters](nas_ies.proto#L188)（补 4 位） §9.11.3.2A |
-| [896](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=896) | 4 bit | [FiveGsIdentityType](nas_ies.proto#L194)（补 1 位） §9.11.3.3 |
-| [910](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=910) | 8 bit | [FiveGsRegistrationResult](nas_ies.proto#L328)（补 1 位） §9.11.3.6 |
-| [918](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=918) | 8 bit | [FiveGsUpdateType](nas_ies.proto#L389)（补 2 位） §9.11.3.9A |
-| [920](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=920) | 8 bit | [Additional5gSecurityInformation](nas_ies.proto#L403)（补 6 位） §9.11.3.12、[AdditionalInformationRequested](nas_ies.proto#L410)（补 7 位） §9.11.3.12A |
-| [922](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=922) | 4 bit | [ConfigurationUpdateIndication](nas_ies.proto#L457)（补 2 位） §9.11.3.18 |
-| [939](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=939) | 4 bit | [ControlPlaneServiceType](nas_ies.proto#L539)（补 1 位） §9.11.3.18D |
-| [943](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=943) | 4 bit | [MicoIndication](nas_ies.proto#L614)（补 2 位） §9.11.3.31 |
-| [947](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=947) | 4 bit | [NetworkSlicingIndication](nas_ies.proto#L664)（补 2 位） §9.11.3.36 |
-| [949](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) | 4 bit | [NssaiInclusionMode](nas_ies.proto#L686)（补 2 位） §9.11.3.37A |
-| [964](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=964) | 4 bit | [RequestType](nas_ies.proto#L886)（补 1 位） §9.11.3.47 |
-| [971](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) | 4 bit | [SmsIndication](nas_ies.proto#L960)（补 3 位） §9.11.3.50A |
-| [1000](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1000) | 8 bit | [UeUsageSetting](nas_ies.proto#L1334)（补 7 位） §9.11.3.55、[UeStatus](nas_ies.proto#L1340)（补 6 位） §9.11.3.56 |
-| [1002](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1002) | 4 bit | [UeRadioCapabilityIdDeletionIndication](nas_ies.proto#L1373)（补 1 位） §9.11.3.69 |
-| [1004](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1004) | 4 bit | [N5gcIndication](nas_ies.proto#L1390)（补 3 位） §9.11.3.72 |
-| [1005](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1005) | 8 bit | [NbN1ModeDrxParameters](nas_ies.proto#L1396)（补 4 位） §9.11.3.73 |
-| [1005](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1005) | 4 bit | [AdditionalConfigurationIndication](nas_ies.proto#L1402)（补 3 位） §9.11.3.74 |
-| [1013](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1013) | 8 bit | [FiveGsAdditionalRequestResult](nas_ies.proto#L1480)（补 6 位） §9.11.3.81 |
-| [1026](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1026) | 4 bit | [PriorityIndicator](nas_ies.proto#L1622)（补 2 位） §9.11.3.91 |
-| [1029](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1029) | 8 bit | [RanTimingSynchronization](nas_ies.proto#L1666)（补 7 位） §9.11.3.95 |
-| [1033](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1033) | 8 bit | [Non3gppAccessPathSwitchingIndication](nas_ies.proto#L1722)（补 7 位） §9.11.3.99 |
-| [1038](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1038) | 8 bit | [Non3gppPathSwitchingInformation](nas_ies.proto#L1784)（补 7 位） §9.11.3.102 |
-| [1040](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1040) | 8 bit | [Aun3Indication](nas_ies.proto#L1805)（补 7 位） §9.11.3.104 |
-| [1041](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1041) | 4 bit | [PayloadContainerInformation](nas_ies.proto#L1819)（补 3 位） §9.11.3.106 |
-| [1043](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1043) | 8 bit | [ExtendedFiveGmmCause](nas_ies.proto#L1848)（补 7 位） §9.11.3.109 |
-| [1045](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1045) | 4 bit | [LpWusStatus](nas_ies.proto#L1872)（补 3 位） §9.11.3.112 |
-| [1051](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1051) | 4 bit | [AlwaysOnPduSessionRequested](nas_ies.proto#L1909)（补 3 位） §9.11.4.4、[AlwaysOnPduSessionIndication](nas_ies.proto#L2592)（补 3 位） §9.11.4.3、[AllowedSscMode](nas_ies.proto#L2598)（补 1 位） §9.11.4.5 |
-| [1059](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) | 4 bit | [PduSessionType](nas_ies.proto#L2632)（补 1 位） §9.11.4.11 |
-| [1079](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1079) | 4 bit | [SscMode](nas_ies.proto#L2651)（补 1 位） §9.11.4.16 |
-| [1079](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1079) | 8 bit | [ReattemptIndicator](nas_ies.proto#L2657)（补 6 位） §9.11.4.17 |
-| [1081](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1081) | 8 bit | [FiveGsmCongestionReattemptIndicator](nas_ies.proto#L2677)（补 6 位） §9.11.4.21 |
-| [1082](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1082) | 4 bit | [ControlPlaneOnlyIndication](nas_ies.proto#L2689)（补 3 位） §9.11.4.23 |
-| [1087](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) | 8 bit | [EthernetHeaderCompressionConfiguration](nas_ies.proto#L1936)（补 6 位） §9.11.4.28 |
+| [869](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=869) | 4 bit | [AccessType](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L14)（补 2 位） §9.11.2.1A |
+| [878](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=878) | 8 bit | [ServiceLevelAaResponse](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2444)（补 4 位） §9.11.2.14 |
+| [880](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=880) | 4 bit | [ServiceLevelAaPendingIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2456)（补 3 位） §9.11.2.17 |
+| [896](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=896) | 8 bit | [FiveGsDrxParameters](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L188)（补 4 位） §9.11.3.2A |
+| [896](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=896) | 4 bit | [FiveGsIdentityType](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L194)（补 1 位） §9.11.3.3 |
+| [910](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=910) | 8 bit | [FiveGsRegistrationResult](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L328)（补 1 位） §9.11.3.6 |
+| [918](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=918) | 8 bit | [FiveGsUpdateType](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L389)（补 2 位） §9.11.3.9A |
+| [920](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=920) | 8 bit | [Additional5gSecurityInformation](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L403)（补 6 位） §9.11.3.12、[AdditionalInformationRequested](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L410)（补 7 位） §9.11.3.12A |
+| [922](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=922) | 4 bit | [ConfigurationUpdateIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L457)（补 2 位） §9.11.3.18 |
+| [939](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=939) | 4 bit | [ControlPlaneServiceType](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L539)（补 1 位） §9.11.3.18D |
+| [943](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=943) | 4 bit | [MicoIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L614)（补 2 位） §9.11.3.31 |
+| [947](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=947) | 4 bit | [NetworkSlicingIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L664)（补 2 位） §9.11.3.36 |
+| [949](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) | 4 bit | [NssaiInclusionMode](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L686)（补 2 位） §9.11.3.37A |
+| [964](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=964) | 4 bit | [RequestType](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L886)（补 1 位） §9.11.3.47 |
+| [971](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) | 4 bit | [SmsIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L960)（补 3 位） §9.11.3.50A |
+| [1000](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1000) | 8 bit | [UeUsageSetting](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1334)（补 7 位） §9.11.3.55、[UeStatus](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1340)（补 6 位） §9.11.3.56 |
+| [1002](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1002) | 4 bit | [UeRadioCapabilityIdDeletionIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1373)（补 1 位） §9.11.3.69 |
+| [1004](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1004) | 4 bit | [N5gcIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1390)（补 3 位） §9.11.3.72 |
+| [1005](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1005) | 8 bit | [NbN1ModeDrxParameters](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1396)（补 4 位） §9.11.3.73 |
+| [1005](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1005) | 4 bit | [AdditionalConfigurationIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1402)（补 3 位） §9.11.3.74 |
+| [1013](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1013) | 8 bit | [FiveGsAdditionalRequestResult](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1480)（补 6 位） §9.11.3.81 |
+| [1026](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1026) | 4 bit | [PriorityIndicator](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1622)（补 2 位） §9.11.3.91 |
+| [1029](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1029) | 8 bit | [RanTimingSynchronization](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1666)（补 7 位） §9.11.3.95 |
+| [1033](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1033) | 8 bit | [Non3gppAccessPathSwitchingIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1722)（补 7 位） §9.11.3.99 |
+| [1038](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1038) | 8 bit | [Non3gppPathSwitchingInformation](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1784)（补 7 位） §9.11.3.102 |
+| [1040](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1040) | 8 bit | [Aun3Indication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1805)（补 7 位） §9.11.3.104 |
+| [1041](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1041) | 4 bit | [PayloadContainerInformation](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1819)（补 3 位） §9.11.3.106 |
+| [1043](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1043) | 8 bit | [ExtendedFiveGmmCause](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1848)（补 7 位） §9.11.3.109 |
+| [1045](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1045) | 4 bit | [LpWusStatus](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1872)（补 3 位） §9.11.3.112 |
+| [1051](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1051) | 4 bit | [AlwaysOnPduSessionRequested](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1909)（补 3 位） §9.11.4.4、[AlwaysOnPduSessionIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2592)（补 3 位） §9.11.4.3、[AllowedSscMode](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2598)（补 1 位） §9.11.4.5 |
+| [1059](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) | 4 bit | [PduSessionType](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2632)（补 1 位） §9.11.4.11 |
+| [1079](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1079) | 4 bit | [SscMode](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2651)（补 1 位） §9.11.4.16 |
+| [1079](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1079) | 8 bit | [ReattemptIndicator](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2657)（补 6 位） §9.11.4.17 |
+| [1081](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1081) | 8 bit | [FiveGsmCongestionReattemptIndicator](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2677)（补 6 位） §9.11.4.21 |
+| [1082](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1082) | 4 bit | [ControlPlaneOnlyIndication](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2689)（补 3 位） §9.11.4.23 |
+| [1087](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) | 8 bit | [EthernetHeaderCompressionConfiguration](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1936)（补 6 位） §9.11.4.28 |

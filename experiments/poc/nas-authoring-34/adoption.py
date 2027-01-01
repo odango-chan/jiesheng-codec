@@ -1,5 +1,4 @@
 """PR 68 review only. No production Load, no generated NAS input or dispatch table."""
-from collections import Counter
 import json
 import sys
 
@@ -70,12 +69,13 @@ def compare(ds, domains):
     save('path-delta', rows)
     totals = {key: sum(r[key] for r in rows) for key in rows[0] if key != 'root'}
     print('Adopt full paths', totals, flush=True)
-    assert totals['spare'] == 26
+    assert totals == dict(previous=10924, current=10950, spare=26, size=2, integer=2)
     check = pb.FileDescriptorSet()
     check.CopyFrom(ds)
     owner, = [m for d in check.file for m in d.message_type if m.name == uas]
     f = owner.field[0]
     assert (f.name, f.type_name, f.number) == ('spare_region_1', '.nas.study.Spare7', 2)
+    assert f.label == f.LABEL_OPTIONAL and f.type == f.TYPE_MESSAGE
     assert not f.HasField('oneof_index') and not f.options.ListFields()
     del owner.field[0]
     assert check == old
@@ -85,6 +85,39 @@ def compare(ds, domains):
     assert current.pop(extra) == ['1200', None]
     assert current == read(fixed/'review'/'exchange.json')
     return totals
+
+
+def mutations():
+    # Reject ambiguous, unbound, empty, widened and mislabelled local domains.
+    for cls, upper in [(ies.SnssaiLocationValidityNsAos, 65536),
+                       (ies.MaxNumberOfSupportedPacketFilters, 2048)]:
+        original = pb.DescriptorProto()
+        cls.DESCRIPTOR.CopyToProto(original)
+        target, _, _ = p.read_domain(original.enum_type[0], original)
+        for edit in ('two', 'none', 'inverted', 'overflow', 'sentinel'):
+            m = pb.DescriptorProto()
+            m.CopyFrom(original)
+            i = next(i for i, f in enumerate(m.field) if f.name == target)
+            e = m.enum_type[0]
+            if edit == 'two':
+                duplicate = m.field.add()
+                duplicate.CopyFrom(m.field[i])
+                duplicate.name = 'another'
+                duplicate.number = 77
+            elif edit == 'none':
+                del m.field[i]
+            elif edit == 'inverted':
+                e.value[1].number = e.value[2].number+1
+            elif edit == 'overflow':
+                e.value[2].number = upper
+            else:
+                e.value[0].name = 'UNRELATED'
+            try:
+                p.read_domain(e, m)
+            except (ValueError, AssertionError):
+                continue
+            raise AssertionError((cls.__name__, edit))
+    print('Adopt rejected 10 domain mutations', flush=True)
 
 
 def layout(cls):
@@ -233,6 +266,7 @@ def run():
     source_view()
     it.analyze(265, 1937)
     b.probe_values()
+    mutations()
     p.type_check()
     ds, domains, stats = p.project(265)
     assert stats['domain_types'] == 2 and stats['narrower_size'] == 1

@@ -1,5 +1,7 @@
 # #68 · 派生长度、计数、选择码能否从 Protobuf 中省略
 
+> 本页保留迁移前的计数和结论。源码行号指向旧稿，现行作者稿见 [README](README.md)。
+
 [五份源文件](README.md) · [上轮审计](slot-costs.md) · [29 类汇总](#逐类统计) · [264 处源码和协议索引](#逐项索引) · [试验程序](../../experiments/poc/nas-authoring-34/derived_slots.py) · [Actions 日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53159500311/job/164616619214) · [四份试稿与逐项证据](https://github.com/odango-chan/jiesheng-codec/actions/runs/53159500311/artifacts/18409636594)
 
 ## 结论
@@ -54,13 +56,13 @@
 
 N3QAI 未知项仍需按线上项数走完，跳过后再编码按保留项计数。720 个恢复样本中线上 2 项变成 1 项。把编码时的 len(repeated) 当作解码时的已读项数，会消耗下一区域。
 
-**新发现的约束缺口**。[§9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1035) 的 NR CGI 数量占两字节，当前版本限 1..300。[原稿](nas_ies.proto#L1740) 的 PositiveCount16 只把测量域缩到 1..65,535。上限 300 在注释里。试验用真实生成类回写 0、1、299、300、301 个占位元素。0 和 301 均能过 PB，301 也能过正数及位宽检查。这项只验证数量，未构造合法 NR CGI 内容，也未证明生产编码器会接受 301 项。应把 300 作为独立域约束跟踪，避免再增加专用空类型。
+**新发现的约束缺口**。[§9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1035) 的 NR CGI 数量占两字节，当前版本限 1..300。[原稿](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1740) 的 PositiveCount16 只把测量域缩到 1..65,535。上限 300 在注释里。试验用真实生成类回写 0、1、299、300、301 个占位元素。0 和 301 均能过 PB，301 也能过正数及位宽检查。这项只验证数量，未构造合法 NR CGI 内容，也未证明生产编码器会接受 301 项。应把 300 作为独立域约束跟踪，避免再增加专用空类型。
 
 另有 13 处需要保留下限证据，含 12 个 PositiveCountN 和一个 Min3Count4。5 个条件计数也不能靠 repeated 区分缺席与空列表，例如 [QFIPI](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1112)。其余保留的 7 处是普通计数。三组共 25 处，均与 7 处试验删除的计数互斥。
 
 ### 选择码 · 可以共用头部，不能猜测取值
 
-[QoS 规则头](nas_ies.proto#L2059) 仍保留 Length16、Boolean、oneof 和 OperationKey。以仍显式的 PositiveCount4 确定共同低四位，用一个 DQR 位和一个八位头部推出高三位。公共约定还要明确键放在标志之前。按 [图和操作表](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1071)，操作 1、4 允许 0..15，3、5 要求 1..15，2、6 固定零。删除规则的局部样本为 `01 00 01 40`，DQR 前移会变为 `01 00 01 20`。删除或变更所有独立宽度依据都不能继续沿用这次推导。
+[QoS 规则头](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2059) 仍保留 Length16、Boolean、oneof 和 OperationKey。以仍显式的 PositiveCount4 确定共同低四位，用一个 DQR 位和一个八位头部推出高三位。公共约定还要明确键放在标志之前。按 [图和操作表](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1071)，操作 1、4 允许 0..15，3、5 要求 1..15，2、6 固定零。删除规则的局部样本为 `01 00 01 40`，DQR 前移会变为 `01 00 01 20`。删除或变更所有独立宽度依据都不能继续沿用这次推导。
 
 SOR 的 ShapeKey 给出数值，Polygon 的 Min3Count4 和首字节约定共同确定高四位。沿用 [TS 23.032 表 2a](https://www.etsi.org/deliver/etsi_ts/123000_123099/123032/19.00.00_60/ts_123032v190000p.pdf#page=21) 的长度对照，256 个头中 173 个可定界。对固定形状，低半字节的接收处置仍未完全验证。
 
@@ -126,407 +128,407 @@ SOR 的 ShapeKey 给出数值，Polygon 的 Min3Count4 和首字节约定共同�
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [RejectedNssaiEntry.length_of_rejected_snssai](nas_ies.proto#L875) | 结构试验 | [9.11.3.46](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=963) |
-| [ExtendedRejectedNssaiRejectedSnssai.length_of_rejected_snssai](nas_ies.proto#L1422) | 结构试验 | [9.11.3.75](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1006) |
+| [RejectedNssaiEntry.length_of_rejected_snssai](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L875) | 结构试验 | [9.11.3.46](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=963) |
+| [ExtendedRejectedNssaiRejectedSnssai.length_of_rejected_snssai](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1422) | 结构试验 | [9.11.3.75](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1006) |
 
 ### Length8
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [CagInformationListEntry.length_of_entry_contents](nas_ies.proto#L470) | 保留 | [9.11.3.18A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=922) |
-| [CipheringDataSet.length_of_tais_list](nas_ies.proto#L535) | 保留 | [9.11.3.18C](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=928) |
-| [LadnInformationEntry.length_of_tracking_area_identity_list](nas_ies.proto#L610) | 保留 | [9.11.3.30](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=942) |
-| [MappedSnssaiContent.length_of_mapped_snssai_content](nas_ies.proto#L632) | 保留 | [9.11.3.31B](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=944) |
-| [SnssaiValue.length_of_snssai_value](nas_ies.proto#L682) | 保留 | [9.11.3.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=948) |
-| [OperatorDefinedAccessCategoryDefinition.length_of_definition_contents](nas_ies.proto#L698) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [OperatorDefinedDnnValue.dnn_value_length](nas_ies.proto#L732) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [OperatorDefinedOsAppId.os_app_id_length](nas_ies.proto#L743) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [OperatorDefinedSnssaiValue.snssai_value_length](nas_ies.proto#L753) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [PayloadContainerEventNotificationIndicator.length_of_event_notification_indicator](nas_ies.proto#L779) | 结构试验 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
-| [PayloadContainerOptionalIe.length_of_optional_ie](nas_ies.proto#L798) | 结构试验 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
-| [SorPlmnAccessTechnologyList.length_of_plmn_id_and_access_technology_list](nas_ies.proto#L1018) | 保留 · C | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorCmciDnnCriterion.dnn_length](nas_ies.proto#L1055) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [NssrgValuesForSnssai.length](nas_ies.proto#L1492) | 保留 | [9.11.3.82](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1014) |
-| [NsagEntry.length_of_nsag](nas_ies.proto#L1570) | 保留 | [9.11.3.87](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1022) |
-| [NsagSnssaiList.length](nas_ies.proto#L1578) | 保留 | [9.11.3.87](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1022) |
-| [NsagSnssai.length](nas_ies.proto#L1583) | 保留 | [9.11.3.87](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1022) |
-| [NsagTaiList.length](nas_ies.proto#L1589) | 保留 | [9.11.3.87](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1022) |
-| [EmbeddedSnssai.length_of_snssai_contents](nas_ies.proto#L1697) | 保留 | [9.11.3.97](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1031)、[9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1034)、[9.11.3.103](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1039)、[9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036)、[9.11.3.108](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1042) |
-| [SnssaiTimeValidityEntry.length](nas_ies.proto#L1761) | 保留 | [9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036) |
-| [SnssaiTimeValidityBlock.length](nas_ies.proto#L1767) | 保留 | [9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036) |
-| [SnssaiTimeValidityWindow.length_of_time_window](nas_ies.proto#L1772) | 保留 | [9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036) |
-| [PartialNssaiTrackingAreaIdentityList.length](nas_ies.proto#L1801) | 保留 | [9.11.3.103](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1039) |
-| [Aun3DeviceSecurityKey.length_of_key_content](nas_ies.proto#L1829) | 保留 | [9.11.3.107](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1042) |
-| [OnDemandNssaiInformation.length_of_information](nas_ies.proto#L1839) | 保留 | [9.11.3.108](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1042) |
-| [EpsParameter.length](nas_ies.proto#L2050) | 结构试验 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
-| [PacketFilter.length_of_packet_filter_contents](nas_ies.proto#L2141) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [RtpMultiplexedMediaIdentificationInformationEntry.length_of_value_part](nas_ies.proto#L2281) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [MidIdentificationTag.length](nas_ies.proto#L2296) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [QosFlowParameter.length](nas_ies.proto#L2323) | 结构试验 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
-| [Tmgi.length_of_tmgi_contents](nas_ies.proto#L2375) | 保留 | [9.11.4.30](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1091)、[9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
-| [Non3gppDevice.length](nas_ies.proto#L2521) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [RemoteUeContext.length_of_remote_ue_context](nas_ies.proto#L2712) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
-| [MbsTaiList.length_of_mbs_tai_list_contents](nas_ies.proto#L2817) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
-| [NrCgiList.length_of_nr_cgi_list_contents](nas_ies.proto#L2822) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
-| [EcsFqdnAddress.length_of_fqdn_value](nas_ies.proto#L2884) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
-| [N3qaiParameter.length_of_parameter_contents](nas_ies.proto#L2966) | 结构试验 | [9.11.4.36](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1106) |
-| [LVBytes.length](nas_ies.proto#L3067) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052)、[9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [WideTLVEpcoSupportIndicator.length](nas_ies.proto#L3068) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [WideTLVOctets4.length](nas_ies.proto#L3069) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [TLVServiceLevelDeviceId.length](nas_ies.proto#L3074) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [TLVServiceLevelAaServerAddress.length](nas_ies.proto#L3075) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [TLVServiceLevelAaResponse.length](nas_ies.proto#L3076) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [TLVServiceLevelAaPayloadTypeIndicator.length](nas_ies.proto#L3077) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [TLVServiceLevelAaServiceStatusIndication.length](nas_ies.proto#L3080) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [CagInformationListEntry.length_of_entry_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L470) | 保留 | [9.11.3.18A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=922) |
+| [CipheringDataSet.length_of_tais_list](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L535) | 保留 | [9.11.3.18C](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=928) |
+| [LadnInformationEntry.length_of_tracking_area_identity_list](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L610) | 保留 | [9.11.3.30](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=942) |
+| [MappedSnssaiContent.length_of_mapped_snssai_content](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L632) | 保留 | [9.11.3.31B](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=944) |
+| [SnssaiValue.length_of_snssai_value](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L682) | 保留 | [9.11.3.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=948) |
+| [OperatorDefinedAccessCategoryDefinition.length_of_definition_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L698) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [OperatorDefinedDnnValue.dnn_value_length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L732) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [OperatorDefinedOsAppId.os_app_id_length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L743) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [OperatorDefinedSnssaiValue.snssai_value_length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L753) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [PayloadContainerEventNotificationIndicator.length_of_event_notification_indicator](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L779) | 结构试验 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
+| [PayloadContainerOptionalIe.length_of_optional_ie](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L798) | 结构试验 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
+| [SorPlmnAccessTechnologyList.length_of_plmn_id_and_access_technology_list](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1018) | 保留 · C | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorCmciDnnCriterion.dnn_length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1055) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [NssrgValuesForSnssai.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1492) | 保留 | [9.11.3.82](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1014) |
+| [NsagEntry.length_of_nsag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1570) | 保留 | [9.11.3.87](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1022) |
+| [NsagSnssaiList.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1578) | 保留 | [9.11.3.87](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1022) |
+| [NsagSnssai.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1583) | 保留 | [9.11.3.87](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1022) |
+| [NsagTaiList.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1589) | 保留 | [9.11.3.87](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1022) |
+| [EmbeddedSnssai.length_of_snssai_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1697) | 保留 | [9.11.3.97](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1031)、[9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1034)、[9.11.3.103](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1039)、[9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036)、[9.11.3.108](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1042) |
+| [SnssaiTimeValidityEntry.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1761) | 保留 | [9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036) |
+| [SnssaiTimeValidityBlock.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1767) | 保留 | [9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036) |
+| [SnssaiTimeValidityWindow.length_of_time_window](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1772) | 保留 | [9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036) |
+| [PartialNssaiTrackingAreaIdentityList.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1801) | 保留 | [9.11.3.103](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1039) |
+| [Aun3DeviceSecurityKey.length_of_key_content](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1829) | 保留 | [9.11.3.107](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1042) |
+| [OnDemandNssaiInformation.length_of_information](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1839) | 保留 | [9.11.3.108](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1042) |
+| [EpsParameter.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2050) | 结构试验 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
+| [PacketFilter.length_of_packet_filter_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2141) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [RtpMultiplexedMediaIdentificationInformationEntry.length_of_value_part](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2281) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [MidIdentificationTag.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2296) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [QosFlowParameter.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2323) | 结构试验 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
+| [Tmgi.length_of_tmgi_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2375) | 保留 | [9.11.4.30](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1091)、[9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
+| [Non3gppDevice.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2521) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [RemoteUeContext.length_of_remote_ue_context](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2712) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
+| [MbsTaiList.length_of_mbs_tai_list_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2817) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
+| [NrCgiList.length_of_nr_cgi_list_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2822) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
+| [EcsFqdnAddress.length_of_fqdn_value](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2884) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [N3qaiParameter.length_of_parameter_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2966) | 结构试验 | [9.11.4.36](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1106) |
+| [LVBytes.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3067) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052)、[9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [WideTLVEpcoSupportIndicator.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3068) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVOctets4.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3069) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [TLVServiceLevelDeviceId.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3074) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVServiceLevelAaServerAddress.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3075) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVServiceLevelAaResponse.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3076) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVServiceLevelAaPayloadTypeIndicator.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3077) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVServiceLevelAaServiceStatusIndication.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3080) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
 
 ### Length16
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [PayloadContainerEntry.length_of_entry](nas_ies.proto#L789) | 保留 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
-| [SorCmci.length_of_sor_cmci_contents](nas_ies.proto#L1039) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorCmciRule.length_of_sor_cmci_rule_contents](nas_ies.proto#L1044) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorSnpnSi.length_of_sor_snpn_si_contents](nas_ies.proto#L1065) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorSnpnList.length_of_list_contents](nas_ies.proto#L1074) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorGinList.length_of_list_contents](nas_ies.proto#L1079) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorSnpnSiLs.length_of_sor_snpn_si_ls_contents](nas_ies.proto#L1091) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorSnpnInfoList.length_of_list_contents](nas_ies.proto#L1100) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorGinInfoList.length_of_list_contents](nas_ies.proto#L1105) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorSnpnInfo.length_of_snpn_info](nas_ies.proto#L1110) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [UeParametersUpdateDataSet.length_of_data_set](nas_ies.proto#L1266) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
-| [ExtendedCagInformationListEntry.length_of_entry_contents](nas_ies.proto#L1529) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
-| [ExtendedCagIdWithAdditionalInfo.length_of_contents](nas_ies.proto#L1547) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
-| [RelayKeySuciUeId.length](nas_ies.proto#L1611) | 保留 | [9.11.3.89](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1024) |
-| [Type6IeContainerEntry.length](nas_ies.proto#L1708) | 保留 | [9.11.3.98](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1032) |
-| [SnssaiLocationValidityEntry.length](nas_ies.proto#L1734) | 保留 | [9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1034) |
-| [MappedEpsBearerContext.length](nas_ies.proto#L2040) | 保留 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
-| [QosRule.length_of_qos_rule](nas_ies.proto#L2070) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
-| [EcsGeographicalValidityContents.length_of_spatial_validity_condition_contents](nas_ies.proto#L2893) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
-| [EcsTrackingAreaValidityContents.length_of_spatial_validity_condition_contents](nas_ies.proto#L2898) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
-| [EcsCountryWideValidityContents.length_of_spatial_validity_condition_contents](nas_ies.proto#L2903) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
-| [EcsEcspInformation.length_of_ecsp_identifier_contents](nas_ies.proto#L2944) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
-| [ProtocolDescriptionEntry.length_of_protocol_description](nas_ies.proto#L3009) | 保留 | [9.11.4.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1113) |
-| [RtpPayloadInformationList.length_of_rtp_payload_information_list](nas_ies.proto#L3029) | 保留 | [9.11.4.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1113) |
-| [WideTLVERequestedQosRules.length](nas_ies.proto#L3070) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [WideTLVERequestedQosFlowDescriptions.length](nas_ies.proto#L3071) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [WideTLVEBytes.length](nas_ies.proto#L3072) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [WideTLVEServiceLevelAaContainer.length](nas_ies.proto#L3073) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [TLVEServiceLevelAaPayload.length](nas_ies.proto#L3078) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [PayloadContainerEntry.length_of_entry](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L789) | 保留 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
+| [SorCmci.length_of_sor_cmci_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1039) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorCmciRule.length_of_sor_cmci_rule_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1044) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorSnpnSi.length_of_sor_snpn_si_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1065) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorSnpnList.length_of_list_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1074) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorGinList.length_of_list_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1079) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorSnpnSiLs.length_of_sor_snpn_si_ls_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1091) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorSnpnInfoList.length_of_list_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1100) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorGinInfoList.length_of_list_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1105) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorSnpnInfo.length_of_snpn_info](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1110) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [UeParametersUpdateDataSet.length_of_data_set](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1266) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
+| [ExtendedCagInformationListEntry.length_of_entry_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1529) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
+| [ExtendedCagIdWithAdditionalInfo.length_of_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1547) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
+| [RelayKeySuciUeId.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1611) | 保留 | [9.11.3.89](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1024) |
+| [Type6IeContainerEntry.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1708) | 保留 | [9.11.3.98](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1032) |
+| [SnssaiLocationValidityEntry.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1734) | 保留 | [9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1034) |
+| [MappedEpsBearerContext.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2040) | 保留 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
+| [QosRule.length_of_qos_rule](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2070) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [EcsGeographicalValidityContents.length_of_spatial_validity_condition_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2893) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [EcsTrackingAreaValidityContents.length_of_spatial_validity_condition_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2898) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [EcsCountryWideValidityContents.length_of_spatial_validity_condition_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2903) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [EcsEcspInformation.length_of_ecsp_identifier_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2944) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [ProtocolDescriptionEntry.length_of_protocol_description](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3009) | 保留 | [9.11.4.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1113) |
+| [RtpPayloadInformationList.length_of_rtp_payload_information_list](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3029) | 保留 | [9.11.4.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1113) |
+| [WideTLVERequestedQosRules.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3070) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVERequestedQosFlowDescriptions.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3071) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVEBytes.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3072) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVEServiceLevelAaContainer.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3073) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [TLVEServiceLevelAaPayload.length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3078) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
 
 ### Length24
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [EcsSupportedPlmnsInformationList.length_of_ecs_supported_plmns_information_list_contents](nas_ies.proto#L2933) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
-| [EcsSupportedPlmnInformation.length_of_supported_plmn_information_contents](nas_ies.proto#L2938) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [EcsSupportedPlmnsInformationList.length_of_ecs_supported_plmns_information_list_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2933) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [EcsSupportedPlmnInformation.length_of_supported_plmn_information_contents](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2938) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
 
 ### Size8
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [CiotLocationServicesMessage.length_of_additional_information](nas_ies.proto#L511) | 保留 | [9.11.3.18B](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=924) |
-| [LadnDnnValue.length_of_dnn_value](nas_ies.proto#L598) | 保留 | [9.11.3.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=941) |
-| [LadnInformationEntry.length_of_dnn_value](nas_ies.proto#L608) | 保留 | [9.11.3.30](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=942) |
-| [OperatorDefinedAccessCategoryDefinition.length_of_criteria](nas_ies.proto#L703) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [NssrgValuesForSnssai.snssai_length](nas_ies.proto#L1493) | 保留 | [9.11.3.82](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1014) |
-| [TnanInformation.tngf_id_length](nas_ies.proto#L1660) | 保留 · C | [9.11.3.94](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1028) |
-| [TnanInformation.ssid_length](nas_ies.proto#L1662) | 保留 · C | [9.11.3.94](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1028) |
-| [ExtendedLadnEntry.length_of_dnn_value](nas_ies.proto#L1678) | 保留 | [9.11.3.96](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1030) |
-| [ExtendedLadnEntry.snssai_length](nas_ies.proto#L1680) | 保留 | [9.11.3.96](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1030) |
-| [ExtendedLadnEntry.tai_list_length](nas_ies.proto#L1682) | 保留 | [9.11.3.96](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1030) |
-| [RemoteUeContext.length_of_remote_ue_id](nas_ies.proto#L2716) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
+| [CiotLocationServicesMessage.length_of_additional_information](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L511) | 保留 | [9.11.3.18B](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=924) |
+| [LadnDnnValue.length_of_dnn_value](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L598) | 保留 | [9.11.3.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=941) |
+| [LadnInformationEntry.length_of_dnn_value](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L608) | 保留 | [9.11.3.30](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=942) |
+| [OperatorDefinedAccessCategoryDefinition.length_of_criteria](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L703) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [NssrgValuesForSnssai.snssai_length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1493) | 保留 | [9.11.3.82](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1014) |
+| [TnanInformation.tngf_id_length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1660) | 保留 · C | [9.11.3.94](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1028) |
+| [TnanInformation.ssid_length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1662) | 保留 · C | [9.11.3.94](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1028) |
+| [ExtendedLadnEntry.length_of_dnn_value](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1678) | 保留 | [9.11.3.96](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1030) |
+| [ExtendedLadnEntry.snssai_length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1680) | 保留 | [9.11.3.96](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1030) |
+| [ExtendedLadnEntry.tai_list_length](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1682) | 保留 | [9.11.3.96](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1030) |
+| [RemoteUeContext.length_of_remote_ue_id](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2716) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
 
 ### Size16
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [ExtendedCagInformationListEntry.length_of_cag_id_list](nas_ies.proto#L1536) | 保留 · C | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
-| [ExtendedCagInformationListEntry.length_of_additional_info_list](nas_ies.proto#L1538) | 保留 · C | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
+| [ExtendedCagInformationListEntry.length_of_cag_id_list](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1536) | 保留 · C | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
+| [ExtendedCagInformationListEntry.length_of_additional_info_list](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1538) | 保留 · C | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
 
 ### Count4
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [PayloadContainerEntry.number_of_optional_ies](nas_ies.proto#L790) | 结构试验 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
-| [MappedEpsBearerContext.number_of_eps_parameters](nas_ies.proto#L2044) | 结构试验 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
-| [QosCreate.count](nas_ies.proto#L2084) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
-| [QosReplaceFilters.count](nas_ies.proto#L2101) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [PayloadContainerEntry.number_of_optional_ies](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L790) | 结构试验 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
+| [MappedEpsBearerContext.number_of_eps_parameters](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2044) | 结构试验 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
+| [QosCreate.count](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2084) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [QosReplaceFilters.count](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2101) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
 
 ### Count6
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [QosFlowDescription.number_of_parameters](nas_ies.proto#L2317) | 结构试验 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
+| [QosFlowDescription.number_of_parameters](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2317) | 结构试验 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
 
 ### Count8
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [SorTimeValidityInformation.number_of_time_periods](nas_ies.proto#L1122) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorGeographicalAreaDescriptions.number_of_geographical_area_descriptions](nas_ies.proto#L1141) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorTaiOfPlmnList.number_of_tai_of_plmns](nas_ies.proto#L1185) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorTaiOfSnpnList.number_of_tai_of_snpns](nas_ies.proto#L1195) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [RtpMultiplexedMediaIdentificationInformation.number_of_entries](nas_ies.proto#L2276) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [Non3gppDelayBudgetEntry.number_of_qfis](nas_ies.proto#L2482) | 保留 · C | [9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [Ipv4ConnectionInformation.number_of_ipv4_port_ranges](nas_ies.proto#L2548) | 保留 · C | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [Ipv6ConnectionInformation.number_of_ipv6_port_ranges](nas_ies.proto#L2564) | 保留 · C | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [Ipv4v6ConnectionInformation.number_of_ipv4_port_ranges](nas_ies.proto#L2575) | 保留 · C | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [Ipv4v6ConnectionInformation.number_of_ipv6_port_ranges](nas_ies.proto#L2581) | 保留 · C | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [MbsSecurityContainer.number_of_mbs_security_keys_sets](nas_ies.proto#L2833) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
-| [N3qaiEntry.number_of_qfis](nas_ies.proto#L2954) | 结构试验 | [9.11.4.36](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1106) |
-| [N3qaiEntry.number_of_n3qai_parameters](nas_ies.proto#L2956) | 结构试验 | [9.11.4.36](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1106) |
-| [RtpPayloadInformation.number_of_rtp_payload_types](nas_ies.proto#L3035) | 保留 | [9.11.4.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1113) |
+| [SorTimeValidityInformation.number_of_time_periods](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1122) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorGeographicalAreaDescriptions.number_of_geographical_area_descriptions](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1141) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorTaiOfPlmnList.number_of_tai_of_plmns](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1185) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorTaiOfSnpnList.number_of_tai_of_snpns](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1195) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [RtpMultiplexedMediaIdentificationInformation.number_of_entries](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2276) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [Non3gppDelayBudgetEntry.number_of_qfis](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2482) | 保留 · C | [9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [Ipv4ConnectionInformation.number_of_ipv4_port_ranges](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2548) | 保留 · C | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [Ipv6ConnectionInformation.number_of_ipv6_port_ranges](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2564) | 保留 · C | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [Ipv4v6ConnectionInformation.number_of_ipv4_port_ranges](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2575) | 保留 · C | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [Ipv4v6ConnectionInformation.number_of_ipv6_port_ranges](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2581) | 保留 · C | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [MbsSecurityContainer.number_of_mbs_security_keys_sets](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2833) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
+| [N3qaiEntry.number_of_qfis](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2954) | 结构试验 | [9.11.4.36](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1106) |
+| [N3qaiEntry.number_of_n3qai_parameters](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2956) | 结构试验 | [9.11.4.36](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1106) |
+| [RtpPayloadInformation.number_of_rtp_payload_types](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3035) | 保留 | [9.11.4.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1113) |
 
 ### PositiveCount4
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [QosAddFilters.count](nas_ies.proto#L2095) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
-| [QosDeleteFilters.count](nas_ies.proto#L2107) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [QosAddFilters.count](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2095) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [QosDeleteFilters.count](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2107) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
 
 ### PositiveCount8
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [OperatorDefinedDnnCriteria.number_of_dnn_pairs](nas_ies.proto#L727) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [OperatorDefinedOsAppCriteria.number_of_app_ids](nas_ies.proto#L737) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [OperatorDefinedSnssaiCriteria.number_of_snssai_pairs](nas_ies.proto#L748) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [PayloadContainerEventNotification.number_of_event_notification_indicators](nas_ies.proto#L773) | 保留 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
-| [PayloadContainerMultiplePayloads.number_of_entries](nas_ies.proto#L784) | 保留 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
-| [SorTacList.number_of_tacs](nas_ies.proto#L1205) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [ExtendedCagTimeValidityInformation.number_of_time_periods](nas_ies.proto#L1556) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
-| [UrspRuleEnforcementReport.number_of_connection_capability_identifiers](nas_ies.proto#L2498) | 保留 | [9.11.4.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1112) |
-| [RemoteUeContextList.number_of_remote_ue_contexts](nas_ies.proto#L2707) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
+| [OperatorDefinedDnnCriteria.number_of_dnn_pairs](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L727) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [OperatorDefinedOsAppCriteria.number_of_app_ids](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L737) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [OperatorDefinedSnssaiCriteria.number_of_snssai_pairs](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L748) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [PayloadContainerEventNotification.number_of_event_notification_indicators](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L773) | 保留 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
+| [PayloadContainerMultiplePayloads.number_of_entries](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L784) | 保留 | [9.11.3.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=953) |
+| [SorTacList.number_of_tacs](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1205) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [ExtendedCagTimeValidityInformation.number_of_time_periods](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1556) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
+| [UrspRuleEnforcementReport.number_of_connection_capability_identifiers](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2498) | 保留 | [9.11.4.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1112) |
+| [RemoteUeContextList.number_of_remote_ue_contexts](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2707) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
 
 ### PositiveCount16
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [SnssaiLocationValidityNsAos.number_of_nr_cgis](nas_ies.proto#L1740) | 保留 | [9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1034) |
+| [SnssaiLocationValidityNsAos.number_of_nr_cgis](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1740) | 保留 | [9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1034) |
 
 ### Min3Count4
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [SorPolygon.point_count](nas_ies.proto#L1176) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorPolygon.point_count](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1176) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
 
 ### Selector3
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [QosRule.rule_operation_code](nas_ies.proto#L2071) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [QosRule.rule_operation_code](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2071) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
 
 ### Selector4
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [SorGeographicalAreaDescription.type_of_shape](nas_ies.proto#L1159) | 结构试验 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [TV4ServiceLevelAaPendingIndication.tag](nas_ies.proto#L3079) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [SorGeographicalAreaDescription.type_of_shape](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1159) | 结构试验 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [TV4ServiceLevelAaPendingIndication.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3079) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
 
 ### Selector8
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [TLVServiceLevelDeviceId.tag](nas_ies.proto#L3074) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [TLVServiceLevelAaServerAddress.tag](nas_ies.proto#L3075) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [TLVServiceLevelAaResponse.tag](nas_ies.proto#L3076) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [TLVServiceLevelAaPayloadTypeIndicator.tag](nas_ies.proto#L3077) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [TLVEServiceLevelAaPayload.tag](nas_ies.proto#L3078) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
-| [TLVServiceLevelAaServiceStatusIndication.tag](nas_ies.proto#L3080) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVServiceLevelDeviceId.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3074) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVServiceLevelAaServerAddress.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3075) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVServiceLevelAaResponse.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3076) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVServiceLevelAaPayloadTypeIndicator.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3077) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVEServiceLevelAaPayload.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3078) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
+| [TLVServiceLevelAaServiceStatusIndication.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3080) | 外框名 | [9.11.2.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=874) |
 
 ### Selector16
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [WideTLVEpcoSupportIndicator.tag](nas_ies.proto#L3068) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [WideTLVOctets4.tag](nas_ies.proto#L3069) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [WideTLVERequestedQosRules.tag](nas_ies.proto#L3070) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [WideTLVERequestedQosFlowDescriptions.tag](nas_ies.proto#L3071) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [WideTLVEBytes.tag](nas_ies.proto#L3072) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [WideTLVEServiceLevelAaContainer.tag](nas_ies.proto#L3073) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVEpcoSupportIndicator.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3068) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVOctets4.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3069) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVERequestedQosRules.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3070) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVERequestedQosFlowDescriptions.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3071) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVEBytes.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3072) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [WideTLVEServiceLevelAaContainer.tag](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3073) | 外框名 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
 
 ### Zero4
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [QosDelete.count](nas_ies.proto#L2091) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
-| [QosModifyWithoutFilters.count](nas_ies.proto#L2113) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [QosDelete.count](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2091) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [QosModifyWithoutFilters.count](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2113) | 结构试验 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
 
 ### Fixed30
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [FiveGsMobileIdentity.guti_or_stmsi_fixed_bits](nas_ies.proto#L203) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
+| [FiveGsMobileIdentity.guti_or_stmsi_fixed_bits](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L203) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
 
 ### One1
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [EpcoHeader.spare_region_1](nas_ies.proto#L1962) | 保留 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [EpcoHeader.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1962) | 保留 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
 
 ### Ones4
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [EcsMcc.spare_region_1](nas_ies.proto#L2915) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [EcsMcc.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2915) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
 
 ### Spare1
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [S1ModeToN1ModeNasTransparentContainer.spare_region_1](nas_ies.proto#L75) | 保留 | [9.11.2.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=873) |
-| [FiveGsIdentityType.spare_region_1](nas_ies.proto#L196) | 保留 | [9.11.3.3](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=896) |
-| [FiveGsMobileIdentity.suci_spare_bit8](nas_ies.proto#L207) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
-| [FiveGsMobileIdentity.suci_spare_bit4](nas_ies.proto#L208) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
-| [FiveGsRegistrationResult.spare_region_1](nas_ies.proto#L330) | 保留 | [9.11.3.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=910) |
-| [PartialTrackingAreaIdentityList.spare_region_1](nas_ies.proto#L365) | 保留 | [9.11.3.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=913) |
-| [ControlPlaneServiceType.spare_region_1](nas_ies.proto#L541) | 保留 | [9.11.3.18D](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=939) |
-| [RequestType.spare_region_1](nas_ies.proto#L888) | 保留 | [9.11.3.47](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=964) |
-| [UeRadioCapabilityIdDeletionIndication.spare_region_1](nas_ies.proto#L1375) | 保留 | [9.11.3.69](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1002) |
-| [ExtendedRejectedNssaiPartialList.spare_region_1](nas_ies.proto#L1414) | 保留 | [9.11.3.75](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1006) |
-| [PagingRestrictionPduSessionMasks.spare_region_1](nas_ies.proto#L1450) | 保留 | [9.11.3.77](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1010) |
-| [ExtendedCagInformationListEntry.spare_region_2](nas_ies.proto#L1534) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
-| [ExtendedCagIdWithAdditionalInfo.spare_region_1](nas_ies.proto#L1549) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
-| [IpHeaderCompressionConfiguration.spare_region_1](nas_ies.proto#L1923) | 保留 | [9.11.4.24](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1082) |
-| [MappedEpsBearerContext.spare_region_2](nas_ies.proto#L2042) | 保留 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
-| [QosFlowBinding.spare_region_1](nas_ies.proto#L2123) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
-| [QosFlowDescription.spare_region_3](nas_ies.proto#L2315) | 保留 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
-| [AllowedSscMode.spare_region_1](nas_ies.proto#L2600) | 保留 | [9.11.4.5](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1051) |
-| [PduSessionType.spare_region_1](nas_ies.proto#L2634) | 保留 | [9.11.4.11](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
-| [SscMode.spare_region_1](nas_ies.proto#L2653) | 保留 | [9.11.4.16](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1079) |
+| [S1ModeToN1ModeNasTransparentContainer.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L75) | 保留 | [9.11.2.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=873) |
+| [FiveGsIdentityType.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L196) | 保留 | [9.11.3.3](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=896) |
+| [FiveGsMobileIdentity.suci_spare_bit8](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L207) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
+| [FiveGsMobileIdentity.suci_spare_bit4](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L208) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
+| [FiveGsRegistrationResult.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L330) | 保留 | [9.11.3.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=910) |
+| [PartialTrackingAreaIdentityList.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L365) | 保留 | [9.11.3.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=913) |
+| [ControlPlaneServiceType.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L541) | 保留 | [9.11.3.18D](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=939) |
+| [RequestType.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L888) | 保留 | [9.11.3.47](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=964) |
+| [UeRadioCapabilityIdDeletionIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1375) | 保留 | [9.11.3.69](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1002) |
+| [ExtendedRejectedNssaiPartialList.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1414) | 保留 | [9.11.3.75](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1006) |
+| [PagingRestrictionPduSessionMasks.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1450) | 保留 | [9.11.3.77](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1010) |
+| [ExtendedCagInformationListEntry.spare_region_2](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1534) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
+| [ExtendedCagIdWithAdditionalInfo.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1549) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
+| [IpHeaderCompressionConfiguration.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1923) | 保留 | [9.11.4.24](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1082) |
+| [MappedEpsBearerContext.spare_region_2](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2042) | 保留 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
+| [QosFlowBinding.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2123) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [QosFlowDescription.spare_region_3](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2315) | 保留 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
+| [AllowedSscMode.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2600) | 保留 | [9.11.4.5](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1051) |
+| [PduSessionType.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2634) | 保留 | [9.11.4.11](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
+| [SscMode.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2653) | 保留 | [9.11.4.16](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1079) |
 
 ### Spare2
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [AccessType.spare_region_1](nas_ies.proto#L16) | 保留 | [9.11.2.1A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=869) |
-| [FiveGsNetworkFeatureSupport.spare_region_1](nas_ies.proto#L319) | 保留 | [9.11.3.5](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=904) |
-| [FiveGsUpdateType.spare_region_1](nas_ies.proto#L391) | 保留 | [9.11.3.9A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=918) |
-| [ConfigurationUpdateIndication.spare_region_1](nas_ies.proto#L459) | 保留 | [9.11.3.18](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=922) |
-| [MicoIndication.spare_region_1](nas_ies.proto#L616) | 保留 | [9.11.3.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=943) |
-| [NetworkSlicingIndication.spare_region_1](nas_ies.proto#L666) | 保留 | [9.11.3.36](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=947) |
-| [NssaiInclusionMode.spare_region_1](nas_ies.proto#L688) | 保留 | [9.11.3.37A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [OperatorDefinedAccessCategoryDefinition.spare_region_1](nas_ies.proto#L701) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [PriorityIndicator.spare_region_1](nas_ies.proto#L1624) | 保留 | [9.11.3.91](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1026) |
-| [PacketFilter.spare_region_1](nas_ies.proto#L2138) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [ExtendedVlanPcpDeiComponent.spare_region_1](nas_ies.proto#L2266) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [QosFlowDescription.spare_region_1](nas_ies.proto#L2311) | 保留 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
-| [QosFlowIdentifierValue.spare_region_1](nas_ies.proto#L2488) | 保留 | [9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [Non3gppDevice.spare_region_1](nas_ies.proto#L2522) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [Ipv4v6ConnectionInformation.spare_region_1](nas_ies.proto#L2569) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [ProtocolDescriptionFlags.spare_region_1](nas_ies.proto#L3017) | 保留 | [9.11.4.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1113) |
+| [AccessType.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L16) | 保留 | [9.11.2.1A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=869) |
+| [FiveGsNetworkFeatureSupport.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L319) | 保留 | [9.11.3.5](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=904) |
+| [FiveGsUpdateType.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L391) | 保留 | [9.11.3.9A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=918) |
+| [ConfigurationUpdateIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L459) | 保留 | [9.11.3.18](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=922) |
+| [MicoIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L616) | 保留 | [9.11.3.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=943) |
+| [NetworkSlicingIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L666) | 保留 | [9.11.3.36](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=947) |
+| [NssaiInclusionMode.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L688) | 保留 | [9.11.3.37A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [OperatorDefinedAccessCategoryDefinition.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L701) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [PriorityIndicator.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1624) | 保留 | [9.11.3.91](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1026) |
+| [PacketFilter.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2138) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [ExtendedVlanPcpDeiComponent.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2266) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [QosFlowDescription.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2311) | 保留 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
+| [QosFlowIdentifierValue.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2488) | 保留 | [9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [Non3gppDevice.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2522) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [Ipv4v6ConnectionInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2569) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [ProtocolDescriptionFlags.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L3017) | 保留 | [9.11.4.39](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1113) |
 
 ### Spare3
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [IntraN1ModeNasTransparentContainer.spare_region_1](nas_ies.proto#L50) | 保留 | [9.11.2.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=870) |
-| [CiotLocationServicesMessage.spare_bits](nas_ies.proto#L510) | 保留 | [9.11.3.18B](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=924) |
-| [CipheringDataSet.spare_region_1](nas_ies.proto#L524) | 保留 | [9.11.3.18C](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=928) |
-| [OperatorDefinedStandardizedAccessCategoryOctet.spare_region_1](nas_ies.proto#L709) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
-| [SmsIndication.spare_region_1](nas_ies.proto#L962) | 保留 | [9.11.3.50A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=970) |
-| [SorTransparentContainer.spare_region_1](nas_ies.proto#L984) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [N5gcIndication.spare_region_1](nas_ies.proto#L1392) | 保留 | [9.11.3.72](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1004) |
-| [AdditionalConfigurationIndication.spare_region_1](nas_ies.proto#L1404) | 保留 | [9.11.3.74](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1005) |
-| [PayloadContainerInformation.spare_region_1](nas_ies.proto#L1821) | 保留 | [9.11.3.106](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1041) |
-| [LpWusStatus.spare_region_1](nas_ies.proto#L1874) | 保留 | [9.11.3.112](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1045) |
-| [AlwaysOnPduSessionRequested.spare_region_1](nas_ies.proto#L1911) | 保留 | [9.11.4.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1051) |
-| [RtpMultiplexedMediaIdentificationInformationEntry.spare_region_1](nas_ies.proto#L2282) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [ServiceLevelAaPendingIndication.spare_region_1](nas_ies.proto#L2458) | 保留 | [9.11.2.17](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=880) |
-| [AlwaysOnPduSessionIndication.spare_region_1](nas_ies.proto#L2594) | 保留 | [9.11.4.3](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1050) |
-| [ControlPlaneOnlyIndication.spare_region_1](nas_ies.proto#L2691) | 保留 | [9.11.4.23](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1082) |
-| [RemoteUeProtocolAndAddressInformation.spare_region_1](nas_ies.proto#L2743) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
-| [ReceivedMbsInformation.spare_region_1](nas_ies.proto#L2799) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
+| [IntraN1ModeNasTransparentContainer.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L50) | 保留 | [9.11.2.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=870) |
+| [CiotLocationServicesMessage.spare_bits](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L510) | 保留 | [9.11.3.18B](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=924) |
+| [CipheringDataSet.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L524) | 保留 | [9.11.3.18C](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=928) |
+| [OperatorDefinedStandardizedAccessCategoryOctet.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L709) | 保留 | [9.11.3.38](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) |
+| [SmsIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L962) | 保留 | [9.11.3.50A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=970) |
+| [SorTransparentContainer.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L984) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [N5gcIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1392) | 保留 | [9.11.3.72](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1004) |
+| [AdditionalConfigurationIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1404) | 保留 | [9.11.3.74](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1005) |
+| [PayloadContainerInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1821) | 保留 | [9.11.3.106](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1041) |
+| [LpWusStatus.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1874) | 保留 | [9.11.3.112](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1045) |
+| [AlwaysOnPduSessionRequested.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1911) | 保留 | [9.11.4.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1051) |
+| [RtpMultiplexedMediaIdentificationInformationEntry.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2282) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [ServiceLevelAaPendingIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2458) | 保留 | [9.11.2.17](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=880) |
+| [AlwaysOnPduSessionIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2594) | 保留 | [9.11.4.3](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1050) |
+| [ControlPlaneOnlyIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2691) | 保留 | [9.11.4.23](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1082) |
+| [RemoteUeProtocolAndAddressInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2743) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
+| [ReceivedMbsInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2799) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
 
 ### Spare4
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [FiveGsDrxParameters.spare_region_1](nas_ies.proto#L190) | 保留 | [9.11.3.2A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=896) |
-| [FiveGsMobileIdentity.mac_spare_bits](nas_ies.proto#L210) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
-| [SuciImsiContent.spare_region_1](nas_ies.proto#L271) | 保留 | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
-| [CipheringDataSet.eutra_pos_sib_length_spare_bits](nas_ies.proto#L527) | 保留 | [9.11.3.18C](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=928) |
-| [CipheringDataSet.nr_pos_sib_length_spare_bits](nas_ies.proto#L530) | 保留 | [9.11.3.18C](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=928) |
-| [SorAdditionalParameters.spare_region_1](nas_ies.proto#L1028) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorSnpnIdentity.spare_region_1](nas_ies.proto#L1085) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [UeParametersUpdateDataSet.spare_region_1](nas_ies.proto#L1264) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
-| [NbN1ModeDrxParameters.spare_region_1](nas_ies.proto#L1398) | 保留 | [9.11.3.73](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1005) |
-| [PagingRestriction.spare_region_1](nas_ies.proto#L1437) | 保留 | [9.11.3.77](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1010) |
-| [ExtendedCagInformationListEntry.spare_region_1](nas_ies.proto#L1531) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
-| [SnssaiLocationValidityNrCgi.spare_region_1](nas_ies.proto#L1746) | 保留 | [9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1034) |
-| [SnssaiTimeValidityRecurrence.spare_region_1](nas_ies.proto#L1779) | 保留 | [9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036) |
-| [EpcoHeader.spare_region_2](nas_ies.proto#L1963) | 保留 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
-| [MappedEpsBearerContext.spare_region_1](nas_ies.proto#L2039) | 保留 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
-| [PacketFilterIdentifier.spare_region_1](nas_ies.proto#L2129) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
-| [FlowLabelComponent.spare_region_1](nas_ies.proto#L2241) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [VlanIdentifierComponent.spare_region_1](nas_ies.proto#L2255) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [VlanPcpDeiComponent.spare_region_1](nas_ies.proto#L2260) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [EpsBearerIdentityParameter.spare_region_1](nas_ies.proto#L2351) | 保留 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
-| [MulticastMbsSessionInformation.spare_region_1](nas_ies.proto#L2364) | 保留 | [9.11.4.30](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1091) |
-| [ServiceLevelAaResponse.spare_region_1](nas_ies.proto#L2446) | 保留 | [9.11.2.14](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=878) |
-| [PduAddress.spare_region_1](nas_ies.proto#L2608) | 保留 | [9.11.4.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1057) |
-| [RemoteUeContext.spare_region_1](nas_ies.proto#L2713) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
-| [NrCgi.spare_region_1](nas_ies.proto#L2828) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
+| [FiveGsDrxParameters.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L190) | 保留 | [9.11.3.2A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=896) |
+| [FiveGsMobileIdentity.mac_spare_bits](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L210) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
+| [SuciImsiContent.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L271) | 保留 | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
+| [CipheringDataSet.eutra_pos_sib_length_spare_bits](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L527) | 保留 | [9.11.3.18C](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=928) |
+| [CipheringDataSet.nr_pos_sib_length_spare_bits](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L530) | 保留 | [9.11.3.18C](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=928) |
+| [SorAdditionalParameters.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1028) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorSnpnIdentity.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1085) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [UeParametersUpdateDataSet.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1264) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
+| [NbN1ModeDrxParameters.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1398) | 保留 | [9.11.3.73](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1005) |
+| [PagingRestriction.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1437) | 保留 | [9.11.3.77](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1010) |
+| [ExtendedCagInformationListEntry.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1531) | 保留 | [9.11.3.86](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1017) |
+| [SnssaiLocationValidityNrCgi.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1746) | 保留 | [9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1034) |
+| [SnssaiTimeValidityRecurrence.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1779) | 保留 | [9.11.3.101](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1036) |
+| [EpcoHeader.spare_region_2](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1963) | 保留 | [9.11.4.6](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1052) |
+| [MappedEpsBearerContext.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2039) | 保留 | [9.11.4.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1053) |
+| [PacketFilterIdentifier.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2129) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066) |
+| [FlowLabelComponent.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2241) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [VlanIdentifierComponent.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2255) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [VlanPcpDeiComponent.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2260) | 保留 | [9.11.4.13](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1066)、[9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [EpsBearerIdentityParameter.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2351) | 保留 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
+| [MulticastMbsSessionInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2364) | 保留 | [9.11.4.30](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1091) |
+| [ServiceLevelAaResponse.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2446) | 保留 | [9.11.2.14](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=878) |
+| [PduAddress.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2608) | 保留 | [9.11.4.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1057) |
+| [RemoteUeContext.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2713) | 保留 | [9.11.4.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1087) |
+| [NrCgi.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2828) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
 
 ### Spare5
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [FiveGsMobileIdentity.no_identity_spare_bits](nas_ies.proto#L211) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
-| [FiveGsMobileIdentity.eui64_spare_bits](nas_ies.proto#L212) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
-| [CiotSmsData.spare_bits](nas_ies.proto#L504) | 保留 | [9.11.3.18B](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=924) |
-| [SorSnpnInfo.spare_region_1](nas_ies.proto#L1111) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorLocationAssistanceInformation.spare_region_1](nas_ies.proto#L1131) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [UeParametersUpdateTransparentContainer.spare_region_1](nas_ies.proto#L1240) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
-| [UeParametersUpdateDisasterRoamingInformation.spare_region_1](nas_ies.proto#L1277) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
-| [UeParametersUpdateProtectedHeader.spare_region_1](nas_ies.proto#L1291) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
-| [FeatureAuthorizationIndication.spare_region_1](nas_ies.proto#L1813) | 保留 | [9.11.3.105](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1040) |
-| [MaxNumberOfSupportedPacketFilters.spare_region_1](nas_ies.proto#L1906) | 保留 | [9.11.4.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1057) |
-| [QosFlowDescription.spare_region_2](nas_ies.proto#L2314) | 保留 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
-| [Non3gppDeviceInformation.spare_region_1](nas_ies.proto#L2508) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [EcsAuthenticationMethods.spare_region_1](nas_ies.proto#L2926) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [FiveGsMobileIdentity.no_identity_spare_bits](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L211) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
+| [FiveGsMobileIdentity.eui64_spare_bits](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L212) | 保留 · C | [9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) |
+| [CiotSmsData.spare_bits](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L504) | 保留 | [9.11.3.18B](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=924) |
+| [SorSnpnInfo.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1111) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorLocationAssistanceInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1131) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [UeParametersUpdateTransparentContainer.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1240) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
+| [UeParametersUpdateDisasterRoamingInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1277) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
+| [UeParametersUpdateProtectedHeader.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1291) | 保留 | [9.11.3.53A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=992) |
+| [FeatureAuthorizationIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1813) | 保留 | [9.11.3.105](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1040) |
+| [MaxNumberOfSupportedPacketFilters.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1906) | 保留 | [9.11.4.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1057) |
+| [QosFlowDescription.spare_region_2](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2314) | 保留 | [9.11.4.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1059) |
+| [Non3gppDeviceInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2508) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [EcsAuthenticationMethods.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2926) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
 
 ### Spare6
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [Additional5gSecurityInformation.spare_region_1](nas_ies.proto#L405) | 保留 | [9.11.3.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=920) |
-| [CagInformationListEntry.spare_region_1](nas_ies.proto#L477) | 保留 | [9.11.3.18A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=922) |
-| [SorSnpnSi.spare_region_1](nas_ies.proto#L1066) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [SorSnpnSiLs.spare_region_1](nas_ies.proto#L1092) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [UeStatus.spare_region_1](nas_ies.proto#L1342) | 保留 | [9.11.3.56](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1000) |
-| [FiveGsAdditionalRequestResult.spare_region_1](nas_ies.proto#L1482) | 保留 | [9.11.3.81](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1013) |
-| [TnanInformation.spare_region_1](nas_ies.proto#L1657) | 保留 | [9.11.3.94](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1028) |
-| [Aun3DeviceSecurityKey.spare_region_1](nas_ies.proto#L1827) | 保留 | [9.11.3.107](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1042) |
-| [FiveGsmCapability.spare_region_1](nas_ies.proto#L1892) | 保留 | [9.11.4.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1046) |
-| [EthernetHeaderCompressionConfiguration.spare_region_1](nas_ies.proto#L1938) | 保留 | [9.11.4.28](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1086) |
-| [Non3gppDelayBudgetEntry.spare_region_1](nas_ies.proto#L2479) | 保留 | [9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
-| [Ipv4ConnectionInformation.spare_region_1](nas_ies.proto#L2544) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [Ipv6ConnectionInformation.spare_region_1](nas_ies.proto#L2557) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [ReattemptIndicator.spare_region_1](nas_ies.proto#L2659) | 保留 | [9.11.4.17](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1079) |
-| [FiveGsmNetworkFeatureSupport.spare_region_1](nas_ies.proto#L2666) | 保留 | [9.11.4.18](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1080) |
-| [FiveGsmCongestionReattemptIndicator.spare_region_1](nas_ies.proto#L2679) | 保留 | [9.11.4.21](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1081) |
-| [EcsInformationIndicators.spare_region_1](nas_ies.proto#L2920) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
+| [Additional5gSecurityInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L405) | 保留 | [9.11.3.12](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=920) |
+| [CagInformationListEntry.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L477) | 保留 | [9.11.3.18A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=922) |
+| [SorSnpnSi.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1066) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [SorSnpnSiLs.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1092) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [UeStatus.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1342) | 保留 | [9.11.3.56](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1000) |
+| [FiveGsAdditionalRequestResult.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1482) | 保留 | [9.11.3.81](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1013) |
+| [TnanInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1657) | 保留 | [9.11.3.94](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1028) |
+| [Aun3DeviceSecurityKey.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1827) | 保留 | [9.11.3.107](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1042) |
+| [FiveGsmCapability.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1892) | 保留 | [9.11.4.1](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1046) |
+| [EthernetHeaderCompressionConfiguration.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1938) | 保留 | [9.11.4.28](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1086) |
+| [Non3gppDelayBudgetEntry.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2479) | 保留 | [9.11.4.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1110) |
+| [Ipv4ConnectionInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2544) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [Ipv6ConnectionInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2557) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [ReattemptIndicator.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2659) | 保留 | [9.11.4.17](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1079) |
+| [FiveGsmNetworkFeatureSupport.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2666) | 保留 | [9.11.4.18](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1080) |
+| [FiveGsmCongestionReattemptIndicator.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2679) | 保留 | [9.11.4.21](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1081) |
+| [EcsInformationIndicators.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2920) | 保留 | [9.11.4.34](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1101) |
 
 ### Spare7
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [AdditionalInformationRequested.spare_region_1](nas_ies.proto#L412) | 保留 | [9.11.3.12A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=920) |
-| [SorLocationValidityInformation.spare_region_1](nas_ies.proto#L1210) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
-| [UeUsageSetting.spare_region_1](nas_ies.proto#L1336) | 保留 | [9.11.3.55](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1000) |
-| [RelayKeyRequestParameters.spare_region_1](nas_ies.proto#L1602) | 保留 | [9.11.3.89](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1024) |
-| [RanTimingSynchronization.spare_region_1](nas_ies.proto#L1668) | 保留 | [9.11.3.95](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1029) |
-| [Non3gppAccessPathSwitchingIndication.spare_region_1](nas_ies.proto#L1724) | 保留 | [9.11.3.99](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1033) |
-| [Non3gppPathSwitchingInformation.spare_region_1](nas_ies.proto#L1786) | 保留 | [9.11.3.102](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1038) |
-| [Aun3Indication.spare_region_1](nas_ies.proto#L1807) | 保留 | [9.11.3.104](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1040) |
-| [ExtendedFiveGmmCause.spare_region_1](nas_ies.proto#L1850) | 保留 | [9.11.3.109](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1043) |
-| [EthernetConnectionInformation.spare_region_1](nas_ies.proto#L2586) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
-| [MbsSecurityKeysSet.spare_region_1](nas_ies.proto#L2838) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
+| [AdditionalInformationRequested.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L412) | 保留 | [9.11.3.12A](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=920) |
+| [SorLocationValidityInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1210) | 保留 | [9.11.3.51](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=971) |
+| [UeUsageSetting.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1336) | 保留 | [9.11.3.55](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1000) |
+| [RelayKeyRequestParameters.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1602) | 保留 | [9.11.3.89](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1024) |
+| [RanTimingSynchronization.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1668) | 保留 | [9.11.3.95](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1029) |
+| [Non3gppAccessPathSwitchingIndication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1724) | 保留 | [9.11.3.99](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1033) |
+| [Non3gppPathSwitchingInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1786) | 保留 | [9.11.3.102](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1038) |
+| [Aun3Indication.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1807) | 保留 | [9.11.3.104](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1040) |
+| [ExtendedFiveGmmCause.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L1850) | 保留 | [9.11.3.109](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1043) |
+| [EthernetConnectionInformation.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2586) | 保留 | [9.11.4.41](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1117) |
+| [MbsSecurityKeysSet.spare_region_1](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L2838) | 保留 | [9.11.4.31](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1093) |
 
 ### Spare8
 
 | 出现位置 | 试验处理 | 来源 IE 条款 |
 |---|---|---|
-| [S1ModeToN1ModeNasTransparentContainer.spare_region_2](nas_ies.proto#L79) | 保留 | [9.11.2.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=873) |
-| [S1ModeToN1ModeNasTransparentContainer.spare_region_3](nas_ies.proto#L80) | 保留 | [9.11.2.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=873) |
+| [S1ModeToN1ModeNasTransparentContainer.spare_region_2](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L79) | 保留 | [9.11.2.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=873) |
+| [S1ModeToN1ModeNasTransparentContainer.spare_region_3](https://github.com/odango-chan/jiesheng-codec/blob/b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c/examples/NAS-Protobuf/nas_ies.proto#L80) | 保留 | [9.11.2.9](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=873) |
