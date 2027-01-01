@@ -10896,3 +10896,102 @@ fn c2_c5_single_argument_and_or_fold_to_their_operand() {
         assert_eq!(error.code, Code::UnsupportedRequiredConstruct, "{name}");
     }
 }
+
+fn direct_repeated_presence_source() -> &'static str {
+    r#"syntax = "proto3";
+package pdrp;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdrp.DirectRepeatedPresence" };
+message DirectRepeatedPresence {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "present-values" TEST_EXPR: { PRESENT: "values" } };
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }];
+  uint32 after = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { PRESENT: "values" }
+    RECEIVE: { PRESENT: "values" }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c2_c5_direct_repeated_presence_is_true_even_when_empty() {
+    let (bytes, plan) = authoring_plan(direct_repeated_presence_source());
+    let message = plan
+        .contract
+        .message("pdrp.DirectRepeatedPresence")
+        .unwrap();
+    let (values, after, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x00, 0xAA, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(values, Vec::new())))
+    );
+    assert_eq!(
+        fields.get(after),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    let empty_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(empty_decode_steps, 34);
+
+    let mut empty = EncodeInput::new();
+    empty.insert(values, Value::repeated(values, Vec::new()));
+    empty.insert(after, Value::uint(8, 0xAA).unwrap());
+    empty.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0xAA, 0x42]);
+    let empty_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(empty_encode_steps, 34);
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22, 0xAA, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
+        )))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 52);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    input.insert(after, Value::uint(8, 0xAA).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x11, 0x22, 0xAA, 0x42]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 52);
+
+    let mut missing_after = EncodeInput::new();
+    missing_after.insert(values, Value::repeated(values, Vec::new()));
+    missing_after.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &missing_after, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
+}

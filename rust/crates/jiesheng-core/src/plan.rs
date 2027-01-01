@@ -5935,6 +5935,10 @@ fn lower_sequence(
                 ));
             }
             children.push(CheckedNode::RepeatedScalar(repeated));
+            presence_fields.insert(
+                short_field_name(&contract_field.name).to_string(),
+                contract_field.id,
+            );
             field_index += 1;
             continue;
         }
