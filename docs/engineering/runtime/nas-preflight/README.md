@@ -27,6 +27,29 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03b bounded mandatory-LV rerun (2027-01-01)
+
+Candidate `56a85db0` produces [load-58-lvmsg-20270101.tsv](load-58-lvmsg-20270101.tsv).
+This is the current admission evidence:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 25 |
+| Load failure | 33 |
+| Not attempted | 0 |
+
+The new Load-success roots are NetworkSliceSpecificAuthenticationCommand,
+NetworkSliceSpecificAuthenticationComplete and
+NetworkSliceSpecificAuthenticationResult. The command has a real round-trip
+test for mandatory LV S-NSSAI with sst and a TLV-E EAP leaf. A declared
+four-octet S-NSSAI maximum still rejects a five-octet value as InvalidLength.
+The same nested body now serves both optional tagged message arms and mandatory
+LV/LV_E fields; PrefixedMessageCall gained optional unit bounds while existing
+callers keep unbounded behavior. Remaining 33 failures are still dominated by
+repeated containers (PCO 12, PDU session status 3) and non-contiguous or padded
+structures; 03c remains partial.
+
 ## 03b nested-structure rerun (2027-01-01)
 
 Candidate `401c1af5` produces [load-58-nested-20270101.tsv](load-58-nested-20270101.tsv).
