@@ -29,39 +29,27 @@ jobs:
           import re
           for i,page in enumerate(open('full.txt').read().split('\f'),1):
               lines=page.splitlines()
-              hits=set()
               for j,l in enumerate(lines):
                   s=' '.join(l.split())
-                  if ((903<=i<=905 and re.search('scheme|operator|SUPI|NAI|interpreted|IMSI|All other|spare',s,re.I))
-                      or (1070<=i<=1081 and re.search(r'PCP|DEI|9\.11\.4\.13\.[78]\b|EDI field',s))
-                      or (1087<=i<=1092 and re.search(r'TPRI|UPRI|NOTE:|PRUK|HPLMN|[Ii]gnor|shall not|not used',s))
-                      or (910<=i<=990 and re.search(r'payload container type|9\.11\.3\.40\b|Type of payload|multiple payloads',s,re.I))
-                      or (500<=i<=870 and re.search(r'comprehension required|payload container type (?:IE |is |field)|shall set the payload container type',s,re.I))
-                      or (i in (1063,1110,876) and re.search('not supported|unknown IEI',s))
-                      or (i==1033 and re.search('IEI|identifier|TLV',s))):
-                      hits.update(range(max(0,j-1),min(len(lines),j+3)))
-              if 910<=i<=990 and any('9.11.3.40.1' in l for l in lines):
-                  hits.update(range(len(lines)))
-              for j in sorted(hits):
-                  if lines[j].strip():
-                      print('Q',i,j,lines[j] if i in range(1072,1082) else ' '.join(lines[j].split()))
+                  if (1067<=i<=1081 and re.search(r'Figure |9\.11\.4\.13\.[78]\b|presence|C-TAG|S-TAG|PCP|DEI|spare.*spare|octet [a-z].*1',s,re.I)) or (i==790 and 12<=j<=24) or (i==832 and 40<=j<=58) or (i==1091 and j>=53) or (i==1090 and 3<=j<=18) or (i in (1088,1089,1092) and 'NOTE' in s):
+                      if s: print('Bits',i,j,l)
           PY
-          for v in 19.00.00 19.01.00 18.00.00; do
-            if curl -fsSL --max-time 24 "https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/$(echo "$v")_60/ts_124007v$(echo "$v" | tr -d .)p.pdf" -o fmt.pdf; then
-              echo "Format $v"
-              sha256sum fmt.pdf
-              pdftotext -layout fmt.pdf fmt.txt
-              python - <<'PY'
+          curl -fsSL --retry 3 --max-time 65 https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf -o fmt.pdf
+          sha256sum fmt.pdf
+          pdftotext -layout fmt.pdf fmt.txt
+          python - <<'PY'
           import re
           for i,page in enumerate(open('fmt.txt').read().split('\f'),1):
-              for j,l in enumerate(page.splitlines()):
+              lines=page.splitlines()
+              if i<70: continue
+              show=set()
+              for j,l in enumerate(lines):
                   s=' '.join(l.split())
-                  if re.search(r'comprehension required|comprehension is required|11\.2\.4|11\.2\.5|spare bits|IEI format|IEI values|to 1 1 1 1|1 1 1 1 1 1|0 1 1 1|1 1 1 0',s,re.I):
-                      print('F',i,j,s[:138])
+                  if re.search(r'comprehension required|comprehension is required|11\.2\.4|11\.2\.5|spare bits|IEI format|IEI values|0 1 1 1|1 1 1 0',s,re.I):
+                      show.update(range(max(0,j-1),min(len(lines),j+4)))
+              for j in sorted(show):
+                  if lines[j].strip(): print('F',i,j,' '.join(lines[j].split())[:156])
           PY
-              break
-            fi
-          done
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
