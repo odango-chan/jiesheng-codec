@@ -16063,6 +16063,36 @@ fn nas_library_extracts_versioned_metadata_for_authentication_reject_and_request
         assert_eq!(ue_id.bindings.len(), 2);
         assert_eq!(ue_id.bindings[0].field.as_deref(), Some("suci"));
         assert_eq!(ue_id.bindings[1].field.as_deref(), Some("cp_pruk_id"));
+        let jiesheng_core::nas_library::NasConditionExpression::Operand(eap_operand) =
+            eap_condition.bindings[0].expression.as_ref().unwrap()
+        else {
+            panic!("EAP condition should be one operand");
+        };
+        assert_eq!(eap_operand.kind, 1);
+        assert_eq!(eap_operand.operator, 1);
+        assert_eq!(
+            eap_operand.context_key.as_deref(),
+            Some("message_conveys_eap_failure")
+        );
+        let jiesheng_core::nas_library::NasConditionExpression::Operand(suci_operand) =
+            ue_id.bindings[0].expression.as_ref().unwrap()
+        else {
+            panic!("SUCI condition should be one operand");
+        };
+        assert_eq!(suci_operand.kind, 2);
+        assert_eq!(suci_operand.operator, 5);
+        assert_eq!(suci_operand.field.as_deref(), Some("ue_id_type"));
+        assert_eq!(suci_operand.enum_values, vec!["RELAY_KEY_UE_ID_TYPE_SUCI"]);
+        let jiesheng_core::nas_library::NasConditionExpression::Operand(pruk_operand) =
+            ue_id.bindings[1].expression.as_ref().unwrap()
+        else {
+            panic!("CP-PRUK condition should be one operand");
+        };
+        assert_eq!(pruk_operand.field.as_deref(), Some("ue_id_type"));
+        assert_eq!(
+            pruk_operand.enum_values,
+            vec!["RELAY_KEY_UE_ID_TYPE_CP_PRUK_ID"]
+        );
         assert_eq!(message.name, expected_name);
         assert_eq!(message.message_type_code, Some(expected_code));
         assert_eq!(message.extended_protocol_discriminator, 126);

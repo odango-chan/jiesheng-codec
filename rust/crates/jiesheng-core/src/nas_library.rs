@@ -63,6 +63,27 @@ pub struct NasConditionBinding {
     pub field: Option<String>,
     pub scope: Option<i32>,
     pub presence_relation: Option<i32>,
+    pub expression: Option<NasConditionExpression>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NasConditionOperand {
+    pub kind: i32,
+    pub operator: i32,
+    pub context_key: Option<String>,
+    pub message: Option<String>,
+    pub field: Option<String>,
+    pub integer_values: Vec<i64>,
+    pub enum_values: Vec<String>,
+    pub directions: Vec<i32>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum NasConditionExpression {
+    Operand(NasConditionOperand),
+    AllOf(Vec<NasConditionExpression>),
+    AnyOf(Vec<NasConditionExpression>),
+    Not(Box<NasConditionExpression>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -226,6 +247,179 @@ fn enum_field(
     Ok(Some(*number))
 }
 
+fn signed_value(value: &DecodedValue) -> Option<i64> {
+    match value {
+        DecodedValue::Int32(value) => Some(i64::from(*value)),
+        DecodedValue::Int64(value) => Some(*value),
+        DecodedValue::Sint32(value) => Some(i64::from(*value)),
+        DecodedValue::Sint64(value) => Some(*value),
+        DecodedValue::Uint32(value) => Some(i64::from(*value)),
+        DecodedValue::Uint64(value) => i64::try_from(*value).ok(),
+        _ => None,
+    }
+}
+
+fn parse_operand(
+    operand: &DecodedValue,
+    rule_id: &str,
+) -> Result<NasConditionOperand, NasLibraryError> {
+    let DecodedValue::Message { fields, .. } = operand else {
+        return Err(error("malformed_condition_operand", rule_id));
+    };
+    let kind = enum_field(fields, "kind", rule_id)?
+        .filter(|kind| *kind != 0)
+        .ok_or_else(|| error("missing_condition_operand_kind", rule_id))?;
+    let operator = enum_field(fields, "operator", rule_id)?
+        .filter(|operator| *operator != 0)
+        .ok_or_else(|| error("missing_condition_operator", rule_id))?;
+    let context_key = string_field(fields, "context_key", rule_id)?.map(str::to_string);
+    let mut message = None;
+    let mut field = None;
+    if let Some(reference) = fields.iter().find(|field| field.name == "field") {
+        let DecodedValue::Message {
+            fields: reference_fields,
+            ..
+        } = &reference.value
+        else {
+            return Err(error("malformed_condition_field", rule_id));
+        };
+        message = string_field(reference_fields, "message", rule_id)?.map(str::to_string);
+        field = string_field(reference_fields, "field", rule_id)?.map(str::to_string);
+    }
+    let mut integer_values = Vec::new();
+    for value in fields.iter().filter(|field| field.name == "integer_values") {
+        match &value.value {
+            DecodedValue::List(values) => {
+                for item in values {
+                    integer_values.push(
+                        signed_value(item)
+                            .ok_or_else(|| error("malformed_condition_integer", rule_id))?,
+                    );
+                }
+            }
+            value => integer_values.push(
+                signed_value(value).ok_or_else(|| error("malformed_condition_integer", rule_id))?,
+            ),
+        }
+    }
+    let mut enum_values = Vec::new();
+    for value in fields.iter().filter(|field| field.name == "enum_values") {
+        match &value.value {
+            DecodedValue::List(values) => {
+                for item in values {
+                    let DecodedValue::String(item) = item else {
+                        return Err(error("malformed_condition_enum", rule_id));
+                    };
+                    enum_values.push(item.clone());
+                }
+            }
+            DecodedValue::String(value) => enum_values.push(value.clone()),
+            _ => return Err(error("malformed_condition_enum", rule_id)),
+        }
+    }
+    let mut directions = Vec::new();
+    for value in fields.iter().filter(|field| field.name == "directions") {
+        match &value.value {
+            DecodedValue::List(values) => {
+                for item in values {
+                    let DecodedValue::Enum { number, .. } = item else {
+                        return Err(error("malformed_condition_direction", rule_id));
+                    };
+                    directions.push(*number);
+                }
+            }
+            DecodedValue::Enum { number, .. } => directions.push(*number),
+            _ => return Err(error("malformed_condition_direction", rule_id)),
+        }
+    }
+    Ok(NasConditionOperand {
+        kind,
+        operator,
+        context_key,
+        message,
+        field,
+        integer_values,
+        enum_values,
+        directions,
+    })
+}
+
+fn parse_condition_expression(
+    expression: &DecodedValue,
+    rule_id: &str,
+) -> Result<NasConditionExpression, NasLibraryError> {
+    let DecodedValue::Message { fields, .. } = expression else {
+        return Err(error("malformed_condition_expression", rule_id));
+    };
+    if let Some(operand) = fields.iter().find(|field| field.name == "operand") {
+        return Ok(NasConditionExpression::Operand(parse_operand(
+            &operand.value,
+            rule_id,
+        )?));
+    }
+    for (name, all) in [("all_of", true), ("any_of", false)] {
+        if let Some(group) = fields.iter().find(|field| field.name == name) {
+            let DecodedValue::Message {
+                fields: group_fields,
+                ..
+            } = &group.value
+            else {
+                return Err(error("malformed_condition_group", rule_id));
+            };
+            let mut expressions = Vec::new();
+            for group_operand in group_fields.iter().filter(|field| field.name == "operands") {
+                match &group_operand.value {
+                    DecodedValue::List(items) => {
+                        for item in items {
+                            expressions.push(parse_condition_expression(item, rule_id)?);
+                        }
+                    }
+                    item => expressions.push(parse_condition_expression(item, rule_id)?),
+                }
+            }
+            return Ok(if all {
+                NasConditionExpression::AllOf(expressions)
+            } else {
+                NasConditionExpression::AnyOf(expressions)
+            });
+        }
+    }
+    if let Some(not) = fields.iter().find(|field| field.name == "not") {
+        return Ok(NasConditionExpression::Not(Box::new(
+            parse_condition_expression(&not.value, rule_id)?,
+        )));
+    }
+    Err(error("malformed_condition_expression", rule_id))
+}
+
+fn validate_condition_expression(
+    contract: &SourceContract,
+    expression: &NasConditionExpression,
+    rule_id: &str,
+) -> Result<(), NasLibraryError> {
+    match expression {
+        NasConditionExpression::Operand(operand) => {
+            if let (Some(message_name), Some(field_name)) = (&operand.message, &operand.field) {
+                let message = contract
+                    .message(message_name)
+                    .ok_or_else(|| error("missing_condition_expression_message", rule_id))?;
+                if !message.fields.iter().any(|field| field.name == *field_name) {
+                    return Err(error("missing_condition_expression_field", rule_id));
+                }
+            }
+        }
+        NasConditionExpression::AllOf(expressions) | NasConditionExpression::AnyOf(expressions) => {
+            for expression in expressions {
+                validate_condition_expression(contract, expression, rule_id)?;
+            }
+        }
+        NasConditionExpression::Not(expression) => {
+            validate_condition_expression(contract, expression, rule_id)?;
+        }
+    }
+    Ok(())
+}
+
 fn parse_condition(
     rule_fields: &[crate::descriptor::DecodedField],
     rule_id: &str,
@@ -260,11 +454,17 @@ fn parse_condition(
             message = string_field(reference_fields, "message", rule_id)?.map(str::to_string);
             field = string_field(reference_fields, "field", rule_id)?.map(str::to_string);
         }
+        let expression = binding_fields
+            .iter()
+            .find(|field| field.name == "expression")
+            .map(|field| parse_condition_expression(&field.value, rule_id))
+            .transpose()?;
         bindings.push(NasConditionBinding {
             message,
             field,
             scope: enum_field(binding_fields, "scope", rule_id)?,
             presence_relation: enum_field(binding_fields, "presence_relation", rule_id)?,
+            expression,
         });
     }
     Ok(Some(NasConditionRule {
@@ -557,6 +757,9 @@ pub fn inspect(
                     if !message.fields.iter().any(|field| field.name == *field_name) {
                         return Err(error("missing_condition_field", &rule.id));
                     }
+                }
+                if let Some(expression) = &binding.expression {
+                    validate_condition_expression(contract, expression, &rule.id)?;
                 }
             }
         }
