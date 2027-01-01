@@ -2361,6 +2361,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                             included_bits: 0,
                             min_octets: minimum,
                             max_octets: maximum,
+                            at_bit: None,
                         }));
                     }
                 }
@@ -2466,6 +2467,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                         included_bits: 0,
                         min_octets: minimum,
                         max_octets: maximum,
+                        at_bit: None,
                     })
                 } else if let Some(body) =
                     nested_structured_body(contract, &library.rules, contract_field)
@@ -2492,6 +2494,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                         included_bits: 0,
                         min_octets: minimum,
                         max_octets: maximum,
+                        at_bit: None,
                     })
                 }
             }

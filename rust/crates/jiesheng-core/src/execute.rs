@@ -2854,6 +2854,7 @@ fn decode_node<'p, 'root>(
         }
         PlanNode::PrefixedOctets(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
+            assert_at_bit(call, frame, site, spec.at_bit)?;
             let field_start = call.cursor_pos();
             let prefix = match call.read_bits(frame, site, spec.prefix_bits) {
                 Ok(prefix) => prefix,
@@ -2903,6 +2904,7 @@ fn decode_node<'p, 'root>(
         }
         PlanNode::LengthOctets(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
+            assert_at_bit(call, frame, site, spec.at_bit)?;
             let field_start = call.cursor_pos();
             let length = match fields.get(spec.length_field) {
                 Some(Presence::Present(Value::UInt { width, value }))
@@ -5553,6 +5555,7 @@ fn encode_node<'p, 'root>(
         }
         PlanNode::LengthOctets(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
+            assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
             let start = *offset;
             let Some(value) = values.get(&spec.field) else {
                 return Err(fail(
@@ -5687,6 +5690,7 @@ fn encode_node<'p, 'root>(
         }
         PlanNode::PrefixedOctets(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
+            assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
             let start = *offset;
             let Some(value) = values.get(&spec.field) else {
                 return Err(fail(

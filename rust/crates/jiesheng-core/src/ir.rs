@@ -155,6 +155,7 @@ pub struct PrefixedOctetsSpec {
     pub included_bits: u64,
     pub min_octets: u64,
     pub max_octets: u64,
+    pub at_bit: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -167,6 +168,7 @@ pub struct LengthOctetsSpec {
     pub included_bits: u64,
     pub min_octets: u64,
     pub max_octets: u64,
+    pub at_bit: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

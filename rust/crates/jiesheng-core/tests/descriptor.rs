@@ -9973,6 +9973,97 @@ fn c3_rest_octets_consume_the_fixed_payload_before_a_fixed_suffix() {
 }
 
 #[test]
+fn c7_prefixed_and_length_octet_at_bit_assert_offsets() {
+    let prefixed_source = r#"syntax = "proto3";
+package paop;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".paop.AtCase" };
+message AtCase {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 3 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }, (codec.LAYOUT) = { AT_BIT: 8 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(prefixed_source);
+    let message = plan.contract.message("paop.AtCase").unwrap();
+    let (head, data) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAB, 0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0xAA, 0xBB])))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(data, Value::bytes_value(vec![0xAA, 0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x02, 0xAA, 0xBB]);
+
+    let prefixed_mismatch = prefixed_source.replace("AT_BIT: 8", "AT_BIT: 16");
+    let bytes = compile_authoring(&prefixed_mismatch);
+    let error = PlanStore::default()
+        .load(
+            "prefixed-octet-at-bit-static.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+
+    let length_source = r#"syntax = "proto3";
+package paol;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".paol.AtCase" };
+message AtCase {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  uint32 length = 2 [(codec.BITS) = 8];
+  bytes data = 3 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 3 } } }, (codec.FRAME) = { LENGTH: { REF: "length" } }, (codec.LAYOUT) = { AT_BIT: 16 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(length_source);
+    let message = plan.contract.message("paol.AtCase").unwrap();
+    let (head, length, data) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAB, 0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0xAA, 0xBB])))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(length, Value::uint(8, 2).unwrap());
+    input.insert(data, Value::bytes_value(vec![0xAA, 0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x02, 0xAA, 0xBB]);
+
+    let length_mismatch = length_source.replace("AT_BIT: 16", "AT_BIT: 24");
+    let bytes = compile_authoring(&length_mismatch);
+    let error = PlanStore::default()
+        .load(
+            "length-octet-at-bit-static.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
+
+#[test]
 fn c7_fixed_octet_at_bit_asserts_message_relative_offset() {
     let source = r#"syntax = "proto3";
 package pao;
@@ -10016,21 +10107,6 @@ message AtCase {
         )
         .unwrap_err();
     assert_eq!(error.code, Code::InvalidSource);
-
-    let prefixed = source.replace(
-        "(codec.OCTET_STRING) = { SIZE: { FIXED: 2 } }",
-        "(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }",
-    );
-    let bytes = compile_authoring(&prefixed);
-    let error = PlanStore::default()
-        .load(
-            "prefixed-octet-at-bit.pb",
-            &bytes,
-            roomy_limits(bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
 
 #[test]

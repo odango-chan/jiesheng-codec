@@ -1551,13 +1551,13 @@ fn lower_octets(
         ));
     }
     if at_bit.is_some()
-        && (fixed.is_none()
-            || range.is_some()
-            || prefix_bits.is_some()
-            || length_ref.is_some()
-            || rest.is_some()
+        && (rest.is_some()
             || included_bits.is_some()
-            || unit.is_some())
+            || unit.is_some()
+            || (fixed.is_none()
+                && range.is_none()
+                && prefix_bits.is_none()
+                && length_ref.is_none()))
     {
         return Err(plan_error(
             artifact,
@@ -1696,6 +1696,7 @@ fn lower_octets(
                 included_bits,
                 min_octets,
                 max_octets,
+                at_bit,
             }))
         }
         (fixed, range, None, Some(length_name)) => {
@@ -1832,6 +1833,7 @@ fn lower_octets(
                 included_bits,
                 min_octets,
                 max_octets,
+                at_bit,
             }))
         }
         _ => Err(plan_error(
@@ -9378,14 +9380,24 @@ fn lower_sequence(
         let at = match child {
             CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => spec
                 .at_bit
-                .map(|at_bit| (at_bit, spec.width, spec.name.as_str())),
-            CheckedNode::Octets(spec) => spec
-                .at_bit
-                .map(|at_bit| (at_bit, spec.octets.saturating_mul(8), spec.name.as_str())),
+                .map(|at_bit| (at_bit, Some(spec.width), spec.name.as_str())),
+            CheckedNode::Octets(spec) => spec.at_bit.map(|at_bit| {
+                (
+                    at_bit,
+                    Some(spec.octets.saturating_mul(8)),
+                    spec.name.as_str(),
+                )
+            }),
+            CheckedNode::PrefixedOctets(spec) => {
+                spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
+            }
+            CheckedNode::LengthOctets(spec) => {
+                spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
+            }
             _ => None,
         };
         if let Some((at_bit, width, name)) = at {
-            if at_bit.checked_add(width).is_none() {
+            if width.is_some_and(|width| at_bit.checked_add(width).is_none()) {
                 return Err(plan_error(
                     artifact,
                     budget,
