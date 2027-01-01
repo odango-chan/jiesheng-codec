@@ -8503,3 +8503,65 @@ fn c5_present_reads_completed_atomic_group_members() {
     assert_eq!(encoded.bytes, vec![0x23, 0x00, 0x42]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 38);
 }
+
+#[test]
+fn c2_present_reads_unconditional_signed_boolean_and_enum_scalars() {
+    let source = constrained_scalar_source().replace(
+        "  option (codec.SEQUENCE) = true;",
+        "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = { ID: \"present\" TEST_EXPR: { OP: AND ARG: { PRESENT: \"signed\" } ARG: { PRESENT: \"enabled\" } } };",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pcs.Constrained").unwrap();
+    let (exact, limited, signed, enabled, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+        message.fields[4].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x05, 0x07, 0xFE, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 43);
+
+    let mut input = EncodeInput::new();
+    input.insert(exact, Value::uint(8, 5).unwrap());
+    input.insert(limited, Value::uint(8, 7).unwrap());
+    input.insert(signed, Value::sint(8, -2).unwrap());
+    input.insert(enabled, Value::Bool(true));
+    input.insert(tail, Value::uint(7, 0x7F).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x05, 0x07, 0xFE, 0xFF]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 43);
+
+    let source = enum_mapping_source().replace(
+        "  option (codec.SEQUENCE) = true;",
+        "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = { ID: \"present\" TEST_EXPR: { PRESENT: \"color\" } };",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x5A], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 15);
+}
+
+#[test]
+fn c2_present_reads_unconditional_direct_bytes() {
+    let source = octet_source().replace(
+        "  option (codec.SEQUENCE) = true;",
+        "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = { ID: \"present\" TEST_EXPR: { PRESENT: \"data\" } };",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("po.Item").unwrap();
+    let data = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 8);
+
+    let mut input = EncodeInput::new();
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x12, 0x34]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 8);
+}

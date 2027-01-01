@@ -4925,9 +4925,7 @@ fn record_unconditional_scalar(
 ) {
     let name = short_field_name(&spec.name).to_string();
     scalar_fields.insert(name.clone(), spec.clone());
-    if spec.primitive == PrimitiveType::Unsigned {
-        presence_fields.insert(name, spec.field);
-    }
+    presence_fields.insert(name, spec.field);
 }
 
 fn lower_sequence(
@@ -5271,12 +5269,28 @@ fn lower_sequence(
             }
             if let Some(bits) = lower_bit_string(artifact, budget, contract_field, source_field)? {
                 children.push(CheckedNode::Bits(bits));
+                presence_fields.insert(
+                    short_field_name(&contract_field.name).to_string(),
+                    contract_field.id,
+                );
                 field_index += 1;
                 continue;
             }
             match lower_octets(artifact, budget, contract_field, source_field, false)? {
-                OctetLowering::Fixed(spec) => children.push(CheckedNode::Octets(spec)),
-                OctetLowering::Prefixed(spec) => children.push(CheckedNode::PrefixedOctets(spec)),
+                OctetLowering::Fixed(spec) => {
+                    presence_fields.insert(
+                        short_field_name(&contract_field.name).to_string(),
+                        contract_field.id,
+                    );
+                    children.push(CheckedNode::Octets(spec));
+                }
+                OctetLowering::Prefixed(spec) => {
+                    presence_fields.insert(
+                        short_field_name(&contract_field.name).to_string(),
+                        contract_field.id,
+                    );
+                    children.push(CheckedNode::PrefixedOctets(spec));
+                }
             }
             field_index += 1;
             continue;
