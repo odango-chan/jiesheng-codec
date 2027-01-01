@@ -13,6 +13,7 @@ import sys
 root = Path(sys.argv[1])
 sys.path.insert(0, str(root/'draft/gen'))
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
+from google.protobuf import descriptor_pool, message_factory
 from core import options_pb2 as core
 import nas_rc1_pb2 as nas
 
@@ -121,13 +122,10 @@ for name, m in after.items():
     a, b = fields(before[name]), fields(m)
     assert a.keys() == b.keys()
     totals['reordered'] += list(a) != list(b)
-    for owner in (before[name], m):
-        meta = deepcopy(owner)
-        meta.ClearField('field')
-        if owner is before[name]:
-            baseline = meta
-        else:
-            assert baseline == meta, name
+    baseline, meta = deepcopy(before[name]), deepcopy(m)
+    baseline.ClearField('field')
+    meta.ClearField('field')
+    assert baseline == meta, name
     for member, f in b.items():
         x = a[member]
         p = opt(x)
@@ -272,6 +270,142 @@ for byte in range(256):
         buf = codec(frame[:3]+b'\xff', *spans[peer], reg)
         assert codec(buf, *spans[slot], inner[0]) == frame
     cases['shared'] += 1
+
+
+# Exercise the PB carrier for all wrapper sites in separate dynamic pools.
+# These are carrier/width probes; admissibility constraints are a separate layer.
+
+
+
+def classes(files):
+    pool = descriptor_pool.DescriptorPool()
+    for fd in files.values():
+        pool.AddSerializedFile(fd.SerializeToString())
+    return {name: message_factory.GetMessageClass(pool.FindMessageTypeByName('ca.protocol.nas.v1.'+name))
+            for name in before}
+
+
+def set_value(obj, member, value, wrapped):
+    if wrapped:
+        setattr(getattr(obj, member), 'value', value)
+    else:
+        setattr(obj, member, value)
+
+
+def read_value(obj, member, wrapped):
+    assert obj.HasField(member)
+    val = getattr(obj, member)
+    if wrapped:
+        assert val.HasField('value')
+        return val.value
+    return val
+
+
+def copy_pb(obj):
+    return type(obj).FromString(obj.SerializeToString())
+
+
+base_classes, draft_classes = classes(old), classes(new)
+for name, m in after.items():
+    for f in m.field:
+        t = short(f)
+        if t not in widths:
+            continue
+        k = name, f.name
+        cases['wrapper_sites'] += 1
+        for i in range(1 << widths[t]):
+            v = bool(i) if t == 'Boolean' else i
+            for wrapped, catalog in [(False, base_classes), (True, draft_classes)]:
+                obj = catalog[name]()
+                set_value(obj, f.name, v, wrapped)
+                assert read_value(copy_pb(obj), f.name, wrapped) == v
+            cases['wrapper_values'] += 1
+        if t != 'Boolean':
+            # PB itself does not enforce codec.BITS.
+            obj = draft_classes[name]()
+            set_value(obj, f.name, 1 << widths[t], True)
+            assert read_value(copy_pb(obj), f.name, True) == 1 << widths[t]
+            cases['out_of_width_pb_accepted'] += 1
+assert cases['wrapper_sites'] == 464 and cases['out_of_width_pb_accepted'] == 102
+
+# Focused registry witness. Independently vary both flags and both
+# presences. Explicit zero/false must count as present.
+key = 'R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI'
+for flags in range(4):
+    for present in range(4):
+        for wrapped, catalog, registry in [(False, base_classes, rules), (True, draft_classes, current)]:
+            obj = catalog['ExtendedVlanPcpDeiComponent']()
+            set_value(obj, 'pcp_present', bool(flags & 2), wrapped)
+            set_value(obj, 'dei_present', bool(flags & 1), wrapped)
+            if present & 2:
+                set_value(obj, 'pcp', 0, wrapped)
+            if present & 1:
+                set_value(obj, 'dei', False, wrapped)
+            obj = copy_pb(obj)
+            row = registry[key].condition
+            assert len(row.bindings) == 2
+            accepts = True
+            for b in row.bindings:
+                op = b.expression.operand
+                assert b.presence_relation == nas.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
+                assert op.operator == nas.NAS_CONDITION_OPERATOR_EQUALS
+                target, = op.integer_values
+                active = read_value(obj, op.field.field, wrapped) == target
+                accepts &= obj.HasField(b.field.field) == active
+            assert accepts == (flags == present)
+        cases['condition_pass' if accepts else 'condition_reject'] += 1
+
+# TS 24.501 8.2.1 / 8.2.5. Use the existing RC1 ABBA and RAND fixture
+# (experiments/poc/nas-rc1/check.py::generated) and hard-coded outer octets.
+# Only this exact subset of complete frames is asserted here.
+for wrapped, catalog, owners, spans, codec in [
+        (False, base_classes, before, reference, oracle), (True, draft_classes, after, candidate, packed)]:
+    for owner, code in [('AuthenticationReject', 0x58), ('AuthenticationRequest', 0x56)]:
+        cls = catalog[owner]
+        meta = owners[owner].options.Extensions[nas.MESSAGE]
+        header = bytes([meta.extended_protocol_discriminator, 0, meta.message_type_code])
+        assert header == bytes([0x7e, 0, code])
+        if owner == 'AuthenticationReject':
+            assert not copy_pb(cls()).HasField('eap_message')
+            assert header == bytes.fromhex('7e0058')
+            continue
+        outer = spans[owner, 'ng_ksi']
+        assert outer == (28, 4)
+        spare = spans[owner, 'spare_half_octet_2']
+        assert spare == (24, 4)
+        rand = 'authentication_parameter_rand'
+        rand_tag = opt(fields(owners[owner])[rand]).iei
+        assert rand_tag == 0x21
+        for raw in range(16):
+            for present in (False, True):
+                frame = bytes.fromhex('7e0056') + bytes([raw, 2, 0, 0])
+                if present:
+                    frame += bytes([0x21])+bytes(range(16))
+                assert frame[:3] == header and codec(frame, *spare) == 0
+                inner = bytes([codec(frame, *outer)])
+                request = cls()
+                set_value(request.ng_ksi, flag[1], bool(codec(inner, *spans[flag])), wrapped)
+                set_value(request.ng_ksi, ident[1], codec(inner, *spans[ident]), wrapped)
+                tail = 5 + frame[4]
+                request.abba.value = frame[5:tail]
+                if len(frame) > tail:
+                    assert frame[tail] == rand_tag and len(frame)-tail == 17
+                    request.authentication_parameter_rand.value = frame[tail+1:]
+                request = copy_pb(request)
+                assert request.HasField(rand) == present
+                assert read_value(request.ng_ksi, flag[1], wrapped) == bool(raw & 8)
+                assert read_value(request.ng_ksi, ident[1], wrapped) == raw & 7
+                inner = b'\x00'
+                for site in (flag, ident):
+                    inner = codec(inner, *spans[site], int(read_value(request.ng_ksi, site[1], wrapped)))
+                out = codec(header+b'\xff', *spare, 0)
+                out = codec(out, *outer, inner[0])
+                out += bytes([len(request.abba.value)]) + request.abba.value
+                if request.HasField(rand):
+                    out += bytes([rand_tag]) + request.authentication_parameter_rand.value
+                assert out == frame
+                cases['draft_frames' if wrapped else 'base_frames'] += 1
+
 print('finite NAS bit differential', cases, flush=True)
 (root/'layout.json').write_text(json.dumps({
     'scope': 'Named bit sites, not complete message replay',
