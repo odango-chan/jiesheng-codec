@@ -3,7 +3,6 @@
 Never write to examples. No rule from this experiment is imported by Load.
 Each worker sees only its own generated bindings and the independent controls.
 """
-from collections import Counter
 import csv
 import json
 from pathlib import Path
@@ -11,49 +10,55 @@ import re
 import subprocess
 import sys
 
-from google.protobuf import descriptor_pb2 as pb, message_factory
+from google.protobuf import descriptor_pb2 as pb
 import protobuf_author as b
 from protobuf_author import opt, root, report, kind, ies
 from instance_trials import compile_source, exchange
 from option_navigation import navigate
 
-modes = ('control','reuse','keep','one','split','fold')
+modes = ('control','keep','one','split','derived')
 moved = ('one','split')
 limits = {
     ('SnssaiLocationValidityNsAos','nr_cgis'):('size',1,300),
     ('MaxNumberOfSupportedPacketFilters','maximum_number_of_supported_packet_filters'):('range',17,1024)}
-relation = ('Snssai','mapped_hplmn_sd')
 members = ('sst','sd','mapped_hplmn_sst','mapped_hplmn_sd')
+# X.680 50, 51.2, 51.4, 51.5 and 51.8. A repeated set represents
+# union. Component constraints are partial specifications (ellipsis).
 common = """
-message Interval {
+message ValueRange {
   uint64 min = 1;
   uint64 max = 2;
 }
-message Domain {
-  uint64 min = 1;
-  uint64 max = 2;
-  repeated uint64 values = 3;
-  repeated Interval intervals = 4;
-  bool send_only = 5;
+message ElementSet {
+  repeated uint64 single_value = 1;
+  repeated ValueRange value_range = 2;
+}
+message WithComponents {
+  repeated string present = 1;
+  repeated string absent = 2;
 }
 """
 single = """
-message FieldLimit {
-  Domain size = 1;
-  Domain range = 2;
-  repeated uint32 needs = 3;
+message SubtypeConstraint {
+  ElementSet size = 1;
+  repeated uint64 single_value = 2;
+  repeated ValueRange value_range = 3;
 }
 extend google.protobuf.FieldOptions {
-  FieldLimit LIMIT = 53301;
+  SubtypeConstraint CONSTRAINT = 53301;
 }
 """
 separate = """
 extend google.protobuf.FieldOptions {
-  Domain SIZE = 53302;
-  Domain RANGE = 53303;
-  repeated uint32 REQUIRES = 53304;
+  ElementSet SIZE = 53302;
+  ElementSet ELEMENT_SET = 53303;
+}
+extend google.protobuf.MessageOptions {
+  repeated WithComponents WITH_COMPONENTS = 53304;
 }
 """
+alternatives = ('{absent: "mapped_hplmn_sd"}',
+                '{present: ["sd", "mapped_hplmn_sst", "mapped_hplmn_sd"]}')
 
 
 def data(folder, name):
@@ -74,19 +79,14 @@ def trial_limits(base):
     return {**historical(base),('NssrgValuesForSnssai','nssrg_values'):('size',None,16)}
 
 
-def render(mode, axis, lo, hi, send):
-    if axis=='needs':
-        if mode=='split':
-            return '(REQUIRES) = 2, (REQUIRES) = 3'
-        expr='needs: [2, 3]'
-    else:
-        bounds=(f'min: {lo} ' if lo is not None else '')+f'max: {hi}'
-        if send and mode!='reuse':
-            bounds+=' send_only: true'
-        if mode=='split':
-            return '('+axis.upper()+') = {'+bounds+'}'
-        expr=axis+': {'+bounds+'}'
-    return ('(SEND)' if mode=='reuse' else '(LIMIT)')+' = {'+expr+'}'
+def render(mode,axis,lo,hi):
+    bounds=(f'min: {lo} ' if lo is not None else '')+f'max: {hi}'
+    inner='value_range: {'+bounds+'}'
+    if mode=='split':
+        return ('(SIZE)' if axis=='size' else '(ELEMENT_SET)')+' = {'+inner+'}'
+    if axis=='size':
+        inner='size: {'+inner+'}'
+    return '(CONSTRAINT) = {'+inner+'}'
 
 
 def append_option(line, token):
@@ -99,103 +99,10 @@ def append_option(line, token):
     return code+sep+rest
 
 
-# Consolidate ordinary and send-only use-site intervals too. Receive
-# projection, selector, member identity and clear actions keep their own roles.
-def unify_options(text):
-    changes = [
-        ('  uint32 value_min_octets = 8;\n  uint32 value_max_octets = 9;',
-         '  reserved 8, 9;\n  Domain value_size = 48;'),
-        ('  uint32 send_min_octets = 42;\n  uint32 send_max_octets = 43;',
-         '  reserved 42, 43;\n  Domain send_size = 49;'),
-        ('  uint32 send_max_items = 46;', '  reserved 46;\n  Domain send_items = 50;'),
-        ('  uint32 min_size = 7;\n  uint32 max_size = 8;',
-         '  reserved 7, 8;\n  Domain member_size = 13;')]
-    for a,z in changes:
-        assert text.count(a)==1
-        text=text.replace(a,z)
-    return text
-
-
-axes = [('value_size','value_min_octets','value_max_octets'),
-        ('send_size','send_min_octets','send_max_octets'),
-        ('send_items',None,'send_max_items'),
-        ('member_size','min_size','max_size')]
-
-
-def unify_line(line):
-    for name,lo,hi in axes:
-        a=re.search(r'\b'+lo+r':\s*(\d+)',line) if lo else None
-        z=re.search(r'\b'+hi+r':\s*(\d+)',line)
-        if not (a or z):
-            continue
-        if a and z:
-            assert not line[a.end():z.start()].strip()
-        inner=[]
-        if a and z and a[1]==z[1]:
-            inner=['values: '+a[1]]
-        else:
-            if a:
-                inner.append('min: '+a[1])
-            if z:
-                inner.append('max: '+z[1])
-        line=line[:(a or z).start()]+name+': {'+' '.join(inner)+'}'+line[(z or a).end():]
-    return line
-
-
-def extract_use(record,axis,control):
-    # Preserve explicit endpoint presence as well as equal bounds.
-    name,lo,hi=axis
-    if control:
-        ends=[getattr(record,k) if k and record.HasField(k) else None for k in (lo,hi)]
-        for k in (lo,hi):
-            if k:
-                record.ClearField(k)
-        return ends
-    if not record.HasField(name):
-        return [None,None]
-    d=getattr(record,name)
-    valid(not d.send_only)
-    a,z=normalize(d,(1<<64)-1)[0]
-    ends=[a if d.values or d.HasField('min') else None,z if d.values or d.HasField('max') else None]
-    record.ClearField(name)
-    return ends
-
-
-def guards_for(options,mode):
-    if mode!='fold':
-        return options.Extensions[opt.SEND]
-    for key in (opt.M,opt.C,opt.O):
-        if options.HasExtension(key):
-            return options.Extensions[key].send
-    return []
-
-
-def project_uses(f, mode, name, observed):
-    for key in (opt.M,opt.C,opt.O):
-        if f.options.HasExtension(key):
-            for axis in axes[:3]:
-                ends=extract_use(f.options.Extensions[key],axis,mode=='control')
-                if ends!=[None,None]:
-                    observed[name+'.'+axis[0]]=ends
-    for i,guard in enumerate(guards_for(f.options,mode)):
-        ends=extract_use(guard,axes[3],mode=='control')
-        if ends!=[None,None]:
-            observed[name+'.member_size.'+str(i)]=ends
-        # Keep every predicate, its owner and relative order, even when the
-        # constraint moves from a field extension into an occurrence.
-        observed[name+'.guard.'+str(i)]=guard.SerializeToString(deterministic=True).hex()
-    if mode!='fold':
-        f.options.ClearExtension(opt.SEND)
-    else:
-        for k in (opt.M,opt.C,opt.O):
-            if f.options.HasExtension(k):
-                f.options.Extensions[k].ClearField('send')
-
-
 def build(dst, mode, include):
     fixed={r['ie'] for r in data(root,'boundary-ie') if r['bounds']=='exact'}
     assert len(fixed)==60
-    rules = trial_limits(root)
+    rules=trial_limits(root)
     assert len(rules)==15
     if mode in moved:
         rules.update(limits)
@@ -205,18 +112,11 @@ def build(dst, mode, include):
         if src.name=='nas_options.proto':
             old='  uint32 value_min_octets = 5;\n  uint32 value_max_octets = 6;'
             assert text.count(old)==1
-            text=unify_options(text).replace(old,'  reserved 5, 6;\n  Domain size = 7;')+common
-            if mode=='reuse':
-                text=text.replace('message SendCondition {','''message SendCondition {
-  Domain size = 10;
-  Domain range = 11;
-  repeated uint32 needs = 12;''')
-            else:
-                text+=separate if mode=='split' else single
-            if mode=='fold':
-                text=text.replace('  repeated SendCondition SEND = 53220;\n','')
-                text=text.replace('message Occurrence {','message Occurrence {\n  repeated SendCondition send = 51;')
-        if src.name in ('nas.proto','nas_ies.proto'):
+            meta='  reserved 5, 6;\n  ElementSet size = 7;'
+            if mode!='split':
+                meta+='\n  repeated WithComponents with_components = 8;'
+            text=text.replace(old,meta)+common+(separate if mode=='split' else single)
+        if src.name=='nas_ies.proto':
             lines=[]
             owner=''
             for line in text.splitlines(keepends=True):
@@ -229,33 +129,26 @@ def build(dst, mode, include):
                             assert lo==hi
                             return ''
                         if owner=='Snssai':
-                            return ' size: {values: [1, 2, 4, 5, 8]}'
+                            suffix='' if mode=='derived' else ' size: {single_value: [1, 2, 4, 5, 8]}'
+                            if mode!='split':
+                                suffix+=''.join(' with_components: '+a for a in alternatives)
+                            return suffix
                         if lo==hi:
-                            return f' size: {{values: {lo}}}'
-                        return f' size: {{min: {lo} max: {hi}}}'
+                            return f' size: {{single_value: {lo}}}'
+                        return f' size: {{value_range: {{min: {lo} max: {hi}}}}}'
                     line,n=re.subn(r' value_min_octets: (\d+) value_max_octets: (\d+)',replace,line)
                     assert n==1
+                    if owner=='Snssai' and mode=='split':
+                        line+=''.join('  option (WITH_COMPONENTS) = '+x+';\n' for x in alternatives)
                 if mode in moved and re.match(r'  enum (Size|Range) ',line):
                     continue
                 match=re.match(r'\s*(?:repeated )?[\w.]+ (\w+) = \d+',line)
                 if match:
                     key=(owner,match[1])
                     if key in rules:
-                        line=append_option(line,render(mode,*rules[key],key not in limits))
+                        line=append_option(line,render(mode,*rules[key]))
                         hits.add(key)
-                    if key==relation:
-                        line=append_option(line,render(mode,'needs',None,None,True))
-                    if src.name=='nas.proto' and match[1] in (
-                            'configured_nssai','pending_nssai','requested_mapped_nssai'):
-                        mapped=match[1]=='requested_mapped_nssai'
-                        member='mapped_snssai_contents' if mapped else 'snssai_values'
-                        line=append_option(line,'(SEND) = {member:"'+member+
-                                           '" min_size:1 max_size:'+('8' if mapped else '16')+'}')
-                if mode=='fold' and '(SEND)' in line:
-                    first,*extras=line.split('}, (SEND) = {')
-                    assert extras and extras[-1].endswith('}];\n')
-                    line=first+''.join(' send: {'+v+'}' for v in extras[:-1])+' send: {'+extras[-1][:-3]+'}];\n'
-                lines.append(unify_line(line) if src.name=='nas.proto' else line)
+                lines.append(line)
             text=''.join(lines)
         (dst/'source'/src.name).write_text(text)
     assert hits==set(rules)
@@ -267,28 +160,21 @@ def valid(cond):
         raise ValueError('invalid constraint')
 
 
-def normalize(x, cap):
-    # Canonical disjoint intervals. A missing endpoint is different from
-    # a present zero. Empty or overlapping alternatives fail closed.
-    simple=x.HasField('min') or x.HasField('max')
-    valid(not (simple and (x.values or x.intervals)))
-    def pair(v):
+def normalize(x,cap):
+    # Union interpreted as a set, including repeated or overlapping values.
+    pairs=[(n,n) for n in x.single_value]
+    for v in x.value_range:
         valid(v.HasField('min') or v.HasField('max'))
-        return (v.min if v.HasField('min') else 0, v.max if v.HasField('max') else cap)
-    result=([pair(x)] if simple else [(v,v) for v in x.values]+[pair(v) for v in x.intervals])
-    valid(result)
-    merged=[]
-    for a,z in sorted(result):
-        valid(0<=a<=z<=cap and (not merged or merged[-1][1]<a))
-        if merged and merged[-1][1]+1==a:
-            merged[-1]=(merged[-1][0],z)
+        pairs.append((v.min if v.HasField('min') else 0,v.max if v.HasField('max') else cap))
+    valid(pairs)
+    result=[]
+    for a,z in sorted(pairs):
+        valid(0<=a<=z<=cap)
+        if result and result[-1][1]+1>=a:
+            result[-1]=(result[-1][0],max(result[-1][1],z))
         else:
-            merged.append((a,z))
-    return merged
-
-
-def domain_ok(d,n):
-    return any(a<=n<=z for a,z in d)
+            result.append((a,z))
+    return result
 
 
 def reject(fn,*args):
@@ -299,34 +185,34 @@ def reject(fn,*args):
     raise AssertionError(args)
 
 
-def bind(m, f, tags):
-    valid(tags and len(tags)==len(set(tags)) and f.has_presence)
-    peers=[]
-    for tag in tags:
-        a=m.fields_by_number.get(tag)
-        valid(a and a!=f and a.has_presence)
-        valid(not a.containing_oneof or a.containing_oneof!=f.containing_oneof)
-        valid(not a.containing_oneof or all(a.containing_oneof!=p.containing_oneof for p in peers))
-        peers.append(a)
-    return [p.name for p in peers]
+def bind(m,clauses):
+    shapes=[]
+    for c in clauses:
+        p,a=list(c.present),list(c.absent)
+        valid(p or a)
+        valid(len(set(p+a))==len(p+a))
+        valid(all(k in m.fields_by_name and m.fields_by_name[k].has_presence for k in p+a))
+        groups=[m.fields_by_name[k].containing_oneof for k in p if m.fields_by_name[k].containing_oneof]
+        valid(len(groups)==len(set(groups)))
+        shapes.append((p,a))
+    valid(shapes)
+    return shapes
 
 
-def read_field(f, mode):
-    opts=f.GetOptions()
-    if mode=='reuse':
-        records=[r for r in opts.Extensions[opt.SEND]
-                 if r.HasField('size') or r.HasField('range') or r.needs]
-        if not records:
-            return [],[]
-        r,=records
-    elif mode=='split':
-        return ([(name.lower(),opts.Extensions[getattr(opt,name)]) for name in ('RANGE','SIZE')
-                 if opts.HasExtension(getattr(opt,name))],list(opts.Extensions[opt.REQUIRES]))
-    else:
-        if not opts.HasExtension(opt.LIMIT):
-            return [],[]
-        r=opts.Extensions[opt.LIMIT]
-    return [(name,getattr(r,name)) for name in ('range','size') if r.HasField(name)],list(r.needs)
+def read_field(f,mode):
+    o=f.GetOptions()
+    if mode=='split':
+        pairs=[(axis,o.Extensions[ext]) for axis,ext in
+               [('range',opt.ELEMENT_SET),('size',opt.SIZE)] if o.HasExtension(ext)]
+        valid(len(pairs)<=1)
+        return pairs
+    if not o.HasExtension(opt.CONSTRAINT):
+        return []
+    c=o.Extensions[opt.CONSTRAINT]
+    if c.HasField('size'):
+        valid(not c.single_value and not c.value_range)
+        return [('size',c.size)]
+    return [('range',c)]
 
 
 def validate_axis(f,name):
@@ -339,28 +225,27 @@ def validate_axis(f,name):
 
 def controls():
     def parse(**kw):
-        d=opt.Domain(**kw)
-        return opt.Domain.FromString(d.SerializeToString())
-    zero=parse(min=0,max=0)
-    assert zero.HasField('min') and zero.HasField('max') and not parse(max=0).HasField('min')
-    assert normalize(zero,255)==normalize(parse(values=[0]),255)==[(0,0)]
-    assert normalize(parse(min=0),255)==[(0,255)]
-    assert normalize(parse(values=[0,7],intervals=[{'min':2,'max':4}]),7)==[(0,0),(2,4),(7,7)]
-    assert normalize(parse(values=[(1<<64)-1]),(1<<64)-1)==[((1<<64)-1,)*2]
-    for x in (parse(),parse(min=3,max=2),parse(values=[256]),parse(values=[0,0]),
-              parse(min=0,values=[0]),parse(intervals=[{}]),
-              parse(intervals=[{'min':1,'max':5}],values=[4])):
+        d=opt.ElementSet(**kw)
+        return opt.ElementSet.FromString(d.SerializeToString())
+    zero=parse(value_range=[dict(min=0,max=0)])
+    assert zero.value_range[0].HasField('min') and zero.value_range[0].HasField('max')
+    assert not parse(value_range=[dict(max=0)]).value_range[0].HasField('min')
+    assert normalize(zero,255)==normalize(parse(single_value=[0]),255)==[(0,0)]
+    assert normalize(parse(value_range=[dict(min=0)]),255)==[(0,255)]
+    assert normalize(parse(single_value=[0,7],value_range=[dict(min=2,max=4)]),7)==[(0,0),(2,4),(7,7)]
+    assert normalize(parse(single_value=[1,1,2],value_range=[dict(min=2,max=4)]),7)==[(1,4)]
+    assert normalize(parse(single_value=[(1<<64)-1]),(1<<64)-1)==[((1<<64)-1,)*2]
+    for x in (parse(),parse(value_range=[dict(min=3,max=2)]),parse(single_value=[256]),
+              parse(value_range=[{}])):
         reject(normalize,x,255)
     m=b.all_types['Snssai']
-    f=m.fields_by_name['mapped_hplmn_sd']
-    for tags in ([4],[99],[2,2],[]):
-        reject(bind,m,f,tags)
-    reject(validate_axis,f,'size')
+    for kw in (dict(present=['wrong']),dict(present=['sd'],absent=['sd']),dict(present=['sd','sd']),{}):
+        reject(bind,m,[opt.WithComponents(**kw)])
+    reject(validate_axis,m.fields_by_name['sd'],'size')
     reject(validate_axis,b.all_types['SnssaiLocationValidityNsAos'].fields_by_name['nr_cgis'],'range')
-    q=b.all_types['QosRule']
-    reject(bind,q,q.fields_by_name['add_filters'],[8])
-    reject(bind,q,q.fields_by_name['dqr'],[7,8])
-    return 15
+    reject(bind,b.all_types['QosRule'],[opt.WithComponents(present=['add_filters','delete_filters'])])
+    return 11
+
 
 def fixed_width(m):
     valid(not m.oneofs and m.fields)
@@ -374,6 +259,20 @@ def fixed_width(m):
 
 
 def extract(mode,base):
+    from itertools import product
+    m=b.all_types['Snssai']
+    opts=m.GetOptions()
+    clauses=bind(m,opts.Extensions[opt.WITH_COMPONENTS] if mode=='split'
+                 else opts.Extensions[opt.IE].with_components)
+    assert tuple(f.name for f in m.fields)==members
+    sizes=set()
+    for flags in product((0,1),repeat=3):
+        present={'sst'}|{k for k,on in zip(members[1:],flags) if on}
+        if any(set(p)<=present and not set(a)&present for p,a in clauses):
+            bits=sum(b.basic(f)['bits'] for f in m.fields if f.name in present)
+            valid(bits%8==0)
+            sizes.add(bits//8)
+    assert sizes=={1,2,4,5,8}
     found={}
     sends={}
     ie_sizes={}
@@ -381,27 +280,24 @@ def extract(mode,base):
         if m.GetOptions().HasExtension(opt.IE):
             ie=m.GetOptions().Extensions[opt.IE]
             if ie.HasField('size'):
-                valid(not ie.size.send_only)
                 ie_sizes[k]=normalize(ie.size,(1<<64)-1)
+            elif k=='Snssai':
+                assert mode=='derived'
+                ie_sizes[k]=normalize(opt.ElementSet(single_value=sorted(sizes)),(1<<64)-1)
             else:
                 n=fixed_width(m)
                 valid(n%8==0)
                 ie_sizes[k]=[(n//8,n//8)]
         for f in m.fields:
             key=(k,f.name)
-            axes,tags=read_field(f,mode)
-            for axis,d in axes:
+            for axis,d in read_field(f,mode):
                 assert key not in found
-                found[key]=(axis,normalize(d,validate_axis(f,axis)),mode=='reuse' or d.send_only)
-            if tags:
-                assert key not in found
-                found[key]=('needs',bind(m,f,tags),True)
-            for s in guards_for(f.GetOptions(),mode):
-                if s.HasField('member_size') and s.member:
+                found[key]=(axis,normalize(d,validate_axis(f,axis)))
+            for s in f.GetOptions().Extensions[opt.SEND]:
+                if s.HasField('max_size') and s.member:
                     target=f.message_type.fields_by_name[s.member]
-                    valid(target.is_repeated or kind(target)=='bytes')
-                    if target.is_repeated:
-                        sends[key]=(s.member,s.member_size.min,s.member_size.max)
+                    valid(target.is_repeated)
+                    sends[key]=(s.member,s.min_size,s.max_size)
     if mode not in moved:
         for key,(axis,lo,hi) in limits.items():
             m=b.all_types[key[0]]
@@ -409,21 +305,20 @@ def extract(mode,base):
                     re.fullmatch(r'UInt\d+',kind(f)) and not f.containing_oneof)]
             assert field.name==key[1] and key not in found
             e=m.enum_types_by_name[axis.title()].values_by_name
-            found[key]=(axis,[(e['MIN'].number,e['MAX'].number)],False)
+            found[key]=(axis,[(e['MIN'].number,e['MAX'].number)])
     expected={**trial_limits(base),**limits}
-    assert set(found)==set(expected)|{relation} and len(ie_sizes)==178 and len(sends)==7
+    assert set(found)==set(expected) and len(ie_sizes)==178 and len(sends)==3
     for key,(axis,lo,hi) in expected.items():
-        assert found[key]==(axis,[(lo or 0,hi)],key not in limits),key
-    assert found[relation]==('needs',['sd','mapped_hplmn_sst'],True)
+        assert found[key]==(axis,[(lo or 0,hi)] ),key
     for r in data(base,'boundary-ie'):
         k=r['ie']
         want=[(1,2),(4,5),(8,8)] if k=='Snssai' else [(int(r['minimum']),int(r['maximum']))]
         assert ie_sizes[k]==want,(k,ie_sizes[k],want)
     for key,(member,lo,hi) in sends.items():
-        assert (lo,hi)==(1,16 if key[1] in ('configured_nssai','pending_nssai') else 8)
+        assert (member,lo,hi)==('snssai_values',1,8)
     dump('normalized',dict(ie=ie_sizes,fields={'.'.join(k):v for k,v in found.items()},
-                           sends={'.'.join(k):v for k,v in sends.items()}))
-    return found,ie_sizes,sends
+                           sends={'.'.join(k):v for k,v in sends.items()},clauses=clauses))
+    return found,ie_sizes,sends,clauses
 
 
 def snapshot(mode):
@@ -431,7 +326,6 @@ def snapshot(mode):
     # Project the previous IE endpoints separately in extract().
     ds=pb.FileDescriptorSet.FromString((root/'bindings'/'nas.pb').read_bytes())
     keep=pb.FileDescriptorSet()
-    observed={}
     for fd in ds.file:
         if fd.name=='nas_options.proto':
             continue
@@ -450,23 +344,17 @@ def snapshot(mode):
                     x.ClearField('value_max_octets')
                 else:
                     x.ClearField('size')
+                    if mode=='split':
+                        m.options.ClearExtension(opt.WITH_COMPONENTS)
+                    else:
+                        x.ClearField('with_components')
             for f in m.field:
-                for name in ('LIMIT','SIZE','RANGE','REQUIRES'):
+                for name in ('CONSTRAINT','SIZE','ELEMENT_SET'):
                     ext=getattr(opt,name,None)
                     if ext is not None:
                         f.options.ClearExtension(ext)
-                if mode!='control':
-                    guards=guards_for(f.options,mode)
-                    for j in reversed(range(len(guards))):
-                        if (f.name in ('requested_mapped_nssai','configured_nssai','pending_nssai')
-                            or mode=='reuse' and (guards[j].HasField('range') or
-                               guards[j].HasField('size') or guards[j].needs)):
-                            del guards[j]
-                project_uses(f,mode,m.name+'.'+f.name,observed)
                 if not f.options.ListFields():
                     f.ClearField('options')
-    assert len(observed)==49+2+1+7+20,len(observed)
-    dump('projected-uses',observed)
     return keep.SerializeToString(deterministic=True)
 
 
@@ -475,7 +363,7 @@ def send_alternatives(mode):
     # Two complete alternatives in one occurrence. Never combine the
     # presence predicate of one case with the code of another.
     f=b.all_types['SecurityModeComplete'].fields_by_name['non_imeisv_pei']
-    rules=guards_for(f.GetOptions(),mode)
+    rules=f.GetOptions().Extensions[opt.SEND]
     assert [(r.code,list(r.present)) for r in rules]==[(6,['mac_address']),(7,['eui64'])]
     checked=ok=0
     for arm in (None,*(a.name for a in f.message_type.oneofs_by_name['identity'].fields)):
@@ -493,7 +381,9 @@ def send_alternatives(mode):
             checked+=1
             ok+=int(got)
     assert (checked,ok)==(72,2)
-    assert hasattr(opt,'SEND')==(mode!='fold')
+    assert opt.SEND.number==53220
+    assert sum(len(f.GetOptions().Extensions[opt.SEND])
+               for m in b.all_types.values() for f in m.fields)==20
     assert hasattr(ies.SnssaiLocationValidityNsAos,'Size')==(mode not in moved)
     assert hasattr(ies.MaxNumberOfSupportedPacketFilters,'Range')==(mode not in moved)
     return checked
@@ -513,9 +403,9 @@ def worker(mode,base):
              descriptor=(root/'bindings'/'nas.pb').stat().st_size)
     if mode!='control':
         row['invalid_controls']=controls()
-        found,ie_sizes,sends=extract(mode,base)
+        found,ie_sizes,sends,clauses=extract(mode,base)
         from option_wire import run
-        stats=run(base,found,ie_sizes,sends)
+        stats=run(base,found,ie_sizes,sends,clauses)
         print('Carrier wire',mode,stats,flush=True)
         dump('option-wire',stats)
     type_check()
@@ -559,7 +449,7 @@ def compare_one(mode,base,tmp,summary):
     subprocess.run([sys.executable,'-B',str(Path(__file__).resolve()),str(dst),
                     'worker',mode,str(base)],check=True,timeout=120)
     result=dst/'review'
-    for name in ('exchange.json','business.pb','projected-uses.json'):
+    for name in ('exchange.json','business.pb'):
         if (result/name).read_bytes()!=(report/name).read_bytes():
             if name=='business.pb':
                 a,z=[pb.FileDescriptorSet.FromString((folder/name).read_bytes()) for folder in (report,result)]

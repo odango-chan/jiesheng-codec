@@ -36,17 +36,17 @@ def reference(report):
     (report/'option-control.json').write_text(json.dumps([out,reads]))
 
 
-def run(base,rules,ie,sends):
+def run(base,rules,ie,sends,clauses):
     def allows(d,n):
         return any(a<=n<=z for a,z in d)
     def roundtrip(x):
         return type(x).FromString(x.SerializeToString(deterministic=True))
 
     # Recover the two native limits from this particular variant.
-    legacy={'.'.join(k):v[1][0] for k,v in rules.items() if not v[2]}
+    legacy={'.'.join(k):v[1][0] for k,v in rules.items() if k[0] in ('SnssaiLocationValidityNsAos','MaxNumberOfSupportedPacketFilters')}
     stats=Counter({**counts(legacy),**octets(legacy)})
-    for (owner,name),(axis,d,send) in rules.items():
-        if axis!='range' or not send:
+    for (owner,name),(axis,d) in rules.items():
+        if axis!='range' or owner=='MaxNumberOfSupportedPacketFilters':
             continue
         m=b.all_types[owner]
         f=m.fields_by_name[name]
@@ -80,11 +80,9 @@ def run(base,rules,ie,sends):
         valid=all(allows(rules[k,f.name][1],getattr(y,f.name).value) for f in y.DESCRIPTOR.fields)
         assert valid==(1<=byte>>4<=10 and 1<=byte&15<=6)
         stats['two_fields_ok' if valid else 'two_fields_reject']+=1
-    # Use the actual reference IDs resolved in the owner descriptor.
-    required=rules['Snssai','mapped_hplmn_sd'][1]
     width=[b.basic(ies.Snssai.DESCRIPTOR.fields_by_name[k])['bits']//8 for k in fields]
     def legal(present):
-        return 'sst' in present and ('mapped_hplmn_sd' not in present or set(required)<=present)
+        return 'sst' in present and any(set(p)<=present and not set(a)&present for p,a in clauses)
     def encode(x):
         present={k for k in fields if x.HasField(k)}
         if not legal(present) or any(not getattr(x,k).HasField('value') for k in present):
@@ -137,7 +135,7 @@ def run(base,rules,ie,sends):
                 i+=1
     assert i==len(dec)==3072
 
-    # The four new send bounds must not change receiver retention. Count
+    # Keep the three original occurrence controls unchanged. Count
     # complete items only. Unknown malformed suffix behaviour is out of scope.
     for (owner,name),(member,low,high) in sends.items():
         f=b.all_types[owner].fields_by_name[name]
@@ -149,15 +147,12 @@ def run(base,rules,ie,sends):
             target.SetInParent()
             for _ in range(n):
                 item=getattr(target,member).add()
-                if member=='snssai_values':
-                    item.snssai.sst.value=1
-                else:
-                    item.mapped_hplmn_sst.value=1
+                item.snssai.sst.value=1
             value=getattr(roundtrip(msg),name)
             num=len(getattr(value,member))
-            assert (low<=num<=high)==(1<=n<=(16 if name in ('configured_nssai','pending_nssai') else 8))
+            assert (low<=num<=high)==(1<=n<=8)
             stats['send_counts']+=1
-            if name in ('configured_nssai','pending_nssai','allowed_nssai') and n==high+1:
+            if name=='allowed_nssai' and n==high+1:
                 wire=bytes([occ.iei,n*2])+b'\x01\x01'*n+b'!'
                 end=2+wire[1]
                 assert wire[end:]==b'!' and end-2-high*2==2
