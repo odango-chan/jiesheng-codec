@@ -58,10 +58,10 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 ## 5. Tests, vectors and CI
 
 - Local Rust 1.101.0 on code candidate `ba64a82b`: 293 tests in debug and 293 in release.
-  - `budget` 10, `call` 12, `descriptor` 244, `error` 7, `records` 13, `value` 8.
+  - `budget` 10, `call` 12, `descriptor` 245, `error` 7, `records` 13, `value` 8.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `378bcde1`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `04ee4a11`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -168,7 +168,7 @@ Real upstream and authoring NAS descriptors are read and typed options are retai
 
 - 05 C11 static dispatch: constant key1 over ENTRY A/B binds root .pdstat.A and round-trips AA in13/13 steps; two matching priority rows reject InvalidSource at profile.DISPATCH.TABLE; ROOT+DISPATCH rejects at profile.ROOT; MEMBER rows reject profile.DISPATCH.ENTRY; PEEK keys and no-match constants reject. Key9 with OTHERWISE ENTRY A binds root .pdstat.A.
 
-- 03a/03b/03c partial native NAS projection (`378bcde1`): `core::nas_library` validates Registry v8 rules and kind-matching field references, and lowers fixed headers, mandatory LV/V, optional tagged IE rows, ENVELOPE rest octets and length-framed contiguous nested structures into generic CheckedNode/ProfilePlan. Real AuthenticationReject, AuthenticationRequest, AuthenticationFailure, DlNasTransport, SecurityProtected5gsNasMessage and UlNasTransport Load, Decode and Encode with byte round-trip tests; the 58-root preflight is 28 Load success / 30 failure, with the other successes Load-only. ServiceRequest adds real padding-bit and optional trailing-message round trips. RelayKeyRequest stays rejected because its real oneof was previously ignored; no over-admission is kept. RelayKeyAccept adds a real round trip of fixed byte components and a bounded rest-octet tail. RemoteUeReport is rejected because counted variable repeated records are not yet represented; its earlier acceptance was an over-admission and is corrected. NotificationResponse adds a real round trip of the 16-field PduSessionStatus boolean bitset sorted by wire position. Complex repeated containers, non-contiguous/padded structures, general C formation and general layouts remain unadmitted.
+- 03a/03b/03c partial native NAS projection (`04ee4a11`): `core::nas_library` validates Registry v8 rules and kind-matching field references, and lowers fixed headers, mandatory LV/V, optional tagged IE rows, ENVELOPE rest octets and length-framed contiguous nested structures into generic CheckedNode/ProfilePlan. Real AuthenticationReject, AuthenticationRequest, AuthenticationFailure, DlNasTransport, SecurityProtected5gsNasMessage and UlNasTransport Load, Decode and Encode with byte round-trip tests; the 58-root preflight is 28 Load success / 30 failure, with the other successes Load-only. ServiceRequest adds real padding-bit and optional trailing-message round trips. RelayKeyRequest stays rejected because its real oneof was previously ignored; no over-admission is kept. RelayKeyAccept adds a real round trip of fixed byte components and a bounded rest-octet tail. RemoteUeReport is rejected because counted variable repeated records are not yet represented; its earlier acceptance was an over-admission and is corrected. NotificationResponse adds a real round trip of the 16-field PduSessionStatus boolean bitset sorted by wire position. Complex repeated containers, non-contiguous/padded structures, general C formation and general layouts remain unadmitted.
 
 ## 8. Dependencies, provenance and proof
 
