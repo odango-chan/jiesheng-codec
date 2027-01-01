@@ -196,6 +196,11 @@ pub struct NasComponent {
     pub value_source: Option<String>,
     pub delegation_rule_id: Option<String>,
     pub wire_role: Option<i32>,
+    pub discriminator: Option<u64>,
+    pub discriminator_kind: Option<i32>,
+    pub discriminator_source_kind: Option<i32>,
+    pub discriminator_source_field: Option<String>,
+    pub discriminator_source_message: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -800,6 +805,13 @@ fn parse_component(
         value_source: string_field(fields, "value_source", path)?.map(str::to_string),
         delegation_rule_id: string_field(fields, "delegation_rule_id", path)?.map(str::to_string),
         wire_role: enum_field(fields, "wire_role", path)?,
+        discriminator: uint_field(fields, "discriminator", path)?,
+        discriminator_kind: enum_field(fields, "discriminator_kind", path)?,
+        discriminator_source_kind: enum_field(fields, "discriminator_source_kind", path)?,
+        discriminator_source_field: string_field(fields, "discriminator_source_field", path)?
+            .map(str::to_string),
+        discriminator_source_message: string_field(fields, "discriminator_source_message", path)?
+            .map(str::to_string),
     })
 }
 
@@ -2585,5 +2597,70 @@ mod tests {
             Some(BoolExpr::Not(Box::new(BoolExpr::Present(FieldId(7)))))
         );
         assert_eq!(field_presence_expression(&base, &specs, Some(0)), None);
+    }
+
+    #[test]
+    fn component_discriminator_metadata_is_parsed() {
+        let span = crate::descriptor::Span { start: 0, end: 1 };
+        let field =
+            |number: u32, name: &str, value: DecodedValue| crate::descriptor::DecodedField {
+                number,
+                name: name.to_string(),
+                value,
+                span,
+            };
+        let option = crate::descriptor::DecodedOption {
+            extension: "ca.protocol.nas.COMPONENT".to_string(),
+            number: 53213,
+            extendee: "google.protobuf.FieldOptions".to_string(),
+            value: DecodedValue::Message {
+                type_name: "ca.protocol.nas.v1.Component".to_string(),
+                fields: vec![
+                    field(22, "discriminator", DecodedValue::Uint32(65)),
+                    field(
+                        23,
+                        "discriminator_kind",
+                        DecodedValue::Enum {
+                            type_name: "NasDiscriminatorKind".to_string(),
+                            number: 2,
+                            name: None,
+                        },
+                    ),
+                    field(
+                        32,
+                        "discriminator_source_kind",
+                        DecodedValue::Enum {
+                            type_name: "NasDiscriminatorSourceKind".to_string(),
+                            number: 1,
+                            name: None,
+                        },
+                    ),
+                    field(
+                        33,
+                        "discriminator_source_field",
+                        DecodedValue::String("container_identifier".to_string()),
+                    ),
+                    field(
+                        34,
+                        "discriminator_source_message",
+                        DecodedValue::String("ca.protocol.nas.v1.AdditionalParameter".to_string()),
+                    ),
+                ],
+            },
+            key_span: span,
+            span,
+        };
+        let component = parse_component(&option).unwrap();
+        assert_eq!(component.discriminator, Some(65));
+        assert_eq!(component.discriminator_kind, Some(2));
+        assert_eq!(component.discriminator_source_kind, Some(1));
+        assert_eq!(
+            component.discriminator_source_field.as_deref(),
+            Some("container_identifier")
+        );
+        assert_eq!(
+            component.discriminator_source_message.as_deref(),
+            Some("ca.protocol.nas.v1.AdditionalParameter")
+        );
     }
 }
