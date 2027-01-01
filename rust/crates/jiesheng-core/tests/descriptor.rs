@@ -15985,6 +15985,15 @@ fn nas_library_extracts_versioned_metadata_for_authentication_reject_and_request
         let (library, message) = jiesheng_core::nas_library::inspect(&contract, &root).unwrap();
         assert_eq!(library.schema_version, "2.4.0");
         assert_eq!(library.registry_version, 8);
+        assert!(library.rules.len() > 500);
+        assert!(
+            library
+                .rules
+                .iter()
+                .any(|rule| rule.id == "R-AUTHREJ-EAP-MESSAGE"
+                    && rule.kind == 1
+                    && rule.readiness != 0)
+        );
         assert_eq!(message.name, expected_name);
         assert_eq!(message.message_type_code, Some(expected_code));
         assert_eq!(message.extended_protocol_discriminator, 126);

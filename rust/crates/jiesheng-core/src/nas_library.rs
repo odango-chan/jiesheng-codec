@@ -12,6 +12,7 @@ use crate::ir::{
 };
 use crate::value::FieldId;
 use crate::wire::{BitOrder, ByteOrder};
+use std::collections::BTreeSet;
 
 pub const NAS_SCHEMA_VERSION: &str = "2.4.0";
 pub const NAS_REGISTRY_VERSION: u64 = 8;
@@ -34,6 +35,15 @@ fn error(reason: &'static str, path: impl Into<String>) -> NasLibraryError {
 pub struct NasLibrary {
     pub schema_version: String,
     pub registry_version: u64,
+    pub rules: Vec<NasRule>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NasRule {
+    pub id: String,
+    pub kind: i32,
+    pub readiness: i32,
+    pub spec_ref: String,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -233,6 +243,8 @@ pub fn inspect(
         .find(|message| message.full_name == root)
         .ok_or_else(|| error("missing_contract_message", root))?;
     let mut modules = Vec::new();
+    let mut rules = Vec::new();
+    let mut rule_ids = BTreeSet::new();
     for file in &contract.descriptor.files {
         if let Some(module) = option(&file.options, "ca.protocol.nas.MODULE") {
             let fields = fields_of(module)?;
@@ -249,10 +261,44 @@ pub fn inspect(
             } else {
                 modules.push(0);
             }
+            for rule_field in fields.iter().filter(|field| field.name == "rules") {
+                let DecodedValue::Message {
+                    fields: rule_fields,
+                    ..
+                } = &rule_field.value
+                else {
+                    return Err(error("malformed_registry_rule", &file.name));
+                };
+                let id = string_field(rule_fields, "id", &file.name)?
+                    .filter(|id| !id.is_empty())
+                    .ok_or_else(|| error("missing_registry_rule_id", &file.name))?
+                    .to_string();
+                if !rule_ids.insert(id.clone()) {
+                    return Err(error("duplicate_registry_rule", &id));
+                }
+                let kind = enum_field(rule_fields, "kind", &id)?
+                    .filter(|kind| *kind != 0)
+                    .ok_or_else(|| error("missing_registry_rule_kind", &id))?;
+                let readiness = enum_field(rule_fields, "readiness", &id)?
+                    .filter(|readiness| *readiness != 0)
+                    .ok_or_else(|| error("missing_registry_rule_readiness", &id))?;
+                let spec_ref = string_field(rule_fields, "spec_ref", &id)?
+                    .unwrap_or("")
+                    .to_string();
+                rules.push(NasRule {
+                    id,
+                    kind,
+                    readiness,
+                    spec_ref,
+                });
+            }
         }
     }
     if modules.is_empty() || !modules.contains(&NAS_REGISTRY_VERSION) {
         return Err(error("missing_nas_library", root));
+    }
+    if rules.is_empty() {
+        return Err(error("missing_registry_rules", root));
     }
     if any_file_has_unknown_native_options(contract) {
         return Err(error("unknown_native_extension", root));
@@ -339,10 +385,27 @@ pub fn inspect(
             span: source_field.span,
         });
     }
+    for field in &fields {
+        for (_, reference) in [
+            ("condition", field.component.condition_rule_id.as_deref()),
+            (
+                "element_layout",
+                field.component.element_layout_rule_id.as_deref(),
+            ),
+            ("delegation", field.component.delegation_rule_id.as_deref()),
+        ] {
+            if let Some(reference) = reference
+                && !rule_ids.contains(reference)
+            {
+                return Err(error("missing_registry_rule", &field.full_name));
+            }
+        }
+    }
     Ok((
         NasLibrary {
             schema_version: NAS_SCHEMA_VERSION.to_string(),
             registry_version: NAS_REGISTRY_VERSION,
+            rules,
         },
         NasMessage {
             full_name: root.to_string(),
