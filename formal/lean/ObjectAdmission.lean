@@ -275,11 +275,13 @@ structure SourceView (X : Type) where
   frame : RowOptions.Row → Option Nat
   edge : RowOptions.Row → Inverse.Edge
   accepts : RowOptions.Row → X → Prop
+  fallback : Option RowOptions.Row
 
 def LoweringExact (L : Lowering ws X t) (S : SourceView X) : Prop :=
   L.arm = S.arm ∧
     (∀ r, L.owner r = S.owner r ∧ L.frame r = S.frame r ∧
       L.edge r = S.edge r ∧ ∀ x, L.accepts r x ↔ S.accepts r x) ∧
+    L.fallbackSource = S.fallback ∧
     (∀ r, L.fallbackSource = some r →
       L.fallback = some ⟨t.ordered.length,S.owner r,S.frame r,S.edge r,S.accepts r⟩)
 
@@ -332,7 +334,8 @@ theorem fallback_source_exact (a : Authority) (site : Operands.Site) (n : Nat)
     (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
     (S : SourceView X) (hExact : LoweringExact L S)
     {e : ObjectRows.Entry X} (he : L.fallback = some e) :
-    ∃ r : RowOptions.Row, L.fallbackSource = some r ∧ r ∈ t.otherwiseRows ∧
+    ∃ r : RowOptions.Row, L.fallbackSource = some r ∧ S.fallback = some r ∧
+      r ∈ t.otherwiseRows ∧
       e.id = t.ordered.length ∧ e.owner = S.owner r ∧
       e.frame = S.frame r ∧ e.edge = S.edge r ∧
       ∀ x, e.accepts x ↔ S.accepts r x := by
@@ -343,12 +346,13 @@ theorem fallback_source_exact (a : Authority) (site : Operands.Site) (n : Nat)
       contradiction
   | some r =>
       have hb : L.fallback = some ⟨t.ordered.length,S.owner r,S.frame r,S.edge r,S.accepts r⟩ :=
-        (hExact.2.2 r hs)
+        (hExact.2.2.2 r hs)
       have eeq : e = ⟨t.ordered.length,S.owner r,S.frame r,S.edge r,S.accepts r⟩ :=
         Option.some.inj (he.symm.trans hb)
       refine ⟨r,rfl,?_⟩
       rw [eeq]
-      exact ⟨specsOf_fallback_mem a site n keys xs t ht L hs,rfl,rfl,rfl,rfl,fun _ => Iff.rfl⟩
+      exact ⟨(hExact.2.2.1.symm.trans hs),
+        specsOf_fallback_mem a site n keys xs t ht L hs,rfl,rfl,rfl,rfl,fun _ => Iff.rfl⟩
 
 theorem compiled_identity_resolves_source {specs : List (RowSpec ws X)}
     {j : Nat} {r : ObjectRows.Rule X} (h : (compile specs)[j]? = some r) :
