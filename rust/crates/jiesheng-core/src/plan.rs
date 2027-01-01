@@ -4928,9 +4928,11 @@ fn lower_checks(
                     ));
                 };
                 let width = repeated.element.width;
+                let ordered_key_supported = repeated.element.primitive == PrimitiveType::Unsigned
+                    || (repeated.element.primitive == PrimitiveType::Boolean && width == 1);
                 if width == 0
                     || width > 64
-                    || repeated.element.primitive != PrimitiveType::Unsigned
+                    || !ordered_key_supported
                     || (width < 64 && (a >= (1u64 << width) || b >= (1u64 << width)))
                 {
                     return Err(plan_error(

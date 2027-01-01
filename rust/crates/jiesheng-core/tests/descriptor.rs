@@ -12811,3 +12811,109 @@ message Child {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 30);
 }
+
+#[test]
+fn c2_ordered_list_checks_accept_boolean_repeated_elements() {
+    let followed_source = r#"syntax = "proto3";
+package pord;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pord.Ordered" };
+message Ordered {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "follow" KIND: FOLLOWED_BY SLOT: "xs" A: 1 B: 0 };
+  repeated bool xs = 1 [(codec.BITS) = 1, (codec.SEQUENCE_OF) = {
+    COUNT: { FIXED: 8 } MAX_PHYSICAL: 8
+  }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(followed_source);
+    let message = plan.contract.message("pord.Ordered").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x80], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 30);
+
+    let error = decode_plan(&plan, &[0xC0], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "pord.Ordered.CHECK[follow]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 24);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::boolean(true)]
+                .into_iter()
+                .chain((0..7).map(|_| Value::boolean(false)))
+                .collect(),
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x80]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 30);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(
+        values,
+        Value::repeated(values, vec![Value::boolean(true); 8]),
+    );
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.path, "pord.Ordered.CHECK[follow]");
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 24);
+
+    let adjacent_source = r#"syntax = "proto3";
+package pord;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pord.Ordered" };
+message Ordered {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "adjacent" KIND: ADJACENT_PAIRS SLOT: "xs" A: 1 B: 0 PHYSICAL: true
+  };
+  repeated bool xs = 1 [(codec.BITS) = 1, (codec.SEQUENCE_OF) = {
+    COUNT: { FIXED: 8 } MAX_PHYSICAL: 8
+  }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(adjacent_source);
+    let message = plan.contract.message("pord.Ordered").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 30);
+
+    let error = decode_plan(&plan, &[0x80], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "pord.Ordered.CHECK[adjacent]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 25);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            [true, false, true, false, true, false, true, false]
+                .into_iter()
+                .map(Value::boolean)
+                .collect(),
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAA]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 30);
+}

@@ -1098,6 +1098,7 @@ fn check_ordered_keys<'root, 'p>(
                 width: actual,
                 value,
             } if u64::from(*actual) == width => *value,
+            Value::Bool(value) if width == 1 => u64::from(*value),
             _ => return Err(fail(call, &site, Code::InvalidConditionState, Some(bit))),
         };
         if adjacent {
