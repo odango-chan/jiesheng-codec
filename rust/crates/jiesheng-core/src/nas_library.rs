@@ -100,6 +100,8 @@ pub struct NasLayoutStep {
     pub field: Option<String>,
     pub element_layout_rule_id: Option<String>,
     pub condition_rule_id: Option<String>,
+    pub length_width: Option<i32>,
+    pub length_derivation_rule_id: Option<String>,
     pub termination: Option<i32>,
     pub terminator_width_octets: Option<u64>,
     pub terminator_values: Vec<u64>,
@@ -442,6 +444,13 @@ fn validate_layout_step(
     {
         return Err(error("missing_layout_condition_rule", rule_id));
     }
+    if let Some(derivation_id) = &step.length_derivation_rule_id
+        && !rules
+            .iter()
+            .any(|rule| rule.id == *derivation_id && rule.kind == 7)
+    {
+        return Err(error("missing_layout_length_derivation_rule", rule_id));
+    }
     for nested in &step.steps {
         validate_layout_step(contract, rules, element_message, nested, rule_id)?;
     }
@@ -558,6 +567,9 @@ fn parse_layout_step(
         string_field(step_fields, "element_layout_rule_id", rule_id)?.map(str::to_string);
     let condition_rule_id =
         string_field(step_fields, "condition_rule_id", rule_id)?.map(str::to_string);
+    let length_width = enum_field(step_fields, "length_width", rule_id)?;
+    let length_derivation_rule_id =
+        string_field(step_fields, "length_derivation_rule_id", rule_id)?.map(str::to_string);
     let termination = enum_field(step_fields, "termination", rule_id)?;
     let terminator_width_octets = uint_field(step_fields, "terminator_width_octets", rule_id)?;
     let mut terminator_values = Vec::new();
@@ -589,6 +601,8 @@ fn parse_layout_step(
         field,
         element_layout_rule_id,
         condition_rule_id,
+        length_width,
+        length_derivation_rule_id,
         termination,
         terminator_width_octets,
         terminator_values,

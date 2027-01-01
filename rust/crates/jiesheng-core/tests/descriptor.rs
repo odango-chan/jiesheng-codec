@@ -15994,6 +15994,24 @@ fn nas_library_extracts_versioned_metadata_for_authentication_reject_and_request
                     && rule.kind == 1
                     && rule.readiness != 0)
         );
+        let option_layout = library
+            .rules
+            .iter()
+            .find(|rule| rule.id == "R-EPCO-PROTOCOL-OPTION-LAYOUT")
+            .unwrap()
+            .element_layout
+            .as_ref()
+            .unwrap();
+        let length_step = option_layout
+            .steps
+            .iter()
+            .find(|step| step.id == "length")
+            .unwrap();
+        assert_eq!(length_step.length_width, Some(1));
+        assert_eq!(
+            length_step.length_derivation_rule_id.as_deref(),
+            Some("R-LENGTH-PCO-OPTION-CONTENTS")
+        );
         let width = library
             .rules
             .iter()
