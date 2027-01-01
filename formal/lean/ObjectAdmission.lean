@@ -222,6 +222,27 @@ theorem specsOf_source (a : Authority) (site : Operands.Site) (n : Nat)
   have perm := adm.2.2.2.1
   exact (List.mem_filter.mp ((perm.mem_iff).mp hrowmem)).1
 
+theorem specsOf_ids_nodup (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t) :
+    ((specsOf (X := X) a site n keys xs t ht L).map (fun s => s.row.id)).Nodup := by
+  have adm := ObjectSets.table_admission a site n keys xs t ht
+  have hsrc : (t.source.map RowOptions.Row.id).Nodup := adm.1
+  have perm : t.ordered.Perm (t.source.filter fun r => !(r.otherwiseFlag.getD false)) :=
+    adm.2.2.2.1
+  have hfil : ((t.source.filter fun r => !(r.otherwiseFlag.getD false)).map RowOptions.Row.id).Nodup :=
+    List.Sublist.nodup
+      ((List.filter_sublist (p := fun r : RowOptions.Row => !(r.otherwiseFlag.getD false))).map RowOptions.Row.id)
+      hsrc
+  have hord : (t.ordered.map RowOptions.Row.id).Nodup :=
+    (perm.map RowOptions.Row.id).nodup_iff.mpr hfil
+  have hrows : (specsOf (X := X) a site n keys xs t ht L).map (fun s => s.row.id) =
+      t.ordered.map RowOptions.Row.id := by
+    rw [← specsOf_rows (X := X) a site n keys xs t ht L]
+    simp [List.map_map]
+  rw [hrows]
+  exact hord
+
 theorem specsOf_fallback_mem (a : Authority) (site : Operands.Site) (n : Nat)
     (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
     (_ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
