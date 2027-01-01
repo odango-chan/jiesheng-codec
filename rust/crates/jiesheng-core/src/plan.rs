@@ -3390,6 +3390,7 @@ fn lower_table_arm(
     contract: &SourceContract,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
 ) -> Result<TableArmSpec, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || contract_field.proto3_optional
@@ -3419,7 +3420,15 @@ fn lower_table_arm(
             }
             return Ok(TableArmSpec::Bits(bits));
         }
-        return match lower_octets(artifact, budget, &field, source, false, None, &[])? {
+        return match lower_octets(
+            artifact,
+            budget,
+            &field,
+            source,
+            false,
+            Some(scalar_fields),
+            &[],
+        )? {
             OctetLowering::Fixed(spec) if spec.octets > 0 && spec.rest_reserve_bits.is_none() => {
                 Ok(TableArmSpec::Octets(spec))
             }
@@ -3431,6 +3440,9 @@ fn lower_table_arm(
                     .is_some() =>
             {
                 Ok(TableArmSpec::PrefixedOctets(spec))
+            }
+            OctetLowering::Length(spec) if spec.max_octets.checked_mul(8).is_some() => {
+                Ok(TableArmSpec::LengthOctets(spec))
             }
             _ => Err(plan_error(
                 artifact,
@@ -3670,8 +3682,14 @@ fn lower_table_choice(
                         contract_message.full_name.clone(),
                     )
                 })?;
-                let spec =
-                    lower_table_arm(artifact, budget, contract, contract_field, source_field)?;
+                let spec = lower_table_arm(
+                    artifact,
+                    budget,
+                    contract,
+                    contract_field,
+                    source_field,
+                    scalar_fields,
+                )?;
                 if let Some(width) = arm_width {
                     if width != spec.width() {
                         return Err(plan_error(
@@ -3691,7 +3709,10 @@ fn lower_table_choice(
         } else {
             None
         };
-        if matches!(&spec, Some(TableArmSpec::PrefixedOctets(_))) && row.frame_prefix_bits.is_some()
+        if matches!(
+            &spec,
+            Some(TableArmSpec::PrefixedOctets(_) | TableArmSpec::LengthOctets(_))
+        ) && row.frame_prefix_bits.is_some()
         {
             return Err(plan_error(
                 artifact,

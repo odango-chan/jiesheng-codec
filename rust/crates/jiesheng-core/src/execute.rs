@@ -1482,7 +1482,14 @@ enum PreparedTableArm<'a> {
     Scalar(u64),
     Octets(&'a [u8]),
     Bits(&'a [u8]),
-    PrefixedOctets { bytes: &'a [u8], prefix_value: u64 },
+    PrefixedOctets {
+        bytes: &'a [u8],
+        prefix_value: u64,
+    },
+    LengthOctets {
+        bytes: &'a [u8],
+        expected_length: u64,
+    },
 }
 
 fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<PreparedTableArm<'a>> {
@@ -1522,6 +1529,29 @@ fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<Prepare
                         prefix_value,
                     },
                 )
+            }
+            _ => None,
+        },
+        TableArmSpec::LengthOctets(spec) => match value {
+            Value::Bytes(bytes) => {
+                let length = u64::try_from(bytes.len()).ok()?;
+                if length < spec.min_octets || length > spec.max_octets {
+                    return None;
+                }
+                let payload_bits = length.checked_mul(8)?;
+                let total_bits = spec.included_bits.checked_add(payload_bits)?;
+                let expected_length = if spec.unit_bits == 8 {
+                    if total_bits % 8 != 0 {
+                        return None;
+                    }
+                    total_bits / 8
+                } else {
+                    total_bits
+                };
+                Some(PreparedTableArm::LengthOctets {
+                    bytes,
+                    expected_length,
+                })
             }
             _ => None,
         },
@@ -2620,6 +2650,59 @@ fn decode_node<'p, 'root>(
                     };
                     let total_bits = prefix
                         .checked_mul(8)
+                        .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
+                    let payload_bits = total_bits
+                        .checked_sub(spec.included_bits)
+                        .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
+                    if payload_bits % 8 != 0 {
+                        return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+                    }
+                    let length = payload_bits / 8;
+                    if length < spec.min_octets || length > spec.max_octets {
+                        return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+                    }
+                    let bytes = match call.read_octets(frame, arm_site, length) {
+                        Ok(bytes) => bytes,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    Value::Bytes(bytes)
+                }
+                TableArmSpec::LengthOctets(spec) => {
+                    let length = match fields.get(spec.length_field) {
+                        Some(Presence::Present(Value::UInt { width, value }))
+                            if u64::from(*width) == spec.length_width =>
+                        {
+                            *value
+                        }
+                        Some(Presence::Present(Value::SInt { width, value }))
+                            if u64::from(*width) == spec.length_width =>
+                        {
+                            match u64::try_from(*value) {
+                                Ok(value) => value,
+                                Err(_) => {
+                                    return Err(fail(
+                                        call,
+                                        &arm_site,
+                                        Code::InvalidConditionState,
+                                        Some(start),
+                                    ));
+                                }
+                            }
+                        }
+                        _ => {
+                            return Err(fail(
+                                call,
+                                &arm_site,
+                                Code::InvalidConditionState,
+                                Some(start),
+                            ));
+                        }
+                    };
+                    let total_bits = length
+                        .checked_mul(spec.unit_bits)
                         .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
                     let payload_bits = total_bits
                         .checked_sub(spec.included_bits)
@@ -4698,6 +4781,62 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 )
             })?;
+            if let PreparedTableArm::LengthOctets {
+                expected_length, ..
+            } = &prepared
+            {
+                let TableArmSpec::LengthOctets(spec) = arm else {
+                    return Err(fail(
+                        call,
+                        &arm_site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                let effective_values = encode_effective_values(plan, values);
+                let supplied = match effective_values
+                    .as_ref()
+                    .unwrap_or(values)
+                    .get(&spec.length_field)
+                {
+                    Some(Value::UInt { width, value })
+                        if u64::from(*width) == spec.length_width =>
+                    {
+                        *value
+                    }
+                    Some(Value::SInt { width, value })
+                        if u64::from(*width) == spec.length_width =>
+                    {
+                        match u64::try_from(*value) {
+                            Ok(value) => value,
+                            Err(_) => {
+                                return Err(fail(
+                                    call,
+                                    &arm_site,
+                                    Code::InvalidConditionState,
+                                    Some(BitOffset(start)),
+                                ));
+                            }
+                        }
+                    }
+                    _ => {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InvalidConditionState,
+                            Some(BitOffset(start)),
+                        ));
+                    }
+                };
+                if supplied != *expected_length {
+                    return Err(fail(
+                        call,
+                        &arm_site,
+                        Code::InvalidLength,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            }
             let mut arm_start = start;
             if let Some(prefix_bits) = spec.prefix_bits {
                 if let Err(diagnostic) = call.write_bits(
@@ -4789,6 +4928,25 @@ fn encode_node<'p, 'root>(
                         let budget = call.budget();
                         return Err(exec_error(&diagnostic, budget));
                     }
+                }
+                PreparedTableArm::LengthOctets { bytes, .. } => {
+                    if let Err(diagnostic) =
+                        call.write_octets(frame, arm_site, frame.relative(arm_start), bytes)
+                    {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    arm_bits = u64::try_from(bytes.len())
+                        .ok()
+                        .and_then(|length| length.checked_mul(8))
+                        .ok_or_else(|| {
+                            fail(
+                                call,
+                                &arm_site,
+                                Code::ArithmeticOverflow,
+                                Some(BitOffset(arm_start)),
+                            )
+                        })?;
                 }
                 PreparedTableArm::PrefixedOctets {
                     bytes,
