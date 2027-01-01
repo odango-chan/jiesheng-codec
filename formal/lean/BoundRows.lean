@@ -139,10 +139,124 @@ theorem supplied (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
         exact Or.inr ⟨rfl,congrArg some ret⟩
   exact same_row _ _ _ _ _ _ ((lookup_exact _ _ _ _ _).mpr ⟨valid,hit⟩)
 
+def Supplied (dom : List Key) (evidence : Key → Bool) (s : Instance X) : Prop :=
+  ∀ k, s.keys s.whereAt = some k → k ∈ dom ∧ evidence k = true
+
+theorem evaluated_exact (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (child : Entry X → X → Bool) (s : Instance X)
+    (body : ∀ e x, child e x = true ↔ e.accepts x) :
+    evaluate ws rs fb child s = true ↔
+      s.bodies s.whereAt = none ∨
+      ∃ k x e, s.bodies s.whereAt = some x ∧ s.keys s.whereAt = some k ∧
+        within ws k = true ∧ lookup ws rs fb (some k) = .chosen e ∧
+          Payload x e := by
+  rw [local_check ws rs fb child s body, MemberAt]
+  constructor
+  · intro rel
+    cases hb : s.bodies s.whereAt with
+    | none => exact Or.inl rfl
+    | some x =>
+      obtain ⟨k,e,hk,fit,eff,pay⟩ := rel x hb
+      right
+      exact ⟨k,x,e,rfl,hk,fit,(lookup_exact _ _ _ _ _).mpr ⟨fit,eff⟩,pay⟩
+  · rintro (hb | ⟨k,x,e,hx,hk,fit,hit,pay⟩)
+    · intro y hy
+      rw [hb] at hy
+      contradiction
+    · intro y hy
+      rw [hx] at hy
+      obtain rfl := Option.some.inj hy
+      have choose := (lookup_exact _ _ _ _ _).mp hit
+      exact ⟨k,e,hk,choose.1,choose.2,pay⟩
+
+theorem executed_send_exact (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (dom : List Key) (arm : Inverse.Arm)
+    (evidence : Key → Bool)
+    (permit : SendAdmitted ws rs fb dom arm evidence)
+    (child : Entry X → X → Bool) (s : Instance X)
+    (body : ∀ e x, child e x = true ↔ e.accepts x)
+    (suppliedKeys : Supplied dom evidence s) :
+    evaluate ws rs fb child s = true ↔
+      s.bodies s.whereAt = none ∨
+      ∃ k x e, s.keys s.whereAt = some k ∧ s.bodies s.whereAt = some x ∧
+        k ∈ Inverse.index (table rs fb) dom (.data arm) evidence ∧
+        lookup ws rs fb (some k) = .chosen e ∧ Payload x e := by
+  rw [evaluated_exact ws rs fb child s body]
+  constructor
+  · rintro (hb | ⟨k,x,e,hx,hk,fit,hit,pay⟩)
+    · exact Or.inl hb
+    · right
+      have adm := permit.1
+      have writes := permit.2
+      have suppliedKey := suppliedKeys k hk
+      have send : Send rs fb dom arm evidence k x := by
+        refine ⟨suppliedKey.1,suppliedKey.2,e,((lookup_exact _ _ _ _ _).mp hit).2,?_,pay.2⟩
+        exact chosen_send_permits ws rs fb dom arm evidence adm writes k x e hit pay
+      have idx := (admitted_send_exact ws rs fb dom arm evidence adm k x).mp send
+      exact ⟨k,x,e,hk,hx,idx.1,hit,pay⟩
+  · rintro (hb | ⟨k,x,e,hk,hx,hidx,hit,pay⟩)
+    · exact Or.inl hb
+    · right
+      have cand := (candidates rs fb dom (.data arm) evidence k).mp hidx
+      have fit := permit.1.2.2.1 k cand.1
+      exact ⟨k,x,e,hx,hk,fit,hit,pay⟩
+
+theorem admitted_execution_contract (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (dom : List Key) (arm : Inverse.Arm)
+    (evidence : Key → Bool)
+    (permit : SendAdmitted ws rs fb dom arm evidence)
+    (child : Entry X → X → Bool) (s : Instance X)
+    (body : ∀ e x, child e x = true ↔ e.accepts x)
+    (suppliedKeys : Supplied dom evidence s) :
+    ((∀ k, lookup ws rs fb (some k) = .malformed ↔ within ws k = false) ∧
+     (∀ k, lookup ws rs fb (some k) = .miss ↔
+        within ws k = true ∧ (∀ r ∈ rs, ¬ matchesKey r.tests k) ∧ fb = none) ∧
+     (∀ k e, lookup ws rs fb (some k) = .chosen e ↔
+        within ws k = true ∧ EffectiveRow rs fb k e) ∧
+     (∀ k x, Send rs fb dom arm evidence k x ↔
+        k ∈ Inverse.index (table rs fb) dom (.data arm) evidence ∧
+          ∃ e, lookup ws rs fb (some k) = .chosen e ∧ Payload x e) ∧
+     (∀ k inv n left edge,
+        (Forward.forward (table rs fb) k inv n).result = .handoff k edge left ↔
+          (∃ e, EffectiveRow rs fb k e ∧ e.edge = edge) ∧
+            (Decision.visits k (rs.map bare)).length + left = n)) ∧
+    ((∀ k e₁ e₂, lookup ws rs fb (some k) = .chosen e₁ →
+        lookup ws rs fb (some k) = .chosen e₂ → e₁ = e₂) ∧
+     (∀ k ∈ dom, ∀ edge, Inverse.Chosen (table rs fb) k edge ↔
+        ∃ e, lookup ws rs fb (some k) = .chosen e ∧ e.edge = edge)) ∧
+    (evaluate ws rs fb child s = true ↔
+      s.bodies s.whereAt = none ∨
+      ∃ k x e, s.bodies s.whereAt = some x ∧ s.keys s.whereAt = some k ∧
+        within ws k = true ∧ lookup ws rs fb (some k) = .chosen e ∧
+          Payload x e) ∧
+    (evaluate ws rs fb child s = true ↔
+      s.bodies s.whereAt = none ∨
+      ∃ k x e, s.keys s.whereAt = some k ∧ s.bodies s.whereAt = some x ∧
+        k ∈ Inverse.index (table rs fb) dom (.data arm) evidence ∧
+        lookup ws rs fb (some k) = .chosen e ∧ Payload x e) := by
+  exact ⟨admitted_object_correspondence ws rs fb dom arm evidence permit.1,
+    admitted_object_closure ws rs fb dom arm evidence permit.1,
+    evaluated_exact ws rs fb child s body,
+    executed_send_exact ws rs fb dom arm evidence permit child s body suppliedKeys⟩
+
 def two (index : Nat) : Instance Nat :=
   ⟨[(7,index)],fun p => if p = [(7,1)] then some [0,1] else some [0,0],fun _ => some 1⟩
 
 def payload (e : Entry Nat) (x : Nat) := decide (x = e.id)
+
+/- One table key has one chosen entry, but two distinct physical call
+   paths may each consume that key in their own invocation. -/
+theorem two_paths :
+    let rs := [row 1 0 0,row 2 0 1]
+    let s : Instance Nat :=
+      {two 0 with keys := fun _ => some [0,1], bodies := fun _ => some 2}
+    let t : Instance Nat := {s with whereAt := [(7,1)]}
+    evaluate [1,1] rs none payload s = true ∧
+    evaluate [1,1] rs none payload t = true ∧
+    s.whereAt ≠ t.whereAt ∧
+    lookup [1,1] rs none (some [0,1]) = .chosen (row 2 0 1).entry := by
+  refine ⟨by decide,by decide,by decide,?_⟩
+  rfl
 
 theorem controls :
     let rs := [row 1 0 0,row 2 0 1]

@@ -309,10 +309,45 @@ def ArmBound (rs : List (Rule X)) (fb : Option (Entry X)) (arm : Arm) : Prop :=
   (∀ r ∈ rs, r.entry.edge.action = .value arm) ∧
     ∀ e, fb = some e → e.edge.action = .value arm
 
+def WritableRows (rs : List (Rule X)) (fb : Option (Entry X)) : Prop :=
+  (∀ r ∈ rs, r.entry.edge.writable = true) ∧
+    ∀ e, fb = some e → e.edge.writable = true
+
 def Admitted (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
     (dom : List Key) (arm : Arm) (evidence : Key → Bool) : Prop :=
   RowsFits ws rs ∧ IdsDistinct rs fb ∧
     DomainSound ws dom ∧ EvidenceSound ws evidence ∧ ArmBound rs fb arm
+
+def SendAdmitted (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
+    (dom : List Key) (arm : Arm) (evidence : Key → Bool) : Prop :=
+  Admitted ws rs fb dom arm evidence ∧ WritableRows rs fb
+
+theorem chosen_send_permits (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (dom : List Key) (arm : Arm)
+    (evidence : Key → Bool)
+    (permit : Admitted ws rs fb dom arm evidence) (writes : WritableRows rs fb)
+    (k : Key) (x : X) (e : Entry X)
+    (hit : lookup ws rs fb (some k) = .chosen e) (pay : Payload x e) :
+    permits (.data arm) k e.edge = true := by
+  obtain ⟨_,_,_,_,bound⟩ := permit
+  obtain ⟨rows,fallback⟩ := writes
+  have eff := ((lookup_exact ws rs fb k e).mp hit).2
+  obtain ⟨a,act⟩ := pay.1
+  rcases eff with ⟨pre,r,post,eq,no,yes,entryEq⟩ | ⟨noneRows,fbEq⟩
+  · have hm : r ∈ rs := by rw [eq]; simp
+    have action := bound.1 r hm
+    have wr := rows r hm
+    rw [entryEq] at action wr
+    rw [action] at act
+    have eqArm : arm = a := Action.value.inj act
+    subst a
+    simp [permits,action,wr]
+  · have action := bound.2 e fbEq
+    have wr := fallback e fbEq
+    rw [action] at act
+    have eqArm : arm = a := Action.value.inj act
+    subst a
+    simp [permits,action,wr]
 
 theorem admitted_send_exact (ws : List Nat) (rs : List (Rule X))
     (fb : Option (Entry X)) (dom : List Key) (arm : Arm)
