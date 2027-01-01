@@ -826,4 +826,162 @@ theorem compiled_first_source (a : Authority) (site : Operands.Site) (n : Nat)
     rw [hsr] at hfld
     exact ⟨hfld.1,hfld.2.1,hfld.2.2.1,hfld.2.2.2⟩
 
+theorem compiled_first_none (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (k : ObjectRows.Key)
+    (hord : t.ordered.find? (CallPaths.hitsKey t.widths k) = none) :
+    let specs := specsOf (X := X) a site n keys xs t ht L
+    ObjectRows.first k (compile specs) = none := by
+  intro specs
+  have hrows := specsOf_rows (X := X) a site n keys xs t ht L
+  have hmapfind : (specs.map RowSpec.row).find?
+      (CallPaths.hitsKey t.widths k) = none := by
+    rw [hrows]
+    exact hord
+  have hspecmap : (specs.find?
+      (fun s => ObjectRows.tuple s.tests k)).map RowSpec.row = none := by
+    rw [← source_hits_spec (X := X) (ws := t.widths) specs k]
+    exact hmapfind
+  have hspecnone : specs.find? (fun s => ObjectRows.tuple s.tests k) = none := by
+    cases hspec : specs.find? (fun s => ObjectRows.tuple s.tests k) with
+    | none => rfl
+    | some s => simp [hspec] at hspecmap
+  rw [ObjectRows.missing]
+  intro r hr
+  obtain ⟨s,hs,htests,_⟩ := compileFrom_mem (i := 0) (by simpa [compile] using hr)
+  intro hm
+  have htrue : ObjectRows.tuple s.tests k = true := by
+    rw [← htests]
+    exact (ObjectRows.tuple_exact _ _).mpr hm
+  exact (List.find?_eq_none.mp hspecnone s hs) htrue
+
+theorem compiled_lookup_source_ordered (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (k : ObjectRows.Key) (r : RowOptions.Row)
+    (hwithin : ObjectRows.within t.widths k = true)
+    (hord : t.ordered.find? (CallPaths.hitsKey t.widths k) = some r) :
+    let specs := specsOf (X := X) a site n keys xs t ht L
+    ∃ e, ObjectRows.lookup t.widths (compile specs) L.fallback (some k) = .chosen e ∧
+      e.owner = L.owner r ∧ e.frame = L.frame r ∧ e.edge = L.edge r ∧
+      (∀ x, e.accepts x ↔ L.accepts r x) := by
+  intro specs
+  obtain ⟨e,hfirst,ho,hf,he,hacc⟩ :=
+    compiled_first_source a site n keys xs t ht L k r hord
+  refine ⟨e,?_ ,ho,hf,he,hacc⟩
+  simp only [ObjectRows.lookup]
+  rw [hwithin]
+  simp only [if_true]
+  rw [hfirst]
+  simp
+
+theorem compiled_lookup_source_none (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (k : ObjectRows.Key)
+    (hwithin : ObjectRows.within t.widths k = true)
+    (hord : t.ordered.find? (CallPaths.hitsKey t.widths k) = none)
+    (hfb : t.otherwiseRows.head? = none) :
+    let specs := specsOf (X := X) a site n keys xs t ht L
+    ObjectRows.lookup t.widths (compile specs) L.fallback (some k) = .miss := by
+  intro specs
+  have hfirst := compiled_first_none a site n keys xs t ht L k hord
+  change ObjectRows.first k (compile specs) = none at hfirst
+  have hfallback : L.fallback = none := by
+    rw [← L.fallbackBuild,L.fallbackSourceEq]
+    simp [hfb]
+  simp only [ObjectRows.lookup]
+  rw [hwithin]
+  simp only [if_true]
+  rw [hfirst,hfallback]
+  simp
+
+theorem compiled_lookup_source_fallback (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (k : ObjectRows.Key) (r : RowOptions.Row)
+    (hwithin : ObjectRows.within t.widths k = true)
+    (hord : t.ordered.find? (CallPaths.hitsKey t.widths k) = none)
+    (hfb : t.otherwiseRows.head? = some r) :
+    let specs := specsOf (X := X) a site n keys xs t ht L
+    ∃ e, ObjectRows.lookup t.widths (compile specs) L.fallback (some k) = .chosen e ∧
+      e = ⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩ := by
+  intro specs
+  have hfirst := compiled_first_none a site n keys xs t ht L k hord
+  change ObjectRows.first k (compile specs) = none at hfirst
+  have hfsrc : L.fallbackSource = some r := by
+    rw [L.fallbackSourceEq]
+    exact hfb
+  have hfbEq : L.fallback =
+      some ⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩ := by
+    have hb := L.fallbackBuild
+    rw [hfsrc] at hb
+    simpa using hb.symm
+  refine ⟨⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩,?_ ,rfl⟩
+  simp only [ObjectRows.lookup]
+  rw [hwithin]
+  simp only [if_true]
+  rw [hfirst,hfbEq]
+  simp
+
+theorem entry_selected {i : ClosureProgram.Input} {p : ClosureProgram.Program}
+    {t : ObjectSets.Table} {k : ObjectRows.Key} {out : CallPaths.Entry}
+    (h : CallPaths.entry i p t k = some out) :
+    ∃ r, (t.ordered.find? (CallPaths.hitsKey t.widths k) <|>
+        t.otherwiseRows.head?) = some r ∧
+      out.dispatch = some (r.id,k) := by
+  unfold CallPaths.entry at h
+  dsimp only at h
+  cases hs : (t.ordered.find? (CallPaths.hitsKey t.widths k) <|>
+      t.otherwiseRows.head?) with
+  | none => simp [hs] at h
+  | some r =>
+    rw [hs] at h
+    simp only [Option.bind_some] at h
+    cases ht : r.target with
+    | none => rw [ht] at h; simp at h
+    | some x =>
+      cases x with
+      | member n => rw [ht] at h; simp at h
+      | entry s =>
+        rw [ht] at h
+        dsimp only at h
+        cases htl : TextLookup.typeName i.source.graph
+            (ImportRanks.rank i.source.graph) p.entry.file
+            (i.source.messages.map SchemaOwners.declaration) s.toList with
+        | none => rw [htl] at h; simp at h
+        | some d =>
+          rw [htl] at h
+          simp only [Option.map_some,Option.some.injEq] at h
+          exact Exists.intro r (And.intro rfl (by rw [← h]))
+
+theorem compiled_lookup_of_entry (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (i : ClosureProgram.Input) (p : ClosureProgram.Program) (k : ObjectRows.Key)
+    (hwithin : ObjectRows.within t.widths k = true) {out : CallPaths.Entry}
+    (hentry : CallPaths.entry i p t k = some out) :
+    let specs := specsOf (X := X) a site n keys xs t ht L
+    ∃ r e, out.dispatch = some (r.id,k) ∧
+      ObjectRows.lookup t.widths (compile specs) L.fallback (some k) = .chosen e ∧
+      e.owner = L.owner r ∧ e.frame = L.frame r ∧ e.edge = L.edge r ∧
+      (∀ x, e.accepts x ↔ L.accepts r x) := by
+  intro specs
+  obtain ⟨r,hs,hout⟩ := entry_selected hentry
+  cases hord : t.ordered.find? (CallPaths.hitsKey t.widths k) with
+  | some q =>
+    have hqr : q = r := by simpa [hord] using hs
+    subst hqr
+    obtain ⟨e,hlookup,ho,hf,he,hacc⟩ :=
+      compiled_lookup_source_ordered a site n keys xs t ht L k q hwithin hord
+    exact ⟨q,e,hout,hlookup,ho,hf,he,hacc⟩
+  | none =>
+    have hfb : t.otherwiseRows.head? = some r := by simpa [hord] using hs
+    obtain ⟨e,hlookup,heq⟩ :=
+      compiled_lookup_source_fallback a site n keys xs t ht L k r hwithin hord hfb
+    subst heq
+    exact ⟨r,⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩,
+      hout,hlookup,rfl,rfl,rfl,fun _ => Iff.rfl⟩
+
 end ObjectAdmission
