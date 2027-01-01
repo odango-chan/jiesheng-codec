@@ -60,7 +60,10 @@ jobs:
           for mode in base draft; do
             python -B "$TESTS/probe.py" "$OUT/$mode"
           done
-      - name: Test file defaults and deletion in private descriptor pools
+      - name: Compare rule bodies, reconstruct bit layouts and run finite NAS differentials
+        run: python -B "$TESTS/layout.py" "$OUT"
+      - name: Test file defaults
+        if: ${{ !cancelled() }} and deletion in private descriptor pools
         run: python -B "$TESTS/defaults.py" "$OUT/draft"
       - name: Check generated types and definition targets
         if: ${{ !cancelled() }}

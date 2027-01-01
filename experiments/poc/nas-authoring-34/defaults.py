@@ -46,7 +46,7 @@ def test(mode):
         assert not obj.DESCRIPTOR.fields_by_name[spare].has_presence
     print('ordinary scalar overrides', counts)
     return {m.name+'.'+f.name: pool.FindMessageTypeByName(domain+m.name).fields_by_name[f.name].has_presence
-            for fd in inputs if fd.package == domain and fd.name.startswith(('nas_5g','nas_common'))
+            for fd in inputs if fd.package + "." == domain and fd.name.startswith(('nas_5g','nas_common'))
             for m in fd.message_type for f in m.field}
 
 
