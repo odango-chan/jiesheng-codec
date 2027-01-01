@@ -1,7 +1,11 @@
 """Review-only reachability and differential witnesses. Never an input to Load."""
 import csv
 import json
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -53,6 +57,7 @@ assert all(types[k].options.HasExtension(nas.IE) for k in seeds)
 print('Standalone', join(x.split('.')[-1] for x in seeds))
 from_roots = defaultdict(set)
 paths = Counter()
+slots = Counter()
 
 
 def expand(k, root, parents):
@@ -62,6 +67,7 @@ def expand(k, root, parents):
         return
     for field in types[k].field:
         paths[root] += 1
+        slots[root, k] += 1
         if field.type_name:
             expand(field.type_name.lstrip('.'), root, parents | {k})
 
@@ -72,6 +78,12 @@ assert all(from_roots[n] for n in types)
 direct = {n for n in types if from_roots[n] & roots}
 print('Closure', len(direct), len(types)-len(direct), sum(paths[k] for k in roots), sum(paths[k] for k in seeds))
 assert (len(direct), sum(paths.values())) == (435, 5955)
+assert (sum(paths[k] for k in roots), sum(paths[k] for k in seeds)) == (5866, 89)
+# phase3/scope_review.py attributes by declaring type across all calls.
+shared = [(r, k, n) for (r, k), n in slots.items() if r in seeds and k in direct]
+print('Standalone paths through message-reachable types', shared)
+assert sum(n for _, _, n in shared) == 7
+assert sum(n for (_, k), n in slots.items() if k in direct) == 5873
 inventory = []
 for fd in business + [files['common/types.proto']]:
     definitions = [qualify(fd, m) for m in fd.message_type] + [n for n, path in enums.items() if path == fd.name]
@@ -147,6 +159,7 @@ for rid, record in history.items():
     report.append(dict(rule=rid, family=record['kind'], prior_status=record['status'],
                        prior_action=record['action'], potential=role, structural_owners=join(owners),
                        roots=join(hits & roots), independent=join(hits & seeds)))
+assert exposure == {'message': 795, 'independent': 38}
 print('Prior effects by potential type reach', exposure)
 save('prior-exposure.csv', report)
 
@@ -186,7 +199,7 @@ assert fixed == {0: 6, 1: 7, 3: 10, 8: 8, 9: 13, 10: 12, 11: 12, 12: 17, 13: 12,
 assert [(r.code, r.per_point) for r in boundary.rows if r.per_point] == [(5, 6)]
 assert (boundary.min_points, boundary.max_points) == (3, 15)
 shape = types[prefix+'SorGeographicalAreaDescription']
-assert member(shape, 'shape_description').type == 12  # TYPE_BYTES
+assert member(shape, 'shape_description').type == member(shape, 'shape_description').TYPE_BYTES
 sizes = {b: fixed.get(b >> 4, 6*(b & 15) if 0x53 <= b <= 0x5f else None) for b in range(256)}
 assert sum(n is None for n in sizes.values()) == 83
 
@@ -242,3 +255,91 @@ summary = dict(equivalent=False, scope='structural potential and local fragments
                qos_valid_counts=64, qos_local_range_only=32)
 (dest/'review-summary.json').write_text(json.dumps(summary, indent=2))
 print('ePCO UL/DL fragments, VLAN 128/256 flag differences, SOR 13 adjacent pairs, QoS 64/96 counts')
+
+# Negative controls in a disposable copy, never fall back to the official tree.
+sources = out/'native/src'
+entries = sorted(sources.glob('entry/*.proto'))
+support = {'core/options.proto', 'nas_rc1.proto', 'nas_format.proto'}
+shared_files = {str(p.relative_to(sources)) for p in sources.rglob('*.proto') if p not in entries} - support
+assert len(entries) == len(roots) and len(shared_files) == 8
+assert {row['file'] for row in inventory if row['message_roots']} == shared_files
+with tempfile.TemporaryDirectory() as temp:
+    base = Path(temp)/'isolated'
+    shutil.copytree(sources, base)
+    cmd = ['protoc', '-I.', '-I'+os.environ['RUNNER_TEMP']+'/pb/include',
+           '--descriptor_set_out=entry.pb', 'entry/RegistrationRequest.proto']
+    subprocess.run(cmd, cwd=base, check=True)
+    for path in sorted(shared_files):
+        copy = base/path
+        copy.rename(base/'omitted')
+        p = subprocess.run(cmd, cwd=base, capture_output=True, text=True)
+        assert p.returncode and path+': File not found' in p.stderr, (path, p.stderr[:500])
+        (base/'omitted').rename(copy)
+print('Removed each of eight non-entry sources in isolation, all eight imports failed as expected')
+unused = [r['symbol'] for r in inventory if not r['message_roots'] and not r['independent']]
+assert unused == [prefix+'PacketFilterComponentType']
+codes = {v.number for f in business for e in f.enum_type if qualify(f, e) in unused for v in e.value}
+arms = types[prefix+'PacketFilterComponent'].field
+labels = [f.options.Extensions[nas.COMPONENT].discriminator for f in arms if f.name != 'unknown']
+assert len(labels) == len(set(labels)) == 25 and set(labels) == codes - {0}
+print('No field type edge to', unused, '25 distinct nonzero numbers match 25 explicit arm keys')
+
+from nas_5gmm_ies_pb2 import SorGeographicalAreaDescriptions
+from nas_5gsm_ies_pb2 import QosRule, ServiceLevelAaContainer
+
+# Two *PB* partitions, same projected NAS octets. Only the first meets the
+# polygon boundary. All-zero coordinates test framing, not geometry.
+def partition(first):
+    obj = SorGeographicalAreaDescriptions()
+    for header, n in [(0x53, first), (0, 24-first)]:
+        item = obj.descriptions.add(shape_description=bytes(n))
+        item.type_of_shape.value = header
+    copy = type(obj).FromString(obj.SerializeToString())
+    assert obj == copy
+    return bytes([len(copy.descriptions)]) + b''.join(
+        bytes([e.type_of_shape.value])+e.shape_description for e in copy.descriptions)
+
+
+assert partition(18) == partition(17) and spans(partition(18)) == [20, 27]
+# Clause-level presence, irrespective of actual procedure, direction or QFI value.
+tail_rows = []
+for code in range(1, 7):
+    for first in (False, True):
+        for second in (False, True):
+            msg = QosRule(rule_operation_code=code)
+            if first:
+                msg.qos_rule_precedence = 0
+            if second:
+                msg.qos_flow_identifier = 1
+                msg.segregation.value = False
+            copy = QosRule.FromString(msg.SerializeToString())
+            assert (copy.HasField('qos_rule_precedence'), copy.HasField('qos_flow_identifier')) == (first, second)
+            valid = first and second if code == 1 else not (first or second) if code == 2 else first or not second
+            tail_rows.append(dict(operation=code, precedence=first, qfi_octet=second, clause_shape=valid))
+assert sum(x['clause_shape'] for x in tail_rows) == 14
+save('qos-tail.csv', tail_rows)
+# Compare the current oracle (not the older pre-correction modification policy).
+def trailers(expr):
+    if expr.HasField('operand'):
+        if expr.operand.kind == nas.NAS_CONDITION_OPERAND_KIND_TRAILER_OCTETS:
+            yield tuple(expr.operand.integer_values)
+    for part in [expr.all_of, expr.any_of]:
+        for child in part.operands:
+            yield from trailers(child)
+
+
+for suffix, expected in [('PRECEDENCE', [(1, 2)]), ('QFI-OCTET', [(2,), (2,)])]:
+    bindings = reg['R-QOSRULE-'+suffix].condition.bindings
+    assert [v for b in bindings for v in trailers(b.expression)] == expected
+
+# Historical service-level AA pairing is directional. Repeated preserves
+# order, including orders that missed the historical adjacency constraint.
+pairing = reg['R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING'].consistency.sequence_pairing
+assert pairing.adjacent and not pairing.one_to_one
+assert list(pairing.first_values) == [64] and list(pairing.second_values) == [112]
+for tags in [[64, 112], [112, 64], [112], [64]]:
+    msg = ServiceLevelAaContainer()
+    for tag in tags:
+        msg.parameters.add(parameter_type=tag)
+    assert [e.parameter_type for e in type(msg).FromString(msg.SerializeToString()).parameters] == tags
+print('SOR two splits, QoS 14/24 clause shapes, AA four tag orders (PB representability only)')

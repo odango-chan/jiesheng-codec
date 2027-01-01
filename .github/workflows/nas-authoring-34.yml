@@ -11,27 +11,6 @@ on:
 permissions:
   contents: read
 jobs:
-  clauses:
-    if: github.event.pull_request.number == 68
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Check the archived M–U1 TS 24.501 V19.6.2 source pin
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
-          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
-          if ! command -v pdftotext; then
-            sudo apt-get update -qq
-            sudo apt-get install -y poppler-utils
-          fi
-          pdftotext -layout -f 969 -l 990 nas.pdf sor.txt
-          pdftotext -layout -f 1050 -l 1090 nas.pdf qos.txt
-          # Restrict review output to the relevant release, clauses and labels.
-          sed -n '1182,1227p' qos.txt | tr -s ' '
-          grep -in -C 2 -E 'NOTE 1:.*(QFI|QoS|segregation|octet m)' qos.txt | tr -s ' ' | head -60
   authoring:
     env:
       TESTS: experiments/poc/nas-authoring-34
