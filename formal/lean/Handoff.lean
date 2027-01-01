@@ -154,6 +154,28 @@ theorem step_cases (lim : Vector) (a : Site) (b : Binding V R a.width)
   · left
     exact ⟨fit,step_bound lim a b s fit⟩
 
+theorem step_matches_call (lim : Vector) (a : Site) (b : Binding V R a.width)
+    (s : State (Frame V) Book) (fit : Fit a s) :
+    let r := b.invoke s.staged s.pos a.cap
+    let resp := fun (_ : Unit) (_ : Nat) (cap : Vector) => response cap r
+    let d := Delegate.call lim a.cap s.book s.pos a.width resp ()
+    (∃ dim, scan lim s.book (request a.cap) order = some dim ∧
+      d = ⟨.exhausted dim,s.book,.exactUsage,0⟩ ∧
+      step lim a b s = .fail (.exhausted a.path s.pos dim) s.book []) ∨
+    (scan lim s.book (request a.cap) order = none ∧
+      d = Delegate.finish s.book a.cap s.pos a.width (response a.cap r) ∧
+      step lim a b s = finished a s b r) := by
+  dsimp only
+  cases hscan : scan lim s.book (request a.cap) order with
+  | some dim =>
+    left
+    refine ⟨dim,rfl,?_,step_scan lim a b s fit dim hscan⟩
+    rw [Delegate.call,hscan]
+  | none =>
+    right
+    refine ⟨rfl,?_,step_finished lim a b s fit hscan⟩
+    rw [Delegate.call,hscan]
+
 def select (lim : Vector) (a : Site) (on : Bool) (b : Option (Binding V R a.width)) : Action V :=
   if on then match b with
     | none => fun s => .fail (.unsupported a.path) s.book []
