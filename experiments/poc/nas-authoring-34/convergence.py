@@ -304,12 +304,70 @@ def identity_headers():
     print('Identity octets 256, differing keys 224, differing arms 216',flush=True)
 
 
+def ladn_occurrences():
+    # TS 24.501 V19.6.2 tables 8.2.7.54.1.1 and 8.2.19.1.1.
+    # Test the length envelope alone and one distinguishable empty content.
+    key = 'extended_ladn_information'
+    direct = b.products['ConfigurationUpdateCommand']
+    parent = b.products['RegistrationAccept']
+    embedded = b.products['Type6IeContainerEntry']
+    nested = 'registration_accept_type_6_ie_container'
+    a = direct.fields_by_name[key]
+    z = embedded.fields_by_name[key]
+    assert a.message_type is z.message_type
+    assert interval(z)[0]==(0,1784)
+    assert b.keymap(embedded,z.containing_oneof)[key]==1
+    for field,tag in [(a,0x78),(parent.fields_by_name[nested],0x7d)]:
+        use = field.GetOptions().Extensions[b.opt.O]
+        assert use.iei==tag and b.opt.NasIeFormat.Name(use.format)=='TLV_E'
+    direct_cls = message_factory.GetMessageClass(direct)
+    registration_cls = message_factory.GetMessageClass(parent)
+    x = direct_cls()
+    assert not x.HasField(key)
+    getattr(x,key).SetInParent()
+    y = direct_cls.FromString(x.SerializeToString())
+    assert y.HasField(key) and not getattr(y,key).ladns
+    u = registration_cls()
+    e = getattr(u,nested).entries.add(iei=1)
+    getattr(e,key).SetInParent()
+    v = registration_cls.FromString(u.SerializeToString())
+    item, = getattr(v,nested).entries
+    assert item.iei==1 and item.WhichOneof('value')==key and not getattr(item,key).ladns
+    counts = Counter()
+    samples = []
+    for n in range(65536):
+        total = 3+n
+        ok_direct = 3<=total<=1787
+        ok_embedded = 15<=total<=1787
+        assert not ok_embedded or ok_direct
+        counts[ok_direct,ok_embedded] += 1
+        if n<13 or n in (1783,1784,1785,65535):
+            samples.append(dict(length=n,tlve=total,direct=ok_direct,embedded=ok_embedded))
+    assert counts=={(True,True):1773,(True,False):12,(False,False):63751}
+    save('ladn-lengths',samples)
+    print('LADN length envelopes',counts,flush=True)
+
+
 def counterexamples():
     # Independently pinned TS 24.501 V19.6.2, pp. 932, 1084, 1101.
     # These are raw local values. Do not interpret PB acceptance as NAS acceptance.
     cases = [('CipheringDataSet','c0_length',5,0,16),
              ('IpHeaderCompressionConfiguration','max_cid',16,1,16383),
              ('PduSessionPairId','pdu_session_pair_id',8,0,6)]
+    # Include every other raw UIntN gap; only the three controls above
+    # have independent protocol endpoints in this test.
+    checked = {(k,name):(w,lo,hi) for k,name,w,lo,hi in cases}
+    cases = []
+    for r in old:
+        k,name,p = r['owner'],r['field'],r['properties']
+        f = b.products[k].fields_by_name[name]
+        if not re.fullmatch(r'UInt\d+',kind(f)) or 'value_min' not in p or 'value_max' not in p:
+            continue
+        lo,hi = int(p['value_min']),int(p['value_max'])
+        if interval(f)[0] != (0,(1<<width(f))-1) or (lo,hi)==interval(f)[0]:
+            continue
+        cases.append((k,name,width(f),lo,hi))
+    assert len(cases)==14
     rows = []
     for k,name,w,lo,hi in cases:
         m = b.products[k]
@@ -325,11 +383,18 @@ def counterexamples():
             box = getattr(y,name)
             assert box.HasField('value') and box.value==n
             excluded += int(not lo<=n<=hi)
+        assert excluded==(1<<w)-(hi-lo+1)>0
+        if (k,name) in checked:
+            assert checked[k,name]==(w,lo,hi)
         rows.append(dict(owner=k,field=name,domain=why,width=w,lower=lo,upper=hi,
+                         basis='table' if (k,name) in checked else 'historical',
                          candidates=1<<w,outside=excluded))
-    assert [r['outside'] for r in rows]==[15,49153,249]
+    assert sorted(r['outside'] for r in rows if r['basis']=='table')==[15,249,49153]
     save('scalar-controls',rows)
-    print('Scalar controls',rows,flush=True)
+    for basis in ('table','historical'):
+        batch = [r for r in rows if r['basis']==basis]
+        print('Scalar controls',basis,len(batch),sum(r['candidates'] for r in batch),
+              sum(r['outside'] for r in batch),flush=True)
 
 
 def audit():
@@ -385,6 +450,9 @@ def compare(comp,prior,coverage,label,expected):
                    if r['status']==gap and not r['attribute'].startswith('value_')}
     assert coordinates==({('FiveGsMobileIdentity','type_of_identity','bit_msb')} if label=='attribute'
                          else {('ExtendedVlanPcpDeiComponent','pcp','bit_msb')})
+    assert (summary['attributes'],summary['sites'])==(
+        ({match:492,partial:249,gap:105},{match:182,partial:120,gap:69}) if label=='attribute'
+        else ({match:164,partial:118,gap:14},{match:67,partial:48,gap:10}))
     summary['by_property']=byprop
     summary['open_fields_by_type']=Counter(dict(((r['owner'],r['field']),r['type'])
                                                for r in rows if r['status']==gap).values())
@@ -401,4 +469,5 @@ if __name__=='__main__':
     collision_checks()
     counterexamples()
     identity_headers()
+    ladn_occurrences()
     audit()
