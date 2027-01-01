@@ -162,4 +162,17 @@ theorem existence (i : Input) (a : ChoiceUse.Evidence) (s : Schema) :
     obtain ⟨_,scope,ep,en,ev,mn,mv,fn,fv⟩ := hp
     exact ⟨w,scope,ep,en,ev,mn,mv,fn,fv,rest⟩
 
+theorem model_of_admitted (i : Input) (a : ChoiceUse.Evidence) (s : Schema)
+    (h : LinkedSchema.Admitted i a s) : model i a s := by
+  obtain ⟨hp,dag,disp,order,gmap,gcheck⟩ := h
+  have w := spellable i s.program hp
+  exact ⟨w,hp.2.1,hp.2.2.1,hp.2.2.2.1,hp.2.2.2.2.1,
+    hp.2.2.2.2.2.1,hp.2.2.2.2.2.2.1,hp.2.2.2.2.2.2.2.1,hp.2.2.2.2.2.2.2.2,
+    dag,disp,order,gmap,gcheck⟩
+
+theorem reconstruct_admitted (i : Input) (a : ChoiceUse.Evidence) (s : Schema)
+    (h : LinkedSchema.Admitted i a s) :
+    ∃ xs, interpret {i with requests := xs} a = some s :=
+  (existence i a s).mp (model_of_admitted i a s h)
+
 end ProgramSpelling
