@@ -17142,3 +17142,34 @@ fn nas_real_service_request_round_trips_padding_and_optional_paging_masks() {
     missing.extend_from_slice(&[0x28, 0x01, 0x03]);
     assert!(decode_plan(&plan, &missing, limits).is_err());
 }
+
+#[test]
+fn nas_library_extracts_alternate_iei_and_condition_reference() {
+    let bytes = nas_entry_descriptor("PduSessionModificationRequest");
+    let descriptor = read_lenient(&bytes).unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let (library, message) = jiesheng_core::nas_library::inspect(
+        &contract,
+        "ca.protocol.nas.v1.PduSessionModificationRequest",
+    )
+    .unwrap();
+    let field = message
+        .fields
+        .iter()
+        .find(|field| field.full_name.ends_with(".mapped_eps_bearer_contexts"))
+        .unwrap();
+    assert_eq!(field.component.alternate_iei.len(), 1);
+    let alternate = &field.component.alternate_iei[0];
+    assert_eq!(alternate.iei, 0x7F);
+    assert_eq!(alternate.iei_width_bits, Some(8));
+    assert_eq!(
+        alternate.condition_rule_id.as_deref(),
+        Some("R-MAPPED-EPS-LEGACY-IEI-7F")
+    );
+    assert!(
+        library
+            .rules
+            .iter()
+            .any(|rule| rule.id == "R-MAPPED-EPS-LEGACY-IEI-7F" && rule.kind == 5)
+    );
+}

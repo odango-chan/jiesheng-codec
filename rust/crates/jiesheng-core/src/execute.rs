@@ -5048,11 +5048,25 @@ fn encode_node<'p, 'root>(
                 ));
             }
             let selector = if spec.prefix_bits.is_some() {
-                let mut supplied = spec.rows.iter().filter(|row| {
-                    row.body_fields
-                        .iter()
-                        .any(|field| values.contains_key(field) && !consumed.contains(field))
-                });
+                let all_supplied: Vec<_> = spec
+                    .rows
+                    .iter()
+                    .filter(|row| {
+                        row.body_fields
+                            .iter()
+                            .any(|field| values.contains_key(field) && !consumed.contains(field))
+                    })
+                    .collect();
+                let writable_supplied: Vec<_> = all_supplied
+                    .iter()
+                    .copied()
+                    .filter(|row| !row.receive_only)
+                    .collect();
+                let mut supplied = if writable_supplied.is_empty() {
+                    all_supplied.into_iter()
+                } else {
+                    writable_supplied.into_iter()
+                };
                 let supplied_row = supplied.next();
                 if supplied.next().is_some() {
                     return Err(fail(

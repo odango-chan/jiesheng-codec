@@ -130,6 +130,14 @@ pub struct NasLengthDerivation {
     pub length_width_rule_id: Option<String>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NasAlternateIei {
+    pub iei: u64,
+    pub iei_width_bits: Option<u64>,
+    pub condition_rule_id: Option<String>,
+    pub spec_ref: Option<String>,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NasFieldFamily {
     M,
@@ -153,6 +161,7 @@ impl NasFieldFamily {
 pub struct NasComponent {
     pub iei: Option<u64>,
     pub iei_width_bits: Option<u64>,
+    pub alternate_iei: Vec<NasAlternateIei>,
     pub format: Option<i32>,
     pub category: Option<i32>,
     pub encoding_order: Option<u64>,
@@ -710,9 +719,28 @@ fn parse_component(
 ) -> Result<NasComponent, NasLibraryError> {
     let fields = fields_of(option)?;
     let path = option.extension.as_str();
+    let mut alternate_iei = Vec::new();
+    for alternate in fields.iter().filter(|field| field.name == "alternate_iei") {
+        let DecodedValue::Message {
+            fields: alternate_fields,
+            ..
+        } = &alternate.value
+        else {
+            return Err(error("malformed_alternate_iei", path));
+        };
+        alternate_iei.push(NasAlternateIei {
+            iei: uint_field(alternate_fields, "iei", path)?
+                .ok_or_else(|| error("missing_alternate_iei", path))?,
+            iei_width_bits: uint_field(alternate_fields, "iei_width_bits", path)?,
+            condition_rule_id: string_field(alternate_fields, "condition_rule_id", path)?
+                .map(str::to_string),
+            spec_ref: string_field(alternate_fields, "spec_ref", path)?.map(str::to_string),
+        });
+    }
     Ok(NasComponent {
         iei: uint_field(fields, "iei", path)?,
         iei_width_bits: uint_field(fields, "iei_width_bits", path)?,
+        alternate_iei,
         format: enum_field(fields, "format", path)?,
         category: enum_field(fields, "category", path)?,
         encoding_order: uint_field(fields, "encoding_order", path)?,
@@ -990,6 +1018,15 @@ pub fn inspect(
                 if rule.kind != expected_kind {
                     return Err(error("registry_rule_kind_mismatch", &field.full_name));
                 }
+            }
+        }
+        for alternate in &field.component.alternate_iei {
+            if let Some(condition) = &alternate.condition_rule_id
+                && !rules
+                    .iter()
+                    .any(|rule| rule.id == *condition && rule.kind == 5)
+            {
+                return Err(error("missing_alternate_condition_rule", &field.full_name));
             }
         }
     }
@@ -2240,12 +2277,13 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                 .component
                 .value_bits
                 .is_some_and(|bits| (1..=7).contains(&bits));
-        let mut iei_bits = 8u64;
-        if narrow_tv {
-            iei_bits = 8 - field.component.value_bits.unwrap_or(0);
-            if iei >= (1u64 << iei_bits) {
-                return Err(lower_error("unsupported_iei_width", &field.full_name));
-            }
+        let iei_bits = if narrow_tv {
+            8 - field.component.value_bits.unwrap_or(0)
+        } else {
+            field.component.iei_width_bits.unwrap_or(8)
+        };
+        if !(1..=8).contains(&iei_bits) || iei >= (1u64 << iei_bits) {
+            return Err(lower_error("unsupported_iei_width", &field.full_name));
         }
         let arm = match format {
             3 if narrow_tv => {
@@ -2337,42 +2375,62 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
             }
             _ => vec![arm_field],
         };
+        let tag_mask = (1u64 << iei_bits) - 1;
+        let mut rows = vec![TableChoiceArm {
+            case: iei,
+            row_id: format!("iei_{iei:02x}"),
+            spec: Some(arm.clone()),
+            body_fields: supplied_fields.clone(),
+            receive_only: false,
+            otherwise: false,
+            mask: tag_mask,
+            skip: false,
+            unsupported: false,
+            denied: false,
+            frame_prefix_bits: None,
+        }];
+        for alternate in &field.component.alternate_iei {
+            if alternate
+                .iei_width_bits
+                .is_some_and(|width| width != iei_bits)
+                || alternate.iei == 0
+                || alternate.iei >= (1u64 << iei_bits)
+                || alternate.iei == iei
+            {
+                return Err(lower_error("unsupported_alternate_iei", &field.full_name));
+            }
+            rows.push(TableChoiceArm {
+                case: alternate.iei,
+                row_id: format!("alt_iei_{:02x}", alternate.iei),
+                spec: Some(arm.clone()),
+                body_fields: supplied_fields.clone(),
+                receive_only: true,
+                otherwise: false,
+                mask: tag_mask,
+                skip: false,
+                unsupported: false,
+                denied: false,
+                frame_prefix_bits: None,
+            });
+        }
+        rows.push(TableChoiceArm {
+            case: 0,
+            row_id: "absent".to_string(),
+            spec: None,
+            body_fields: Vec::new(),
+            receive_only: false,
+            otherwise: true,
+            mask: 0,
+            skip: false,
+            unsupported: false,
+            denied: false,
+            frame_prefix_bits: None,
+        });
         children.push(CheckedNode::TableChoice(TableChoiceSpec {
             selectors: Vec::new(),
             selector_name: field.full_name.clone(),
             prefix_bits: Some(iei_bits),
-            rows: vec![
-                TableChoiceArm {
-                    case: iei,
-                    row_id: format!("iei_{iei:02x}"),
-                    spec: Some(arm),
-                    body_fields: supplied_fields.clone(),
-                    receive_only: false,
-                    otherwise: false,
-                    mask: if iei_bits == 64 {
-                        u64::MAX
-                    } else {
-                        (1u64 << iei_bits) - 1
-                    },
-                    skip: false,
-                    unsupported: false,
-                    denied: false,
-                    frame_prefix_bits: None,
-                },
-                TableChoiceArm {
-                    case: 0,
-                    row_id: "absent".to_string(),
-                    spec: None,
-                    body_fields: Vec::new(),
-                    receive_only: false,
-                    otherwise: true,
-                    mask: 0,
-                    skip: false,
-                    unsupported: false,
-                    denied: false,
-                    frame_prefix_bits: None,
-                },
-            ],
+            rows,
             arm_fields: supplied_fields,
         }));
     }
