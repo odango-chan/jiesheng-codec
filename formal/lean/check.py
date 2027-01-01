@@ -331,7 +331,12 @@ REQUIRED = {"CheckLink.same", "CheckLink.linked",
             "Declarations.interpretation_unique", "Declarations.path_unique",
             "Declarations.path_complete", "Wire.read_written", "Frames.walk_exact",
             "Wire.emit_exact", "Wire.take_exact", "Wire.octet_owner", "Wire.outside_frame",
-            "Frames.length_bridge", "Frames.exact_handoff", "Frames.bounded_sequence"}
+            "Frames.length_bridge", "Frames.exact_handoff", "Frames.bounded_sequence",
+            "Declarations.agree_iff", "Declarations.agree_cons_iff",
+            "Declarations.compose_single", "Declarations.compose_accepts",
+            "Declarations.compose_duplicate_explicit", "Declarations.agree_false_of_distinct",
+            "Declarations.two_le_length_of_distinct_mem",
+            "Declarations.compose_conflicting_fallbacks"}
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
 

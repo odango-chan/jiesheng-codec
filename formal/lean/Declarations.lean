@@ -65,6 +65,187 @@ theorem constraint_intersection (a b c d n : Nat) :
   · simp only [reduceCtorEq, false_and, exists_false, false_iff]
     omega
 
+structure Attach (α : Type) where
+  accepts : α → Bool
+  explicit : List α
+  fallback : Option α
+
+def agree [DecidableEq α] : List α → Bool
+  | [] => true
+  | [_] => true
+  | x :: y :: ys => decide (x = y) && agree (y :: ys)
+
+theorem agree_iff [DecidableEq α] (xs : List α) :
+    agree xs = true ↔ ∀ x ∈ xs, ∀ y ∈ xs, x = y := by
+  induction xs with
+  | nil => simp [agree]
+  | cons x xs ih =>
+    cases xs with
+    | nil => simp [agree]
+    | cons y ys =>
+      simp only [agree,Bool.and_eq_true,decide_eq_true_eq,ih]
+      constructor
+      · rintro ⟨hxy,rest⟩ a ha b hb
+        rcases List.mem_cons.mp ha with rfl | ha'
+        · rcases List.mem_cons.mp hb with rfl | hb'
+          · rfl
+          · exact hxy.trans (rest y (by simp) b hb')
+        · rcases List.mem_cons.mp hb with rfl | hb'
+          · exact (hxy.trans (rest y (by simp) a ha')).symm
+          · exact rest a ha' b hb'
+      · intro all
+        exact ⟨all x (by simp) y (by simp),fun a ha b hb =>
+          all a (List.mem_cons_of_mem x ha) b (List.mem_cons_of_mem x hb)⟩
+
+theorem agree_cons_iff [DecidableEq α] (d : α) (rest : List α) :
+    agree (d :: rest) = true ↔ ∀ e ∈ d :: rest, e = d := by
+  constructor
+  · intro h e he
+    exact ((agree_iff _).mp h d (by simp) e he).symm
+  · intro h
+    apply (agree_iff _).mpr
+    intro a ha b hb
+    exact (h a ha).trans (h b hb).symm
+
+def compose [DecidableEq α] (ls : List (Attach α)) : Option (Option α) :=
+  let xs := ls.flatMap Attach.explicit
+  let ds := ls.filterMap Attach.fallback
+  match xs with
+  | [] =>
+    match ds with
+    | [] => some none
+    | [d] => if ls.all (fun l => l.accepts d) then some (some d) else none
+    | _ => none
+  | [x] =>
+    match ds with
+    | [] => if ls.all (fun l => l.accepts x) then some (some x) else none
+    | [_] => if ls.all (fun l => l.accepts x) then some (some x) else none
+    | _ => none
+  | _ => none
+
+theorem compose_single [DecidableEq α] (xs : List α) (d : Option α) :
+    compose [⟨fun _ => true,xs,d⟩] = slot d xs := by
+  cases d with
+  | none =>
+    cases xs with
+    | nil => rfl
+    | cons x xs =>
+      cases xs with
+      | nil => simp [compose,slot]
+      | cons y ys => simp [compose,slot]
+  | some a =>
+    cases xs with
+    | nil => simp [compose,slot]
+    | cons x xs =>
+      cases xs with
+      | nil => simp [compose,slot]
+      | cons y ys => simp [compose,slot]
+
+theorem compose_accepts [DecidableEq α] (ls : List (Attach α)) (x : α)
+    (h : compose ls = some (some x)) : ∀ l ∈ ls, l.accepts x = true := by
+  unfold compose at h
+  dsimp only at h
+  cases hx : ls.flatMap Attach.explicit with
+  | nil =>
+    cases hd : ls.filterMap Attach.fallback with
+    | nil => simp [hx,hd] at h
+    | cons d rest =>
+      cases rest with
+      | cons d2 rest2 => simp [hx,hd] at h
+      | nil =>
+        simp only [hx,hd] at h
+        split at h
+        · rename_i ok
+          have hdx : d = x := Option.some.inj (Option.some.inj h)
+          subst x
+          exact List.all_eq_true.mp ok
+        · simp at h
+  | cons x0 xs =>
+    cases xs with
+    | cons y ys => simp [hx] at h
+    | nil =>
+      cases hd : ls.filterMap Attach.fallback with
+      | nil =>
+        simp only [hx,hd] at h
+        split at h
+        · rename_i ok
+          have hdx : x0 = x := Option.some.inj (Option.some.inj h)
+          subst x0
+          exact List.all_eq_true.mp ok
+        · simp at h
+      | cons d rest =>
+        cases rest with
+        | cons d2 rest2 => simp [hx,hd] at h
+        | nil =>
+          simp only [hx,hd] at h
+          split at h
+          · rename_i ok
+            have hdx : x0 = x := Option.some.inj (Option.some.inj h)
+            subst x0
+            exact List.all_eq_true.mp ok
+          · simp at h
+
+theorem compose_duplicate_explicit [DecidableEq α] (ls : List (Attach α))
+    (x y : α) (rest : List α)
+    (h : ls.flatMap Attach.explicit = x :: y :: rest) : compose ls = none := by
+  unfold compose
+  dsimp only
+  rw [h]
+
+theorem agree_false_of_distinct [DecidableEq α] (xs : List α) {d e : α}
+    (hd : d ∈ xs) (he : e ∈ xs) (hne : d ≠ e) : agree xs = false := by
+  cases h : agree xs with
+  | false => rfl
+  | true =>
+    have eq := (agree_iff xs).mp h d hd e he
+    contradiction
+
+theorem two_le_length_of_distinct_mem [DecidableEq α] {xs : List α} {d e : α}
+    (hd : d ∈ xs) (he : e ∈ xs) (hne : d ≠ e) : 2 ≤ xs.length := by
+  cases xs with
+  | nil => simp at hd
+  | cons x xs =>
+    cases xs with
+    | nil =>
+      simp only [List.mem_singleton] at hd he
+      exact False.elim (hne (hd.trans he.symm))
+    | cons y ys => simp
+
+theorem compose_conflicting_fallbacks [DecidableEq α] (ls : List (Attach α))
+    {d e : α} (hd : d ∈ ls.filterMap Attach.fallback)
+    (he : e ∈ ls.filterMap Attach.fallback) (hne : d ≠ e) :
+    compose ls = none := by
+  have hlen : 2 ≤ (ls.filterMap Attach.fallback).length :=
+    two_le_length_of_distinct_mem hd he hne
+  unfold compose
+  dsimp only
+  cases hx : ls.flatMap Attach.explicit with
+  | nil =>
+    cases hdlist : ls.filterMap Attach.fallback with
+    | nil =>
+      rw [hdlist] at hlen
+      simp at hlen
+    | cons d' rest =>
+      cases rest with
+      | nil =>
+        rw [hdlist] at hlen
+        simp at hlen
+      | cons d2 rest2 => simp
+  | cons x xs =>
+    cases xs with
+    | cons y ys => simp
+    | nil =>
+      cases hdlist : ls.filterMap Attach.fallback with
+      | nil =>
+        rw [hdlist] at hlen
+        simp at hlen
+      | cons d' rest =>
+        cases rest with
+        | nil =>
+          rw [hdlist] at hlen
+          simp at hlen
+        | cons d2 rest2 => simp
+
 /- A2-COMMON-003. Interned names and member IDs. The type environment
    supplies edges only for available singular messages. No outer fallback. -/
 structure Env where
