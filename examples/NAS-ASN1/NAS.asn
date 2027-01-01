@@ -34,6 +34,10 @@ Bit8 ::= BIT STRING (SIZE (8))
 Bit32 ::= BIT STRING (SIZE (32))
 Bit64 ::= BIT STRING (SIZE (64))
 
+-- No independent input. The following CHOICE supplies the physical key.
+Selector3 ::= NULL
+Selector4 ::= NULL
+
 -- Physical item counts and lengths in octets
 -- ===================================================================
 Count16 ::= UInt16
@@ -2072,7 +2076,7 @@ SorGeographicalAreaDescriptions ::= SEQUENCE {
 }
 
 SorGeographicalAreaDescription ::= SEQUENCE {
-    type-of-shape UInt4,
+    type-of-shape Selector4,
     shape CHOICE {
         point [0] OCTET STRING (SIZE (6)),
         circle [1] OCTET STRING (SIZE (7)),
@@ -2940,7 +2944,7 @@ RequestedQosRules ::= SEQUENCE {
 QosRule ::= SEQUENCE {
     qos-rule-identifier UInt8,
     length-of-qos-rule Length16,
-    rule-operation-code QosRuleOperationCode,
+    rule-operation-code Selector3,
     dqr Boolean,
     operation CHOICE {
         create [1] QosCreate,
@@ -3884,7 +3888,11 @@ UnknownInformationElements ::= SEQUENCE {
 
 -- Named number domains
 -- ===================================================================
-NasIeFormat ::= INTEGER (0..255)
+NasIeFormat ::= INTEGER {
+    nas-ie-format-unspecified(0), nas-ie-format-v(1), nas-ie-format-t(2),
+    nas-ie-format-tv(3), nas-ie-format-lv(4), nas-ie-format-tlv(5),
+    nas-ie-format-lv-e(6), nas-ie-format-tlv-e(7)
+} (0..255)
 
 AccessTypeValue ::= INTEGER {
     access-type-value-reserved-0(0),
@@ -4629,16 +4637,6 @@ QosFlowParameterIdentifier ::= INTEGER {
     qos-flow-parameter-identifier-averaging-window(6),
     qos-flow-parameter-identifier-eps-bearer-identity(7)
 } (0..255)
-
-QosRuleOperationCode ::= INTEGER {
-    qos-rule-operation-code-unspecified(0),
-    qos-rule-operation-code-create-new-qos-rule(1),
-    qos-rule-operation-code-delete-existing-qos-rule(2),
-    qos-rule-operation-code-modify-existing-qos-rule-and-add-packet-filters(3),
-    qos-rule-operation-code-modify-existing-qos-rule-and-replace-all-packet-filters(4),
-    qos-rule-operation-code-modify-existing-qos-rule-and-delete-packet-filters(5),
-    qos-rule-operation-code-modify-existing-qos-rule-without-modifying-packet-filters(6)
-} (0..7)
 
 RecurrencePattern ::= INTEGER {
     recurrence-pattern-everyday(0),

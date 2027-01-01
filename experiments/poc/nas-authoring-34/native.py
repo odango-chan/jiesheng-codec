@@ -92,6 +92,8 @@ def project():
         lines.append('message '+name+' {')
         current = ''
         for i,(group,f) in enumerate(slots(t),1):
+            if types.get(f['type'],{}).get('type')=='NULL':
+                continue
             if group!=current:
                 if current:
                     lines.append('  }')
@@ -162,7 +164,9 @@ def compare():
             if previous in old:
                 assert previous==name,(k,f.name,previous,name)
                 graph[k].append(name)
-            if f.type==f.TYPE_ENUM and name!='NasIeFormat':
+            if types.get(name,{}).get('type')=='NULL':
+                s['selector_slots']+=1
+            elif f.type==f.TYPE_ENUM:
                 assert previous==name
             if name in ('UInt64','UInt36'):
                 assert f.type==f.TYPE_UINT64 or previous==name
@@ -215,6 +219,8 @@ def compare():
     s['messages']=len(roots)
     s['structures']=len(old)
     assert (s['paths'],s['fields'],s['repeated'],s['choices'],s['arms'],s['old_Component_sites'])==(9238,1973,100,39,183,553)
+    assert s['selector_slots']==2
+    s['projected_fields']=s['fields']-s['selector_slots']
     print('Native graph',dict(s),flush=True)
     table('members',rows)
     table('roots',paths)
