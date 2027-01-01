@@ -71,3 +71,15 @@ The NAS adapter expands implicit carriers during object projection (§4.4.1), th
 Check condition ownership per absolute target and direction. BOTH occupies both directions and overlaps either individual direction. Split bindings still identify one rule. Both SUCI interpretations read the raw SUPI format from the same ancestor. Reject this specialization on missing direction, overlap or ambiguous ancestor. For a QoS rule, check the use-site count source against the selected list owner. Only that call's outer stop changes. Reject specialization if the rule limit, item region or trailer shape cannot be established in order. See the [NAS delta](../profiles/nas/nas-schema-mapping.md#a4-repair).
 
 For the generated NAS profile, join SHAPE_TABLE to the existing BOUNDARY by rule ID in every closure. Reject missing, ambiguous or inconsistent source, rows, widths and count bounds before admitting this specialization. Only the selected path consumes a value. See [source versus generated readiness](../profiles/nas/incomplete-rule-impact-audit.md#a4-restricted).
+
+<a id="authoring-expansion"></a>
+## Proposed V1 structural expansion
+
+**PROPOSED · [scope](../architecture/schema-contract.md#authoring-revision).** Use the original descriptor graph as input to the [source relation](semantic-contracts.md#authoring-relation). Never discard the original option slices. No rewritten descriptor serves as a second source.
+
+1. Resolve edition, scope and field identity. Reject a missing required source or a conflicting explicit statement before considering defaults. Treat a synthetic oneof only as presence.
+2. Form the ordered product, taking a real group once at its declared position. Lower it to the existing C2 and the group to C4. Preserve a pure choice's existing direct C4 versus explicit C2 frame distinction. A product containing a check, another member or a separately observable frame cannot lose that frame. Do not silently infer an empty product or synthesize a selected arm.
+3. For repeated members form C6 only after resolving its stop and projection. Demand a unique typed key for C4 and one owner for each consumed bit. Apply [type defaults](type-system.md#authoring-types) and [encoding defaults](encoding-rules.md#authoring-text) from prior independent evidence only. No circular width inference or matching by field names. Compare candidates across all use sites, including alternate paths.
+4. Record each inferred fact with its original declaration, unit, source of evidence and default rule. Preserve supplied facts as supplied. Reject conflicting interpretations, unresolved necessary facts or unsupported combinations through existing admission categories. Perform the normal static checks before any plan is published.
+
+For example a preceding derived integer and a repeated child are insufficient to choose an element count over a byte extent. Require the missing relationship. Keep direction, boundary and call-specific obligations distinct even when a child type is shared. Generation loss must not be repaired by guessing a default.

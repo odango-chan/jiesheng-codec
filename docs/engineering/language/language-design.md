@@ -122,3 +122,21 @@ Retain their distinct responsibilities. A library may supply them by expansion. 
 | LAYOUT | Field | Group physical accesses. PB order alone cannot partition shared units. | 3+5 / 3+4 in 8 | C2 A3 |
 | DELEGATE | Field | Use for real bounded external calls. Preserve opaque data directly otherwise. | exact return / short return | C10 A5 |
 | CHECK | Message | Ordered exit assertion on completed facts. Keep separate from activation. | echo equal / mismatch | C2 A6 |
+
+<a id="authoring-v1"></a>
+## Proposed V1 revision for structural declarations
+
+**PROPOSED · [#68](https://github.com/odango-chan/jiesheng-codec/pull/68).** This section applies only under the [revision boundary](../architecture/schema-contract.md#authoring-revision). It adds no extension number, entry point, registry, or new surface notation. The explicit RC1 rules above remain the baseline for existing inputs.
+
+Start with the abstract value. Use ASN.1 SEQUENCE for an ordered product, CHOICE for a named alternative and SEQUENCE OF for a list. Use the PB message, real oneof and repeated field as their structural carriers. A member needs no COMPONENT merely to belong to its parent. Preserve the meaning of any explicit fact. In particular, dropping a carrier for a required explicit fact makes the declaration incomplete.
+
+| Declaration | Structure obtained once | Independent information still required |
+|---|---|---|
+| Ordered message | One product in declaration order. A real group occupies one slot. | Presence obligations, framing, checks, fixed regions and any exceptional placement |
+| Real oneof | Named alternatives with separate member identities | Selection key, where it comes from, its relation to each arm, empty and unknown cases |
+| Repeated field | Ordered members of one element type | Count or other unique stop, extent, progress, size domain and skip policy |
+| Constrained scalar or octet value | Host and [type interpretation](type-system.md#authoring-types) | Width or size where independent, legal values and direction-specific treatment |
+
+Use [the structural expansion](compilation-design.md#authoring-expansion) only when each independent fact is available. A tagless PB union does not supply a wire discriminator. An ordered list does not promise a count prefix. ASN.1 SIZE constrains values. It supplies neither a transmission unit nor a length codec. Do not infer a field's protocol role from its spelling or PB number. Keeping the same instruction tree under CHOICE, SEQUENCE or a side table would retain the same authoring burden.
+
+For example, a product containing a header, a real choice and a repeated suffix keeps exactly that order. A separate count for the suffix must still bind to it. If two lengths are possible and neither is uniquely bound, reject admission. See the [decision and witnesses](../decisions/README.md#authoring-decision).

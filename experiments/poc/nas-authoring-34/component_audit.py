@@ -5,6 +5,7 @@ from itertools import product
 import json
 
 from google.protobuf import descriptor_pool, message_factory
+from google.protobuf.message import DecodeError
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
 from core import options_pb2 as core
 import nas_rc1_pb2 as nas
@@ -115,6 +116,89 @@ def probe_width(n, w):
     return total
 
 
+def collisions(fds, stripped, types, hosts):
+    # Independent non-injectivity witnesses. Mutate test descriptors only.
+    found = []
+    def trial(owner, keys, test, left, right):
+        alt = deepcopy(fds)
+        m, = [m for fd in alt.file if fd.options.HasExtension(nas.MODULE)
+              for m in fd.message_type if m.name==owner]
+        ps = [options(fields(m)[k]) for k in keys]
+        original = left(ps)
+        test(ps)
+        revised = right(ps)
+        assert original != revised and erase(alt) == stripped
+        found.append([owner, original, revised])
+
+    def widths(ps):
+        ps[0].bit_width, ps[1].bit_width = 8,8
+
+    def word(ps):
+        assert sum(p.bit_width for p in ps)==16
+        result = (1<<ps[1].bit_width) | 1
+        return result.to_bytes(2,'big').hex()
+
+    trial('FiveGsGutiIdentity', ['amf_set_id','amf_pointer'], widths, word, word)
+    assert found[-1][1:] == ['0041','0101']
+
+    def swap(ps):
+        ps[0].discriminator,ps[1].discriminator = ps[1].discriminator,ps[0].discriminator
+
+    def select(ps):
+        return ['remote','local'][[p.discriminator for p in ps].index(16)]
+
+    trial('PacketFilterComponent', ['ipv4_remote_address','ipv4_local_address'], swap, select, select)
+    trial('QosAddFilters', ['count'], lambda p:setattr(p[0],'value_min',0),
+          lambda p:p[0].value_min==0, lambda p:p[0].value_min==0)
+    trial('DownlinkAdditionalParameter', ['qos_rules'], lambda p:setattr(p[0],'format',nas.TLV),
+          lambda p:(4).to_bytes(2 if p[0].format==nas.TLV_E else 1,'big').hex(),
+          lambda p:(4).to_bytes(2 if p[0].format==nas.TLV_E else 1,'big').hex())
+    # Explicit counterexample for empty PB lists.
+    assert not hosts['PacketFilter']().components
+    assert options(fields(types['PacketFilter'])['components']).repetition == nas.NAS_IE_REPETITION_REPEATED_REQUIRED
+    assert options(fields(types['UnknownInformationElements'])['elements']).decoder_only
+    return found
+
+
+def strings(a, b, types, clean):
+    # This tests the proposed adapter's value mapping. It is not Load.
+    name = 'ServiceLevelDeviceId'
+    full, bare = types[name].field[0], clean[name].field[0]
+    assert full.type==full.TYPE_STRING and facts(options(full))=={'utf8':True}
+    assert not bare.HasField('oneof_index') and bare.label!=bare.LABEL_REPEATED
+    assert not bare.options.HasExtension(nas.COMPONENT)
+    ie = clean[name].options.Extensions[nas.IE]
+    assert (ie.value_min_octets,ie.value_max_octets)==(1,255)
+    cases = Counter()
+    for value in ['', 'A', '\0', '\ufeffX', 'é', 'e\u0301', '结绳', '🧶', 'A'*255, 'A'*256, '界'*85, '界'*86]:
+        body = value.encode('utf-8', errors='strict')
+        valid = 1 <= len(body) <= 255
+        for cls in (a[name], b[name]):
+            obj = cls(device_id=value)
+            obj = cls.FromString(obj.SerializeToString())
+            assert obj.HasField('device_id') and not cls().HasField('device_id')
+            assert obj.device_id.encode('utf-8') == body
+            assert body.decode('utf-8') == obj.device_id
+            assert (ie.value_min_octets <= len(obj.device_id.encode()) <= ie.value_max_octets) == valid
+        cases['inside' if valid else 'outside'] += 1
+    for raw in ('80','c080','eda080','e282','f4908080'):
+        data = bytes.fromhex(raw)
+        try:
+            data.decode('utf-8', errors='strict')
+        except UnicodeDecodeError:
+            cases['invalid_utf8'] += 1
+        else:
+            raise AssertionError(raw)
+        for cls in (a[name], b[name]):
+            try:
+                cls.FromString(bytes([10,len(data)])+data)
+            except (ValueError, DecodeError):
+                cases['pb_invalid'] += 1
+            else:
+                raise AssertionError(raw)
+    return cases
+
+
 def audit(out, dest, original, types, entries):
     fds = FileDescriptorSet.FromString((out/'candidate/gen/all.pb').read_bytes())
     stripped = erase(fds)
@@ -191,6 +275,8 @@ def audit(out, dest, original, types, entries):
                 totals['bit_probes'] += probe_width(p.bit_width,spans[k])
             elif args==dict(bit_octet=1) and not i and not m.oneof_decl and not m.options.HasExtension(nas.STRUCTURE):
                 control = 'local-origin'
+            elif args==dict(utf8=True) and f.type==f.TYPE_STRING and len(m.field)==1 and m.options.HasExtension(nas.IE):
+                control = 'proposed-string'
             if p.discriminator_source_kind:
                 selector[nas.NasDiscriminatorSourceKind.Name(p.discriminator_source_kind)] += 1
                 if p.HasField('discriminator'):
@@ -214,6 +300,11 @@ def audit(out, dest, original, types, entries):
     assert len(ledger)==553 and delta=={'same':505,'added':46,'edited':2}
     assert (totals['pb_fields'],totals['arms'],totals['repeated']) == (1973,183,100)
     assert blank['wrapper-domain']==19
+    assert blank=={'wrapper-domain':19,'bounded-singleton':10,'local-origin':2,'proposed-string':1,'retain':521}
+    examples = collisions(fds, stripped, types, b)
+    text_checks = strings(a,b,types,clean)
+    print('Collision witnesses', examples, flush=True)
+    print('Normalization UTF8',dict(text_checks), flush=True)
     save(dest,'components-all',ledger)
     save(dest,'choice-groups',groups)
     save(dest,'component-reach',[dict(root=r, paths=entries[r][0], annotated=hits_by_root[r])
@@ -222,6 +313,6 @@ def audit(out, dest, original, types, entries):
     print('Erasure families',dict(reasons),dict(selector),sum(attrs.values()),flush=True)
     print('Erasure local',dict(blank),[r['owner'] for r in ledger if r['local_candidate'] in
           ('bounded-singleton','local-origin')],flush=True)
-    summary = dict(families=reasons,attributes=attrs,prior=delta,controls=blank,totals=totals,
+    summary = dict(collisions=examples, string_trials=text_checks, families=reasons,attributes=attrs,prior=delta,controls=blank,totals=totals,
                    selectors=selector,scope='PB projection and scoped counterexamples only')
     (dest/'component-audit.json').write_text(json.dumps(summary,indent=2,sort_keys=True))

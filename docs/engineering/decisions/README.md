@@ -29,3 +29,12 @@ Use a record to explain the engineering choice. The linked contract determines i
 [Evidence archive](../../archive/README.md) · [Edition review](../../publications/AGENTS.md)
 
 [Runtime review chronology](runtime-studies.md) preserves the design, counterexample and assurance sources for the first sixteen rounds of #44.
+
+<a id="authoring-decision"></a>
+## Structural authoring and COMPONENT
+
+**PROPOSED · [#34](https://github.com/odango-chan/jiesheng-codec/issues/34), [#68](https://github.com/odango-chan/jiesheng-codec/pull/68).** Reuse the [earlier layout study](../../archive/through-m/audit-54.md) and the [scope of the frozen decision](../README.md#status). The Owner authorized a Language V1 revision for review. This does not move the accepted baseline.
+
+Compare retaining explicit facts, dropping every annotation, and using [structural defaults](../language/language-design.md#authoring-v1) where an independent witness exists. The last approach preserves the distinction between the shape of a value and its wire interpretation. Two different bit splits and two opposite assignments of tagged arms can produce the same unannotated PB structure. Moving those facts to another option, external table or implementation would not eliminate them. Keep the explicit form where the default lacks a unique interpretation. Revisit broader omission only with a discriminator, boundary and outcome argument independent of member names and old rules.
+
+[Experimental evidence](../../../experiments/poc/nas-authoring-34/component_audit.py) · [Assurance and edition impact](../language/language-implementation-proof.md).
