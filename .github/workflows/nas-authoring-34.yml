@@ -54,6 +54,10 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/checker" --no-audit --no-fund pyright@1.1.414
           export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
           python -B "$TESTS/parameter_trials.py" "$OUT" reference -I"$RUNNER_TEMP/pb/include"
+      - name: Test a fixed public instance library and native ASN.1 reading comments
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/instance_trials.py" "$OUT" reference -I"$RUNNER_TEMP/pb/include"
       - name: Compile historical authoring source for comparison only
         run: |
           mkdir -p "$OUT"/{previous,src/core}
