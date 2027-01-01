@@ -12753,3 +12753,61 @@ message Child {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 28);
 }
+
+#[test]
+fn c2_parent_scope_presence_reads_guarded_parent_fields() {
+    let source = r#"syntax = "proto3";
+package ppar;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".ppar.Parent" };
+message Parent {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  uint32 extra = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+  Child child = 3 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+}
+message Child {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "parent-present" TEST_EXPR: { PRESENT: "../extra" } };
+  uint32 payload = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let parent = plan.contract.message("ppar.Parent").unwrap();
+    let child = plan.contract.message("ppar.Child").unwrap();
+    let (flags, extra) = (parent.fields[0].id, parent.fields[1].id);
+    let payload = child.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xAA, 0x55], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 40);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(extra, Value::uint(8, 0xAA).unwrap());
+    input.insert(payload, Value::uint(8, 0x55).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA, 0x55]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 40);
+
+    let error = decode_plan(&plan, &[0x00, 0x55], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.path, "ppar.Child.CHECK[parent-present]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 30);
+
+    let mut invalid = EncodeInput::new();
+    invalid.insert(flags, Value::uint(8, 0).unwrap());
+    invalid.insert(payload, Value::uint(8, 0x55).unwrap());
+    let error = encode_plan(&plan, &invalid, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 30);
+}
