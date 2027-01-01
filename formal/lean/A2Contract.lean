@@ -1,5 +1,6 @@
 import AuthorLegal
 import ProgramSpelling
+import SchemaReads
 
 namespace A2Contract
 
@@ -57,5 +58,27 @@ theorem author_contract (a : AuthorLegal.Author) :
     exact legal_interpretation_unique a hs ht
   · exact illegal_rejected a
   · exact legal_faithful_spelling a
+
+theorem operand_origin_contract (i : ClosureProgram.Input) (p : ClosureProgram.Program)
+    (e : SchemaReads.Events) (root : Nat) (calls : List Nat)
+    (u : SourceDecl.Use) (word : Names.Word) (v : Operands.Binding)
+    (hp : ClosureProgram.Interprets i p)
+    (ok : SchemaReads.covers p e = true) (act : Bool)
+    (h : Operands.bind (SchemaReads.site i p e root calls u) word act = some v) :
+    (act = false ∧ e.rank v.event < e.rank u.event ∧
+      v.activation = false ∧ v.spelling = word ∧
+      (∃ m ∈ i.source.messages, ∃ d ∈ m.schema.fields, d.id = v.occurrence)) ∨
+    (act = true ∧ e.rank v.event < e.rank u.event ∧
+      v.activation = true ∧ v.spelling = word ∧
+      (∃ m ∈ i.source.messages, ∃ d ∈ m.schema.fields, d.id = v.occurrence)) := by
+  cases act with
+  | false =>
+      obtain ⟨rank,activation,source,_⟩ := SchemaReads.ref_origin hp ok h
+      left
+      exact ⟨rfl,rank,activation,Operands.spelling _ _ _ _ h,source⟩
+  | true =>
+      obtain ⟨rank,activation,spelling,source⟩ := SchemaReads.present_origin ok h
+      right
+      exact ⟨rfl,rank,activation,spelling,source⟩
 
 end A2Contract
