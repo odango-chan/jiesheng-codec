@@ -109,6 +109,9 @@ def components(dest, old, new):
     def arguments(p):
         return {f.name: value for f, value in p.ListFields()} if p is not None else {}
 
+    turnover = [sum(len(arguments(side[k])) for k in keys)
+                for side, keys in ((b, added),(a, removed),(b, edited),(a, edited))]
+    print('Projected COMPONENT attribute counts, added/retired/retained after/before', turnover)
     ledger = []
     counts = Counter()
     for key in sorted(added | removed | edited):
@@ -185,10 +188,12 @@ def components(dest, old, new):
                                 added=(owner, f.name) in added))
     save(dest, 'adjacency', adj)
     assert sum(r['added'] and r['bound'] for r in adj) == 5
+    assert len(adj) == 47 and sum(r['bound'] for r in adj) == 31
+    assert all(r['bound'] for r in adj if r['bits']==4)
     assert any(r['owner']=='PacketFilter' and not r['bound'] for r in adj)
     print('Parameter trials', dict(dropped), tests, dict(groups), fixed, 'adjacent/bound',
           len(adj), sum(r['bound'] for r in adj), '4-bit', sum(r['bits']==4 for r in adj))
-    return dict(gross=len(added), retired=len(removed), edited=len(edited), width_bounds=dict(dropped),
+    return dict(attributes=turnover, gross=len(added), retired=len(removed), edited=len(edited), width_bounds=dict(dropped),
                 size_pairs=fixed, adjacency=len(adj), links=sum(r['bound'] for r in adj), **groups)
 
 def contracts(dest, types):
@@ -247,6 +252,34 @@ def contracts(dest, types):
     return results
 
 
+def grouped(wire):
+    """Independent inverse for the three list shapes on the finite fixture alphabet."""
+    end = 3 + int.from_bytes(wire[1:3], 'big')
+    if end < 4 or end > len(wire):
+        return None
+    op, dqr, n = wire[3] >> 5, wire[3] >> 4 & 1, wire[3] & 15
+    # Only list interpretation is shared. The obligations remain independent.
+    if op not in range(1,7) or (op in (2,6) and n) or (op in (3,5) and not n):
+        return None
+    stride = 0 if op in (2,6) else 1 if op == 5 else 3
+    left = 4 + n * stride
+    permitted = (2,) if op == 1 else (0,) if op == 2 else (0,1,2)
+    if end-left not in permitted:
+        return None
+    items = [wire[4+i*stride:4+(i+1)*stride] for i in range(n)]
+    if stride == 3:
+        assert all(item[0] >> 4 == 3 and item[1:] == bytes([1,1]) for item in items)
+    ids = [item[0] & 15 for item in items]
+    return (wire[0], op, dqr, ids, wire[left:end]), wire[end:]
+
+
+def pack_grouped(values):
+    rule, op, dqr, ids, tail = values
+    data = bytes(ids) if op == 5 else b''.join(bytes([48+i,1,1]) for i in ids)
+    size = 1 + len(data) + len(tail)
+    return bytes([rule, size//256, size%256, op*32+16*dqr+len(ids)])+data+tail
+
+
 def differential(parse, emit):
     # Independent factored interpretation of TS 24.501 table 9.11.4.13.1.
     # Compare the current six-arm PB probes with one shared list per kind
@@ -262,6 +295,8 @@ def differential(parse, emit):
         trailer = bytes([0 if dqr else 255, (64 if dqr else 0) if ul else 63, 0])[:tail]
         payload = bytes([(op<<5) | (dqr<<4) | n])+sequence+trailer
         wire = bytes([23])+len(payload).to_bytes(2,'big')+payload
+        reduced = grouped(wire+successor)
+        assert (reduced is not None) == (permitted_count and permitted_tail)
         try:
             obj, rest = parse(wire+successor, ul)
         except ValueError:
@@ -271,6 +306,7 @@ def differential(parse, emit):
         assert permitted_count and permitted_tail and rest == successor
         arm = obj.WhichOneof('operation')
         body = getattr(obj, arm)
+        assert obj.DESCRIPTOR.fields_by_name[arm].GetOptions().Extensions[nas.COMPONENT].discriminator == op
         assert obj.qos_rule_identifier.value == 23 and obj.dqr.value == bool(dqr)
         assert (hasattr(body,'identifiers'), hasattr(body,'filters')) == (op == 5, op in (1,3,4))
         if n:
@@ -282,20 +318,23 @@ def differential(parse, emit):
         if tail == 2:
             assert holder.flow.qos_flow_identifier == trailer[1] & 63
             assert holder.flow.HasField('segregation') == ul
-        assert emit(obj, ul) == wire
+        values, unread = reduced
+        assert values == (23, op, dqr, ids, trailer) and unread == rest
+        assert emit(obj, ul) == pack_grouped(values) == wire
         tests['preserved'] += 1
         # First rule ends INSIDE a required element, although another
         # valid rule starts immediately afterwards. It cannot supply bytes.
         if n:
             cut = 1 + len(sequence)-1
             shortened = wire[:1]+cut.to_bytes(2,'big')+payload[:cut]
+            assert grouped(shortened+successor) is None
             try:
                 parse(shortened+successor, ul)
             except ValueError:
                 tests['local_cuts'] += 1
             else:
                 raise AssertionError('read across rule boundary')
-    assert (tests['preserved'], tests['rejected']) == (632, 904)
+    assert (tests['preserved'], tests['rejected'], tests['local_cuts']) == (632, 904, 600)
     print('Factored comparison', dict(tests))
     return tests
 
