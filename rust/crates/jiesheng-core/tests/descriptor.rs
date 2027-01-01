@@ -14460,3 +14460,66 @@ message Child {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "pmi.Outer");
 }
+
+#[test]
+fn c2_ref_can_read_unconditional_scalar_leaves_of_direct_message_children() {
+    let direct_source = r#"syntax = "proto3";
+package pmlr;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlr.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "leaf" TEST_EXPR: { OP: EQ ARG: { REF: "value" } ARG: { U: 170 } } };
+  Inner child = 1 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(direct_source);
+    let inner = plan.contract.message("pmlr.Inner").unwrap();
+    let value = inner.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA], limits).unwrap();
+    let dsteps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(dsteps, 20);
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    let esteps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(esteps, 20);
+    let error = decode_plan(&plan, &[0x55], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 20);
+
+    let guarded_source = r#"syntax = "proto3";
+package pmlrg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlrg.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "leaf" TEST_EXPR: { OP: EQ ARG: { REF: "value" } ARG: { U: 170 } } };
+  uint32 flags = 1 [(codec.BITS) = 8];
+  Inner child = 2 [(codec.FRAME).PREFIX_BITS = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let bytes = compile_authoring(guarded_source);
+    let error = PlanStore::default()
+        .load(
+            "guarded-leaf.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}

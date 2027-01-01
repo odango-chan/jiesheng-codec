@@ -6216,6 +6216,29 @@ fn record_unconditional_scalar(
     presence_fields.insert(name, spec.field);
 }
 
+fn collect_unconditional_scalar_specs(node: &CheckedNode, out: &mut Vec<PrimitiveSpec>) {
+    match node {
+        CheckedNode::Primitive(spec) => out.push(spec.clone()),
+        CheckedNode::AtomicGroup { members, .. } => out.extend(members.iter().cloned()),
+        CheckedNode::MessageCall { body, .. }
+        | CheckedNode::LengthMessageCall { body, .. }
+        | CheckedNode::PrefixedMessageCall { body, .. } => {
+            collect_unconditional_scalar_specs(body, out);
+        }
+        CheckedNode::ScalarSpanAssert { carrier, body, .. } => {
+            out.push(carrier.clone());
+            out.push(body.clone());
+        }
+        CheckedNode::SpanAssert { carrier, .. } => out.push(carrier.clone()),
+        CheckedNode::Sequence { children, .. } => {
+            for child in children {
+                collect_unconditional_scalar_specs(child, out);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn register_message_leaf_presence(
     contract: &SourceContract,
     contract_message: &ContractMessage,
@@ -6746,6 +6769,17 @@ fn lower_sequence(
                 &body_fields,
                 &mut presence_fields,
             );
+            let mut scalar_specs = Vec::new();
+            collect_unconditional_scalar_specs(&child, &mut scalar_specs);
+            for spec in scalar_specs {
+                let name = short_field_name(&spec.name).to_string();
+                if contract_message.fields.iter().any(|candidate| {
+                    candidate.id != spec.field && short_field_name(&candidate.name) == name
+                }) {
+                    continue;
+                }
+                scalar_fields.entry(name).or_insert(spec);
+            }
             children.push(child);
             field_index += 1;
             continue;
