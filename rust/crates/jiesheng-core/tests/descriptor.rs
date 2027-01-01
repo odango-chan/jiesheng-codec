@@ -12506,3 +12506,123 @@ message SignedArm {
     let signed_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(signed_encode_steps, 26);
 }
+
+#[test]
+fn c4_inline_case_arms_support_scalar_kinds_and_constraints() {
+    let enum_source = r#"syntax = "proto3";
+package pic;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pic.EnumInline" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 0x5A];
+}
+message EnumInline {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { BIT_OFFSET: 0 BIT_WIDTH: 4 };
+    Color color = 1 [(codec.CASE) = 5, (codec.BITS) = 8];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(enum_source);
+    let message = plan.contract.message("pic.EnumInline").unwrap();
+    let color_id = plan.contract.enum_by_name("pic.Color").unwrap().id;
+    let color = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x5A], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(color),
+        Some(&Presence::Present(Value::Enum {
+            enum_id: color_id,
+            number: 1
+        }))
+    );
+    let enum_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(enum_decode_steps, 18);
+    let mut input = EncodeInput::new();
+    input.insert(color, Value::enum_number(color_id, 1));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x5A]);
+    let enum_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(enum_encode_steps, 14);
+
+    let bool_source = r#"syntax = "proto3";
+package pic;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pic.BoolInline" };
+message BoolInline {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { BIT_OFFSET: 0 BIT_WIDTH: 1 };
+    bool flag = 1 [(codec.CASE) = 1, (codec.BITS) = 1];
+  }
+  uint32 tail = 2 [(codec.BITS) = 7];
+}
+"#;
+    let (bytes, plan) = authoring_plan(bool_source);
+    let message = plan.contract.message("pic.BoolInline").unwrap();
+    let (flag, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(flag),
+        Some(&Presence::Present(Value::Bool(true)))
+    );
+    let bool_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(bool_decode_steps, 16);
+    let mut input = EncodeInput::new();
+    input.insert(flag, Value::Bool(true));
+    input.insert(tail, Value::uint(7, 0x2A).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAA]);
+    let bool_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(bool_encode_steps, 15);
+
+    let signed_source = r#"syntax = "proto3";
+package pic;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pic.SignedInline" };
+message SignedInline {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { BIT_OFFSET: 0 BIT_WIDTH: 4 };
+    sint32 value = 1 [(codec.CASE) = 0, (codec.BITS) = 8, (codec.INTEGER) = { SIGNED_RANGE: { MIN: -2 MAX: 2 } }];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(signed_source);
+    let message = plan.contract.message("pic.SignedInline").unwrap();
+    let value = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::sint(8, 2).unwrap()))
+    );
+    let signed_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(signed_decode_steps, 18);
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::sint(8, 2).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02]);
+    let signed_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(signed_encode_steps, 14);
+
+    let error = decode_plan(&plan, &[0x03], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+}

@@ -3669,63 +3669,29 @@ fn lower_inline_choice(
                 contract_message.full_name.clone(),
             )
         })?;
-        if contract_field.kind != FieldKind::Uint32 && contract_field.kind != FieldKind::Uint64 {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                contract_field.full_name.clone(),
-            ));
-        }
-        let mut width = None;
         let mut case = None;
         for option in &source_field.options.decoded {
-            match option_suffix(&option.extension) {
-                "BITS" => match option.value {
-                    DecodedValue::Uint32(value) => width = Some(u64::from(value)),
-                    _ => {
-                        return Err(plan_error(
-                            artifact,
-                            budget,
-                            Phase::Lower,
-                            Code::InvalidSource,
-                            format!("{}.BITS", contract_field.full_name),
-                        ));
-                    }
-                },
-                "CASE" => match option.value {
-                    DecodedValue::Uint64(value) => case = Some(value),
-                    _ => {
-                        return Err(plan_error(
-                            artifact,
-                            budget,
-                            Phase::Lower,
-                            Code::InvalidSource,
-                            format!("{}.CASE", contract_field.full_name),
-                        ));
-                    }
-                },
-                _ => {
+            if option_suffix(&option.extension) == "CASE" {
+                let DecodedValue::Uint64(value) = option.value else {
                     return Err(plan_error(
                         artifact,
                         budget,
                         Phase::Lower,
-                        Code::UnsupportedRequiredConstruct,
-                        contract_field.full_name.clone(),
+                        Code::InvalidSource,
+                        format!("{}.CASE", contract_field.full_name),
+                    ));
+                };
+                if case.replace(value).is_some() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.CASE", contract_field.full_name),
                     ));
                 }
             }
         }
-        let width = width.ok_or_else(|| {
-            plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                contract_field.full_name.clone(),
-            )
-        })?;
         let case = case.ok_or_else(|| {
             plan_error(
                 artifact,
@@ -3735,6 +3701,29 @@ fn lower_inline_choice(
                 contract_field.full_name.clone(),
             )
         })?;
+        let mut field = contract_field.clone();
+        field.real_oneof = None;
+        let mut arm_source = source_field.clone();
+        arm_source
+            .options
+            .decoded
+            .retain(|option| option_suffix(&option.extension) != "CASE");
+        let (spec, group_bits) =
+            lower_primitive(artifact, budget, contract, &field, &arm_source, false)?;
+        if group_bits.is_some()
+            || spec.at_bit.is_some()
+            || spec.byte_order != ByteOrder::Big
+            || spec.bit_order != BitOrder::MsbFirst
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        let width = spec.width;
         if width == 0 || width > 64 || bit_offset.checked_add(bit_width).is_none() {
             return Err(plan_error(
                 artifact,
@@ -3776,21 +3765,7 @@ fn lower_inline_choice(
         }
         arm_width = Some(width);
         cases.push(case);
-        arms.push(ChoiceArm {
-            case,
-            spec: PrimitiveSpec {
-                field: contract_field.id,
-                name: contract_field.full_name.clone(),
-                width,
-                primitive: PrimitiveType::Unsigned,
-                byte_order: ByteOrder::Big,
-                bit_order: BitOrder::MsbFirst,
-                at_bit: None,
-                constraint: None,
-                enum_id: None,
-                enum_values: Vec::new(),
-            },
-        });
+        arms.push(ChoiceArm { case, spec });
     }
     let arm_width = arm_width.ok_or_else(|| {
         plan_error(
