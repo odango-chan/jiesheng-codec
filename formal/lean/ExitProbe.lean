@@ -12,8 +12,8 @@ def root : StateAt :=
 def site : Located.Site := ⟨1,2,3,[4],[],5,none,some 0,some 1⟩
 
 def items (facts : C2Gate.Facts) : Downward.Slot Bits :=
-  match facts.slots 8 with
-  | some bs => .many [⟨some 8,none,1,9,.skip 1 2⟩,⟨some 8,none,9,10,.keep bs⟩]
+  match facts.slots 1 with
+  | some bs => .many [⟨some 1,none,1,9,.skip 1 2⟩,⟨some 1,none,9,10,.keep bs⟩]
   | none => .unavailable
 
 def literal (i : Located.Site) : Tree → Except Verdict.Fault Bool
@@ -24,7 +24,7 @@ def env : ProofBind.Env Bits where
   ctx := ExitTests.sample
   whereAt _ _ := site
   input _ i facts :=
-    ⟨⟨i,[],(fun _ f => if f = 8 then items facts else .unavailable),
+    ⟨⟨i,[],(fun _ f => if f = 1 then items facts else .unavailable),
       (fun m w _ => .ask w fun _ => .stop (literal w m.parameter.test)),
       (fun t _ => .ask i fun _ => .stop (literal i t))⟩,1,fun _ _ => 1⟩
   spec _ i _ := ⟨fun t _ => literal i t,fun m w _ => literal w m.parameter.test⟩
@@ -45,10 +45,17 @@ def both : Tree :=
 
 def trial (t : Tree) (permit : ReplayGate.Permit) : BoundExit.Scope Bits :=
   ⟨env,false,[.node [(1,.atom (.name "rx")),(4,t)]],site,
-    [(site,.segment (.bits 6 (List.replicate 8 false))),(site,.segment (.bits 8 [true]))],
+    [(site,.segment (.bits 6 (List.replicate 8 false))),(site,.segment (.bits 1 [true]))],
     .exactEnd,permit⟩
 
-def witness : Located.Site := {site with path := [8,2],pos := some 9}
+/- `items[]` denotes the repeated declaration at message index 1 whose
+   field id is 8. Downward paths encode declaration indices and 1-based
+   occurrence ordinals, so the retained second occurrence is [1,2]. -/
+def witness : Located.Site := {site with path := [1,2],pos := some 9}
+
+theorem coordinate :
+    MatchPaths.resolve ExitTests.sample.schema 0 "items[]".toList = some (1,1) ∧
+    (SourceDecl.exampleSource.field ⟨1⟩).name = 8 := by decide
 
 def diagnostic (t : Tree) :=
   let p := trial t allow
@@ -66,7 +73,7 @@ theorem forbidden : diagnostic both = some (.error (expected (some (witness,witn
 def recover (a : ReplayGate.Permit) :=
   match BoundExit.run (fun _ => 64) 0 (trial upper a) root with
   | some (.omitted s x e) =>
-      some (s.pos,s.cap,s.staged.facts 8,s.book.current .input,x,e)
+      some (s.pos,s.cap,s.staged.facts 1,s.book.current .input,x,e)
   | _ => none
 
 theorem rollback :

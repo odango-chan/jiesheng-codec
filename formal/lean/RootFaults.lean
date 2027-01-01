@@ -23,25 +23,76 @@ def reason (limit : Vector) (maxPos : Nat) (a : Transfer) : Bad View := fun s d 
 theorem primitive (lim : Vector) (maxPos i : Nat) (a : Transfer) :
     Rejects (action lim maxPos i (job a)) (reason lim maxPos a) := by
   intro s d b xs
-  rw [action,Access.precedence]
   let h := Access.hit s.pos (job a)
   let physical := s.staged.1.data.length*8
-  simp only [reason,enter,← denied]
-  by_cases large : maxPos < h.start+h.width
-  · simp [h] at large
-    simp [large,WireLedger.fault,eq_comm,and_assoc,and_comm,and_left_comm]
-  · unfold h at large
-    rw [if_neg large,if_neg large]
-    by_cases outside : min s.cap physical < h.start+h.width
-    · unfold physical h at outside
-      rw [if_pos outside,if_pos outside]
-      unfold Access.outside
-      split <;> simp [WireLedger.fault,eq_comm,and_assoc,and_comm,and_left_comm]
-    · unfold physical h at outside
-      rw [if_neg outside,if_neg outside]
-      cases scan lim s.book (Coverage.demand (enter s).book h) order with
-      | none => simp
-      | some k => simp [WireLedger.fault,eq_comm,and_assoc,and_comm,and_left_comm]
+  cases st : Access.step lim maxPos (job a) (enter s) with
+  | ok t log =>
+    have act : action lim maxPos i (job a) s = .ok (leave t) [.primary i s.cap] := by
+      simp [action,st]
+    obtain ⟨fit,paid,rfl,rfl⟩ := (Access.accepted _ _ _ _ _ _).mp st
+    have hfit : h.start+h.width ≤ maxPos ∧ h.start+h.width ≤ s.cap ∧
+        h.start+h.width ≤ physical := by
+      simpa [Access.Fits,h,physical,enter] using fit
+    have nolarge : ¬ maxPos < h.start+h.width := by
+      have := hfit.1
+      omega
+    have nooutside : ¬ min s.cap physical < h.start+h.width := by
+      have a1 := hfit.2.1
+      have a2 := hfit.2.2
+      omega
+    have noneScan : scan lim s.book (Coverage.demand (enter s).book h) order = none :=
+      (Budget.grant _ _ _).mpr paid
+    have noDenied : ∀ k, ¬ FirstDenied lim s.book (Coverage.demand (enter s).book h) k := by
+      intro k hk
+      have sc := (denied _ _ _ _).mpr hk
+      rw [noneScan] at sc
+      contradiction
+    rw [act]
+    simp only [reduceCtorEq,false_iff]
+    rintro ⟨_,_,bad⟩
+    simp only [h,physical,nolarge,nooutside,if_false] at bad
+    obtain ⟨k,hk,_⟩ := bad
+    exact noDenied k hk
+  | fail f ledger log =>
+    have act : action lim maxPos i (job a) s =
+        .fail (WireLedger.fault f) ledger.book [] := by
+      simp [action,st]
+    rw [Access.precedence] at st
+    simp only [enter] at st
+    by_cases large : maxPos < h.start+h.width
+    · rw [if_pos (by simpa [h] using large)] at st
+      simp only [Result.fail.injEq] at st
+      obtain ⟨rfl,rfl,rfl⟩ := st
+      rw [act]
+      simp only [reason,h,large,if_pos,WireLedger.fault,enter,
+        Result.fail.injEq]
+      grind
+    · rw [if_neg (by simpa [h] using large)] at st
+      by_cases outside : min s.cap physical < h.start+h.width
+      · rw [if_pos (by simpa [h,physical] using outside)] at st
+        simp only [Result.fail.injEq] at st
+        obtain ⟨rfl,rfl,rfl⟩ := st
+        rw [act]
+        unfold Access.outside
+        by_cases trunc : (Access.hit s.pos (job a)).dir = .input ∧ physical ≤ s.cap
+        · simp only [reason,h,physical,large,outside,trunc,if_pos,
+            WireLedger.fault,enter,Result.fail.injEq,true_and]
+          grind
+        · simp only [reason,h,physical,large,outside,trunc,if_pos,
+            WireLedger.fault,enter,Result.fail.injEq]
+          grind
+      · rw [if_neg (by simpa [h,physical] using outside)] at st
+        cases sc : scan lim s.book
+            (Coverage.demand { book := s.book, seen := s.staged.snd }
+              (Access.hit s.pos (job a))) order with
+        | none => simp [sc] at st
+        | some k =>
+          rw [sc] at st
+          simp only [Result.fail.injEq] at st
+          obtain ⟨rfl,rfl,rfl⟩ := st
+          rw [act]
+          simp [reason,h,physical,large,outside,WireLedger.fault,enter,sc,← denied]
+          grind
 
 def errors (lim : Vector) (maxPos : Nat) (fields : Nat → Transfer) :
     TreeFaults.Errors View :=

@@ -74,9 +74,10 @@ theorem all_reads (gate : Permit) (a : Operands.Site) (n : Nat) (facts : List Tr
     | atom => contradiction
     | node cs =>
       rw [infer] at h
+      simp only [ne_eq,decide_not] at h
       rw [valid] at ok
-      dsimp only at ok
-      cases head : classify (cs.filter fun p => decide (p.1 ≠ 10)) with
+      simp only [ne_eq,decide_not] at ok
+      cases head : classify (cs.filter fun p => !decide (p.1 = 10)) with
       | invalid => simp [head,combine] at h
       | term p =>
         rw [head,combine] at h

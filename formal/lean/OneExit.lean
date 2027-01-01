@@ -65,17 +65,31 @@ theorem once (r : Site) (bound value cap : Nat) (xs : List Write)
   let m := Prefixes.finish b (bill (sites a))
   constructor
   · intro ok
-    rw [send] at ok
-    split at ok <;> try contradiction
-    rename_i u first
-    obtain ⟨fits,rfl,pass⟩ := (Verdict.complete _ _ _ _ _).mp first
-    refine ⟨fits,pass,?_⟩
-    apply (PaidEmission.paid _ _ _ _ _ _ _ _).mp
-    split at ok <;> try contradiction
-    rename_i v y sent
-    obtain ⟨rfl,eq⟩ := Prod.mk.inj ok
-    obtain rfl := Except.ok.inj (Exit.done.inj eq)
-    exact sent
+    cases h : run lim b (lower (assertion r bound value s.pos xs)) with
+    | mk u first =>
+      cases first with
+      | refused i d => simp [send,h] at ok
+      | done out =>
+        cases out with
+        | error d => simp [send,h] at ok
+        | ok _ =>
+          obtain ⟨fits,uEq,pass⟩ := (Verdict.complete _ _ _ _ _).mp h
+          subst uEq
+          simp only [send,h] at ok
+          cases hw : run lim (Prefixes.finish b
+              (bill (sites (assertion r bound value s.pos xs))))
+              (PaidEmission.write r cap (output xs) s) with
+          | mk v second =>
+            cases second with
+            | refused i d => simp [hw] at ok
+            | done out =>
+              cases out with
+              | error d => simp [hw] at ok
+              | ok t =>
+                simp only [hw,Prod.mk.injEq,Exit.done.injEq,Except.ok.injEq] at ok
+                obtain ⟨rfl,rfl⟩ := ok
+                refine ⟨fits,pass,?_⟩
+                exact (PaidEmission.paid _ _ _ _ _ _ _ _).mp hw
   · rintro ⟨fits,pass,ts,w⟩
     have first : run lim b (lower a) = (m,.done (.ok ())) :=
       (Verdict.complete _ _ _ _ _).mpr ⟨fits,rfl,pass⟩

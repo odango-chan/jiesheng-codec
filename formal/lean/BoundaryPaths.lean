@@ -23,6 +23,7 @@ theorem frame_of (s : SchemaOwners.Source) (r : Route) (m : MessageRules.Schema)
   | none => simp [ReadOrder.ordered,parsed] at h
   | some q =>
     rw [ReadOrder.ordered,parsed] at h
+    simp only at h
     cases up : q.up with
     | zero =>
       rw [up] at h

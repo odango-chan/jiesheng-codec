@@ -29,7 +29,7 @@ theorem marker_tree (n : Nat) (s : Sentinel) (h : Widths (.terminator s)) :
     · exact (by decide : [1,2].Nodup)
     · exact Nat.zero_le _
     · intro p hp
-      simp [sentinel] at hp
+      simp at hp
       rcases hp with rfl | rfl
       · exact Typed.leaf (decide_eq_true ok.1)
       · exact Typed.leaf (decide_eq_true ok.2)
@@ -38,7 +38,7 @@ theorem marker_tree (n : Nat) (s : Sentinel) (h : Widths (.terminator s)) :
     · exact (by decide : [1,2,3].Nodup)
     · exact Nat.zero_le _
     · intro p hp
-      simp [sentinel] at hp
+      simp at hp
       rcases hp with rfl | rfl | rfl
       · exact Typed.leaf (decide_eq_true ok.1)
       · exact Typed.leaf (decide_eq_true ok.2)
@@ -84,7 +84,7 @@ theorem row_tree (n : Nat) (r : Mapped.Row) (h : RowFits r) : ChildOK n (8,mapRo
   · exact (by decide : [1,2,3].Nodup)
   · exact Nat.zero_le _
   · intro p hp
-    simp [mapRow] at hp
+    simp at hp
     rcases hp with rfl | rfl | rfl
     · exact Typed.leaf (decide_eq_true h.1)
     · exact Typed.leaf (decide_eq_true h.2.1)

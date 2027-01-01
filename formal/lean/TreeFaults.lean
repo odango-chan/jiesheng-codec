@@ -144,7 +144,8 @@ theorem lift (env : Interfaces V) (err : Errors V) (lim : Vector) (p : Node V)
   | many i suffix a amount body ih =>
     intro s d u xs
     rw [eval,failure]
-    exact iteration lim suffix a _ _ _ (Denotation.lift _ _ _ yes) (ih yes no)
+    exact iteration lim suffix a (eval lim body) (spec env lim body)
+      (failure env err lim body) (Denotation.lift env lim body yes) (ih yes no)
       (amount s.staged) 0 s d u xs
 
 def tail : Bad V := fun s d b xs =>
@@ -153,9 +154,17 @@ def tail : Bad V := fun s d b xs =>
 theorem gate : Rejects (V := V) (Transaction.gate Fault.trailing) tail := by
   intro s d b xs
   by_cases valid : s.pos = s.cap ∧ s.pos % 8 = 0
-  · simp [Transaction.gate,valid,tail]
+  · rw [Transaction.gate,if_pos valid]
+    simp only [tail,reduceCtorEq,false_iff]
+    rintro ⟨nv,_⟩
+    exact nv valid
   · rw [Transaction.gate,if_neg valid]
-    simp [tail,valid,Instant,eq_comm]
+    simp only [Result.fail.injEq,tail,Instant]
+    constructor
+    · rintro ⟨hd,hb,hxs⟩
+      exact ⟨valid,hd.symm,hb.symm,hxs.symm⟩
+    · rintro ⟨_,hd,hb,hxs⟩
+      exact ⟨hd.symm,hb.symm,hxs.symm⟩
 
 theorem root (env : Interfaces V) (err : Errors V) (lim : Vector) (p : Node V)
     (yes : Linked env p) (no : covers err p) (s : State V Book) (d : Fault)
