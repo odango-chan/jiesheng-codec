@@ -842,3 +842,44 @@ theorem requests_valid_of_header (s : Authoring)
   rcases List.mem_append.mp hy with hy' | hy'
   · exact hformed y hy'
   · exact hform y hy'
+
+theorem annotate_of_each {α β : Type} (f : α → Option β) (xs : List α)
+    (h : ∀ x ∈ xs, ∃ y, f x = some y) :
+    ∃ ys, CheckPlans.annotate f xs = some ys := by
+  induction xs with
+  | nil => exact ⟨[],rfl⟩
+  | cons x xs ih =>
+    obtain ⟨y,hy⟩ := h x (by simp)
+    obtain ⟨ys,hys⟩ := ih (fun z hz => h z (List.mem_cons_of_mem _ hz))
+    refine ⟨(x,y) :: ys,?_⟩
+    simp [CheckPlans.annotate,hy,hys]
+
+theorem fields_annotate_of_field (s : Authoring) (items : List OptionTrees.Item)
+    (h : ∀ f ∈ fields s, ∃ b, ClosureProgram.field (toInput s) items f = some b) :
+    ∃ slots, CheckPlans.annotate (ClosureProgram.field (toInput s) items)
+      (fields s) = some slots :=
+  annotate_of_each _ _ h
+
+theorem assembly_of_parts (s : Authoring) (items : List OptionTrees.Item)
+    (entry : ProfileOptions.Profile)
+    (hentry : ProfileOptions.select (ClosureProgram.profile (toInput s))
+      s.environment.depth items = some entry)
+    (henums : ∃ enums, CheckPlans.annotate (ClosureProgram.enumerationUse items)
+      s.source.enums = some enums)
+    (hmessages : ∃ messages, CheckPlans.annotate (ClosureProgram.message items)
+      s.source.messages = some messages)
+    (hfields : ∀ f ∈ fields s, ∃ b, ClosureProgram.field (toInput s) items f = some b) :
+    ∃ a : Assembly s items, a.entry = entry ∧
+      ∃ enums messages slots, a.enums = enums ∧ a.messages = messages ∧
+        a.slots = slots ∧
+        CheckPlans.annotate (ClosureProgram.enumerationUse items)
+          s.source.enums = some enums ∧
+        CheckPlans.annotate (ClosureProgram.message items)
+          s.source.messages = some messages ∧
+        CheckPlans.annotate (ClosureProgram.field (toInput s) items)
+          (fields s) = some slots := by
+  obtain ⟨enums,henums⟩ := henums
+  obtain ⟨messages,hmessages⟩ := hmessages
+  obtain ⟨slots,hslots⟩ := fields_annotate_of_field s items hfields
+  exact ⟨⟨entry,hentry,enums,henums,messages,hmessages,slots,hslots⟩,
+    rfl,enums,messages,slots,rfl,rfl,rfl,henums,hmessages,hslots⟩

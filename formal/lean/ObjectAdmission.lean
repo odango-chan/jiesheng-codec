@@ -1047,4 +1047,23 @@ theorem selector_evaluate (a : Authority) (site : Operands.Site) (n : Nat)
   have hact := compiled_chosen_value a site n keys xs t ht L k e hlookup
   simp [BoundRows.evaluate,hkey,hbody,hlookup,hact]
 
+theorem root_lookup (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (i : ClosureProgram.Input) (p : ClosureProgram.Program) (mode : ChoiceSources.KindOf)
+    (k : ObjectRows.Key) (hwithin : ObjectRows.within t.widths k = true)
+    (hdispatch : p.entry.selected = .dispatch mode t) {out : CallPaths.Entry}
+    (hentry : CallPaths.entry i p t k = some out) :
+    let specs := specsOf (X := X) a site n keys xs t ht L
+    out ∈ CallPaths.roots i p ∧
+      ∃ r e, out.dispatch = some (r.id,k) ∧
+        ObjectRows.lookup t.widths (compile specs) L.fallback (some k) = .chosen e ∧
+        e.owner = L.owner r ∧ e.frame = L.frame r ∧ e.edge = L.edge r ∧
+        (∀ x, e.accepts x ↔ L.accepts r x) := by
+  intro specs
+  have root := CallPaths.dispatched hdispatch hwithin hentry
+  obtain ⟨r,e,hout,hlookup,ho,hf,he,hacc⟩ :=
+    compiled_lookup_of_entry a site n keys xs t ht L i p k hwithin hentry
+  exact ⟨root,⟨r,e,hout,hlookup,ho,hf,he,hacc⟩⟩
+
 end ObjectAdmission
