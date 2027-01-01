@@ -2,6 +2,92 @@
 
 [阅读指南](README.md) · [上轮 29 类、264 处及协议索引](derived-slots.md) · [复现实验](../../experiments/poc/nas-authoring-34/parameter_trials.py)
 
+<a id="instances"></a>
+## 固定实例库和 ASN.1 阅读稿
+
+[公共库完整试稿](../../experiments/poc/nas-authoring-34/instances/nas_types.proto) · [独立验证程序](../../experiments/poc/nas-authoring-34/instance_trials.py) · [验证日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/job/164626614741) · [全量试稿与逐项证据](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/artifacts/18410602428)
+
+**建议保留能跳转到定义的公共实例，业务层使用原生 PB，阅读层标注 ASN.1 语义。** 固定库试验只换 [8be368bf 作者稿](https://github.com/odango-chan/jiesheng-codec/tree/8be368bfe0f94f8981eb6af51e0a70c209f56f6e/examples/NAS-Protobuf) 中的一份 nas_types.proto。四份业务和选项文件逐字沿用。与下文 public 试稿的主要区别是业务层没有增加 114 个局部域枚举，也没有把注释解析为规则。未修改正式源文件、Language V1 或运行时。
+
+### 业务作者如何使用
+
+下例来自带只读注释的完整试稿。写法仍可以直接交给 protoc。注释由声明结构生成，去掉也能得到相同的编码信息。
+
+```protobuf
+// SEQUENCE · QosAddFilters
+message QosAddFilters {
+  PositiveCount4 count = 1;
+  // SEQUENCE OF PacketFilter
+  repeated PacketFilter filters = 2;  // SIZE (1..15)
+  QosModificationTail tail = 3 [(C) = {}];
+}
+```
+
+- 作者决定这里有一列过滤器，至少一个，计数占四位。选择 PositiveCount4 即可复用公共下限。Python 使用 `rule.add_filters.filters.add()`，不用再给 count 填值。原有 SIZE 注释没有成为执行输入。
+- [QosRule](nas_ies.proto#L2059) 使用 `oneof operation` 表示 CHOICE，保留有业务含义的组名和 OperationKey。应用用 `WhichOneof("operation")` 取得选择结果。Selector3 显示判别码在 DQR 前面，Length16 规定长度前缀用两字节。
+- `Length8` 与 `Size8` 分别测量区域后缀和紧邻的一项。两者宽度相同，仅比较位数会错误合并。Size8 的公共构造名为 ItemLength。ASN.1 的 SIZE 约束值域，不能决定测量对象。
+- 对发送固定为零的四位，`Zero4` 用于单值，例如没有过滤器的删除操作。`Spare4` 标示备用区，非零输入由接收规则另行处理。原始字段仍有 PB Presence。空对象被显式设置不等于满足协议条件。
+
+### 能否直接使用 ASN.1 的三个词
+
+[原生 PB 语法](https://protobuf.dev/reference/protobuf/edition-2023-spec/) 与 [ASN.1 X.680](https://www.itu.int/rec/T-REC-X.680/en) 在此分别承担具体写法和语义参照。试验直接调用 protoc 37.1，原始输入未经过替词或宏展开。
+
+| 写法 | 结果 |
+|---|---|
+| 用 SEQUENCE、CHOICE、SEQUENCE OF 直接替换对应关键字 | 三份最小输入都被拒绝 |
+| `message SEQUENCE`、`oneof CHOICE`、`repeated uint32 SEQUENCE_OF` | 能编译，大写词是标识符。重复使用 CHOICE 组名会导致同域重名 |
+| `message CHOICE` 内声明两个普通成员 | 可同时设置两项。要实现互斥仍需 oneof |
+| 注释标明 SEQUENCE、CHOICE、SEQUENCE OF | 保留真实类型名、组名、列表名和 Python 属性。SourceCodeInfo 可定位到各条声明 |
+
+只把键解析器收到的组名换成 CHOICE，保持原枚举和字段名，全量 39 组、183 臂中，按现有约定可匹配的键由 164 个降为 0 个。这是解析约定的敏感性试验。没有把原来无单一键的 19 臂算成新差异。SorTransparentContainer 和 UeParametersUpdateTransparentContainer 还各有多组选择。保留 `operation`、`shape` 等业务名有利于 Python 访问和错误定位。
+
+Actions 的 asn-reading 目录包含整套可编译的阅读稿。按源位置读回 480 个 SEQUENCE、8 个单 CHOICE 包装、39 组选一和 100 个 SEQUENCE OF。相对固定库试稿，加入阅读注释后未附带源码位置的描述符、全部 .py 及 .pyi 均逐字节相同。阅读稿不参与加载，不需维护第二份 Schema，也没有引入 ASN.1 编译器。
+
+### 固定库是否值得复用
+
+公共库是手写的普通 Protobuf 文件。46 个有值包装的定义沿用原稿。其余 29 个不含数据字段的类型用 37 个嵌套枚举、77 个只读符号写明六类构造及参数。嵌套枚举不占实例数据字段。BITS、MIN、MAX 等含义是本试验约定，PB 不会自动推导 NAS 线缆或校验范围。每个公共实例的身份由角色、宽度、下限、上限、固定值共同判断，29 个组合各不相同。
+
+| 作者看到的协议事实 | 实例选择 | 使用前需确认 |
+|---|---|---|
+| [后缀长度](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L61) | Length4、8、16、24 | 量到哪一层末尾，若共享首字节从哪里起量 |
+| [一个目标的字节长度](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L67) | Size8、Size16 | 目标之后是否还有兄弟字段 |
+| [项数](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L71) | Count4、6、8，PositiveCount4、8、16，Min3Count4 | 列表下限和上限，是否有独立出现条件 |
+| [判别码位置](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L92) | Selector3、4、8、16 | 键来自哪个 CHOICE，能否由已有枚举唯一确定 |
+| [常量](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L98) | Zero4、One1、Ones4、Fixed30 | 固定值和位宽。Fixed30 是五位的数值 30 |
+| [备用区](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L116) | Spare1 至 Spare8 | 占位方向、非零输入处置，不能自动并入相邻字段 |
+
+**稳定性按引用图检验。** 264 处声明共展开 1,911 次。沿 5GMM 和 5GSM 消息分别可达 20 和 21 种，其中 15 种共享，合计 26 种。单一消息入口引用的范围和单一 IE 的范围不同。
+
+| 检查方法 | 结果 |
+|---|---|
+| 逐个移除 58 个消息及 6 个无上级的种子，每次以其余 63 个入口的并集为已知集合 | 62 次完全覆盖。移除 EcsAddress 后缺 Length24、Ones4，移除 S1ModeToN1ModeNasTransparentContainer 后缺 Spare8 |
+| 逐个移除 178 个 IE，每次对照其余 IE 可达的实例 | 174 次完全覆盖。除前两种情况，还会在 SOR 缺 Min3Count4，在 Extended CAG 缺 Size16。24 种可从两个以上 IE 到达 |
+| 只统计声明次数 | Selector3 仅显式出现一次，沿图却有 9 个入口可达。Length24 声明两次，两个声明仅属于一个入口 |
+| 变更公共类型名，使用 Marker0 到 Marker28 重新编译全部输入 | 29 个定义和 264 处使用全部改名后，仍能恢复相同布局。业务字段名没变。导入具体公共类的源代码不具有改名兼容性 |
+| 将每个公共定义的 BITS 单独加一 | 29 个参数组合均能区分。只测声明灵敏度，没有假定变异是合法协议 |
+
+建议在同一库内按构造组织全部 29 种，用 24 个跨 IE 实例作为常用集合，其余 5 个保留供按需查询。不能把可达性当成使用频率或未来版本的完备性。新增 12 位长度、1..300 的两字节计数、五位常量 1、九位备用区都没有精确匹配。不可就近替代。有共同编码宽度但更窄业务域时先保留业务限制，避免每个最大值都派生公共类型。新增组合需检查已有 264 处是否受影响，不为每个 IE 写运行时特判。
+
+### 与原稿的差异及边界
+
+| 全量输入 | 源码 B | 描述符 B | 存根 B |
+|---|---:|---:|---:|
+| 上轮作者稿 | 223,080 | 246,454 | 669,205 |
+| 只换固定公共类型库 | 225,123 | 247,664 | 677,982 |
+| 加 ASN.1 阅读注释 | 248,545 | 247,664 | 677,982 |
+
+固定库只增加 2,043 B 源码。未调整 264 处字段，四个其余模块的 Python 类文件及存根逐字节不变。作者仍需选择合适的实例并声明位置，尤其是共享字节、局部长度和方向相关选择。公共类型的数值常量会增加 Python 公共类型模块中的符号，不会替作者选择协议要求的布局。
+
+- **A2–A4 的局部检查**。在独立进程中读取试稿自己的描述符，按六种参数恢复原语义。归一化后完整描述符与原稿逐字节相同。复用 474 个业务结构、14 个外框和 64 个入口。固定库和中性名字对照均通过鉴权 17、QoS 回写 632 / 拒绝 904 / 截断 600、ePCO 双向、AA 16、SOR 与 VLAN 各 256、N3QAI 恢复 720 / 截断 4,800。没有从 Rust 行为反推协议。
+- **Python 可用性**。每个版本单独对 2,133 个字段构造最小 PB 状态，包括显式默认值、空子消息、每个选择臂和每个列表的一项。单版往返成功，版本间序列化字节和选臂名一致。它们不是 2,133 条真实 NAS 报文。沿用 Pyright 正向检查，两个负例仍准确报错。实际 IDE 鼠标跳转未测试。
+- **未闭合的语义**。固定库保留原稿的 13 处计数下限。与下文 public 版相比没有激活额外范围，包括 NR CGI 的 300 上限。试验回读为 1..65,535。此处需继续保留 [§9.11.3.100](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1035) 对协议域的独立要求。不能据此认定原稿符合全部协议条件。下文 UAS、选择键、接收动作、预算和回滚等限制仍然适用，未验证生产运行时。
+
+工件的 out-pb/trials/instances 含固定库试稿和 review 目录。instances.csv、instance-roots.csv、instance-ies.csv 分别按实例、入口、IE 列出结果。neutral-names 是改名对照，asn-reading 是带注释的全量阅读稿。原稿 review/choice-spelling.csv 列出 39 组键查找对照。
+
+---
+
+## 上轮四种参数化写法
+
 **建议把公共编码语义归纳成六类，同时保留原生 PB 可以直接引用的具体类型。** 一个构造可以有多种实参。六类语义不等于六个 PB 类型。若要把位宽、测量目标、范围等放进六个名字相同的类型，使用点就得另找地方表达差异。把这些参数塞进行为相关的字段名会使重命名改变编码。
 
 本轮只在 Actions 临时目录构建试稿，基于 [d19c65bf 的五份文件](https://github.com/odango-chan/jiesheng-codec/tree/d19c65bf74dec3b739c3aef829272906f19b4dce/examples/NAS-Protobuf)。没有改作者稿、Language V1、Rust、正式验证基线，也没有增加 Option 或随 Schema 交付的配置表。各试稿都保留 Boolean、UIntN、BitN、message、repeated、oneof。实验产生的范围表只用于复核。

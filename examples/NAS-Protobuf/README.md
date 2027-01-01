@@ -2,6 +2,8 @@
 
 [全部消息](nas.proto) · [全部 IE 和辅助类型](nas_ies.proto) · [常用类型](nas_types.proto) · [协议枚举](nas_numbers.proto) · [现有 NAS 选项子集](nas_options.proto)
 
+**[固定库和 ASN.1 阅读稿](parameter-trials.md#instances)** · [公共类型库试稿](../../experiments/poc/nas-authoring-34/instances/nas_types.proto) · [带 SEQUENCE、CHOICE、SEQUENCE OF 注释的完整 .proto 工件](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/artifacts/18410602428)。在 out-pb/trials/asn-reading/source 下阅读。三个术语只作说明，保留原生关键字及 Python 业务名。
+
 **[公共构造、SIZE、范围和 CHOICE 的四版试验](parameter-trials.md)** 对照六类语义、149 处约束、五套 Python 绑定与编解码证据。试验均未替换本目录的源文件。
 
 **[派生长度、计数和选择码能否省略](derived-slots.md)** 包含 29 类、264 处逐项索引，分开验证结构推导和依赖外框名称的写法。另列 NR CGI 数量上限缺口。原稿不依赖任何试验脚本。
