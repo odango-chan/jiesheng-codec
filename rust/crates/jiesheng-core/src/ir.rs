@@ -219,6 +219,10 @@ pub enum CheckOperand {
     Signed(i64),
     EnumField(PrimitiveSpec),
     Unsigned(u64),
+    Peek {
+        offset: u64,
+        width: u64,
+    },
     Arithmetic {
         op: ArithmeticOp,
         left: Box<CheckOperand>,

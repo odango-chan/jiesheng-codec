@@ -14792,3 +14792,147 @@ message Inner {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "pmlwn.Outer");
 }
+
+#[test]
+fn c5_receive_guard_peek_reads_without_advancing_and_send_check_peek_are_rejected() {
+    let offset_source = r#"syntax = "proto3";
+package pmlp2;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlp2.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  optional uint32 extra = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { PEEK: { OFFSET: 8 WIDTH: 8 } } ARG: { U: 171 } }
+  }];
+  uint32 next = 3 [(codec.BITS) = 8];
+  uint32 last = 4 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(offset_source);
+    let outer = plan.contract.message("pmlp2.Outer").unwrap();
+    let (flags, extra, next, last) = (
+        outer.fields[0].id,
+        outer.fields[1].id,
+        outer.fields[2].id,
+        outer.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0x22, 0xAB, 0xCC], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 51);
+    let decoded = decode_plan(&plan, &[0x01, 0x22, 0x33], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 42);
+    let error = decode_plan(&plan, &[0x01, 0x22], limits).unwrap_err();
+    assert_eq!(error.code, Code::TruncatedInput);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(extra, Value::uint(8, 0x22).unwrap());
+    input.insert(next, Value::uint(8, 0xAB).unwrap());
+    input.insert(last, Value::uint(8, 0xCC).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x22, 0xAB, 0xCC]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 43);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    input.insert(next, Value::uint(8, 0x22).unwrap());
+    input.insert(last, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x22, 0x33]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 34);
+
+    let zero_source = r#"syntax = "proto3";
+package pmlp0;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlp0.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  optional uint32 extra = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { PEEK: { WIDTH: 8 } } ARG: { U: 171 } }
+  }];
+  uint32 next = 3 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(zero_source);
+    let outer = plan.contract.message("pmlp0.Outer").unwrap();
+    let (flags, extra, next) = (outer.fields[0].id, outer.fields[1].id, outer.fields[2].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0xAB, 0x22], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 42);
+    let decoded = decode_plan(&plan, &[0x01, 0x22], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 33);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(extra, Value::uint(8, 0xAB).unwrap());
+    input.insert(next, Value::uint(8, 0x22).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAB, 0x22]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 34);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    input.insert(next, Value::uint(8, 0x22).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x22]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 25);
+
+    let send_source = offset_source.replace(
+        r#"SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }"#,
+        r#"SEND: { OP: EQ ARG: { PEEK: { WIDTH: 8 } } ARG: { U: 171 } }"#,
+    );
+    let bytes = compile_authoring(&send_source);
+    let error = PlanStore::default()
+        .load(
+            "peek-send.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmlp2.Outer.extra.WHEN.SEND");
+    let check_source = r#"syntax = "proto3";
+package pmlpc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlpc.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "peek" TEST_EXPR: { OP: EQ ARG: { PEEK: { WIDTH: 8 } } ARG: { U: 0 } } };
+  uint32 flags = 1 [(codec.BITS) = 8];
+}
+"#;
+    let bytes = compile_authoring(check_source);
+    let error = PlanStore::default()
+        .load(
+            "peek-check.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmlpc.Outer.CHECK[peek]");
+    let bad_width = zero_source.replace("WIDTH: 8", "WIDTH: 65");
+    let bytes = compile_authoring(&bad_width);
+    let error = PlanStore::default()
+        .load(
+            "peek-width.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmlp0.Outer");
+}

@@ -418,6 +418,36 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         self.read_scalar(frame, site, Scalar::unsigned(width))
     }
 
+    /// Peek at a non-negative offset from the current cursor without moving it.
+    /// The coordinate is relative to the current message frame.
+    pub fn peek_relative(
+        &mut self,
+        frame: &Frame<'root>,
+        site: EventSite<'ctx>,
+        offset: u64,
+        width: u64,
+    ) -> Result<u64, Diagnostic<'ctx>> {
+        let relative = match frame.relative_position(self.cursor.pos()) {
+            Ok(relative) => relative,
+            Err(error) => {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+        };
+        let coord = match relative.checked_add(offset) {
+            Some(coord) => coord,
+            None => {
+                return Err(self.record(
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(self.cursor.pos()),
+                    None,
+                ));
+            }
+        };
+        self.peek_scalar(frame, site, frame.relative(coord), Scalar::unsigned(width))
+    }
+
     /// Peek at an explicit coordinate without moving the cursor. Work and
     /// first-touch coverage are charged exactly as for a read.
     pub fn peek_scalar(

@@ -4066,6 +4066,15 @@ fn lower_guard(
         scalar_fields,
         presence_fields,
     )?;
+    if parsed_check_has_peek(&send_tree) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.WHEN.SEND", contract_field.full_name),
+        ));
+    }
     let send = guard_expr_from_tree(send_tree);
     let receive = guard_expr_from_tree(receive_tree);
     Ok(Some(GuardSpec { send, receive }))
@@ -4326,6 +4335,67 @@ fn parse_check_operand(
             };
             Ok((CheckOperand::Unsigned(value), 0))
         }
+        "PEEK" => {
+            let DecodedValue::Message {
+                fields: probe_fields,
+                ..
+            } = &fields[0].value
+            else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            let mut offset = None;
+            let mut width = None;
+            for field in probe_fields {
+                let value = match field.value {
+                    DecodedValue::Uint32(value) => u64::from(value),
+                    DecodedValue::Uint64(value) => value,
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                };
+                match field.name.as_str() {
+                    "OFFSET" if offset.is_none() => offset = Some(value),
+                    "WIDTH" if width.is_none() => width = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                }
+            }
+            let Some(width) = width.filter(|width| (1..=64).contains(width)) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            Ok((
+                CheckOperand::Peek {
+                    offset: offset.unwrap_or(0),
+                    width,
+                },
+                0,
+            ))
+        }
         "B" => {
             let DecodedValue::Bool(value) = fields[0].value else {
                 return Err(plan_error(
@@ -4367,7 +4437,8 @@ fn operand_has_boolean(operand: &CheckOperand) -> bool {
         | CheckOperand::SignedField(_)
         | CheckOperand::Signed(_)
         | CheckOperand::EnumField(_)
-        | CheckOperand::Unsigned(_) => false,
+        | CheckOperand::Unsigned(_)
+        | CheckOperand::Peek { .. } => false,
         CheckOperand::Arithmetic { left, right, .. } => {
             operand_has_boolean(left) || operand_has_boolean(right)
         }
@@ -4537,6 +4608,13 @@ fn parse_check_expr(
             }
         }
         (CheckOperand::Unsigned(_), CheckOperand::Unsigned(_)) => {}
+        (CheckOperand::Peek { .. }, CheckOperand::Field(_))
+        | (CheckOperand::Field(_), CheckOperand::Peek { .. })
+        | (CheckOperand::Peek { .. }, CheckOperand::EnumField(_))
+        | (CheckOperand::EnumField(_), CheckOperand::Peek { .. })
+        | (CheckOperand::Peek { .. }, CheckOperand::Unsigned(_))
+        | (CheckOperand::Unsigned(_), CheckOperand::Peek { .. })
+        | (CheckOperand::Peek { .. }, CheckOperand::Peek { .. }) => {}
         (CheckOperand::BooleanField(_), _)
         | (_, CheckOperand::BooleanField(_))
         | (CheckOperand::Boolean(_), _)
@@ -4556,6 +4634,77 @@ fn parse_check_expr(
         comparison,
         signed: false,
     })
+}
+
+fn operand_has_peek(operand: &CheckOperand) -> bool {
+    match operand {
+        CheckOperand::Peek { .. } => true,
+        CheckOperand::Field(_)
+        | CheckOperand::BooleanField(_)
+        | CheckOperand::Boolean(_)
+        | CheckOperand::SignedField(_)
+        | CheckOperand::Signed(_)
+        | CheckOperand::EnumField(_)
+        | CheckOperand::Unsigned(_) => false,
+        CheckOperand::Arithmetic { left, right, .. }
+        | CheckOperand::SignedArithmetic { left, right, .. } => {
+            operand_has_peek(left) || operand_has_peek(right)
+        }
+        CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        }
+        | CheckOperand::SignedIf {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            bool_expr_has_peek(condition)
+                || operand_has_peek(then_branch)
+                || operand_has_peek(else_branch)
+        }
+    }
+}
+
+fn bool_expr_has_peek(expr: &BoolExpr) -> bool {
+    match expr {
+        BoolExpr::Comparison(test) => operand_has_peek(&test.left) || operand_has_peek(&test.right),
+        BoolExpr::Present(_) => false,
+        BoolExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            bool_expr_has_peek(condition)
+                || bool_expr_has_peek(then_branch)
+                || bool_expr_has_peek(else_branch)
+        }
+        BoolExpr::Or(children) | BoolExpr::And(children) => children.iter().any(bool_expr_has_peek),
+        BoolExpr::Not(child) => bool_expr_has_peek(child),
+    }
+}
+
+fn parsed_check_has_peek(expr: &ParsedCheckExpr) -> bool {
+    match expr {
+        ParsedCheckExpr::Test(test) => {
+            operand_has_peek(&test.left) || operand_has_peek(&test.right)
+        }
+        ParsedCheckExpr::Present(_) => false,
+        ParsedCheckExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            parsed_check_has_peek(condition)
+                || parsed_check_has_peek(then_branch)
+                || parsed_check_has_peek(else_branch)
+        }
+        ParsedCheckExpr::Or(children) | ParsedCheckExpr::And(children) => {
+            children.iter().any(parsed_check_has_peek)
+        }
+        ParsedCheckExpr::Not(child) => parsed_check_has_peek(child),
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -5040,6 +5189,15 @@ fn lower_checks(
                     scalar_fields,
                     presence_fields,
                 )?;
+                if parsed_check_has_peek(&tree) {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        path,
+                    ));
+                }
                 check_expr_from_tree(tree)
             }
             1 => {
