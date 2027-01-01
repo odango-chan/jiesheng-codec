@@ -14033,3 +14033,116 @@ message Fin {{
         assert_eq!(error.code, Code::InvalidSource);
     }
 }
+
+#[test]
+fn c6_count_prefix_map_rows_map_wire_codes_to_identity_physical_counts() {
+    let source = r#"syntax = "proto3";
+package pcntmap;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pcntmap.Mapped" };
+message Mapped {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4
+    MAP: { CODE: 2 PHYSICAL: 1 LOGICAL: 1 }
+    MAP: { CODE: 5 PHYSICAL: 3 LOGICAL: 3 }
+  }];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pcntmap.Mapped").unwrap();
+    let (values, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0xAA, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let one_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(one_steps, 31);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(
+            values,
+            vec![Value::uint(8, 0xAA).unwrap()]
+        )))
+    );
+
+    let decoded = decode_plan(&plan, &[0x05, 0xAA, 0xBB, 0xCC, 0x42], limits).unwrap();
+    let three_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(three_steps, 49);
+    let error = decode_plan(&plan, &[0x03, 0xAA, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 12);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(values, vec![Value::uint(8, 0xAA).unwrap()]),
+    );
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xAA, 0x42]);
+    let one_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(one_encode, 31);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0xAA).unwrap(), Value::uint(8, 0xBB).unwrap()],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::uint(8, 0xAA).unwrap(),
+                Value::uint(8, 0xBB).unwrap(),
+                Value::uint(8, 0xCC).unwrap(),
+            ],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x05, 0xAA, 0xBB, 0xCC, 0x42]);
+    let three_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(three_encode, 49);
+
+    let bad_sources = [
+        source.replace("LOGICAL: 1", "LOGICAL: 2"),
+        source.replace(
+            "COUNT: { PREFIX_BITS: 8 }",
+            "COUNT: { PREFIX_BITS: 8 } LOGICAL: \"n\"",
+        ),
+        source.replace("COUNT: { PREFIX_BITS: 8 }", "COUNT: { FIXED: 1 }"),
+    ];
+    for (bad, expected) in bad_sources.into_iter().zip([
+        Code::InvalidSource,
+        Code::UnsupportedRequiredConstruct,
+        Code::UnsupportedRequiredConstruct,
+    ]) {
+        let bytes = compile_authoring(&bad);
+        let error = PlanStore::default()
+            .load(
+                "map.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected);
+    }
+}

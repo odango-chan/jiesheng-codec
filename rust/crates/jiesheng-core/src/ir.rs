@@ -72,6 +72,13 @@ pub enum RepeatTermination {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RepeatCountMapRow {
+    pub code: u64,
+    pub physical: u64,
+    pub logical: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RepeatedScalarSpec {
     pub field: crate::value::FieldId,
     pub name: String,
@@ -79,6 +86,7 @@ pub struct RepeatedScalarSpec {
     pub size: Option<(u64, u64)>,
     pub allow_empty: bool,
     pub finish_below_bits: Option<u64>,
+    pub count_map: Vec<RepeatCountMapRow>,
     pub termination: RepeatTermination,
     pub element: PrimitiveSpec,
 }

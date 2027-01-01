@@ -5264,6 +5264,8 @@ fn lower_repeated_scalar(
     let mut marker_parent = None;
     let mut end = None;
     let mut finish_below_bits = None;
+    let mut count_map = Vec::new();
+    let mut logical = None;
     let mut allow_empty = false;
     let mut little_endian = false;
     let mut lsb_first = false;
@@ -5683,6 +5685,109 @@ fn lower_repeated_scalar(
                                 }
                             }
                         }
+                        "MAP" => {
+                            let DecodedValue::Message { fields, .. } = &field.value else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.SEQUENCE_OF.MAP", contract_field.full_name),
+                                ));
+                            };
+                            let mut code = None;
+                            let mut physical = None;
+                            let mut row_logical = None;
+                            for row_field in fields {
+                                match row_field.name.as_str() {
+                                    "CODE" => match row_field.value {
+                                        DecodedValue::Uint64(value) => code = Some(value),
+                                        _ => {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                format!(
+                                                    "{}.SEQUENCE_OF.MAP.CODE",
+                                                    contract_field.full_name
+                                                ),
+                                            ));
+                                        }
+                                    },
+                                    "PHYSICAL" => match row_field.value {
+                                        DecodedValue::Uint64(value) => physical = Some(value),
+                                        _ => {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                format!(
+                                                    "{}.SEQUENCE_OF.MAP.PHYSICAL",
+                                                    contract_field.full_name
+                                                ),
+                                            ));
+                                        }
+                                    },
+                                    "LOGICAL" => match row_field.value {
+                                        DecodedValue::Uint64(value) => row_logical = Some(value),
+                                        _ => {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                format!(
+                                                    "{}.SEQUENCE_OF.MAP.LOGICAL",
+                                                    contract_field.full_name
+                                                ),
+                                            ));
+                                        }
+                                    },
+                                    other => {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::UnsupportedRequiredConstruct,
+                                            format!(
+                                                "{}.SEQUENCE_OF.MAP.{other}",
+                                                contract_field.full_name
+                                            ),
+                                        ));
+                                    }
+                                }
+                            }
+                            let (Some(code), Some(physical), Some(logical)) =
+                                (code, physical, row_logical)
+                            else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::UnsupportedRequiredConstruct,
+                                    format!("{}.SEQUENCE_OF.MAP", contract_field.full_name),
+                                ));
+                            };
+                            count_map.push(crate::ir::RepeatCountMapRow {
+                                code,
+                                physical,
+                                logical,
+                            });
+                        }
+                        "LOGICAL" => match &field.value {
+                            DecodedValue::String(value) => logical = Some(value.clone()),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.SEQUENCE_OF.LOGICAL", contract_field.full_name),
+                                ));
+                            }
+                        },
                         "END" => match field.value {
                             DecodedValue::Bool(value) => end = Some(value),
                             _ => {
@@ -5827,8 +5932,46 @@ fn lower_repeated_scalar(
             format!("{}.SEQUENCE_OF.FINISH_BELOW_BITS", contract_field.full_name),
         ));
     }
+    if logical.is_some() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    if !count_map.is_empty() {
+        let RepeatTermination::CountPrefix { prefix_bits } = termination else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        };
+        for (index, row) in count_map.iter().enumerate() {
+            if row.logical != row.physical
+                || (prefix_bits < 64 && row.code >= (1u64 << prefix_bits))
+                || count_map[..index]
+                    .iter()
+                    .any(|other| other.code == row.code || other.physical == row.physical)
+            {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.SEQUENCE_OF.MAP", contract_field.full_name),
+                ));
+            }
+        }
+    }
     let inferred_max = match termination {
-        RepeatTermination::CountPrefix { prefix_bits } => Some(if prefix_bits == 64 {
+        RepeatTermination::CountPrefix { prefix_bits } => Some(if !count_map.is_empty() {
+            count_map.iter().map(|row| row.physical).max().unwrap_or(0)
+        } else if prefix_bits == 64 {
             u64::MAX
         } else {
             (1u64 << prefix_bits) - 1
@@ -5868,6 +6011,15 @@ fn lower_repeated_scalar(
             ));
         }
     };
+    if count_map.iter().any(|row| row.physical > max_physical) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("{}.SEQUENCE_OF.MAP", contract_field.full_name),
+        ));
+    }
     if let (RepeatTermination::FixedCount { count }, Some((min, max))) = (termination, size)
         && (count < min || count > max)
     {
@@ -5985,6 +6137,7 @@ fn lower_repeated_scalar(
         size,
         allow_empty,
         finish_below_bits,
+        count_map,
         termination,
         element: PrimitiveSpec {
             field: contract_field.id,

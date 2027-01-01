@@ -2337,12 +2337,20 @@ fn decode_node<'p, 'root>(
             let mut items = Vec::new();
             match spec.termination {
                 RepeatTermination::CountPrefix { prefix_bits } => {
-                    let count = match call.read_bits(frame, site, prefix_bits) {
-                        Ok(count) => count,
+                    let code = match call.read_bits(frame, site, prefix_bits) {
+                        Ok(code) => code,
                         Err(diagnostic) => {
                             let budget = call.budget();
                             return Err(exec_error(&diagnostic, budget));
                         }
+                    };
+                    let count = if spec.count_map.is_empty() {
+                        code
+                    } else {
+                        let Some(row) = spec.count_map.iter().find(|row| row.code == code) else {
+                            return Err(fail(call, &site, Code::InvalidCount, Some(field_start)));
+                        };
+                        row.physical
                     };
                     if count > spec.max_physical
                         || spec
@@ -4558,7 +4566,21 @@ fn encode_node<'p, 'root>(
             let mut item_offset = start;
             match spec.termination {
                 RepeatTermination::CountPrefix { prefix_bits } => {
-                    if prefix_bits < 64 && count >= (1u64 << prefix_bits) {
+                    let code = if spec.count_map.is_empty() {
+                        count
+                    } else {
+                        let Some(row) = spec.count_map.iter().find(|row| row.physical == count)
+                        else {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidStructuredValue,
+                                Some(BitOffset(start)),
+                            ));
+                        };
+                        row.code
+                    };
+                    if prefix_bits < 64 && code >= (1u64 << prefix_bits) {
                         return Err(fail(
                             call,
                             &site,
@@ -4567,7 +4589,7 @@ fn encode_node<'p, 'root>(
                         ));
                     }
                     if let Err(diagnostic) =
-                        call.write_bits(frame, site, frame.relative(start), prefix_bits, count)
+                        call.write_bits(frame, site, frame.relative(start), prefix_bits, code)
                     {
                         let budget = call.budget();
                         return Err(exec_error(&diagnostic, budget));
