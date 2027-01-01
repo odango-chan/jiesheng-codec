@@ -259,4 +259,309 @@ for a in vectors:
 bad_area = mm.SorGeographicalAreaDescriptions()
 bad_area.descriptions.add(point=bytes(7))
 reject(encode_area, bad_area)
-print('Candidate initial finite cases', scores)
+
+# Table 9.11.4.13.1. One concrete bidirectional match-all filter per
+# element for framing tests. No policy claim about repeated match-all.
+ops = branches(sm.QosRule.DESCRIPTOR, 'rule_operation_code')
+assert set(ops) == set(range(1, 7))
+assert opt(field(sm.QosRule.DESCRIPTOR, 'rule_operation_code')).bit_width == 3
+assert opt(field(sm.QosRule.DESCRIPTOR, 'length_of_qos_rule')).bit_width == 16
+match_tag = opt(field(sm.PacketFilterComponent.DESCRIPTOR, 'match_all')).discriminator
+assert match_tag == 1
+for code, arm in ops.items():
+    body = arm.message_type
+    length = opt(body.fields[0])
+    assert length.bit_width == 4 and length.value_source == 'derived'
+    lists = [f for f in body.fields if f.is_repeated]
+    if lists:
+        assert opt(lists[0]).count_source_field == body.fields[0].name
+    for n in range(16):
+        allowed = n == 0 if code in (2, 6) else n > 0 if code in (3, 5) else True
+        assert (length.value_min <= n <= length.value_max) == allowed
+        scores['count_shapes'] += 1
+    for first in (False, True):
+        for second in (False, True):
+            valid = first and second if code == 1 else not (first or second) if code == 2 else first or not second
+            fields = body.fields_by_name
+            if 'tail' in fields:
+                tail = fields['tail'].message_type
+                assert [f.name for f in tail.fields] == ['precedence', 'flow']
+                assert fields['tail'].GetOptions().HasExtension(nas.C)
+                assert tail.fields[1].GetOptions().HasExtension(nas.C)
+                assert not tail.fields[0].GetOptions().HasExtension(nas.C)
+                possible = first or not second
+            else:
+                possible = (first == ('precedence' in fields) and second == ('flow' in fields))
+            assert valid == possible
+            scores['tail_shapes'] += 1
+
+
+def parse_rule(data, uplink):
+    prefix, rest = take(data, 3)
+    local, rest = take(rest, int.from_bytes(prefix[1:], 'big'))
+    octet, local = take(local, 1)
+    code, dqr, n = octet[0] >> 5, bool(octet[0] & 16), octet[0] & 15
+    if code not in ops:
+        raise ValueError('reserved')
+    obj = sm.QosRule()
+    obj.qos_rule_identifier.value = prefix[0]
+    obj.dqr.value = dqr
+    body = getattr(obj, ops[code].name)
+    body.SetInParent()
+    limit = opt(body.DESCRIPTOR.fields[0])
+    if not limit.value_min <= n <= limit.value_max:
+        raise ValueError('operation count')
+    for _ in range(n):
+        if hasattr(body, 'identifiers'):
+            ident, local = take(local, 1)
+            body.identifiers.add().identifier.value = ident[0] & 15
+        else:
+            raw, local = take(local, 3)
+            assert raw[1:] == bytes([1, match_tag])
+            f = body.filters.add(direction=raw[0] >> 4)
+            f.identifier.value = raw[0] & 15
+            f.components.add().match_all.SetInParent()
+    if hasattr(body, 'tail'):
+        if not local:
+            return pb(obj), rest
+        tail = body.tail
+    else:
+        tail = body
+    if hasattr(tail, 'precedence'):
+        prec, local = take(local, 1)
+        tail.precedence.value = prec[0]
+        if local or not field(tail.DESCRIPTOR, 'flow').GetOptions().HasExtension(nas.C):
+            raw, local = take(local, 1)
+            tail.flow.qos_flow_identifier = raw[0] & 63
+            if uplink:
+                tail.flow.segregation.value = bool(raw[0] & 64)
+    if local:
+        raise ValueError('excess trailer')
+    return pb(obj), rest
+
+
+def emit_rule(obj, uplink):
+    name = obj.WhichOneof('operation')
+    if not name or not obj.dqr.HasField('value') or not obj.qos_rule_identifier.HasField('value'):
+        raise ValueError('missing input')
+    code = opt(field(obj.DESCRIPTOR, name)).discriminator
+    body = getattr(obj, name)
+    items = next((getattr(body, f.name) for f in body.DESCRIPTOR.fields if f.is_repeated), [])
+    n = len(items)
+    bounds = opt(body.DESCRIPTOR.fields[0])
+    if not bounds.value_min <= n <= bounds.value_max:
+        raise ValueError('count')
+    buf = bytearray([(code << 5) | (obj.dqr.value << 4) | n])
+    for f in items:
+        if hasattr(f, 'direction'):
+            assert f.components[0].WhichOneof('component') == 'match_all'
+            buf.extend([(f.direction << 4) | f.identifier.value, 1, match_tag])
+        else:
+            buf.append(f.identifier.value)
+    tail = body
+    if hasattr(body, 'tail'):
+        tail = body.tail if body.HasField('tail') else None
+    if tail is not None and hasattr(tail, 'precedence'):
+        if not tail.precedence.HasField('value') or tail.precedence.value == 80:
+            raise ValueError('missing or reserved precedence')
+        buf.append(tail.precedence.value)
+        if tail.HasField('flow'):
+            f = tail.flow
+            qfi = f.qos_flow_identifier
+            if not f.HasField('qos_flow_identifier') or not int(not uplink) <= qfi <= 63:
+                raise ValueError('invalid QFI for sender')
+            if uplink != f.segregation.HasField('value'):
+                raise ValueError('direction')
+            buf.append(qfi | (int(f.segregation.value) << 6))
+        elif not field(tail.DESCRIPTOR, 'flow').GetOptions().HasExtension(nas.C):
+            raise ValueError('missing mandatory binding')
+    return bytes([obj.qos_rule_identifier.value])+len(buf).to_bytes(2, 'big')+buf
+
+
+def frame(body):
+    return b'\x01'+len(body).to_bytes(2, 'big')+body
+
+
+delete = bytes.fromhex('01 00 01 40')
+for ul in (False, True):
+    for code in range(8):
+        for n in range(16):
+            filters = bytes(range(n)) if code == 5 else b''.join(bytes([48+i, 1, 1]) for i in range(n))
+            for length in range(4):
+                trailer = bytes([0, 64 if ul else 1, 0])[:length]
+                wire = frame(bytes([code*32+n])+filters+trailer)
+                ok = (code in (1, 4) or (code in (3, 5) and n > 0) or (code in (2, 6) and n == 0))
+                ok &= length == 2 if code == 1 else length == 0 if code == 2 else length < 3
+                if ok:
+                    obj, rest = parse_rule(wire+delete, ul)
+                    assert rest == delete and emit_rule(obj, ul) == wire
+                    reject(parse_rule, wire[:-1], ul)
+                    scores['qos_frame_pass'] += 1
+                else:
+                    reject(parse_rule, wire+delete, ul)
+                    scores['qos_frame_reject'] += 1
+reject(parse_rule, frame(bytes.fromhex('21 30 01'))+delete, True)
+for value in (0, 1, 63):
+    for ul in (False, True):
+        wire = frame(bytes([32, 0, value]))
+        obj, _ = parse_rule(wire, ul)
+        if ul or value:
+            assert emit_rule(obj, ul) == wire
+        else:
+            reject(emit_rule, obj, ul)
+        obj.create.precedence.value = 80
+        reject(emit_rule, obj, ul)
+dl_spare, _ = parse_rule(frame(bytes([32, 1, 65])), False)
+assert emit_rule(dl_spare, False) == frame(bytes([32, 1, 1]))
+
+# TS 24.008 fig. 10.5.136 & table 10.5.154. Project the tag sets
+# independently of the clause oracle. The exact tag wins over an open arm.
+def tags(desc):
+    table = {}
+    default = None
+    for f in desc.oneofs[0].fields:
+        if f.GetOptions().HasExtension(nas.COMPONENT):
+            p = opt(f)
+            assert p.iei_width_bits == 16 and p.format in (nas.TLV, nas.TLV_E)
+            assert p.iei not in table
+            table[p.iei] = ((f.name,), 1+int(p.format == nas.TLV_E), f)
+        elif f.message_type.oneofs:
+            child, default = tags(f.message_type)
+            assert not table.keys() & child.keys()
+            for tag, (path, width, attr) in child.items():
+                table[tag] = ((f.name,)+path, width, attr)
+            default = (f.name,)+default
+        else:
+            assert opt(f.message_type.fields[0]).bit_width == 16
+            assert opt(f.message_type.fields[1]).format == nas.LV
+            default = (f.name,)
+    return table, default
+
+
+def reach(obj, path):
+    for name in path:
+        obj = getattr(obj, name)
+    return obj
+
+
+def parse_epco(cls, raw):
+    msg = cls()
+    head, raw = take(raw, 1)
+    msg.header.configuration_protocol.value = head[0] & 7
+    while raw:
+        tag, raw = take(raw, 2)
+        key = int.from_bytes(tag, 'big')
+        if key in protocols:
+            if msg.additional_parameters:
+                raise ValueError('protocol after container')
+            size, raw = take(raw, 1)
+            content, raw = take(raw, size[0])
+            msg.protocol_options.add(protocol_identifier=key, contents=content)
+            continue
+        path, width, f = table.get(key, (fallback, 1, None))
+        length, raw = take(raw, width)
+        content, raw = take(raw, int.from_bytes(length, 'big'))
+        if f and f.message_type == sm.EpcoSupportIndicator.DESCRIPTOR and content:
+            continue  # ignore the offending contents, check successor framing
+        unit = msg.additional_parameters.add()
+        owner = reach(unit, path[:-1])
+        if f is None:
+            unknown = getattr(owner, path[-1])
+            unknown.container_identifier = key
+            unknown.contents = content
+        elif not f.message_type:
+            setattr(owner, path[-1], content)
+        elif f.message_type == sm.EpcoSupportIndicator.DESCRIPTOR:
+            reach(unit, path).SetInParent()
+        elif f.message_type == sm.RequestedQosRules.DESCRIPTOR:
+            target = reach(unit, path)
+            while content:
+                obj, content = parse_rule(content, False)
+                target.qos_rules.add().CopyFrom(obj)
+        else:
+            raise ValueError('outside the typed content sample')
+    return pb(msg)
+
+
+def emit_epco(msg):
+    buf = bytearray([128 | msg.header.configuration_protocol.value])
+    for item in msg.protocol_options:
+        if item.protocol_identifier not in protocols:
+            raise ValueError('not a known protocol')
+        buf.extend(item.protocol_identifier.to_bytes(2, 'big')+len(item.contents).to_bytes(1, 'big')+item.contents)
+    for unit in msg.additional_parameters:
+        node = unit
+        while True:
+            arm = node.WhichOneof('value')
+            if not arm:
+                raise ValueError('missing unit')
+            f = field(node.DESCRIPTOR, arm)
+            val = getattr(node, arm)
+            if f.GetOptions().HasExtension(nas.COMPONENT):
+                p = opt(f)
+                key, width = p.iei, 1+int(p.format == nas.TLV_E)
+                if f.message_type == sm.EpcoSupportIndicator.DESCRIPTOR:
+                    content = b''
+                elif f.message_type == sm.RequestedQosRules.DESCRIPTOR:
+                    content = b''.join(emit_rule(r, False) for r in val.qos_rules)
+                else:
+                    content = val
+                if p.HasField('value_max_octets') and not p.value_min_octets <= len(content) <= p.value_max_octets:
+                    raise ValueError('content size')
+                break
+            if f.message_type.oneofs:
+                node = val
+                continue
+            key, width, content = val.container_identifier, 1, val.contents
+            if key in table or key in protocols:
+                raise ValueError('shadowed tag')
+            break
+        buf.extend(key.to_bytes(2, 'big')+len(content).to_bytes(width, 'big')+content)
+    return bytes(buf)
+
+
+for root, (direction, type_name) in epco.items():
+    cls = getattr(sm, type_name)
+    desc = cls.DESCRIPTOR
+    protocol = field(desc, 'protocol_options').message_type
+    protocols = set(protocol.fields[0].enum_type.values_by_number)-{0}
+    assert protocols == {0xc021, 0xc023, 0xc223, 0x8021}
+    assert opt(protocol.fields[1]).format == nas.LV
+    table, fallback = tags(field(desc, 'additional_parameters').message_type)
+    ul = direction == 'Uplink'
+    wide = {0x41, 0x51, 0x56} | (set() if ul else {0x23, 0x24, 0x30, 0x31, 0x32})
+    assert {key for key, (_, width, _) in table.items() if width == 2} == wide
+    for key in (0x23, 0x24, 0x30, 0x31, 0x32, 0x41, 0x51, 0x56):
+        width = table[key][1] if key in table else 1
+        assert width == 1+int(key in wide)
+        for n in (0, 1, 255, 256, 65535, 65536):
+            assert (n < 1 << (8*width)) == (n <= (65535 if key in wide else 255))
+        scores['epco_width_sites'] += 1
+    # Table data gives the DNS, indicator and QoS fragments. Synthetic
+    # protocol contents below exercise boundaries only.
+    dns = bytes.fromhex('00 0d 00' if ul else '00 0d 04 c0 00 02 01')
+    payload = bytes.fromhex('00 23 00 00 24 00') if ul else bytes.fromhex('00 23 00 04')+delete
+    for lead in (b'', bytes.fromhex('c0 21 01 00')):
+        frame_bytes = b'\x80'+lead+dns+payload+bytes.fromhex('00 51 00 01 55')
+        msg = parse_epco(cls, frame_bytes)
+        assert len(msg.protocol_options) == bool(lead)
+        assert emit_epco(msg) == frame_bytes
+        reject(parse_epco, cls, frame_bytes[:-1])
+        reject(parse_epco, cls, frame_bytes+bytes.fromhex('c0 21 00'))
+        scores['epco_roundtrips'] += 1
+    if ul:
+        assert emit_epco(parse_epco(cls, bytes.fromhex('80 00 23 01 ff')+dns)) == b'\x80'+dns
+    bad = cls()
+    reach(bad.additional_parameters.add(), fallback).container_identifier = 0x23
+    reject(emit_epco, bad)
+    wrong = cls()
+    wrong.protocol_options.add(protocol_identifier=0x0d)
+    reject(emit_epco, wrong)
+
+print('Candidate scoped witnesses', dict(scores), flush=True)
+(dest/'results.json').write_text(json.dumps(dict(
+    scope='NAS fragment comparisons and full descriptor graph only',
+    full_equivalence='not established', tested=scores, changed_types=sorted(changed),
+    assumptions=['VLAN figure over conflicting text', 'only the four named protocol IDs',
+                 'conditional tail by bounded remainder', 'direction and reserved-value checks in tests only']),
+    indent=2, sort_keys=True))
