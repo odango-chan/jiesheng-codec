@@ -12,6 +12,40 @@ on:
 permissions:
   contents: read
 jobs:
+  protocol-tables:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify selected TS 24.501 V19.6.2 table positions
+        run: |
+          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
+          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -y poppler-utils
+          fi
+          pdftotext -layout -f 870 -l 1130 nas.pdf nas.txt
+          python - <<'PY'
+          import re
+          pages=open('nas.txt').read().split('\f')
+          for i,page in enumerate(pages,870):
+              if not (874<=i<=877 or 887<=i<=902 or 1030<=i<=1033 or 1061<=i<=1068 or 1072<=i<=1076 or 1090<=i<=1120): continue
+              for j,line in enumerate(page.splitlines()):
+                  s=' '.join(line.split())
+                  if re.search(r'PCP|DEI|Remote UE ID|remote UE identity|UPPR|TPPR|IP.*port range|port.*IPv4|protocol used|shall be ignored|not recognized|unknown |unrecogn|unsupported|not supported|unassigned|spare.*coded|protection scheme|SUPI format|IMEI|SUCI|NAI|type of identity|shall ignore|9\.11\.(2\.10|3\.(4|98)|4\.(12|13|29|36))\b|reserved|not defined|all other|all the other',s,re.I) and s:
+                      print('P',i,j, s if not re.search('PCP|DEI',s) else line)
+          PY
+          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf' -o pco.pdf
+          sha256sum pco.pdf
+          pdftotext -layout -f 649 -l 667 pco.pdf pco.txt
+          python - <<'PY'
+          import re
+          for i,page in enumerate(open('pco.txt').read().split('\f'),649):
+              for j,line in enumerate(page.splitlines()):
+                  s=' '.join(line.split())
+                  if re.search(r'container identifier|recognized|recognised|unsupported|not supported|ignored|shall ignore|two octet|two byte|length of.*content|length of.*container|length of.*protocol|10.5.154|unknown|unassigned|reserved for|all other',s,re.I) and s:
+                      print('T',i,j,s)
+          PY
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
@@ -95,6 +129,14 @@ jobs:
           protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=../previous/all.pb --python_out=../previous $(find . -name '*.proto' | sort)
           cd "$GITHUB_WORKSPACE"
           python -B "$TESTS/protobuf_author.py" "$OUT" --compare
+      - name: List unresolved candidates at the pinned baseline
+        run: |
+          python - <<'PY'
+          import csv
+          for r in csv.DictReader(open('out-pb/baseline/review/choices.csv')):
+              if not r['key']:
+                  print('Arm',r['owner'],r['group'],r['arm'],r['historical_predicate'])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
