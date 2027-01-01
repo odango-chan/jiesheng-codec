@@ -145,6 +145,7 @@ pub struct BitStringSpec {
     pub name: String,
     pub length_bits: u64,
     pub octets: u64,
+    pub at_bit: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

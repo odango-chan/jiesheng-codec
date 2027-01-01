@@ -9973,6 +9973,61 @@ fn c3_rest_octets_consume_the_fixed_payload_before_a_fixed_suffix() {
 }
 
 #[test]
+fn c7_fixed_bit_string_at_bit_asserts_offset() {
+    let source = r#"syntax = "proto3";
+package pab;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pab.AtCase" };
+message AtCase {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  bytes bits = 2 [(codec.BIT_STRING) = { SIZE: { FIXED: 3 } }, (codec.LAYOUT) = { AT_BIT: 8 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pab.AtCase").unwrap();
+    let (head, bits) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xAB, 0xA0], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(bits),
+        Some(&Presence::Present(Value::Bits {
+            length: 3,
+            bytes: vec![0xA0]
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(
+        bits,
+        Value::Bits {
+            length: 3,
+            bytes: vec![0xA0],
+        },
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0xA0]);
+
+    let mismatch = source.replace("AT_BIT: 8", "AT_BIT: 16");
+    let bytes = compile_authoring(&mismatch);
+    let error = PlanStore::default()
+        .load(
+            "mismatched-bits-at-bit.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}
+
+#[test]
 fn c7_prefixed_and_length_octet_at_bit_assert_offsets() {
     let prefixed_source = r#"syntax = "proto3";
 package paop;

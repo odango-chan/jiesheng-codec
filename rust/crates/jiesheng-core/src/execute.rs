@@ -2819,6 +2819,7 @@ fn decode_node<'p, 'root>(
         }
         PlanNode::Bits(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
+            assert_at_bit(call, frame, site, spec.at_bit)?;
             let field_start = call.cursor_pos();
             let bytes = match call.read_octets(frame, site, spec.octets) {
                 Ok(bytes) => bytes,
@@ -5475,6 +5476,7 @@ fn encode_node<'p, 'root>(
         }
         PlanNode::Bits(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
+            assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
             let start = *offset;
             let Some(value) = values.get(&spec.field) else {
                 return Err(fail(

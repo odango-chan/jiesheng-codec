@@ -1005,6 +1005,7 @@ fn lower_bit_string(
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     allow_guard: bool,
+    allow_at_bit: bool,
 ) -> Result<Option<BitStringSpec>, DescriptorError> {
     if !codec_options(&source.options.decoded)
         .any(|option| option_suffix(&option.extension) == "BIT_STRING")
@@ -1026,9 +1027,47 @@ fn lower_bit_string(
         ));
     }
     let mut fixed = None;
+    let mut at_bit = None;
     for option in codec_options(&source.options.decoded) {
         let suffix = option_suffix(&option.extension);
         if suffix == "WHEN" && allow_guard {
+            continue;
+        }
+        if suffix == "LAYOUT" && allow_at_bit {
+            let DecodedValue::Message { fields, .. } = &option.value else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.LAYOUT", contract_field.full_name),
+                ));
+            };
+            for field in fields {
+                match field.name.as_str() {
+                    "AT_BIT" => match field.value {
+                        DecodedValue::Uint64(value) => at_bit = Some(value),
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("{}.LAYOUT.AT_BIT", contract_field.full_name),
+                            ));
+                        }
+                    },
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.LAYOUT.{}", contract_field.full_name, field.name),
+                        ));
+                    }
+                }
+            }
             continue;
         }
         if suffix != "BIT_STRING" {
@@ -1133,6 +1172,7 @@ fn lower_bit_string(
         name: contract_field.full_name.clone(),
         length_bits,
         octets,
+        at_bit,
     }))
 }
 
@@ -3755,7 +3795,7 @@ fn lower_table_arm(
         };
     }
     if contract_field.kind == FieldKind::Bytes {
-        if let Some(bits) = lower_bit_string(artifact, budget, &field, source, false)? {
+        if let Some(bits) = lower_bit_string(artifact, budget, &field, source, false, false)? {
             if bits.octets.checked_mul(8).is_none() {
                 return Err(plan_error(
                     artifact,
@@ -8624,7 +8664,7 @@ fn lower_sequence(
             }
             if contract_field.kind == FieldKind::Bytes {
                 let child = if let Some(bits) =
-                    lower_bit_string(artifact, budget, contract_field, source_field, true)?
+                    lower_bit_string(artifact, budget, contract_field, source_field, true, true)?
                 {
                     CheckedNode::Bits(bits)
                 } else {
@@ -9054,7 +9094,7 @@ fn lower_sequence(
                 ));
             }
             if let Some(bits) =
-                lower_bit_string(artifact, budget, contract_field, source_field, false)?
+                lower_bit_string(artifact, budget, contract_field, source_field, false, true)?
             {
                 children.push(CheckedNode::Bits(bits));
                 presence_fields.insert(
@@ -9394,6 +9434,13 @@ fn lower_sequence(
             CheckedNode::LengthOctets(spec) => {
                 spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
             }
+            CheckedNode::Bits(spec) => spec.at_bit.map(|at_bit| {
+                (
+                    at_bit,
+                    Some(spec.octets.saturating_mul(8)),
+                    spec.name.as_str(),
+                )
+            }),
             _ => None,
         };
         if let Some((at_bit, width, name)) = at {
