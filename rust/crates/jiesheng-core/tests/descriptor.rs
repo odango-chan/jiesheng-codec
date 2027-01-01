@@ -15945,3 +15945,89 @@ message ChildB { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) 
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "pmltpm.Outer.a");
 }
+
+fn nas_entry_descriptor(name: &str) -> Vec<u8> {
+    let root = repo_root();
+    let dir = temp_dir("nas-entry");
+    let output = dir.join(format!("{name}.pb"));
+    run_protoc(
+        &[root.join("examples/NAS")],
+        &[format!("entry/{name}.proto")],
+        &output,
+    );
+    let bytes = fs::read(&output).unwrap();
+    let _ = fs::remove_dir_all(&dir);
+    bytes
+}
+
+#[test]
+fn nas_library_extracts_versioned_metadata_for_authentication_reject_and_request() {
+    for (name, expected_name, expected_code, expected_fields, expected_optionals) in [
+        (
+            "AuthenticationReject",
+            "AUTHENTICATION REJECT",
+            88,
+            5,
+            1usize,
+        ),
+        (
+            "AuthenticationRequest",
+            "AUTHENTICATION REQUEST",
+            86,
+            10,
+            3usize,
+        ),
+    ] {
+        let bytes = nas_entry_descriptor(name);
+        let descriptor = read_lenient(&bytes).unwrap();
+        let contract = SourceContract::build(descriptor).unwrap();
+        let root = format!("ca.protocol.nas.v1.{name}");
+        let (library, message) = jiesheng_core::nas_library::inspect(&contract, &root).unwrap();
+        assert_eq!(library.schema_version, "2.4.0");
+        assert_eq!(library.registry_version, 8);
+        assert_eq!(message.name, expected_name);
+        assert_eq!(message.message_type_code, expected_code);
+        assert_eq!(message.extended_protocol_discriminator, 126);
+        assert_eq!(message.direction, "network to UE");
+        assert_eq!(message.fields.len(), expected_fields);
+        assert_eq!(
+            message
+                .fields
+                .iter()
+                .filter(|field| field.family.name() == "O")
+                .count(),
+            expected_optionals
+        );
+        for field in &message.fields {
+            assert!(!field.full_name.is_empty());
+            assert!(field.span.end >= field.span.start);
+        }
+    }
+    let bytes = nas_entry_descriptor("AuthenticationReject");
+    let descriptor = read_lenient(&bytes).unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let (_, message) =
+        jiesheng_core::nas_library::inspect(&contract, "ca.protocol.nas.v1.AuthenticationReject")
+            .unwrap();
+    let eap = &message.fields[4];
+    assert_eq!(eap.family.name(), "O");
+    assert_eq!(eap.component.iei, Some(0x78));
+    assert_eq!(eap.component.value_max_octets, Some(1500));
+    let bytes = nas_entry_descriptor("AuthenticationRequest");
+    let descriptor = read_lenient(&bytes).unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let (_, message) =
+        jiesheng_core::nas_library::inspect(&contract, "ca.protocol.nas.v1.AuthenticationRequest")
+            .unwrap();
+    assert_eq!(message.fields[5].component.bit_octet, Some(4));
+    assert_eq!(message.fields[5].component.bit_width, Some(4));
+    assert_eq!(message.fields[7].component.iei, Some(0x21));
+    assert_eq!(message.fields[8].component.iei, Some(0x20));
+    assert_eq!(message.fields[9].component.iei, Some(0x78));
+    assert_eq!(message.fields[6].family.name(), "M");
+    assert!(message.fields[6].component.format.is_some());
+    let (_, generic) = authoring_plan(pair_source());
+    let error = jiesheng_core::nas_library::inspect(&generic.contract, "p.Pair").unwrap_err();
+    assert_eq!(error.reason, "missing_nas_library");
+    assert_eq!(error.path, "p.Pair");
+}

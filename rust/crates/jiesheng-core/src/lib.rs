@@ -33,6 +33,7 @@ pub mod descriptor;
 pub mod error;
 pub mod execute;
 pub mod ir;
+pub mod nas_library;
 pub mod plan;
 pub mod value;
 pub mod wire;

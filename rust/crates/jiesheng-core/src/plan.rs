@@ -8047,6 +8047,21 @@ impl ProfilePlan {
                 normalized.to_string(),
             )
         })?;
+        if source
+            .options
+            .decoded
+            .iter()
+            .any(|option| option.extension == "ca.protocol.nas.MESSAGE")
+            && let Err(error) = crate::nas_library::inspect(&contract, normalized)
+        {
+            return Err(plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                error.path,
+            ));
+        }
         let node = lower_sequence(
             &artifact,
             contract.budget,
