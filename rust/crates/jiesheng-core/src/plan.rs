@@ -2935,12 +2935,7 @@ fn parse_table_row(
         ));
     }
     if otherwise {
-        if !keys.is_empty()
-            || member.is_some()
-            || entry.is_some()
-            || !masks.is_empty()
-            || priority.is_some()
-        {
+        if !keys.is_empty() || member.is_some() || !masks.is_empty() || priority.is_some() {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2950,8 +2945,9 @@ fn parse_table_row(
             ));
         }
         match action {
-            1 if frame_prefix_bits.is_none() => {}
-            2 if frame_prefix_bits.is_some() => {}
+            0 if entry.is_some() && frame_prefix_bits.is_none() => {}
+            1 if frame_prefix_bits.is_none() && entry.is_none() => {}
+            2 if frame_prefix_bits.is_some() && entry.is_none() => {}
             3 if frame_prefix_bits.is_none() => {}
             4 if frame_prefix_bits.is_none() => {}
             _ => {

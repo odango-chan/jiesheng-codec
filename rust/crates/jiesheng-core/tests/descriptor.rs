@@ -15836,4 +15836,24 @@ message B { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 16]
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "profile.DISPATCH.ENTRY");
+    let fallback = source
+        .replace(r#"KEY: { U: 1 }"#, r#"KEY: { U: 9 }"#)
+        .replace(
+            r#"ROW: { ID: "b" KEY: 2 ENTRY: ".pdstat.B" }"#,
+            r#"ROW: { ID: "b" KEY: 2 ENTRY: ".pdstat.B" }
+    ROW: { ID: "fallback" OTHERWISE: true ENTRY: ".pdstat.A" }"#,
+        );
+    let (bytes, plan) = authoring_plan(&fallback);
+    assert_eq!(plan.identity.root, ".pdstat.A");
+    let decoded = decode_plan(&plan, &[0xAA], roomy_call(bytes.len())).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
 }
