@@ -9303,3 +9303,102 @@ fn c3_length_message_calls_support_included_bits() {
         assert_eq!(encode_steps, decode_steps);
     }
 }
+
+#[test]
+fn c5_guarded_bytes_length_supports_included_bits() {
+    let source = guarded_length_octet_source().replace(
+        "LENGTH: { REF: \"length\" }",
+        "LENGTH: { REF: \"length\" } INCLUDED_BITS: 8",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pgln.GuardedLength").unwrap();
+    let (flags, length, data, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[1, 3, 0x12, 0x34, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    let present_decode = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(present_decode, 38);
+
+    let decoded = decode_plan(&plan, &[0, 3, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(data), None);
+    let absent_decode = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_decode, 34);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(length, Value::uint(8, 3).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![1, 3, 0x12, 0x34, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 38);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    input.insert(length, Value::uint(8, 3).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0, 3, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 34);
+}
+
+#[test]
+fn c5_guarded_message_length_supports_included_bits() {
+    let source = guarded_length_message_source().replace(
+        "LENGTH: { REF: \"length\" }",
+        "LENGTH: { REF: \"length\" } INCLUDED_BITS: 8",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let outer = plan.contract.message("pglm.GuardedLengthMessage").unwrap();
+    let inner = plan.contract.message("pglm.Inner").unwrap();
+    let (flags, length, tail) = (outer.fields[0].id, outer.fields[1].id, outer.fields[3].id);
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[1, 3, 0x12, 0x34, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let present_decode = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(present_decode, 57);
+
+    let decoded = decode_plan(&plan, &[0, 3, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(a), None);
+    let absent_decode = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_decode, 34);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(length, Value::uint(8, 3).unwrap());
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::uint(8, 0x34).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![1, 3, 0x12, 0x34, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 57);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    input.insert(length, Value::uint(8, 3).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0, 3, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 34);
+}

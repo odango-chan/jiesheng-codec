@@ -5479,7 +5479,7 @@ fn lower_sequence(
                     tables,
                     true,
                     Some(&scalar_fields),
-                    None,
+                    contiguous_preceding_bits(&children),
                 )?;
                 let mut body_fields = Vec::new();
                 collect_checked_fields(&child, &mut body_fields);
@@ -5501,7 +5501,7 @@ fn lower_sequence(
                     source_field,
                     true,
                     Some(&scalar_fields),
-                    None,
+                    contiguous_preceding_bits(&children),
                 )? {
                     OctetLowering::Fixed(spec) => CheckedNode::Octets(spec),
                     OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
