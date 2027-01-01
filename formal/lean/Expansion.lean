@@ -184,6 +184,49 @@ theorem sequence_none_iff {α β : Type} (f : α → Option β) (xs : List α) :
           have hz : sequence f xs = none := ih.mpr ⟨a',htail,hf⟩
           simp [sequence,ha,hz]
 
+theorem sequence_first_none {α β : Type} (f : α → Option β) (xs : List α) :
+    sequence f xs = none ↔
+      ∃ pre a post, xs = pre ++ a :: post ∧
+        (∀ x ∈ pre, ∃ y, f x = some y) ∧ f a = none := by
+  induction xs with
+  | nil => simp [sequence]
+  | cons x xs ih =>
+    cases hx : f x with
+    | none =>
+      constructor
+      · intro _
+        exact ⟨[],x,xs,rfl,by simp,hx⟩
+      · intro _
+        simp [sequence,hx]
+    | some y =>
+      have hseq : sequence f (x :: xs) = (sequence f xs).map (List.cons y) := by
+        cases h : sequence f xs with
+        | none => simp [sequence,hx,h]
+        | some bs => simp [sequence,hx,h]
+      rw [hseq]
+      rw [show (sequence f xs).map (List.cons y) = none ↔ sequence f xs = none by
+        cases sequence f xs <;> simp]
+      rw [ih]
+      constructor
+      · rintro ⟨pre,a,post,eq,ok,bad⟩
+        refine ⟨x :: pre,a,post,by simp [eq],?_,bad⟩
+        intro z hz
+        rcases List.mem_cons.mp hz with rfl | hz
+        · exact ⟨y,hx⟩
+        · exact ok z hz
+      · rintro ⟨pre,a,post,eq,ok,bad⟩
+        cases pre with
+        | nil =>
+          simp only [List.nil_append,List.cons.injEq] at eq
+          obtain ⟨rfl,rfl⟩ := eq
+          simp [hx] at bad
+        | cons z zs =>
+          simp only [List.cons_append,List.cons.injEq] at eq
+          obtain ⟨rfl,rfl⟩ := eq
+          refine ⟨zs,a,post,rfl,?_,bad⟩
+          intro w hw
+          exact ok w (List.mem_cons_of_mem _ hw)
+
 inductive Program (rs : List Rule) : List (Call π σ) → List (Decl π σ) → Prop
   | nil : Program rs [] []
   | cons {x xs y ys} : Denotes rs x y → Program rs xs ys → Program rs (x :: xs) (y :: ys)
@@ -238,6 +281,33 @@ theorem program_none_iff (rs : List Rule) (xs : List (Call π σ)) :
     rcases h with he | ⟨y,he,hp⟩
     · simp [he]
     · simp [he,hp]
+
+theorem program_first_failure (rs : List Rule) (xs : List (Call π σ)) :
+    (sequence (expand rs) xs).bind (sequence parse) = none ↔
+      ∃ pre a post, xs = pre ++ a :: post ∧
+        (∀ x ∈ pre, ∃ y, Denotes rs x y) ∧
+        (expand rs a = none ∨ ∃ y, expand rs a = some y ∧ parse y = none) := by
+  rw [sequence_fusion,sequence_first_none]
+  constructor
+  · rintro ⟨pre,a,post,eq,ok,bad⟩
+    refine ⟨pre,a,post,eq,?_,?_⟩
+    · intro x hx
+      obtain ⟨y,hy⟩ := ok x hx
+      exact ⟨y,(expansion_exact _ _ _).mp hy⟩
+    · cases he : expand rs a with
+      | none => left; rfl
+      | some y =>
+        right
+        refine ⟨y,rfl,?_⟩
+        simpa [he] using bad
+  · rintro ⟨pre,a,post,eq,ok,bad⟩
+    refine ⟨pre,a,post,eq,?_,?_⟩
+    · intro x hx
+      obtain ⟨y,hy⟩ := ok x hx
+      exact ⟨y,(expansion_exact _ _ _).mpr hy⟩
+    · rcases bad with he | ⟨y,he,hp⟩
+      · simp [he]
+      · simp [he,hp]
 
 def exampleCall : Call Nat (Option Nat) :=
   ⟨⟨1,4,7,3⟩,⟨9,[7]⟩,.boolean,none,.singular,some 0⟩
