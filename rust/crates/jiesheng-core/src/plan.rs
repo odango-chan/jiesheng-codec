@@ -14,10 +14,10 @@ use crate::error::{Code, Phase};
 use crate::ir::{
     ArithmeticOp, BitStringSpec, BoolExpr, CheckOperand, CheckTest, CheckedIr, CheckedMessage,
     CheckedNode, ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec,
-    InlineChoiceSpec, LengthOctetsSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec,
-    PrimitiveType, RepeatTermination, RepeatedMessageSpec, RepeatedPrefixedMessageSpec,
-    RepeatedScalarSpec, RestOctetsSpec, ScalarConstraint, SequenceTail, TableArmSpec,
-    TableChoiceArm, TableChoiceSpec, TableSelector,
+    InlineChoiceSpec, LengthOctetsSpec, MatchSpec, OctetStringSpec, PrefixedOctetsSpec,
+    PrimitiveSpec, PrimitiveType, RepeatTermination, RepeatedMessageSpec,
+    RepeatedPrefixedMessageSpec, RepeatedScalarSpec, RestOctetsSpec, ScalarConstraint,
+    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -4413,6 +4413,7 @@ fn lower_guard(
         send_value,
         scalar_fields,
         presence_fields,
+        &MatchTargets::new(),
     )?;
     let receive_tree = parse_check_tree(
         artifact,
@@ -4421,6 +4422,7 @@ fn lower_guard(
         receive_value,
         scalar_fields,
         presence_fields,
+        &MatchTargets::new(),
     )?;
     if parsed_check_has_peek(&send_tree) || parsed_check_has_remaining(&send_tree) {
         return Err(plan_error(
@@ -4436,6 +4438,56 @@ fn lower_guard(
     Ok(Some(GuardSpec { send, receive }))
 }
 
+#[derive(Clone)]
+struct MatchTarget {
+    field: crate::value::FieldId,
+    scalar_fields: BTreeMap<String, PrimitiveSpec>,
+    presence_fields: BTreeMap<String, crate::value::FieldId>,
+}
+
+type MatchTargets = BTreeMap<String, MatchTarget>;
+
+fn collect_match_fields(
+    node: &CheckedNode,
+    scalar_fields: &mut BTreeMap<String, PrimitiveSpec>,
+    presence_fields: &mut BTreeMap<String, crate::value::FieldId>,
+) {
+    match node {
+        CheckedNode::MessageCall { body, .. }
+        | CheckedNode::LengthMessageCall { body, .. }
+        | CheckedNode::PrefixedMessageCall { body, .. } => {
+            collect_match_fields(body, scalar_fields, presence_fields);
+        }
+        CheckedNode::Sequence { children, .. } => {
+            for child in children {
+                match child {
+                    CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => {
+                        let name = short_field_name(&spec.name).to_string();
+                        scalar_fields.insert(name.clone(), spec.clone());
+                        presence_fields.insert(name, spec.field);
+                    }
+                    CheckedNode::AtomicGroup { members, .. } => {
+                        for spec in members {
+                            let name = short_field_name(&spec.name).to_string();
+                            scalar_fields.insert(name.clone(), spec.clone());
+                            presence_fields.insert(name, spec.field);
+                        }
+                    }
+                    CheckedNode::InlineChoice(spec) => {
+                        for arm in &spec.arms {
+                            let name = short_field_name(&arm.spec.name).to_string();
+                            scalar_fields.insert(name.clone(), arm.spec.clone());
+                            presence_fields.insert(name, arm.spec.field);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 fn parse_check_operand(
     artifact: &str,
     budget: Budget,
@@ -4443,6 +4495,7 @@ fn parse_check_operand(
     value: &DecodedValue,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     presence_fields: &BTreeMap<String, crate::value::FieldId>,
+    match_targets: &MatchTargets,
 ) -> Result<(CheckOperand, u64), DescriptorError> {
     let DecodedValue::Message { fields, .. } = value else {
         return Err(plan_error(
@@ -4531,6 +4584,7 @@ fn parse_check_operand(
                 condition,
                 scalar_fields,
                 presence_fields,
+                match_targets,
             )?);
             let (then_branch, _) = parse_check_operand(
                 artifact,
@@ -4539,6 +4593,7 @@ fn parse_check_operand(
                 then_branch,
                 scalar_fields,
                 presence_fields,
+                match_targets,
             )?;
             let (else_branch, _) = parse_check_operand(
                 artifact,
@@ -4547,6 +4602,7 @@ fn parse_check_operand(
                 else_branch,
                 scalar_fields,
                 presence_fields,
+                match_targets,
             )?;
             if operand_has_boolean(&then_branch) || operand_has_boolean(&else_branch) {
                 return Err(plan_error(
@@ -4599,6 +4655,7 @@ fn parse_check_operand(
             args[0],
             scalar_fields,
             presence_fields,
+            match_targets,
         )?;
         let (right, right_refs) = parse_check_operand(
             artifact,
@@ -4607,6 +4664,7 @@ fn parse_check_operand(
             args[1],
             scalar_fields,
             presence_fields,
+            match_targets,
         )?;
         if operand_has_boolean(&left) || operand_has_boolean(&right) {
             return Err(plan_error(
@@ -4764,6 +4822,156 @@ fn parse_check_operand(
             };
             Ok((CheckOperand::RemainingBits, 0))
         }
+        "MATCH" => {
+            let DecodedValue::Message {
+                fields: match_fields,
+                ..
+            } = &fields[0].value
+            else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            let mut path = None;
+            let mut test = None;
+            let mut cap = None;
+            let mut absent_empty = false;
+            for field in match_fields {
+                match field.name.as_str() {
+                    "PATH" => match &field.value {
+                        DecodedValue::String(value) => path = Some(value.clone()),
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                contract_message.full_name.clone(),
+                            ));
+                        }
+                    },
+                    "TEST" => test = Some(&field.value),
+                    "CAP" => match field.value {
+                        DecodedValue::Uint64(value) => cap = Some(value),
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                contract_message.full_name.clone(),
+                            ));
+                        }
+                    },
+                    "ABSENT_EMPTY" => match field.value {
+                        DecodedValue::Bool(value) => absent_empty = value,
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                contract_message.full_name.clone(),
+                            ));
+                        }
+                    },
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            contract_message.full_name.clone(),
+                        ));
+                    }
+                }
+            }
+            let Some(path) = path else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            let Some(name) = path.strip_suffix("[]") else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            if name.is_empty() || name.contains('.') || name.contains('[') || name.contains(']') {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            let Some(target) = match_targets.get(name) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            let Some(test) = test else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            let Some(cap) = cap.filter(|value| *value > 0) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            let test_tree = parse_check_tree(
+                artifact,
+                budget,
+                contract_message,
+                test,
+                &target.scalar_fields,
+                &target.presence_fields,
+                &MatchTargets::new(),
+            )?;
+            if parsed_check_has_peek(&test_tree) || parsed_check_has_remaining(&test_tree) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            }
+            Ok((
+                CheckOperand::Match(Box::new(MatchSpec {
+                    list: target.field,
+                    test: Box::new(parsed_bool_expr(test_tree)),
+                    cap,
+                    absent_empty,
+                })),
+                0,
+            ))
+        }
         "B" => {
             let DecodedValue::Bool(value) = fields[0].value else {
                 return Err(plan_error(
@@ -4807,7 +5015,8 @@ fn operand_has_boolean(operand: &CheckOperand) -> bool {
         | CheckOperand::EnumField(_)
         | CheckOperand::Unsigned(_)
         | CheckOperand::Peek { .. }
-        | CheckOperand::RemainingBits => false,
+        | CheckOperand::RemainingBits
+        | CheckOperand::Match(_) => false,
         CheckOperand::Arithmetic { left, right, .. } => {
             operand_has_boolean(left) || operand_has_boolean(right)
         }
@@ -4844,6 +5053,7 @@ fn parse_check_expr(
     value: &DecodedValue,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     presence_fields: &BTreeMap<String, crate::value::FieldId>,
+    match_targets: &MatchTargets,
 ) -> Result<CheckTest, DescriptorError> {
     let DecodedValue::Message { fields, .. } = value else {
         return Err(plan_error(
@@ -4907,6 +5117,7 @@ fn parse_check_expr(
         args[0],
         scalar_fields,
         presence_fields,
+        match_targets,
     )?;
     let (right, _right_refs) = parse_check_operand(
         artifact,
@@ -4915,6 +5126,7 @@ fn parse_check_expr(
         args[1],
         scalar_fields,
         presence_fields,
+        match_targets,
     )?;
     let left_boolean = matches!(
         &left,
@@ -4977,6 +5189,17 @@ fn parse_check_expr(
             }
         }
         (CheckOperand::Unsigned(_), CheckOperand::Unsigned(_)) => {}
+        (CheckOperand::Match(_), CheckOperand::Unsigned(_))
+        | (CheckOperand::Unsigned(_), CheckOperand::Match(_)) => {}
+        (CheckOperand::Match(_), _) | (_, CheckOperand::Match(_)) => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_message.full_name.clone(),
+            ));
+        }
         (CheckOperand::Peek { .. }, CheckOperand::Field(_))
         | (CheckOperand::Field(_), CheckOperand::Peek { .. })
         | (CheckOperand::Peek { .. }, CheckOperand::EnumField(_))
@@ -5025,6 +5248,7 @@ fn operand_has_peek(operand: &CheckOperand) -> bool {
         | CheckOperand::EnumField(_)
         | CheckOperand::Unsigned(_)
         | CheckOperand::RemainingBits => false,
+        CheckOperand::Match(spec) => bool_expr_has_peek(&spec.test),
         CheckOperand::Arithmetic { left, right, .. }
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             operand_has_peek(left) || operand_has_peek(right)
@@ -5075,6 +5299,7 @@ fn operand_has_remaining(operand: &CheckOperand) -> bool {
         | CheckOperand::EnumField(_)
         | CheckOperand::Unsigned(_)
         | CheckOperand::Peek { .. } => false,
+        CheckOperand::Match(spec) => bool_expr_has_remaining(&spec.test),
         CheckOperand::Arithmetic { left, right, .. }
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             operand_has_remaining(left) || operand_has_remaining(right)
@@ -5183,6 +5408,7 @@ fn parse_check_tree(
     value: &DecodedValue,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     presence_fields: &BTreeMap<String, crate::value::FieldId>,
+    match_targets: &MatchTargets,
 ) -> Result<ParsedCheckExpr, DescriptorError> {
     let DecodedValue::Message { fields, .. } = value else {
         return Err(plan_error(
@@ -5270,6 +5496,7 @@ fn parse_check_tree(
             value,
             scalar_fields,
             presence_fields,
+            match_targets,
         )?))),
         2 | 3 if !args.is_empty() => {
             let mut children = Vec::new();
@@ -5281,6 +5508,7 @@ fn parse_check_tree(
                     arg,
                     scalar_fields,
                     presence_fields,
+                    match_targets,
                 )?);
             }
             if children.len() == 1 {
@@ -5298,6 +5526,7 @@ fn parse_check_tree(
             args[0],
             scalar_fields,
             presence_fields,
+            match_targets,
         )?))),
         10 if args.len() == 3 => Ok(ParsedCheckExpr::If {
             condition: Box::new(parse_check_tree(
@@ -5307,6 +5536,7 @@ fn parse_check_tree(
                 args[0],
                 scalar_fields,
                 presence_fields,
+                match_targets,
             )?),
             then_branch: Box::new(parse_check_tree(
                 artifact,
@@ -5315,6 +5545,7 @@ fn parse_check_tree(
                 args[1],
                 scalar_fields,
                 presence_fields,
+                match_targets,
             )?),
             else_branch: Box::new(parse_check_tree(
                 artifact,
@@ -5323,6 +5554,7 @@ fn parse_check_tree(
                 args[2],
                 scalar_fields,
                 presence_fields,
+                match_targets,
             )?),
         }),
         _ => Err(plan_error(
@@ -5436,6 +5668,7 @@ fn flatten_guard_tree(tree: ParsedCheckExpr) -> Option<GuardExpr> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_checks(
     artifact: &str,
     budget: Budget,
@@ -5444,6 +5677,7 @@ fn lower_checks(
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     repeated_fields: &BTreeMap<String, RepeatedScalarSpec>,
     presence_fields: &BTreeMap<String, crate::value::FieldId>,
+    match_targets: &MatchTargets,
 ) -> Result<Vec<ExitCheck>, DescriptorError> {
     let mut checks = Vec::new();
     let mut ids: Vec<String> = Vec::new();
@@ -5643,6 +5877,7 @@ fn lower_checks(
                     test,
                     scalar_fields,
                     presence_fields,
+                    match_targets,
                 )?;
                 if parsed_check_has_peek(&tree) || (send && parsed_check_has_remaining(&tree)) {
                     return Err(plan_error(
@@ -8470,6 +8705,33 @@ fn lower_sequence(
             ));
         }
     }
+    let mut match_targets = MatchTargets::new();
+    for child in &children {
+        let (name, field, body) = match child {
+            CheckedNode::RepeatedMessage(spec) => (
+                short_field_name(&spec.name).to_string(),
+                spec.field,
+                &*spec.body,
+            ),
+            CheckedNode::RepeatedPrefixedMessage(spec) => (
+                short_field_name(&spec.name).to_string(),
+                spec.field,
+                &*spec.body,
+            ),
+            _ => continue,
+        };
+        let mut scalar_fields = BTreeMap::new();
+        let mut presence_fields = BTreeMap::new();
+        collect_match_fields(body, &mut scalar_fields, &mut presence_fields);
+        match_targets.insert(
+            name,
+            MatchTarget {
+                field,
+                scalar_fields,
+                presence_fields,
+            },
+        );
+    }
     let mut repeated_fields = BTreeMap::new();
     for child in &children {
         if let CheckedNode::RepeatedScalar(repeated) = child {
@@ -8487,6 +8749,7 @@ fn lower_sequence(
         &scalar_fields,
         &repeated_fields,
         &presence_fields,
+        &match_targets,
     )?;
     Ok(CheckedNode::Sequence {
         children,

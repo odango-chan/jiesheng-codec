@@ -16871,6 +16871,112 @@ message Item {
     assert_eq!(encoded.bytes, vec![0x02, 0x01, 0xAA, 0x02, 0x01, 0xBB]);
 }
 
+#[test]
+fn c2_match_counts_repeated_message_items_with_cap() {
+    let source = r#"syntax = "proto3";
+package prm;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prm.MatchList" };
+message MatchList {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "at_least_two"
+    TEST_EXPR: {
+      OP: EQ
+      ARG: {
+        MATCH: {
+          PATH: "items[]"
+          TEST: { OP: EQ ARG: { REF: "value" } ARG: { U: 1 } }
+          CAP: 2
+        }
+      }
+      ARG: { U: 2 }
+    }
+  };
+  repeated Item items = 1 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { END: true MAX_PHYSICAL: 4 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prm.MatchList").unwrap();
+    let item = plan.contract.message("prm.Item").unwrap();
+    let list_field = list.fields[0].id;
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x01, 0x01, 0x01], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let decoded = decode_plan(&plan, &[0x01, 0x01], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let error = decode_plan(&plan, &[0x01], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    let error = decode_plan(&plan, &[0x01, 0x02], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+
+    let mut two = EncodeInput::new();
+    two.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(1), make_item(1)]),
+    );
+    let encoded = encode_plan(&plan, &two, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x01]);
+
+    let mut three = EncodeInput::new();
+    three.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(1), make_item(1), make_item(1)]),
+    );
+    let encoded = encode_plan(&plan, &three, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x01, 0x01]);
+
+    let mut one = EncodeInput::new();
+    one.insert(list_field, Value::repeated(list_field, vec![make_item(1)]));
+    let error = encode_plan(&plan, &one, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+
+    let bad_path = source.replace("PATH: \"items[]\"", "PATH: \"items[].value\"");
+    let bytes = compile_authoring(&bad_path);
+    let error = PlanStore::default()
+        .load(
+            "bad-match-path.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+
+    let zero_cap = source.replace("CAP: 2", "CAP: 0");
+    let bytes = compile_authoring(&zero_cap);
+    let error = PlanStore::default()
+        .load(
+            "zero-match-cap.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
 fn nas_entry_descriptor(name: &str) -> Vec<u8> {
     let root = repo_root();
     let dir = temp_dir("nas-entry");

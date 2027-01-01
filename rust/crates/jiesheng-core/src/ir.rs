@@ -321,6 +321,14 @@ pub enum ArithmeticOp {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MatchSpec {
+    pub list: crate::value::FieldId,
+    pub test: Box<BoolExpr>,
+    pub cap: u64,
+    pub absent_empty: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CheckOperand {
     Field(PrimitiveSpec),
     BooleanField(PrimitiveSpec),
@@ -334,6 +342,7 @@ pub enum CheckOperand {
         width: u64,
     },
     RemainingBits,
+    Match(Box<MatchSpec>),
     Arithmetic {
         op: ArithmeticOp,
         left: Box<CheckOperand>,

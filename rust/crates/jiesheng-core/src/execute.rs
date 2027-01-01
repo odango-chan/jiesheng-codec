@@ -227,7 +227,8 @@ fn check_operand_references(operand: &CheckOperand) -> u64 {
         | CheckOperand::Boolean(_)
         | CheckOperand::Signed(_)
         | CheckOperand::Peek { .. }
-        | CheckOperand::RemainingBits => 0,
+        | CheckOperand::RemainingBits
+        | CheckOperand::Match(_) => 0,
         CheckOperand::Arithmetic { left, right, .. }
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             check_operand_references(left) + check_operand_references(right)
@@ -268,7 +269,8 @@ fn operand_has_if(operand: &CheckOperand) -> bool {
         CheckOperand::Field(_)
         | CheckOperand::Unsigned(_)
         | CheckOperand::Peek { .. }
-        | CheckOperand::RemainingBits => false,
+        | CheckOperand::RemainingBits
+        | CheckOperand::Match(_) => false,
         CheckOperand::BooleanField(_)
         | CheckOperand::Boolean(_)
         | CheckOperand::SignedField(_)
@@ -297,6 +299,7 @@ fn operand_has_peek(operand: &CheckOperand) -> bool {
         | CheckOperand::EnumField(_)
         | CheckOperand::Unsigned(_)
         | CheckOperand::RemainingBits => false,
+        CheckOperand::Match(spec) => bool_expr_has_peek(&spec.test),
         CheckOperand::Arithmetic { left, right, .. }
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             operand_has_peek(left) || operand_has_peek(right)
@@ -351,6 +354,7 @@ fn operand_has_remaining(operand: &CheckOperand) -> bool {
         | CheckOperand::EnumField(_)
         | CheckOperand::Unsigned(_)
         | CheckOperand::Peek { .. } => false,
+        CheckOperand::Match(spec) => bool_expr_has_remaining(&spec.test),
         CheckOperand::Arithmetic { left, right, .. }
         | CheckOperand::SignedArithmetic { left, right, .. } => {
             operand_has_remaining(left) || operand_has_remaining(right)
@@ -465,6 +469,43 @@ fn decode_check_operand_charged<'root, 'p>(
                 )),
             }
         }
+        CheckOperand::Match(spec) => {
+            let items = match fields.get(spec.list) {
+                Some(Presence::Present(Value::Repeated { items, .. })) => items,
+                _ if spec.absent_empty => return Ok(0),
+                _ => {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(call.cursor_pos()),
+                    ));
+                }
+            };
+            let mut count = 0u64;
+            for item in items {
+                let Value::Message {
+                    fields: item_fields,
+                    ..
+                } = item
+                else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(call.cursor_pos()),
+                    ));
+                };
+                charge_eval_steps(call, site, 1)?;
+                if decode_bool_expr(call, frame, site, &spec.test, item_fields)? {
+                    count = count.saturating_add(1).min(spec.cap);
+                    if count == spec.cap {
+                        break;
+                    }
+                }
+            }
+            Ok(count)
+        }
         CheckOperand::Arithmetic { op, left, right } => {
             let left = decode_check_operand_charged(call, frame, site, left, fields)?;
             let right = decode_check_operand_charged(call, frame, site, right, fields)?;
@@ -554,6 +595,39 @@ fn encode_check_operand_charged<'root, 'p>(
             Code::InternalInvariantViolation,
             Some(bit),
         )),
+        CheckOperand::Match(spec) => {
+            let items = match values.get(&spec.list) {
+                Some(Value::Repeated { items, .. }) => items,
+                _ if spec.absent_empty => return Ok(0),
+                _ => {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+                }
+            };
+            let mut count = 0u64;
+            for item in items {
+                let Value::Message {
+                    fields: item_fields,
+                    ..
+                } = item
+                else {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
+                };
+                let mut item_values = BTreeMap::new();
+                for (id, presence) in item_fields.iter() {
+                    if let Presence::Present(value) = presence {
+                        item_values.insert(*id, value.clone());
+                    }
+                }
+                charge_eval_steps(call, site, 1)?;
+                if encode_bool_expr(call, site, &spec.test, &item_values, bit)? {
+                    count = count.saturating_add(1).min(spec.cap);
+                    if count == spec.cap {
+                        break;
+                    }
+                }
+            }
+            Ok(count)
+        }
         CheckOperand::Arithmetic { op, left, right } => {
             let left = encode_check_operand_charged(call, site, left, values, bit)?;
             let right = encode_check_operand_charged(call, site, right, values, bit)?;
@@ -1059,6 +1133,30 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64
         },
         CheckOperand::Unsigned(value) => Ok(*value),
         CheckOperand::Peek { .. } | CheckOperand::RemainingBits => Err(CheckEvalError::Missing),
+        CheckOperand::Match(spec) => {
+            let items = match fields.get(spec.list) {
+                Some(Presence::Present(Value::Repeated { items, .. })) => items,
+                _ if spec.absent_empty => return Ok(0),
+                _ => return Err(CheckEvalError::Missing),
+            };
+            let mut count = 0u64;
+            for item in items {
+                let Value::Message {
+                    fields: item_fields,
+                    ..
+                } = item
+                else {
+                    return Err(CheckEvalError::Missing);
+                };
+                if decode_bool_expr_value(&spec.test, item_fields)? {
+                    count = count.saturating_add(1).min(spec.cap);
+                    if count == spec.cap {
+                        break;
+                    }
+                }
+            }
+            Ok(count)
+        }
         CheckOperand::Arithmetic { op, left, right } => {
             let left = decode_check_operand(left, fields)?;
             let right = decode_check_operand(right, fields)?;
@@ -1120,6 +1218,36 @@ fn encode_check_operand(
         },
         CheckOperand::Unsigned(value) => Ok(*value),
         CheckOperand::Peek { .. } | CheckOperand::RemainingBits => Err(CheckEvalError::Missing),
+        CheckOperand::Match(spec) => {
+            let items = match values.get(&spec.list) {
+                Some(Value::Repeated { items, .. }) => items,
+                _ if spec.absent_empty => return Ok(0),
+                _ => return Err(CheckEvalError::Missing),
+            };
+            let mut count = 0u64;
+            for item in items {
+                let Value::Message {
+                    fields: item_fields,
+                    ..
+                } = item
+                else {
+                    return Err(CheckEvalError::Missing);
+                };
+                let mut item_values = BTreeMap::new();
+                for (id, presence) in item_fields.iter() {
+                    if let Presence::Present(value) = presence {
+                        item_values.insert(*id, value.clone());
+                    }
+                }
+                if encode_bool_expr_value(&spec.test, &item_values)? {
+                    count = count.saturating_add(1).min(spec.cap);
+                    if count == spec.cap {
+                        break;
+                    }
+                }
+            }
+            Ok(count)
+        }
         CheckOperand::Arithmetic { op, left, right } => {
             let left = encode_check_operand(left, values)?;
             let right = encode_check_operand(right, values)?;
