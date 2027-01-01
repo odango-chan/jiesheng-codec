@@ -219,6 +219,164 @@ def flat(t):
         return t['members']
     return [a for x in t['members'] for a in x.get('members',[x])]
 
+
+def compare(types):
+    # These snapshots share extension numbers. Keep the oracle in a private pool.
+    from google.protobuf import descriptor_pool
+    from google.protobuf.json_format import MessageToDict
+    pool=descriptor_pool.DescriptorPool()
+    data=(root/'previous/all.pb').read_bytes()
+    for fd in descriptor_pb2.FileDescriptorSet.FromString(data).file:
+        pool.Add(fd)
+    cl=message_factory.GetMessageClass(pool.FindMessageTypeByName('google.protobuf.FileDescriptorSet'))
+    ex={n:pool.FindExtensionByName('ca.protocol.nas.'+n) for n in
+        ['M','C','O','SEND','IE','MESSAGE','MODULE','COMPONENT']}
+    old={m.name:m for fd in cl.FromString(data).file if fd.options.HasExtension(ex['MODULE'])
+         for m in fd.message_type}
+    assert set(old)==set(products)
+    assert roots=={k for k,m in old.items() if m.options.HasExtension(ex['MESSAGE'])}
+    def plain(obj):
+        return MessageToDict(obj,preserving_proto_field_name=True,use_integers_for_enums=True)
+    rows=[]
+    graph={}
+    for k,m in old.items():
+        current=products[k]
+        if k in roots:
+            prior=plain(m.options.Extensions[ex['MESSAGE']])
+            now=plain(current.GetOptions().Extensions[opt.MESSAGE])
+            assert all(now.get(n)==prior.get(n) for n in ('extended_protocol_discriminator','message_type_code','direction')),(k,now,prior)
+        if m.options.HasExtension(ex['IE']):
+            old_ie=plain(m.options.Extensions[ex['IE']])
+            new_ie=plain(current.GetOptions().Extensions[opt.IE])
+            for n in ['clause','value_min_octets','value_max_octets']:
+                assert old_ie.get(n)==new_ie.get(n),(k,n,old_ie.get(n),new_ie.get(n))
+        actual={a['name']:a for a in flat(types[k])}
+        added={n for n in actual if n.startswith('spare_region_')}
+        if k=='UnknownServiceLevelAaParameter':
+            added.add('parameter_type')
+        moved={'parameter_type','length'} if k=='ServiceLevelAaParameter' else set()
+        assert set(actual)-added=={f.name for f in m.field}-moved,k
+        graph[k]=[]
+        for f in m.field:
+            name=f.name
+            comp=f.options.HasExtension(ex['COMPONENT'])
+            role=next((z for z in ('M','C','O','COMPONENT') if f.options.HasExtension(ex[z])),None)
+            p=plain(f.options.Extensions[ex[role]]) if role else {}
+            rec=dict(owner=k,field=name,old_number=f.number,old_role=role or '',new_number='',new_type='',
+                     evidence='',unproven='')
+            rows.append(rec)
+            s['historical']+=1
+            s['annotations']+=int(comp)
+            if name in moved:
+                rec.update(evidence='framed choice',unproven='unknown or invalid envelope')
+                continue
+            a=actual[name]
+            f2=current.fields_by_name[name]
+            rec.update(new_number=f2.number,new_type=kind(f2))
+            tests=['identity']
+            if k in roots:
+                assert role in ('M','C','O')
+                opts=f2.GetOptions()
+                attr=getattr(opt,role)
+                assert opts.HasExtension(attr)
+                assert p==plain(opts.Extensions[attr]),(k,name,p,plain(opts.Extensions[attr]))
+                assert list(map(plain,f.options.Extensions[ex['SEND']]))==list(map(plain,opts.Extensions[opt.SEND]))
+                s['root_roles']+=1
+                s['send']+=len(opts.Extensions[opt.SEND])
+                tests.append('full occurrence')
+            elif comp:
+                assert not f2.GetOptions().ListFields(),(k,name)
+            assert f2.is_repeated==(f.label==3)
+            assert bool(f2.containing_oneof)==f.HasField('oneof_index')
+            if f2.containing_oneof:
+                names={v.name for v in m.field if v.HasField('oneof_index') and v.oneof_index==f.oneof_index}
+                assert names=={v.name for v in f2.containing_oneof.fields}
+                tests.append('choice peers')
+            old_type=f.type_name.split('.')[-1]
+            base=a.get('element',a.get('actual-parameters',[a])[0])
+            if old_type in old:
+                assert base['type']==old_type,(k,name,base,old_type)
+                graph[k].append(old_type)
+            if 'count_source_field' in p:
+                assert a['source']==p['count_source_field'],(k,name)
+                tests.append('count source')
+                s['count_match']+=1
+            if 'bit_width' in p:
+                if (k,name)==('FiveGsmCapability','spare_octets'):
+                    assert p['bit_width']==80 and base['type']=='OCTET STRING'
+                    tests.append('variable spare exception')
+                else:
+                    assert base.get('bits')==p['bit_width'],(k,name,p['bit_width'],base)
+                    s['widths']+=1
+                    tests.append('width')
+            if 'iei' in p:
+                assert a['tag']['number']==p['iei'],(k,name)
+                s['iei']+=1
+                tests.append('iei')
+            if 'discriminator' in p:
+                assert a.get('tag',{}).get('number')==p['discriminator'],(k,name,p,a)
+                s['explicit_keys']+=1
+                tests.append('key')
+            if p.get('format'):
+                family=opt.NasIeFormat.Name(p['format']).replace('_','-')
+                if family!='V':
+                    expected=('Wide' if p.get('iei_width_bits')==16 else '')+family
+                    assert a['type']==expected,(k,name,a,expected)
+                tests.append('format')
+                s['formats']+=1
+            # Test coverage only. Do not claim equivalence for unchecked properties.
+            rec['evidence']=' | '.join(tests)
+            rec['unproven']=' | '.join(sorted(set(p)-{'bit_width','iei','format','count_source_field',
+                                                        'discriminator','iei_width_bits'})) if k not in roots else ''
+            if comp and rec['unproven']:
+                s['annotations_with_unchecked_properties']+=1
+    print('PB comparison',dict(s),flush=True)
+    assert (s['historical'],s['annotations'],s['widths'],s['count_match'])==(1973,553,371,32)
+    assert (s['formats'],s['iei'],s['explicit_keys'])==(683,377,77)
+    starts=roots|(set(graph)-{n for children in graph.values() for n in children})
+    def walk(k,parents):
+        assert k not in parents
+        out=Counter(previous=len(old[k].field),slots=len(products[k].fields),
+                    logical=sum(not a.name.startswith('spare_region_') for a in products[k].fields))
+        for n in graph[k]:
+            out.update(walk(n,parents|{k}))
+        return out
+    paths=[dict(entry=k,**walk(k,set())) for k in sorted(starts)]
+    assert len(paths)==64
+    for n in ('previous','slots','logical'):
+        s[n+'_paths']=sum(r[n] for r in paths)
+    assert s['previous_paths']==9238 and s['logical_paths']==9212
+    save('roots',paths)
+    save('members',rows)
+    with open('docs/archive/through-m/length-boundary-v8.csv') as stream:
+        for row in csv.DictReader(stream):
+            k=row['owner']
+            if k not in products:
+                continue
+            seq=types[k]['members']
+            ix=next((i for i,g in enumerate(seq) if g['name']==row['prefix']),None)
+            if ix is None or row['source']!='derived':
+                continue
+            named=row['measure']=='NAMED_FIELD_OCTETS'
+            assert seq[ix]['type']==('Size' if named else 'Length')+row['effective_bits'],(k,row)
+            assert ix+1<len(seq)
+            if named:
+                assert seq[ix+1]['name']==row['target'],(k,row)
+            s['single_measure' if named else 'suffix_measure']+=1
+    assert s['single_measure']+s['suffix_measure']==78
+    with open('docs/archive/through-m/choices-v8.csv') as stream:
+        for row in csv.DictReader(stream):
+            if row['choice']=='N3qaiParameter.contents':
+                alt=next(a for a in flat(types['N3qaiParameter']) if a['name']==row['member'])
+                if row['predicate']=='otherwise':
+                    assert 'tag' not in alt
+                else:
+                    assert alt['tag']['number']==int(row['predicate'].split('=')[1])
+                s['n3qai_arms']+=1
+    assert s['n3qai_arms']==16
+    print('PB evidence',dict(s),flush=True)
+    (report/'comparison.json').write_text(json.dumps(s,indent=2,sort_keys=True))
+
 types=study()
 if '--compare' in sys.argv:
     compare(types)

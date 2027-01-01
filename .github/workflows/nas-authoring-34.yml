@@ -53,7 +53,7 @@ jobs:
           cd "$OUT/src"
           protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=../previous/all.pb --python_out=../previous $(find . -name '*.proto' | sort)
           cd "$GITHUB_WORKSPACE"
-
+          python -B "$TESTS/protobuf_author.py" "$OUT" --compare
       - uses: actions/upload-artifact@v4
         if: always()
         with:
