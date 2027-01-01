@@ -57,11 +57,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `f27d9816`: 285 tests in debug and 285 in release.
-  - `budget` 10, `call` 12, `descriptor` 235, `error` 7, `records` 13, `value` 8.
+- Local Rust 1.101.0 on code candidate `8a2f7f4d`: 286 tests in debug and 286 in release.
+  - `budget` 10, `call` 12, `descriptor` 236, `error` 7, `records` 13, `value` 8.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `f27d9816`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `8a2f7f4d`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -168,7 +168,7 @@ Real upstream and authoring NAS descriptors are read and typed options are retai
 
 - 05 C11 static dispatch: constant key1 over ENTRY A/B binds root .pdstat.A and round-trips AA in13/13 steps; two matching priority rows reject InvalidSource at profile.DISPATCH.TABLE; ROOT+DISPATCH rejects at profile.ROOT; MEMBER rows reject profile.DISPATCH.ENTRY; PEEK keys and no-match constants reject. Key9 with OTHERWISE ENTRY A binds root .pdstat.A.
 
-- 03a/03b/03c partial native NAS projection (`6b2e5d4e`): `core::nas_library` lowers the common fixed-header, mandatory LV and optional TV/TLV/TLV-E pattern into generic CheckedNode/ProfilePlan. Real AuthenticationReject, AuthenticationRequest and AuthenticationFailure Load, Decode and Encode with byte round-trip tests; the 58-root preflight is 17 Load success / 41 failure, with the other successes Load-only. Kind-driven Registry expansion, general structures, C formation, repetitions and remaining layouts/IEs remain unadmitted.
+- 03a/03b/03c partial native NAS projection (`6b2e5d4e`): `core::nas_library` lowers the common fixed-header, mandatory LV and optional TV/TLV/TLV-E pattern into generic CheckedNode/ProfilePlan. Real AuthenticationReject, AuthenticationRequest, AuthenticationFailure and DlNasTransport Load, Decode and Encode with byte round-trip tests; the 58-root preflight is 19 Load success / 39 failure, with the other successes Load-only. Kind-driven Registry expansion, general structures, C formation, repetitions and remaining layouts/IEs remain unadmitted.
 
 ## 8. Dependencies, provenance and proof
 

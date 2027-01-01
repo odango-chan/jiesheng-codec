@@ -27,6 +27,28 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03b C/structured-carrier rerun (2027-01-01)
+
+Candidate `8a2f7f4d` produces [load-58-03b2-20270101.tsv](load-58-03b2-20270101.tsv).
+This is the current admission evidence:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 19 |
+| Load failure | 39 |
+| Not attempted | 0 |
+
+New Load-success roots are DlNasTransport and RegistrationComplete. DlNasTransport
+has a real byte round-trip test for mandatory LV_E PayloadContainer and a present
+C pdu_session_id TV. The projection also admits C fields and shared header words
+in any declared octet, and uses fixed raw wrapper carriers for structured
+messages lacking one complete byte/scalar leaf. The 39 failures are dominated by
+truly variable structured/repeated objects: extended_protocol_configuration_options
+12, s_nssai 4, pdu_session_status 3, plus variable lists and identity structures.
+These are not yet represented and 03c remains partial; the raw wrapper fallback
+does not claim child-field semantics for those fixed structures.
+
 ## 03b expansion rerun (2027-01-01)
 
 Candidate `f27d9816` produces [load-58-03b-20270101.tsv](load-58-03b-20270101.tsv).
