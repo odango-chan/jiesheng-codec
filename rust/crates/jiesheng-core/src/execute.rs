@@ -2457,7 +2457,18 @@ fn decode_node<'p, 'root>(
         PlanNode::TableChoice(spec) => {
             let site = named_site(plan, &spec.selector_name, next_event(event));
             let start = call.cursor_pos();
-            let selector = if let Some(prefix_bits) = spec.prefix_bits {
+            let optional_prefix_absent = spec.prefix_bits.is_some()
+                && call.cursor_pos().0 == frame.region().end().0
+                && spec.rows.iter().any(|row| {
+                    row.otherwise
+                        && row.spec.is_none()
+                        && !row.skip
+                        && !row.unsupported
+                        && !row.denied
+                });
+            let selector = if optional_prefix_absent {
+                0
+            } else if let Some(prefix_bits) = spec.prefix_bits {
                 match call.read_bits(frame, site, prefix_bits) {
                     Ok(value) => value,
                     Err(diagnostic) => {
@@ -2478,23 +2489,50 @@ fn decode_node<'p, 'root>(
                 };
                 selector
             };
-            let mut selected = None;
-            for row in &spec.rows {
-                if row.otherwise {
-                    continue;
-                }
-                let row_site =
-                    ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
-                if let Err(diagnostic) = call.charge_steps(row_site, 1) {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
-                }
-                if (selector & row.mask) == row.case {
-                    selected = Some(row);
-                    break;
+            let mut selected = if optional_prefix_absent {
+                spec.rows.iter().find(|row| {
+                    row.otherwise
+                        && row.spec.is_none()
+                        && !row.skip
+                        && !row.unsupported
+                        && !row.denied
+                })
+            } else {
+                None
+            };
+            if !optional_prefix_absent {
+                for row in &spec.rows {
+                    if row.otherwise {
+                        continue;
+                    }
+                    let row_site =
+                        ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
+                    if let Err(diagnostic) = call.charge_steps(row_site, 1) {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    if (selector & row.mask) == row.case {
+                        selected = Some(row);
+                        break;
+                    }
                 }
             }
             if selected.is_none() {
+                let empty_otherwise = spec.rows.iter().find(|row| {
+                    row.otherwise
+                        && row.spec.is_none()
+                        && !row.skip
+                        && !row.unsupported
+                        && !row.denied
+                });
+                if spec.prefix_bits.is_some() && empty_otherwise.is_some() {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::UnknownWireDiscriminator,
+                        Some(start),
+                    ));
+                }
                 selected = spec.rows.iter().find(|row| row.otherwise);
             }
             let Some(row) = selected else {
@@ -4657,14 +4695,7 @@ fn encode_node<'p, 'root>(
                         .iter()
                         .any(|field| values.contains_key(field))
                 });
-                let Some(row) = supplied.next() else {
-                    return Err(fail(
-                        call,
-                        &site,
-                        Code::MissingRequiredField,
-                        Some(BitOffset(start)),
-                    ));
-                };
+                let supplied_row = supplied.next();
                 if supplied.next().is_some() {
                     return Err(fail(
                         call,
@@ -4673,7 +4704,26 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(start)),
                     ));
                 }
-                row.case
+                match supplied_row {
+                    Some(row) => row.case,
+                    None => match spec.rows.iter().find(|row| {
+                        row.otherwise
+                            && row.spec.is_none()
+                            && !row.skip
+                            && !row.unsupported
+                            && !row.denied
+                    }) {
+                        Some(row) => row.case,
+                        None => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::MissingRequiredField,
+                                Some(BitOffset(start)),
+                            ));
+                        }
+                    },
+                }
             } else {
                 let selector_steps = table_selector_steps(&spec.selectors);
                 if let Err(diagnostic) = call.charge_steps(site, selector_steps) {

@@ -8047,31 +8047,33 @@ impl ProfilePlan {
                 normalized.to_string(),
             )
         })?;
-        if source
+        let native = source
             .options
             .decoded
             .iter()
-            .any(|option| option.extension == "ca.protocol.nas.MESSAGE")
-            && let Err(error) = crate::nas_library::inspect(&contract, normalized)
-        {
-            return Err(plan_error(
+            .any(|option| option.extension == "ca.protocol.nas.MESSAGE");
+        let node = if native {
+            crate::nas_library::lower_root(&contract, normalized).map_err(|error| {
+                plan_error(
+                    &artifact,
+                    contract.budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    error.path,
+                )
+            })?
+        } else {
+            lower_sequence(
                 &artifact,
                 contract.budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                error.path,
-            ));
-        }
-        let node = lower_sequence(
-            &artifact,
-            contract.budget,
-            &contract,
-            contract_message,
-            source,
-            &tables,
-            None,
-            None,
-        )?;
+                &contract,
+                contract_message,
+                source,
+                &tables,
+                None,
+                None,
+            )?
+        };
         if let Some(bits) = fixed_bits(&node)
             && !bits.is_multiple_of(8)
         {

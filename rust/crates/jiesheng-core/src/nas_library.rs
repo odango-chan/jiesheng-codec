@@ -4,9 +4,14 @@
 //! descriptor. It produces normalized facts only; CoreSyntax validation and
 //! ProfilePlan construction remain in their existing generic stages.
 
-use crate::contract::SourceContract;
+use crate::contract::{ContractField, SourceContract, TypeRef};
 use crate::descriptor::{DecodedValue, FieldKind, MessageDescriptor, OptionsBag};
+use crate::ir::{
+    CheckedNode, EnumWireValue, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType,
+    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec,
+};
 use crate::value::FieldId;
+use crate::wire::{BitOrder, ByteOrder};
 
 pub const NAS_SCHEMA_VERSION: &str = "2.4.0";
 pub const NAS_REGISTRY_VERSION: u64 = 8;
@@ -82,6 +87,8 @@ pub struct NasField {
     pub component: NasComponent,
     pub span: crate::descriptor::Span,
 }
+
+type SharedHeaderFields<'a> = (u64, Vec<(u64, &'a NasField, &'a ContractField)>);
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct NasMessage {
@@ -346,4 +353,354 @@ fn any_file_has_unknown_native_options(contract: &SourceContract) -> bool {
         }
     }
     false
+}
+
+fn lower_error(reason: &'static str, root: &str) -> NasLibraryError {
+    error(reason, root)
+}
+
+fn contract_field<'a>(
+    message: &'a crate::contract::ContractMessage,
+    field: &NasField,
+) -> Option<&'a ContractField> {
+    message
+        .fields
+        .iter()
+        .find(|candidate| candidate.id == field.id)
+}
+
+fn enumeration(
+    contract: &SourceContract,
+    field: &ContractField,
+    width: u64,
+    expected: Option<u64>,
+) -> Option<(crate::value::EnumId, Vec<EnumWireValue>)> {
+    let TypeRef::Enum(enum_id) = field.type_ref? else {
+        return None;
+    };
+    let enumeration = contract.enum_by_id(enum_id)?;
+    let mut values = Vec::new();
+    for (_, number) in &enumeration.values {
+        let code = u64::try_from(*number).ok()?;
+        if expected.is_some_and(|expected| code != expected) {
+            continue;
+        }
+        values.push(EnumWireValue {
+            number: i64::from(*number),
+            code,
+        });
+    }
+    if values.is_empty() || width == 0 || width > 64 {
+        return None;
+    }
+    Some((enum_id, values))
+}
+
+fn primitive(
+    contract: &SourceContract,
+    field: &ContractField,
+    width: u64,
+    expected_enum: Option<u64>,
+) -> Option<PrimitiveSpec> {
+    if field.kind == FieldKind::Enum {
+        let (enum_id, enum_values) = enumeration(contract, field, width, expected_enum)?;
+        Some(PrimitiveSpec {
+            field: field.id,
+            name: field.name.clone(),
+            width,
+            primitive: PrimitiveType::Enum,
+            byte_order: ByteOrder::Big,
+            bit_order: BitOrder::MsbFirst,
+            at_bit: None,
+            constraint: None,
+            enum_id: Some(enum_id),
+            enum_values,
+        })
+    } else if expected_enum.is_none()
+        && matches!(
+            field.kind,
+            FieldKind::Uint32 | FieldKind::Uint64 | FieldKind::Message
+        )
+    {
+        Some(PrimitiveSpec {
+            field: field.id,
+            name: field.name.clone(),
+            width,
+            primitive: PrimitiveType::Unsigned,
+            byte_order: ByteOrder::Big,
+            bit_order: BitOrder::MsbFirst,
+            at_bit: None,
+            constraint: None,
+            enum_id: None,
+            enum_values: Vec::new(),
+        })
+    } else {
+        None
+    }
+}
+
+fn optional_leaf(contract: &SourceContract, field: &ContractField) -> Option<FieldId> {
+    match field.kind {
+        FieldKind::Bytes => Some(field.id),
+        FieldKind::Message => {
+            let TypeRef::Message(message_id) = field.type_ref? else {
+                return None;
+            };
+            let nested = contract.message_by_id(message_id)?;
+            let mut leaves = nested.fields.iter().filter(|candidate| {
+                candidate.kind == FieldKind::Bytes
+                    && candidate.extendee.is_none()
+                    && candidate.real_oneof.is_none()
+                    && !candidate.proto3_optional
+            });
+            let leaf = leaves.next()?;
+            if leaves.next().is_some() {
+                return None;
+            }
+            Some(leaf.id)
+        }
+        _ => None,
+    }
+}
+
+fn ie_bounds(
+    contract: &SourceContract,
+    field: &ContractField,
+) -> Option<(Option<u64>, Option<u64>)> {
+    let TypeRef::Message(message_id) = field.type_ref? else {
+        return None;
+    };
+    let message = contract.message_by_id(message_id)?;
+    let file = contract
+        .descriptor
+        .files
+        .iter()
+        .find(|file| file.name == message.file)?;
+    let source = find_message(&file.messages, &message.full_name)?;
+    let option = option(&source.options, "ca.protocol.nas.IE")?;
+    let fields = fields_of(option).ok()?;
+    Some((
+        uint_field(fields, "value_min_octets", &message.full_name).ok()?,
+        uint_field(fields, "value_max_octets", &message.full_name).ok()?,
+    ))
+}
+
+/// Lower one native root through the shared checked IR. This first supported
+/// expansion is the common fixed header plus optional type-6 tagged IE shape.
+/// It is selected from wire roles and typed parameters, never a message name.
+pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, NasLibraryError> {
+    let (_library, message) = inspect(contract, root)?;
+    let contract_message = contract
+        .messages
+        .iter()
+        .find(|candidate| candidate.full_name == root)
+        .ok_or_else(|| lower_error("missing_contract_message", root))?;
+    let mut epd = None;
+    let mut code = None;
+    let mut shared: Vec<SharedHeaderFields> = Vec::new();
+    let mut tail_fields: Vec<(&NasField, &ContractField)> = Vec::new();
+    for field in &message.fields {
+        let contract_field = contract_field(contract_message, field)
+            .ok_or_else(|| lower_error("missing_contract_field", &field.full_name))?;
+        match field.component.wire_role {
+            Some(5) => epd = Some((field, contract_field)),
+            Some(6) => code = Some((field, contract_field)),
+            role if matches!(role, Some(7 | 2))
+                || (role.is_none()
+                    && field.family == NasFieldFamily::M
+                    && field.component.bit_octet.is_some()
+                    && field.component.bit_width.is_some()) =>
+            {
+                let octet = field
+                    .component
+                    .bit_octet
+                    .ok_or_else(|| lower_error("missing_shared_bit_layout", &field.full_name))?;
+                let msb = field
+                    .component
+                    .bit_msb
+                    .ok_or_else(|| lower_error("missing_shared_bit_layout", &field.full_name))?;
+                let entry = shared.iter_mut().find(|(candidate, _)| *candidate == octet);
+                match entry {
+                    Some((_, members)) => members.push((msb, field, contract_field)),
+                    None => shared.push((octet, vec![(msb, field, contract_field)])),
+                }
+            }
+            _ => {
+                if field.family == NasFieldFamily::O
+                    || (field.family == NasFieldFamily::M
+                        && field.component.format == Some(4)
+                        && field.component.iei.is_none())
+                {
+                    tail_fields.push((field, contract_field));
+                } else {
+                    return Err(lower_error("unsupported_native_field", &field.full_name));
+                }
+            }
+        }
+    }
+    let (epd_field, epd_contract) = epd.ok_or_else(|| lower_error("missing_epd", root))?;
+    let (code_field, code_contract) =
+        code.ok_or_else(|| lower_error("missing_message_code", root))?;
+    if epd_field.kind != FieldKind::Enum || code_field.kind != FieldKind::Enum {
+        return Err(lower_error("unsupported_header_type", root));
+    }
+    let mut children = vec![CheckedNode::Primitive(
+        primitive(
+            contract,
+            epd_contract,
+            8,
+            Some(message.extended_protocol_discriminator),
+        )
+        .ok_or_else(|| lower_error("missing_epd_enumeration", root))?,
+    )];
+    shared.sort_by_key(|(octet, _)| *octet);
+    let mut code_inserted = false;
+    for (octet, mut members) in shared {
+        if octet > 2 && !code_inserted {
+            children.push(CheckedNode::Primitive(
+                primitive(contract, code_contract, 8, Some(message.message_type_code))
+                    .ok_or_else(|| lower_error("missing_message_code_enumeration", root))?,
+            ));
+            code_inserted = true;
+        }
+        if octet != 2 && octet != 4 {
+            return Err(lower_error("unsupported_header_octet", root));
+        }
+        members.sort_by_key(|member| std::cmp::Reverse(member.0));
+        let mut specs = Vec::new();
+        let mut total = 0u64;
+        for (_, field, contract_field) in members {
+            let width = field
+                .component
+                .bit_width
+                .ok_or_else(|| lower_error("missing_shared_bit_width", &field.full_name))?;
+            let spec = primitive(contract, contract_field, width, None)
+                .ok_or_else(|| lower_error("unsupported_shared_field", &field.full_name))?;
+            total = total
+                .checked_add(width)
+                .ok_or_else(|| lower_error("header_width_overflow", root))?;
+            specs.push(spec);
+        }
+        if total != 8 {
+            return Err(lower_error("unsupported_shared_group_width", root));
+        }
+        children.push(CheckedNode::AtomicGroup {
+            members: specs,
+            width: 8,
+        });
+    }
+    if !code_inserted {
+        children.push(CheckedNode::Primitive(
+            primitive(contract, code_contract, 8, Some(message.message_type_code))
+                .ok_or_else(|| lower_error("missing_message_code_enumeration", root))?,
+        ));
+    }
+    for (field, contract_field) in tail_fields {
+        let (nested_minimum, nested_maximum) =
+            ie_bounds(contract, contract_field).unwrap_or((None, None));
+        let minimum = field
+            .component
+            .value_min_octets
+            .or(nested_minimum)
+            .unwrap_or(0);
+        let maximum = field
+            .component
+            .value_max_octets
+            .or(nested_maximum)
+            .ok_or_else(|| lower_error("missing_ie_maximum", &field.full_name))?;
+        let leaf = optional_leaf(contract, contract_field)
+            .ok_or_else(|| lower_error("unsupported_nested_ie", &field.full_name))?;
+        if field.family == NasFieldFamily::M {
+            if field.component.format != Some(4) {
+                return Err(lower_error("unsupported_mandatory_ie", &field.full_name));
+            }
+            children.push(CheckedNode::PrefixedOctets(PrefixedOctetsSpec {
+                field: leaf,
+                name: field.full_name.clone(),
+                prefix_bits: 8,
+                included_bits: 0,
+                min_octets: minimum,
+                max_octets: maximum,
+            }));
+            continue;
+        }
+        let format = field
+            .component
+            .format
+            .ok_or_else(|| lower_error("missing_ie_format", &field.full_name))?;
+        let iei = field
+            .component
+            .iei
+            .ok_or_else(|| lower_error("missing_iei", &field.full_name))?;
+        if !(1..=255).contains(&iei) {
+            return Err(lower_error("unsupported_iei_width", &field.full_name));
+        }
+        let arm = match format {
+            3 if minimum == maximum => TableArmSpec::Octets(OctetStringSpec {
+                field: leaf,
+                name: field.full_name.clone(),
+                octets: maximum,
+                rest_reserve_bits: None,
+            }),
+            5 => TableArmSpec::PrefixedOctets(PrefixedOctetsSpec {
+                field: leaf,
+                name: field.full_name.clone(),
+                prefix_bits: 8,
+                included_bits: 0,
+                min_octets: minimum,
+                max_octets: maximum,
+            }),
+            7 => TableArmSpec::PrefixedOctets(PrefixedOctetsSpec {
+                field: leaf,
+                name: field.full_name.clone(),
+                prefix_bits: 16,
+                included_bits: 0,
+                min_octets: minimum,
+                max_octets: maximum,
+            }),
+            _ => return Err(lower_error("unsupported_optional_ie", &field.full_name)),
+        };
+        children.push(CheckedNode::TableChoice(TableChoiceSpec {
+            selectors: Vec::new(),
+            selector_name: field.full_name.clone(),
+            prefix_bits: Some(8),
+            rows: vec![
+                TableChoiceArm {
+                    case: iei,
+                    row_id: format!("iei_{iei:02x}"),
+                    spec: Some(arm),
+                    body_fields: vec![leaf],
+                    receive_only: false,
+                    otherwise: false,
+                    mask: 0xff,
+                    skip: false,
+                    unsupported: false,
+                    denied: false,
+                    frame_prefix_bits: None,
+                },
+                TableChoiceArm {
+                    case: 0,
+                    row_id: "absent".to_string(),
+                    spec: None,
+                    body_fields: Vec::new(),
+                    receive_only: false,
+                    otherwise: true,
+                    mask: 0,
+                    skip: false,
+                    unsupported: false,
+                    denied: false,
+                    frame_prefix_bits: None,
+                },
+            ],
+            arm_fields: vec![leaf],
+        }));
+    }
+    if children.is_empty() {
+        return Err(lower_error("empty_native_root", root));
+    }
+    Ok(CheckedNode::Sequence {
+        children,
+        tail: SequenceTail::Exact,
+        checks: Vec::new(),
+    })
 }

@@ -16031,3 +16031,201 @@ fn nas_library_extracts_versioned_metadata_for_authentication_reject_and_request
     assert_eq!(error.reason, "missing_nas_library");
     assert_eq!(error.path, "p.Pair");
 }
+
+#[test]
+fn nas_real_authentication_reject_loads_and_round_trips_header_and_optional_tlv_e() {
+    let bytes = nas_entry_descriptor("AuthenticationReject");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "AuthenticationReject.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let root = plan
+        .contract
+        .message("ca.protocol.nas.v1.AuthenticationReject")
+        .unwrap();
+    let epd = root.fields[0].id;
+    let security = root.fields[1].id;
+    let spare = root.fields[2].id;
+    let code = root.fields[3].id;
+    let eap = plan
+        .contract
+        .message("ca.protocol.nas.v1.EapMessage")
+        .unwrap()
+        .fields[0]
+        .id;
+    let security_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.SecurityHeaderType")
+        .unwrap()
+        .id;
+    let message_type_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.Nas5gmmMessageType")
+        .unwrap()
+        .id;
+    let epd_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.ExtendedProtocolDiscriminator")
+        .unwrap()
+        .id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x7E, 0x00, 0x58], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(epd),
+        Some(&Presence::Present(Value::enum_number(epd_enum, 126)))
+    );
+    assert_eq!(
+        fields.get(security),
+        Some(&Presence::Present(Value::enum_number(security_enum, 0)))
+    );
+    assert_eq!(
+        fields.get(code),
+        Some(&Presence::Present(Value::enum_number(
+            message_type_enum,
+            88
+        )))
+    );
+    assert!(fields.get(eap).is_none());
+
+    let mut input = EncodeInput::new();
+    input.insert(epd, Value::enum_number(epd_enum, 126));
+    input.insert(security, Value::enum_number(security_enum, 0));
+    input.insert(spare, Value::uint(4, 0).unwrap());
+    input.insert(code, Value::enum_number(message_type_enum, 88));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x7E, 0x00, 0x58]);
+
+    let eap_bytes = vec![0xAA, 0xBB, 0xCC, 0xDD];
+    let mut with_eap = vec![0x7E, 0x00, 0x58, 0x78, 0x00, 0x04];
+    with_eap.extend_from_slice(&eap_bytes);
+    let decoded = decode_plan(&plan, &with_eap, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(eap),
+        Some(&Presence::Present(Value::Bytes(eap_bytes.clone())))
+    );
+    input.insert(eap, Value::Bytes(eap_bytes));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, with_eap);
+}
+
+#[test]
+fn nas_real_authentication_request_loads_and_round_trips_all_ie_forms() {
+    let bytes = nas_entry_descriptor("AuthenticationRequest");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "AuthenticationRequest.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let root = plan
+        .contract
+        .message("ca.protocol.nas.v1.AuthenticationRequest")
+        .unwrap();
+    let epd = root.fields[0].id;
+    let security = root.fields[1].id;
+    let spare = root.fields[2].id;
+    let code = root.fields[3].id;
+    let ksi = root.fields[4].id;
+    let spare2 = root.fields[5].id;
+    let epd_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.ExtendedProtocolDiscriminator")
+        .unwrap()
+        .id;
+    let security_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.SecurityHeaderType")
+        .unwrap()
+        .id;
+    let message_type_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.Nas5gmmMessageType")
+        .unwrap()
+        .id;
+    let leaf = |name: &str| plan.contract.message(name).unwrap().fields[0].id;
+    let abba_leaf = leaf("ca.protocol.nas.v1.Abba");
+    let rand_leaf = leaf("ca.protocol.nas.v1.AuthenticationParameterRand");
+    let autn_leaf = leaf("ca.protocol.nas.v1.AuthenticationParameterAutn");
+    let eap_leaf = leaf("ca.protocol.nas.v1.EapMessage");
+    let limits = roomy_call(bytes.len());
+    let minimal = [0x7E, 0x00, 0x56, 0x00, 0x02, 0x00, 0x00];
+
+    let decoded = decode_plan(&plan, &minimal, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(56));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(epd),
+        Some(&Presence::Present(Value::enum_number(epd_enum, 126)))
+    );
+    assert_eq!(
+        fields.get(abba_leaf),
+        Some(&Presence::Present(Value::Bytes(vec![0, 0])))
+    );
+    assert!(fields.get(rand_leaf).is_none());
+    assert!(fields.get(autn_leaf).is_none());
+    assert!(fields.get(eap_leaf).is_none());
+
+    let mut input = EncodeInput::new();
+    input.insert(epd, Value::enum_number(epd_enum, 126));
+    input.insert(security, Value::enum_number(security_enum, 0));
+    input.insert(spare, Value::uint(4, 0).unwrap());
+    input.insert(code, Value::enum_number(message_type_enum, 86));
+    input.insert(ksi, Value::uint(4, 0).unwrap());
+    input.insert(spare2, Value::uint(4, 0).unwrap());
+    input.insert(abba_leaf, Value::Bytes(vec![0, 0]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, minimal);
+
+    let mut full = vec![0x7E, 0x00, 0x56, 0x00, 0x02, 0x00, 0x00];
+    full.extend_from_slice(&[0x21]);
+    full.extend_from_slice(&[0x11; 16]);
+    full.extend_from_slice(&[0x20, 0x10]);
+    full.extend_from_slice(&[0x22; 16]);
+    full.extend_from_slice(&[0x78, 0x00, 0x04, 0xAA, 0xBB, 0xCC, 0xDD]);
+    let decoded = decode_plan(&plan, &full, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(rand_leaf),
+        Some(&Presence::Present(Value::Bytes(vec![0x11; 16]))),
+        "RAND should decode from its TV value"
+    );
+    assert_eq!(
+        fields.get(autn_leaf),
+        Some(&Presence::Present(Value::Bytes(vec![0x22; 16])))
+    );
+    assert_eq!(
+        fields.get(eap_leaf),
+        Some(&Presence::Present(Value::Bytes(vec![
+            0xAA, 0xBB, 0xCC, 0xDD
+        ])))
+    );
+    for (field, value) in [
+        (rand_leaf, vec![0x11; 16]),
+        (autn_leaf, vec![0x22; 16]),
+        (eap_leaf, vec![0xAA, 0xBB, 0xCC, 0xDD]),
+    ] {
+        input.insert(field, Value::Bytes(value));
+    }
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, full);
+}
