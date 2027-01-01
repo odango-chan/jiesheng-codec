@@ -49,6 +49,7 @@ pub struct OctetStringSpec {
     pub name: String,
     pub octets: u64,
     pub rest_reserve_bits: Option<u64>,
+    pub at_bit: Option<u64>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

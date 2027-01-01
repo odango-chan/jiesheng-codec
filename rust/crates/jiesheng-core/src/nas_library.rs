@@ -1654,6 +1654,7 @@ fn nested_structured_body_inner(
                     name: contract_field.full_name.clone(),
                     octets: width / 8,
                     rest_reserve_bits: None,
+                    at_bit: None,
                 },
             });
         } else {
@@ -2149,6 +2150,7 @@ fn lower_envelope(
                     name: field.full_name.clone(),
                     octets: maximum,
                     rest_reserve_bits: None,
+                    at_bit: None,
                 }));
             }
             FieldKind::Uint32 | FieldKind::Uint64 if field.component.wire_role == Some(1) => {
@@ -2371,6 +2373,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                             name: field.full_name.clone(),
                             octets: maximum,
                             rest_reserve_bits: None,
+                            at_bit: None,
                         }));
                     } else {
                         return Err(lower_error(
@@ -2432,6 +2435,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                         name: field.full_name.clone(),
                         octets: maximum,
                         rest_reserve_bits: None,
+                        at_bit: None,
                     })
                 } else if let Some(spec) = single_leaf_v(contract, contract_field) {
                     if maximum.checked_mul(8) != Some(spec.width) {
@@ -2444,6 +2448,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                         name: field.full_name.clone(),
                         octets: maximum,
                         rest_reserve_bits: None,
+                        at_bit: None,
                     })
                 } else {
                     return Err(lower_error(

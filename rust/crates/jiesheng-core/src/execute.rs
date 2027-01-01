@@ -2146,6 +2146,54 @@ fn write_deferred_row_prefix<'p, 'root>(
     Ok(())
 }
 
+fn assert_at_bit<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    frame: &Frame<'root>,
+    site: EventSite<'p>,
+    at: Option<u64>,
+) -> Result<(), ExecError> {
+    let Some(at) = at else {
+        return Ok(());
+    };
+    if let Err(diagnostic) = call.charge_steps(site, 1) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
+    let pos = call.cursor_pos();
+    let relative = match frame.relative_position(pos) {
+        Ok(value) => value,
+        Err(error) => return Err(fail(call, &site, Code::OutOfRegion, error.bit)),
+    };
+    if relative != at {
+        return Err(fail(call, &site, Code::OutOfRegion, Some(pos)));
+    }
+    Ok(())
+}
+
+fn assert_at_bit_offset<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    offset: u64,
+    at: Option<u64>,
+) -> Result<(), ExecError> {
+    let Some(at) = at else {
+        return Ok(());
+    };
+    if let Err(diagnostic) = call.charge_steps(site, 1) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
+    if offset != at {
+        return Err(fail(
+            call,
+            &site,
+            Code::OutOfRegion,
+            Some(BitOffset(offset)),
+        ));
+    }
+    Ok(())
+}
+
 fn decode_rest_octets<'p, 'root>(
     plan: &'p ProfilePlan,
     spec: &'p RestOctetsSpec,
@@ -2915,6 +2963,7 @@ fn decode_node<'p, 'root>(
         }
         PlanNode::Octets(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
+            assert_at_bit(call, frame, site, spec.at_bit)?;
             let bytes = match call.read_octets(frame, site, spec.octets) {
                 Ok(bytes) => bytes,
                 Err(diagnostic) => {
@@ -5733,6 +5782,7 @@ fn encode_node<'p, 'root>(
         }
         PlanNode::Octets(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
+            assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
             let Some(value) = values.get(&spec.field) else {
                 return Err(fail(
                     call,

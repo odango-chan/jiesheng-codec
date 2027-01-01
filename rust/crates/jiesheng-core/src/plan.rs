@@ -1173,12 +1173,14 @@ fn included_bits_match(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_octets(
     artifact: &str,
     budget: Budget,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     allow_guard: bool,
+    allow_at_bit: bool,
     scalar_fields: Option<&BTreeMap<String, PrimitiveSpec>>,
     preceding_suffixes: &[u64],
 ) -> Result<OctetLowering, DescriptorError> {
@@ -1204,6 +1206,7 @@ fn lower_octets(
     let mut unit = None;
     let mut rest = None;
     let mut reserve_bits = None;
+    let mut at_bit = None;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
@@ -1467,6 +1470,42 @@ fn lower_octets(
                     }
                 }
             }
+            "LAYOUT" if allow_at_bit => {
+                let DecodedValue::Message { fields, .. } = &option.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.LAYOUT", contract_field.full_name),
+                    ));
+                };
+                for field in fields {
+                    match field.name.as_str() {
+                        "AT_BIT" => match field.value {
+                            DecodedValue::Uint64(value) => at_bit = Some(value),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.AT_BIT", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                format!("{}.LAYOUT.{}", contract_field.full_name, field.name),
+                            ));
+                        }
+                    }
+                }
+            }
             _ => {
                 return Err(plan_error(
                     artifact,
@@ -1511,6 +1550,23 @@ fn lower_octets(
             format!("{}.FRAME.INCLUDED_BITS", contract_field.full_name),
         ));
     }
+    if at_bit.is_some()
+        && (fixed.is_none()
+            || range.is_some()
+            || prefix_bits.is_some()
+            || length_ref.is_some()
+            || rest.is_some()
+            || included_bits.is_some()
+            || unit.is_some())
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.LAYOUT.AT_BIT", contract_field.full_name),
+        ));
+    }
     if rest.is_some_and(|value| !value)
         || (rest != Some(true) && reserve_bits.is_some())
         || (rest == Some(true)
@@ -1535,6 +1591,7 @@ fn lower_octets(
                 name: contract_field.full_name.clone(),
                 octets,
                 rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
+                at_bit: None,
             }));
         }
         let Some((min_octets, max_octets)) = range else {
@@ -1560,6 +1617,7 @@ fn lower_octets(
             name: contract_field.full_name.clone(),
             octets,
             rest_reserve_bits: None,
+            at_bit,
         })),
         (fixed, range, Some(prefix_bits), None) => {
             let (min_octets, max_octets) = match (fixed, range) {
@@ -3712,6 +3770,7 @@ fn lower_table_arm(
             budget,
             &field,
             source,
+            false,
             false,
             Some(scalar_fields),
             &[],
@@ -8573,6 +8632,7 @@ fn lower_sequence(
                         contract_field,
                         source_field,
                         true,
+                        true,
                         Some(&scalar_fields),
                         &contiguous_preceding_suffixes(&children),
                     )? {
@@ -8815,6 +8875,7 @@ fn lower_sequence(
                     next_field,
                     next_source,
                     false,
+                    false,
                     None,
                     &[],
                 )? {
@@ -9007,6 +9068,7 @@ fn lower_sequence(
                 contract_field,
                 source_field,
                 false,
+                true,
                 Some(&scalar_fields),
                 &contiguous_preceding_suffixes(&children),
             )? {
@@ -9313,20 +9375,23 @@ fn lower_sequence(
     }
     let mut fixed_offset = Some(0u64);
     for child in &children {
-        let spec = match child {
-            CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => Some(spec),
+        let at = match child {
+            CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => spec
+                .at_bit
+                .map(|at_bit| (at_bit, spec.width, spec.name.as_str())),
+            CheckedNode::Octets(spec) => spec
+                .at_bit
+                .map(|at_bit| (at_bit, spec.octets.saturating_mul(8), spec.name.as_str())),
             _ => None,
         };
-        if let Some(spec) = spec
-            && let Some(at_bit) = spec.at_bit
-        {
-            if at_bit.checked_add(spec.width).is_none() {
+        if let Some((at_bit, width, name)) = at {
+            if at_bit.checked_add(width).is_none() {
                 return Err(plan_error(
                     artifact,
                     budget,
                     Phase::Lower,
                     Code::InvalidSource,
-                    spec.name.clone(),
+                    name.to_string(),
                 ));
             }
             if fixed_offset.is_some_and(|offset| offset != at_bit) {
@@ -9335,7 +9400,7 @@ fn lower_sequence(
                     budget,
                     Phase::Lower,
                     Code::InvalidSource,
-                    spec.name.clone(),
+                    name.to_string(),
                 ));
             }
         }
