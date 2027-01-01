@@ -134,6 +134,7 @@ pub enum PlanNode {
         max_physical: u64,
         size: Option<(u64, u64)>,
         finish_below_bits: Option<u64>,
+        count_map: Vec<crate::ir::RepeatCountMapRow>,
         body: NodeId,
     },
     RepeatedPrefixedMessage {
@@ -6212,6 +6213,7 @@ fn lower_repeated_message(
     let mut size = None;
     let mut allow_empty = false;
     let mut finish_below_bits = None;
+    let mut count_map = Vec::new();
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
@@ -6426,6 +6428,73 @@ fn lower_repeated_message(
                                     ));
                                 }
                             }
+                        }
+                        "MAP" => {
+                            let DecodedValue::Message {
+                                fields: row_fields, ..
+                            } = &field.value
+                            else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            };
+                            let mut code = None;
+                            let mut physical = None;
+                            let mut logical = None;
+                            for row_field in row_fields {
+                                let target = match row_field.name.as_str() {
+                                    "CODE" => &mut code,
+                                    "PHYSICAL" => &mut physical,
+                                    "LOGICAL" => &mut logical,
+                                    _ => {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::UnsupportedRequiredConstruct,
+                                            contract_field.full_name.clone(),
+                                        ));
+                                    }
+                                };
+                                let DecodedValue::Uint64(value) = row_field.value else {
+                                    return Err(plan_error(
+                                        artifact,
+                                        budget,
+                                        Phase::Lower,
+                                        Code::InvalidSource,
+                                        contract_field.full_name.clone(),
+                                    ));
+                                };
+                                if target.replace(value).is_some() {
+                                    return Err(plan_error(
+                                        artifact,
+                                        budget,
+                                        Phase::Lower,
+                                        Code::InvalidSource,
+                                        contract_field.full_name.clone(),
+                                    ));
+                                }
+                            }
+                            let (Some(code), Some(physical), Some(logical)) =
+                                (code, physical, logical)
+                            else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::UnsupportedRequiredConstruct,
+                                    contract_field.full_name.clone(),
+                                ));
+                            };
+                            count_map.push(crate::ir::RepeatCountMapRow {
+                                code,
+                                physical,
+                                logical,
+                            });
                         }
                         "COUNT" => {
                             if count.is_some() || field_ref.is_some() {
@@ -6711,6 +6780,38 @@ fn lower_repeated_message(
             contract_field.full_name.clone(),
         ));
     }
+    if !count_map.is_empty() {
+        let code_width = match termination {
+            RepeatTermination::CountPrefix { prefix_bits } => prefix_bits,
+            RepeatTermination::FieldRef { width, .. } => width,
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+        };
+        for (index, row) in count_map.iter().enumerate() {
+            if row.logical != row.physical
+                || (code_width < 64 && row.code >= (1u64 << code_width))
+                || row.physical > max_physical
+                || count_map[..index]
+                    .iter()
+                    .any(|other| other.code == row.code || other.physical == row.physical)
+            {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_field.full_name.clone(),
+                ));
+            }
+        }
+    }
     let mut element_field = contract_field.clone();
     element_field.label = crate::descriptor::Label::Optional;
     element_field.real_oneof = None;
@@ -6769,6 +6870,7 @@ fn lower_repeated_message(
                 max_physical,
                 size,
                 finish_below_bits,
+                count_map,
                 body: Box::new(CheckedNode::MessageCall {
                     message: call_message,
                     full_name,
@@ -6788,7 +6890,8 @@ fn lower_repeated_message(
         } if unit_bits == 8
             && included_bits == 0
             && termination == RepeatTermination::End
-            && finish_below_bits.is_none() =>
+            && finish_below_bits.is_none()
+            && count_map.is_empty() =>
         {
             let (min_octets, max_octets) = match region_bits {
                 Some(bits) if bits > 0 && bits % 8 == 0 => (bits / 8, bits / 8),
@@ -9666,6 +9769,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 max_physical: spec.max_physical,
                 size: spec.size,
                 finish_below_bits: spec.finish_below_bits,
+                count_map: spec.count_map.clone(),
                 body,
             });
             id

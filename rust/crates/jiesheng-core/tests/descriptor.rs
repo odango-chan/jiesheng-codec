@@ -16892,6 +16892,173 @@ message Item {
 }
 
 #[test]
+fn c6_count_map_maps_codes_to_physical_message_counts() {
+    let source = r#"syntax = "proto3";
+package prcm;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prcm.MappedList" };
+message MappedList {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = {
+      COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4
+      MAP: { CODE: 2 PHYSICAL: 1 LOGICAL: 1 }
+      MAP: { CODE: 5 PHYSICAL: 3 LOGICAL: 3 }
+    }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prcm.MappedList").unwrap();
+    let item = plan.contract.message("prcm.Item").unwrap();
+    let list_field = list.fields[0].id;
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: vec![make_item(0x11)]
+        }))
+    );
+    let decoded = decode_plan(&plan, &[0x05, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let error = decode_plan(&plan, &[0x03], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+
+    let mut one = EncodeInput::new();
+    one.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11)]),
+    );
+    let encoded = encode_plan(&plan, &one, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x11]);
+
+    let mut three = EncodeInput::new();
+    three.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(0x11), make_item(0x22), make_item(0x33)],
+        ),
+    );
+    let encoded = encode_plan(&plan, &three, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x05, 0x11, 0x22, 0x33]);
+
+    let mut two = EncodeInput::new();
+    two.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11), make_item(0x22)]),
+    );
+    let error = encode_plan(&plan, &two, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+}
+
+#[test]
+fn c6_field_ref_count_map_uses_referenced_code_and_physical_count() {
+    let source = r#"syntax = "proto3";
+package prcmr;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prcmr.MappedList" };
+message MappedList {
+  option (codec.SEQUENCE) = true;
+  uint32 code = 1 [(codec.BITS) = 8];
+  repeated Item items = 2 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = {
+      COUNT: { FIELD_REF: "code" } MAX_PHYSICAL: 3
+      MAP: { CODE: 2 PHYSICAL: 1 LOGICAL: 1 }
+      MAP: { CODE: 5 PHYSICAL: 3 LOGICAL: 3 }
+    }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prcmr.MappedList").unwrap();
+    let item = plan.contract.message("prcmr.Item").unwrap();
+    let (code, list_field) = (list.fields[0].id, list.fields[1].id);
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let decoded = decode_plan(&plan, &[0x05, 0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let error = decode_plan(&plan, &[0x03], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+
+    let mut one = EncodeInput::new();
+    one.insert(code, Value::uint(8, 2).unwrap());
+    one.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11)]),
+    );
+    let encoded = encode_plan(&plan, &one, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x11]);
+
+    let mut three = EncodeInput::new();
+    three.insert(code, Value::uint(8, 5).unwrap());
+    three.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(0x11), make_item(0x22), make_item(0x33)],
+        ),
+    );
+    let encoded = encode_plan(&plan, &three, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x05, 0x11, 0x22, 0x33]);
+
+    let mut mismatch = EncodeInput::new();
+    mismatch.insert(code, Value::uint(8, 2).unwrap());
+    mismatch.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(0x11), make_item(0x22), make_item(0x33)],
+        ),
+    );
+    let error = encode_plan(&plan, &mismatch, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+}
+
+#[test]
 fn c6_finish_below_bits_consumes_message_list_residual_without_an_item() {
     let source = r#"syntax = "proto3";
 package prfb;

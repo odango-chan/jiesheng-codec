@@ -1900,6 +1900,7 @@ fn nested_structured_body_inner(
                 max_physical: u64::MAX,
                 size: None,
                 finish_below_bits: None,
+                count_map: Vec::new(),
                 body: Box::new(body),
             }));
         }

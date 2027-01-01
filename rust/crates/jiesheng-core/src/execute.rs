@@ -3177,6 +3177,7 @@ fn decode_node<'p, 'root>(
             max_physical,
             size,
             finish_below_bits,
+            count_map,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -3205,10 +3206,18 @@ fn decode_node<'p, 'root>(
                             return Err(exec_error(&diagnostic, budget));
                         }
                     };
-                    if code > *max_physical {
+                    let count = if count_map.is_empty() {
+                        code
+                    } else {
+                        let Some(row) = count_map.iter().find(|row| row.code == code) else {
+                            return Err(fail(call, &site, Code::InvalidCount, Some(start)));
+                        };
+                        row.physical
+                    };
+                    if count > *max_physical {
                         return Err(fail(call, &site, Code::InvalidCount, Some(start)));
                     }
-                    Some(code)
+                    Some(count)
                 }
                 RepeatTermination::FieldRef { field, width } => {
                     let code = match fields.get(*field) {
@@ -3239,10 +3248,18 @@ fn decode_node<'p, 'root>(
                             ));
                         }
                     };
-                    if code > *max_physical {
+                    let count = if count_map.is_empty() {
+                        code
+                    } else {
+                        let Some(row) = count_map.iter().find(|row| row.code == code) else {
+                            return Err(fail(call, &site, Code::InvalidCount, Some(start)));
+                        };
+                        row.physical
+                    };
+                    if count > *max_physical {
                         return Err(fail(call, &site, Code::InvalidCount, Some(start)));
                     }
-                    Some(code)
+                    Some(count)
                 }
                 RepeatTermination::Marker { .. } => {
                     return Err(fail(
@@ -6190,6 +6207,7 @@ fn encode_node<'p, 'root>(
             max_physical,
             size,
             finish_below_bits: _,
+            count_map,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -6266,7 +6284,20 @@ fn encode_node<'p, 'root>(
                             Some(BitOffset(*offset)),
                         ));
                     }
-                    if *prefix_bits < 64 && count >= (1u64 << *prefix_bits) {
+                    let code = if count_map.is_empty() {
+                        count
+                    } else {
+                        let Some(row) = count_map.iter().find(|row| row.physical == count) else {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidStructuredValue,
+                                Some(BitOffset(*offset)),
+                            ));
+                        };
+                        row.code
+                    };
+                    if *prefix_bits < 64 && code >= (1u64 << *prefix_bits) {
                         return Err(fail(
                             call,
                             &site,
@@ -6276,7 +6307,7 @@ fn encode_node<'p, 'root>(
                     }
                     let start = *offset;
                     if let Err(diagnostic) =
-                        call.write_bits(frame, site, frame.relative(start), *prefix_bits, count)
+                        call.write_bits(frame, site, frame.relative(start), *prefix_bits, code)
                     {
                         let budget = call.budget();
                         return Err(exec_error(&diagnostic, budget));
@@ -6321,7 +6352,20 @@ fn encode_node<'p, 'root>(
                             ));
                         }
                     };
-                    if referenced != count {
+                    let expected = if count_map.is_empty() {
+                        count
+                    } else {
+                        let Some(row) = count_map.iter().find(|row| row.physical == count) else {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidStructuredValue,
+                                Some(BitOffset(start)),
+                            ));
+                        };
+                        row.code
+                    };
+                    if referenced != expected {
                         return Err(fail(
                             call,
                             &site,
