@@ -1,11 +1,13 @@
 # #68 · 公共编码构造、SIZE 和原生 Protobuf 的边界
 
+> 本页为 `b3c74ad` 及更早的试验记录。固定库现已用于作者稿，当前协议修正及差分范围见 [README](README.md)。
+
 [阅读指南](README.md) · [上轮 29 类、264 处及协议索引](derived-slots.md) · [复现实验](../../experiments/poc/nas-authoring-34/parameter_trials.py)
 
 <a id="instances"></a>
 ## 固定实例库和 ASN.1 阅读稿
 
-[公共库完整试稿](../../experiments/poc/nas-authoring-34/instances/nas_types.proto) · [独立验证程序](../../experiments/poc/nas-authoring-34/instance_trials.py) · [验证日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/job/164626614741) · [全量试稿与逐项证据](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/artifacts/18410602428)
+[公共库完整试稿](nas_types.proto) · [独立验证程序](../../experiments/poc/nas-authoring-34/instance_trials.py) · [验证日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/job/164626614741) · [全量试稿与逐项证据](https://github.com/odango-chan/jiesheng-codec/actions/runs/53162692938/artifacts/18410602428)
 
 **建议保留能跳转到定义的公共实例，业务层使用原生 PB，阅读层标注 ASN.1 语义。** 固定库试验只换 [8be368bf 作者稿](https://github.com/odango-chan/jiesheng-codec/tree/8be368bfe0f94f8981eb6af51e0a70c209f56f6e/examples/NAS-Protobuf) 中的一份 nas_types.proto。四份业务和选项文件逐字沿用。与下文 public 试稿的主要区别是业务层没有增加 114 个局部域枚举，也没有把注释解析为规则。未修改正式源文件、Language V1 或运行时。
 
@@ -49,12 +51,12 @@ Actions 的 asn-reading 目录包含整套可编译的阅读稿。按源位置�
 
 | 作者看到的协议事实 | 实例选择 | 使用前需确认 |
 |---|---|---|
-| [后缀长度](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L61) | Length4、8、16、24 | 量到哪一层末尾，若共享首字节从哪里起量 |
-| [一个目标的字节长度](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L67) | Size8、Size16 | 目标之后是否还有兄弟字段 |
-| [项数](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L71) | Count4、6、8，PositiveCount4、8、16，Min3Count4 | 列表下限和上限，是否有独立出现条件 |
-| [判别码位置](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L92) | Selector3、4、8、16 | 键来自哪个 CHOICE，能否由已有枚举唯一确定 |
-| [常量](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L98) | Zero4、One1、Ones4、Fixed30 | 固定值和位宽。Fixed30 是五位的数值 30 |
-| [备用区](../../experiments/poc/nas-authoring-34/instances/nas_types.proto#L116) | Spare1 至 Spare8 | 占位方向、非零输入处置，不能自动并入相邻字段 |
+| [后缀长度](nas_types.proto#L61) | Length4、8、16、24 | 量到哪一层末尾，若共享首字节从哪里起量 |
+| [一个目标的字节长度](nas_types.proto#L67) | Size8、Size16 | 目标之后是否还有兄弟字段 |
+| [项数](nas_types.proto#L71) | Count4、6、8，PositiveCount4、8、16，Min3Count4 | 列表下限和上限，是否有独立出现条件 |
+| [判别码位置](nas_types.proto#L92) | Selector3、4、8、16 | 键来自哪个 CHOICE，能否由已有枚举唯一确定 |
+| [常量](nas_types.proto#L98) | Zero4、One1、Ones4、Fixed30 | 固定值和位宽。Fixed30 是五位的数值 30 |
+| [备用区](nas_types.proto#L116) | Spare1 至 Spare8 | 占位方向、非零输入处置，不能自动并入相邻字段 |
 
 **稳定性按引用图检验。** 264 处声明共展开 1,911 次。沿 5GMM 和 5GSM 消息分别可达 20 和 21 种，其中 15 种共享，合计 26 种。单一消息入口引用的范围和单一 IE 的范围不同。
 

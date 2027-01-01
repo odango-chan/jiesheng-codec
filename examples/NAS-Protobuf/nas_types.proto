@@ -53,34 +53,71 @@ message Octets17 { bytes value = 1; }
 message Octets32 { bytes value = 1; }
 message Digit { uint32 value = 1; }
 
-// Singleton slots. No length, count or tag value is supplied by the caller.
-// Size measures one slot. Length measures a local suffix. Count measures items.
-message Count4 {}
-message Count6 {}
-message Count8 {}
-message Fixed30 {}
-message Length16 {}
-message Length24 {}
-message Length4 {}
-message Length8 {}
-message Min3Count4 {}
-message One1 {}
-message Ones4 {}
-message PositiveCount16 {}
-message PositiveCount4 {}
-message PositiveCount8 {}
-message Selector16 {}
-message Selector3 {}
-message Selector4 {}
-message Selector8 {}
-message Size16 {}
-message Size8 {}
-message Spare1 {}
-message Spare2 {}
-message Spare3 {}
-message Spare4 {}
-message Spare5 {}
-message Spare6 {}
-message Spare7 {}
-message Spare8 {}
-message Zero4 {}
+// Draft #68. The declarations below describe NAS positions. Set no PB value.
+// BITS is a wire width. Size denotes a cardinality constraint on the list.
+// Neither a zero-valued enum symbol nor a missing child is a wire default.
+
+// Local suffix in octets. The length of a packed header starts at the next octet.
+message Length4 { enum Length { UNSET = 0; BITS = 4; } }
+message Length8 { enum Length { UNSET = 0; BITS = 8; } }
+message Length16 { enum Length { UNSET = 0; BITS = 16; } }
+message Length24 { enum Length { UNSET = 0; BITS = 24; } }
+
+// Only the next item, in octets. The historic SizeN spellings are preserved.
+message Size8 { enum ItemLength { UNSET = 0; BITS = 8; } }
+message Size16 { enum ItemLength { UNSET = 0; BITS = 16; } }
+
+// SEQUENCE OF. The count can be separated from the list by a shared header.
+message Count4 { enum Count { UNSET = 0; BITS = 4; } }
+message Count6 { enum Count { UNSET = 0; BITS = 6; } }
+message Count8 { enum Count { UNSET = 0; BITS = 8; } }
+message PositiveCount4 {
+  enum Count { UNSET = 0; BITS = 4; }
+  enum Size { SIZE_UNSET = 0; MIN = 1; MAX = 15; }
+}
+message PositiveCount8 {
+  enum Count { UNSET = 0; BITS = 8; }
+  enum Size { SIZE_UNSET = 0; MIN = 1; MAX = 255; }
+}
+message PositiveCount16 {
+  enum Count { UNSET = 0; BITS = 16; }
+  enum Size { SIZE_UNSET = 0; MIN = 1; MAX = 65535; }
+}
+message Min3Count4 {
+  enum Count { UNSET = 0; BITS = 4; }
+  enum Size { SIZE_UNSET = 0; MIN = 3; MAX = 15; }
+}
+
+// CHOICE. The enclosing declaration supplies the key mapping and placement.
+message Selector3 { enum Selector { UNSET = 0; BITS = 3; } }
+message Selector4 { enum Selector { UNSET = 0; BITS = 4; } }
+message Selector8 { enum Selector { UNSET = 0; BITS = 8; } }
+message Selector16 { enum Selector { UNSET = 0; BITS = 16; } }
+
+// Single-value INTEGER. Retain the exact width even for zero.
+message Zero4 {
+  enum Fixed { UNSET = 0; BITS = 4; }
+  enum Constant { VALUE = 0; }
+}
+message One1 {
+  enum Fixed { UNSET = 0; BITS = 1; }
+  enum Constant { VALUE_UNSET = 0; VALUE = 1; }
+}
+message Ones4 {
+  enum Fixed { UNSET = 0; BITS = 4; }
+  enum Constant { VALUE_UNSET = 0; VALUE = 15; }
+}
+message Fixed30 {
+  enum Fixed { UNSET = 0; BITS = 5; }
+  enum Constant { VALUE_UNSET = 0; VALUE = 30; }
+}
+
+// Spare positions. Canonical encoding writes zero. Receiving policy is separate.
+message Spare1 { enum Spare { UNSET = 0; BITS = 1; } }
+message Spare2 { enum Spare { UNSET = 0; BITS = 2; } }
+message Spare3 { enum Spare { UNSET = 0; BITS = 3; } }
+message Spare4 { enum Spare { UNSET = 0; BITS = 4; } }
+message Spare5 { enum Spare { UNSET = 0; BITS = 5; } }
+message Spare6 { enum Spare { UNSET = 0; BITS = 6; } }
+message Spare7 { enum Spare { UNSET = 0; BITS = 7; } }
+message Spare8 { enum Spare { UNSET = 0; BITS = 8; } }

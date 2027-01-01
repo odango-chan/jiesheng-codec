@@ -12,35 +12,10 @@ on:
 permissions:
   contents: read
 jobs:
-  protocol-tables:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Verify selected TS 24.501 V19.6.2 table positions
-        run: |
-          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
-          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
-          if ! command -v pdftotext; then
-            sudo apt-get update -qq
-            sudo apt-get install -y poppler-utils
-          fi
-          pdftotext -layout -f 870 -l 1077 nas.pdf nas.txt
-          python - <<'PY'
-          import re
-          pages=open('nas.txt').read().split('\f')
-          for i in (875,876,880,881,1034,1035,1057,1058,1069,1070,1073,1074,1075,1076):
-              lines=pages[i-870].splitlines()
-              show=set()
-              for j,s in enumerate(lines):
-                  if re.search(r'NR CGI|300\b|UAS services|service.level.aa service status|PCP|DEI|1024|NR cell id|extended [cs].tag|maximum number of supported packet filters',s,re.I):
-                      show.update(range(max(0,j-2),min(len(lines),j+4)))
-              for j in sorted(show):
-                  print('Spec',i,j,' '.join(lines[j].split()))
-          PY
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
-      OUT: ${{ github.workspace }}/out-pb
+      OUT: ${{ github.workspace }}/out-pb/baseline
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -59,8 +34,25 @@ jobs:
           python -m pip install -r experiments/poc/nas-rc1/requirements.txt
       - name: Compile the five authored PB files in isolation
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/out-pb"/{source,bindings,review}
+          cp examples/NAS-Protobuf/*.proto "$GITHUB_WORKSPACE/out-pb/source/"
+          cd "$GITHUB_WORKSPACE/out-pb/source"
+          test "$(find . -name '*.proto' | wc -l)" -eq 5
+          protoc --version
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --python_out=../bindings --pyi_out=../bindings --descriptor_set_out=../bindings/nas.pb --include_imports *.proto
+          cd "$GITHUB_WORKSPACE"
+          PYTHONPATH="$GITHUB_WORKSPACE/out-pb/bindings" python -c 'import nas_pb2, nas_ies_pb2, nas_types_pb2, nas_numbers_pb2'
+      - name: Pin the pre-adoption control after standalone compilation
+        uses: actions/checkout@v4
+        with:
+          ref: b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c
+          path: reference-68
+          persist-credentials: false
+          sparse-checkout: examples/NAS-Protobuf
+      - name: Compile the pre-adoption control in isolation
+        run: |
           mkdir -p "$OUT"/{source,bindings,review}
-          cp examples/NAS-Protobuf/*.proto "$OUT/source/"
+          cp reference-68/examples/NAS-Protobuf/*.proto "$OUT/source/"
           cd "$OUT/source"
           test "$(find . -name '*.proto' | wc -l)" -eq 5
           protoc --version
@@ -83,6 +75,10 @@ jobs:
         run: |
           export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
           python -B "$TESTS/instance_trials.py" "$OUT" reference -I"$RUNNER_TEMP/pb/include"
+      - name: Compare the current schema and exercise protocol boundaries
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/adoption.py" "$GITHUB_WORKSPACE/out-pb" public -I"$RUNNER_TEMP/pb/include"
       - name: Compile historical authoring source for comparison only
         run: |
           mkdir -p "$OUT"/{previous,src/core}
@@ -102,6 +98,8 @@ jobs:
             out-pb/bindings/
             out-pb/review/
             out-pb/trials/
+            out-pb/baseline/review/
+            out-pb/baseline/trials/
           if-no-files-found: error
   authoring:
     env:

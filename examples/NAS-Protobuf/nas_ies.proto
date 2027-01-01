@@ -1738,7 +1738,8 @@ message SnssaiLocationValidityEntry {
 
 message SnssaiLocationValidityNsAos {
   PositiveCount16 number_of_nr_cgis = 1;
-  repeated SnssaiLocationValidityNrCgi nr_cgis = 2;  // SIZE (1..300)
+  enum Size { SIZE_UNSET = 0; MIN = 1; MAX = 300; }
+  repeated SnssaiLocationValidityNrCgi nr_cgis = 2;
 }
 
 message SnssaiLocationValidityNrCgi {
@@ -1902,7 +1903,8 @@ message FiveGsmCause {
 
 message MaxNumberOfSupportedPacketFilters {
   option (IE) = { name: "Maximum number of supported packet filters" clause: "9.11.4.9" table: "9.11.4.9.1" value_min_octets: 2 value_max_octets: 2 };
-  UInt11 maximum_number_of_supported_packet_filters = 1;  // 17..1024
+  enum Range { RANGE_UNSET = 0; MIN = 17; MAX = 1024; }
+  UInt11 maximum_number_of_supported_packet_filters = 1;
   Spare5 spare_region_1 = 2;
 }
 
@@ -2461,6 +2463,7 @@ message ServiceLevelAaPendingIndication {
 
 message ServiceLevelAaServiceStatusIndication {
   option (IE) = { name: "Service-level-AA service status indication" clause: "9.11.2.18" table: "9.11.2.18.1" value_min_octets: 1 value_max_octets: 1 };
+  Spare7 spare_region_1 = 2;
   Boolean uas_services_enabled = 1;
 }
 

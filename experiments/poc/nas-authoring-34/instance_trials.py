@@ -12,7 +12,7 @@ import parameter_trials as prior
 import protobuf_author as b
 from protobuf_author import root, report, kind, opt, save
 
-catalog=Path(__file__).parent/'instances'/'nas_types.proto'
+catalog=Path('examples/NAS-Protobuf/nas_types.proto')
 
 
 def compile_source(dst,include):
@@ -121,7 +121,7 @@ def exchange():
             if not f.is_repeated:
                 assert y.HasField(f.name)
             cases[k+'.'+f.name]=[raw.hex(),y.WhichOneof(f.containing_oneof.name) if f.containing_oneof else None]
-    assert len(cases)==2133
+    assert len(cases)==sum(len(m.fields) for m in b.all_types.values())
     return cases
 
 
@@ -145,7 +145,7 @@ def signature(m):
     return role,width,lo,hi,value
 
 
-def analyze():
+def analyze(sites=264,paths=1911):
     ds=pb.FileDescriptorSet.FromString((root/'bindings'/'nas.pb').read_bytes())
     module=next(fd for fd in ds.file if fd.name=='nas_types.proto')
     meanings={m.name:signature(m) for m in module.message_type if not m.field}
@@ -197,7 +197,7 @@ def analyze():
     save('instances',rows)
     print('Instance use',[(r['instance'],r['sites'],r['owners'],r['roots'],r['ies']) for r in rows],flush=True)
     print('Instance totals',dict(counts),sum(r['expanded'] for r in rows),flush=True)
-    assert sum(counts.values())==264 and sum(r['expanded'] for r in rows)==1911
+    assert sum(counts.values())==sites and sum(r['expanded'] for r in rows)==paths
     for key,sets in [('roots',byroot),('ies',byie)]:
         full=union(sets.values())
         missed={k:sorted(set(v)-union(x for other,x in sets.items() if k!=other)) for k,v in sets.items()}

@@ -224,6 +224,22 @@ def field_type(f):
 
 
 def read_domain(e,m):
+    # The adopted source uses only a single eligible target per scope.
+    # Field-qualified names below belong to historical experiments.
+    if e.name in ('Size','Range'):
+        values={v.name:v.number for v in e.value}
+        assert set(values)=={e.name.upper()+'_UNSET','MIN','MAX'} and len(e.value)==3
+        assert values[e.name.upper()+'_UNSET']==0
+        lo,hi=values['MIN'],values['MAX']
+        assert 0<=lo<=hi
+        if e.name=='Size':
+            target,=[f for f in m.field if f.label==f.LABEL_REPEATED]
+        else:
+            target,=[f for f in m.field if f.label!=f.LABEL_REPEATED and
+                     re.fullmatch(r'UInt[0-9]+',field_type(f))]
+            assert hi<1<<int(field_type(target)[4:])
+        assert not target.HasField('oneof_index')
+        return target.name,lo,hi
     tag,name=e.name.split('_',1)
     fields={f.name:f for f in m.field}
     if name not in fields:
@@ -240,7 +256,7 @@ def read_domain(e,m):
     return name,low,high
 
 
-def project():
+def project(positions=264):
     # Normalize independently to the previous public vocabulary, retaining
     # all remaining descriptor data, including numeric oneof identities.
     ds=pb.FileDescriptorSet.FromString((root/'bindings'/'nas.pb').read_bytes())
@@ -270,7 +286,7 @@ def project():
             limits={}
             for i in reversed(range(len(m.enum_type))):
                 e=m.enum_type[i]
-                if not e.name.startswith(('Size_','Range_')):
+                if e.name not in ('Size','Range') and not e.name.startswith(('Size_','Range_')):
                     continue
                 name,a,z=read_domain(e,m)
                 assert name not in limits
@@ -327,7 +343,7 @@ def project():
     del types.enum_type[:]
     for name in sorted(old):
         types.message_type.add(name=name)
-    assert len(old)==29 and stats['positions']==264
+    assert len(old)==29 and stats['positions']==positions
     (out/'projection.pb').write_bytes(ds.SerializeToString(deterministic=True))
     (out/'domains.json').write_text(json.dumps(observed,sort_keys=True))
     (out/'independent.json').write_text(json.dumps(sorted(changed)))
