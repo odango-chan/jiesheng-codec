@@ -14228,3 +14228,67 @@ message MappedRef {
     let three_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(three_encode, 50);
 }
+
+#[test]
+fn c3_variable_length_messages_accept_included_bits() {
+    let base = r#"syntax = "proto3";
+package plvi;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".plvi.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 length = 1 [(codec.BITS) = 8];
+  Inner inner = 2 [(codec.FRAME) = { LENGTH: { REF: "length" } }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#;
+    for (unit, length) in [("", 4u8), (" UNIT: BITS", 32)] {
+        let source = base.replace(
+            "LENGTH: { REF: \"length\" }",
+            &format!("LENGTH: {{ REF: \"length\" }}{unit} INCLUDED_BITS: 8"),
+        );
+        let (bytes, plan) = authoring_plan(&source);
+        let outer = plan.contract.message("plvi.Outer").unwrap();
+        let inner = plan.contract.message("plvi.Inner").unwrap();
+        let (length_field, tail) = (outer.fields[0].id, outer.fields[2].id);
+        let (a, data) = (inner.fields[0].id, inner.fields[1].id);
+        let limits = roomy_call(bytes.len());
+        let wire = [length, 0xAA, 0x01, 0xBB, 0xCC];
+
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(40));
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, 47);
+
+        let mut input = EncodeInput::new();
+        input.insert(length_field, Value::uint(8, u64::from(length)).unwrap());
+        input.insert(a, Value::uint(8, 0xAA).unwrap());
+        input.insert(data, Value::bytes_value(vec![0xBB]));
+        input.insert(tail, Value::uint(8, 0xCC).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, 47);
+
+        let mut short = wire;
+        short[0] = 0;
+        let error = decode_plan(&plan, &short, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidLength);
+        assert_eq!(error.bit, Some(BitOffset(8)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
+        let mut bad_input = EncodeInput::new();
+        bad_input.insert(length_field, Value::uint(8, 0).unwrap());
+        bad_input.insert(a, Value::uint(8, 0xAA).unwrap());
+        bad_input.insert(data, Value::bytes_value(vec![0xBB]));
+        bad_input.insert(tail, Value::uint(8, 0xCC).unwrap());
+        let error = encode_plan(&plan, &bad_input, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidLength);
+        assert_eq!(error.bit, Some(BitOffset(8)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
+    }
+}

@@ -315,6 +315,7 @@ pub enum CheckedNode {
         length_field: crate::value::FieldId,
         length_width: u64,
         unit_bits: u64,
+        included_bits: u64,
         length_units: Option<u64>,
         body: Box<CheckedNode>,
     },

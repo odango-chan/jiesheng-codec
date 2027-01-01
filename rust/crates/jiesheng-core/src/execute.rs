@@ -1360,6 +1360,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             region_bits,
             length_width,
             unit_bits,
+            included_bits,
             ..
         } => match region_bits {
             Some(bits) => Some(*bits),
@@ -1369,7 +1370,9 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
                 } else {
                     (1u64 << *length_width) - 1
                 };
-                max_units.checked_mul(*unit_bits)
+                max_units
+                    .checked_mul(*unit_bits)
+                    .and_then(|bits| bits.checked_sub(*included_bits))
             }
         },
         PlanNode::PrefixedMessageCall {
@@ -1565,6 +1568,7 @@ fn decode_node<'p, 'root>(
             length_field,
             length_width,
             unit_bits,
+            included_bits,
             length_units,
             body,
             ..
@@ -1609,6 +1613,7 @@ fn decode_node<'p, 'root>(
                 Some(bits) => bits,
                 None => declared
                     .checked_mul(*unit_bits)
+                    .and_then(|bits| bits.checked_sub(*included_bits))
                     .ok_or_else(|| fail(call, &site, Code::InvalidLength, Some(start)))?,
             };
             let end = start
@@ -3117,6 +3122,7 @@ fn encode_node<'p, 'root>(
             length_field,
             length_width,
             unit_bits,
+            included_bits,
             length_units,
             body,
             ..
@@ -3169,9 +3175,12 @@ fn encode_node<'p, 'root>(
             let variable_region = region_bits.is_none();
             let region_bits = match *region_bits {
                 Some(bits) => bits,
-                None => declared.checked_mul(*unit_bits).ok_or_else(|| {
-                    fail(call, &site, Code::InvalidLength, Some(BitOffset(start)))
-                })?,
+                None => declared
+                    .checked_mul(*unit_bits)
+                    .and_then(|bits| bits.checked_sub(*included_bits))
+                    .ok_or_else(|| {
+                        fail(call, &site, Code::InvalidLength, Some(BitOffset(start)))
+                    })?,
             };
             let end = start.checked_add(region_bits).ok_or_else(|| {
                 fail(

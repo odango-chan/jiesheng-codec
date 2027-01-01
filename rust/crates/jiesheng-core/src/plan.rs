@@ -87,6 +87,7 @@ pub enum PlanNode {
         length_field: crate::value::FieldId,
         length_width: u64,
         unit_bits: u64,
+        included_bits: u64,
         length_units: Option<u64>,
         body: NodeId,
     },
@@ -2142,17 +2143,27 @@ fn lower_message_call(
                     length_field: length.field,
                     length_width: length.width,
                     unit_bits,
+                    included_bits,
                     length_units: Some(length_units),
                     body: Box::new(body),
                 });
             }
             None => {
-                if included_bits != 0 {
+                let max_bits = capacity.checked_mul(unit_bits).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ContradictoryOption,
+                        contract_field.full_name.clone(),
+                    )
+                })?;
+                if included_bits > max_bits {
                     return Err(plan_error(
                         artifact,
                         budget,
                         Phase::Lower,
-                        Code::UnsupportedRequiredConstruct,
+                        Code::ContradictoryOption,
                         contract_field.full_name.clone(),
                     ));
                 }
@@ -2163,6 +2174,7 @@ fn lower_message_call(
                     length_field: length.field,
                     length_width: length.width,
                     unit_bits,
+                    included_bits,
                     length_units: None,
                     body: Box::new(body),
                 });
@@ -7335,6 +7347,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             length_field,
             length_width,
             unit_bits,
+            included_bits,
             length_units,
             body,
         } => {
@@ -7347,6 +7360,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 length_field: *length_field,
                 length_width: *length_width,
                 unit_bits: *unit_bits,
+                included_bits: *included_bits,
                 length_units: *length_units,
                 body,
             });
