@@ -14,6 +14,8 @@ sys.path.insert(0, str(out/'native/gen'))
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
 from core import options_pb2 as core
 import nas_rc1_pb2 as nas
+from nas_5gmm_ies_pb2 import SorGeographicalAreaDescriptions
+from nas_5gsm_ies_pb2 import ExtendedProtocolConfigurationOptions, QosRule, ServiceLevelAaContainer
 
 dest = out/'comparison'
 dest.mkdir(exist_ok=True)
@@ -291,8 +293,6 @@ labels = [f.options.Extensions[nas.COMPONENT].discriminator for f in arms if f.n
 assert len(labels) == len(set(labels)) == 25 and set(labels) == codes - {0}
 print('No field type edge to', unused, '25 distinct nonzero numbers match 25 explicit arm keys')
 
-from nas_5gmm_ies_pb2 import SorGeographicalAreaDescriptions
-from nas_5gsm_ies_pb2 import QosRule, ServiceLevelAaContainer
 
 # Two *PB* partitions, same projected NAS octets. Only the first meets the
 # polygon boundary. All-zero coordinates test framing, not geometry.
@@ -354,3 +354,35 @@ for tags in [[64, 112], [112, 64], [112], [64]]:
         msg.parameters.add(parameter_type=tag)
     assert [e.parameter_type for e in type(msg).FromString(msg.SerializeToString()).parameters] == tags
 print('SOR two splits, QoS 14/24 clause shapes, AA four tag orders (PB representability only)')
+
+# TS 24.008 table 10.5.154. A one-octet-length DNS IPv4 request (000D)
+# can start the additional list, before any of the eight old marker values.
+markers, = (s.terminator_values for s in reg['R-EPCO-CONTAINER-LAYOUT'].element_layout.steps
+            if s.field == 'protocol_options')
+assert len(markers) == 8 and 0x0d not in markers
+units = bytes.fromhex('00 0d 00 00 23 00')
+assert int.from_bytes(units[:2], 'big') not in markers and int.from_bytes(units[3:5], 'big') in markers
+a, b = ExtendedProtocolConfigurationOptions(), ExtendedProtocolConfigurationOptions()
+a.additional_parameters.add(container_identifier=13).unknown.contents = b''
+b.protocol_options.add(protocol_identifier=13, contents=b'')
+for obj in (a, b):
+    obj.additional_parameters.add(container_identifier=35).qos_rules_two_octet_length_support.SetInParent()
+    assert type(obj).FromString(obj.SerializeToString()) == obj
+    ids = [x.protocol_identifier for x in obj.protocol_options] + [
+        x.container_identifier for x in obj.additional_parameters]
+    assert b''.join(i.to_bytes(2, 'big') + b'\0' for i in ids) == units
+assert a != b
+# New occurrence-level tuples still carry all eight old aliases, including
+# the message context. Check multiplicity, no reliance on a deleted ID.
+before = Counter((x.primary_iei, x.alternate_iei, x.iei_width_bits, x.message_type_code, x.message_name)
+                 for r in reg.values() if r.HasField('alternate_iei') for x in [r.alternate_iei])
+after = Counter()
+for k in roots:
+    meta = types[k].options.Extensions[nas.MESSAGE]
+    for f in types[k].field:
+        if f.options.HasExtension(nas.O):
+            opt = f.options.Extensions[nas.O]
+            for alt in opt.alternate_iei:
+                after[opt.iei, alt.iei, alt.iei_width_bits, meta.message_type_code, meta.name] += 1
+assert before == after and sum(before.values()) == 8
+print('DNS 000D is outside old markers, two PB partitions of', units.hex(), 'and eight scoped IEI aliases retained')
