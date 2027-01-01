@@ -9909,3 +9909,87 @@ fn c3_rest_octets_reject_variable_or_mismatched_shapes_at_load() {
         assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     }
 }
+
+#[test]
+fn c6_repeated_enum_elements_use_the_enum_wire_bijection() {
+    let source = r#"syntax = "proto3";
+package pre;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pre.EnumRepeats" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message EnumRepeats {
+  option (codec.SEQUENCE) = true;
+  repeated Color colors = 1 [(codec.BITS) = 4, (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pre.EnumRepeats").unwrap();
+    let color_id = plan.contract.enum_by_name("pre.Color").unwrap().id;
+    let (values, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[2, 0x57, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(
+            values,
+            vec![
+                Value::enum_number(color_id, 1),
+                Value::enum_number(color_id, 2)
+            ]
+        )))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 32);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::enum_number(color_id, 1),
+                Value::enum_number(color_id, 2),
+            ],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![2, 0x57, 0x33]);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::EvaluationSteps),
+        decode_steps
+    );
+
+    let error = decode_plan(&plan, &[2, 0x51, 0x33], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(12)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 22);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::enum_number(color_id, 1),
+                Value::enum_number(color_id, 99),
+            ],
+        ),
+    );
+    bad.insert(tail, Value::uint(8, 0x33).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(12)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 18);
+}

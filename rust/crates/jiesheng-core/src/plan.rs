@@ -4873,6 +4873,7 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
 fn lower_repeated_scalar(
     artifact: &str,
     budget: Budget,
+    contract: &SourceContract,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
@@ -4883,7 +4884,6 @@ fn lower_repeated_scalar(
     if contract_field.proto3_optional
         || contract_field.real_oneof.is_some()
         || contract_field.extendee.is_some()
-        || contract_field.type_ref.is_some()
     {
         return Err(plan_error(
             artifact,
@@ -4899,6 +4899,7 @@ fn lower_repeated_scalar(
             PrimitiveType::Signed
         }
         FieldKind::Bool => PrimitiveType::Boolean,
+        FieldKind::Enum => PrimitiveType::Enum,
         _ => {
             return Err(plan_error(
                 artifact,
@@ -4909,6 +4910,15 @@ fn lower_repeated_scalar(
             ));
         }
     };
+    if primitive != PrimitiveType::Enum && contract_field.type_ref.is_some() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
     let mut width = None;
     let mut count_prefix_bits = None;
     let mut fixed_count = None;
@@ -5514,6 +5524,13 @@ fn lower_repeated_scalar(
             ));
         }
     };
+    let (enum_id, enum_values) = if primitive == PrimitiveType::Enum {
+        let (enum_id, enum_values) =
+            lower_enum_mapping(artifact, budget, contract, contract_field, width)?;
+        (Some(enum_id), enum_values)
+    } else {
+        (None, Vec::new())
+    };
     let body_bound = max_physical.checked_mul(width);
     let node_bound = match termination {
         RepeatTermination::CountPrefix { prefix_bits } => {
@@ -5552,8 +5569,8 @@ fn lower_repeated_scalar(
             bit_order: BitOrder::MsbFirst,
             at_bit: None,
             constraint,
-            enum_id: None,
-            enum_values: Vec::new(),
+            enum_id,
+            enum_values,
         },
     }))
 }
@@ -5772,6 +5789,7 @@ fn lower_sequence(
         if let Some(repeated) = lower_repeated_scalar(
             artifact,
             budget,
+            contract,
             contract_field,
             source_field,
             &scalar_fields,
