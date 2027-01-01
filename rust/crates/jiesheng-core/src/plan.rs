@@ -3991,12 +3991,7 @@ fn lower_table_choice(
         };
         if matches!(
             &spec,
-            Some(
-                TableArmSpec::PrefixedOctets(_)
-                    | TableArmSpec::LengthOctets(_)
-                    | TableArmSpec::LengthMessage { .. }
-                    | TableArmSpec::PrefixedMessage { .. }
-            )
+            Some(TableArmSpec::LengthMessage { .. } | TableArmSpec::PrefixedMessage { .. })
         ) && row.frame_prefix_bits.is_some()
         {
             return Err(plan_error(

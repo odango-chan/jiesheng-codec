@@ -15,7 +15,7 @@ use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
     ArithmeticOp, BoolExpr, CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp,
     GuardExpr, MatchStep, PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint,
-    SequenceTail, TableArmSpec, TableSelector,
+    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
@@ -1886,6 +1886,266 @@ fn fail<'root, 'p>(
     exec_error(&diagnostic, budget)
 }
 
+fn decode_table_variable_octets<'root, 'p>(
+    arm: &TableArmSpec,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut Frame<'root>,
+    arm_site: EventSite<'p>,
+    start: BitPos,
+    fields: &FieldMap,
+) -> Result<Value, ExecError> {
+    match arm {
+        TableArmSpec::PrefixedOctets(spec) => {
+            let prefix = match call.read_bits(frame, arm_site, spec.prefix_bits) {
+                Ok(prefix) => prefix,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            let total_bits = prefix
+                .checked_mul(8)
+                .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
+            let payload_bits = total_bits
+                .checked_sub(spec.included_bits)
+                .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
+            if payload_bits % 8 != 0 {
+                return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+            }
+            let length = payload_bits / 8;
+            if length < spec.min_octets || length > spec.max_octets {
+                return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+            }
+            let bytes = match call.read_octets(frame, arm_site, length) {
+                Ok(bytes) => bytes,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            Ok(Value::Bytes(bytes))
+        }
+        TableArmSpec::LengthOctets(spec) => {
+            let length = match fields.get(spec.length_field) {
+                Some(Presence::Present(Value::UInt { width, value }))
+                    if u64::from(*width) == spec.length_width =>
+                {
+                    *value
+                }
+                Some(Presence::Present(Value::SInt { width, value }))
+                    if u64::from(*width) == spec.length_width =>
+                {
+                    match u64::try_from(*value) {
+                        Ok(value) => value,
+                        Err(_) => {
+                            return Err(fail(
+                                call,
+                                &arm_site,
+                                Code::InvalidConditionState,
+                                Some(start),
+                            ));
+                        }
+                    }
+                }
+                _ => {
+                    return Err(fail(
+                        call,
+                        &arm_site,
+                        Code::InvalidConditionState,
+                        Some(start),
+                    ));
+                }
+            };
+            let total_bits = length
+                .checked_mul(spec.unit_bits)
+                .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
+            let payload_bits = total_bits
+                .checked_sub(spec.included_bits)
+                .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
+            if payload_bits % 8 != 0 {
+                return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+            }
+            let length = payload_bits / 8;
+            if length < spec.min_octets || length > spec.max_octets {
+                return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+            }
+            let bytes = match call.read_octets(frame, arm_site, length) {
+                Ok(bytes) => bytes,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            Ok(Value::Bytes(bytes))
+        }
+        _ => Err(fail(
+            call,
+            &arm_site,
+            Code::InternalInvariantViolation,
+            Some(start),
+        )),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn decode_row_framed_variable_octets<'p, 'root>(
+    plan: &'p ProfilePlan,
+    arm: &'p TableArmSpec,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut Frame<'root>,
+    event: &mut u64,
+    fields: &mut FieldMap,
+    row_site: EventSite<'p>,
+    frame_start: BitPos,
+    octets: u64,
+) -> Result<(), ExecError> {
+    let region_bits = octets
+        .checked_mul(8)
+        .ok_or_else(|| fail(call, &row_site, Code::ArithmeticOverflow, Some(frame_start)))?;
+    let body_start = call.cursor_pos();
+    let end = body_start
+        .0
+        .checked_add(region_bits)
+        .ok_or_else(|| fail(call, &row_site, Code::ArithmeticOverflow, Some(frame_start)))?;
+    let Ok(region) = Region::new(body_start, BitPos(end)) else {
+        return Err(fail(
+            call,
+            &row_site,
+            Code::InvalidLength,
+            Some(frame_start),
+        ));
+    };
+    let arm_site = named_site(plan, arm.name(), next_event(event));
+    if let Err(diagnostic) = call.charge_steps(arm_site, 1) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
+    let call_site = named_site(plan, arm.name(), next_event(event));
+    let value = call.with_child_exec(
+        frame,
+        region,
+        call_site,
+        |state, child_frame| {
+            decode_table_variable_octets(arm, state, child_frame, arm_site, body_start, fields)
+        },
+        |diagnostic, budget| exec_error(diagnostic, budget),
+    )?;
+    if call.cursor_pos().0 != end {
+        return Err(fail(
+            call,
+            &arm_site,
+            Code::InvalidLength,
+            Some(frame_start),
+        ));
+    }
+    fields.insert(arm.field(), Presence::Present(value));
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn encode_table_row_prefix<'p, 'root>(
+    plan: &'p ProfilePlan,
+    spec: &'p TableChoiceSpec,
+    row: &'p TableChoiceArm,
+    arm: &TableArmSpec,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut Frame<'root>,
+    event: &mut u64,
+    arm_start: u64,
+    frame_bits: u64,
+) -> Result<u64, ExecError> {
+    let row_site = ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
+    if let Err(diagnostic) = call.charge_steps(row_site, 1) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
+    if !matches!(
+        arm,
+        TableArmSpec::PrefixedOctets(_) | TableArmSpec::LengthOctets(_)
+    ) {
+        let octets = arm.width().checked_div(8).ok_or_else(|| {
+            fail(
+                call,
+                &row_site,
+                Code::InternalInvariantViolation,
+                Some(BitOffset(arm_start)),
+            )
+        })?;
+        if let Err(diagnostic) = call.write_bits(
+            frame,
+            row_site,
+            frame.relative(arm_start),
+            frame_bits,
+            octets,
+        ) {
+            let budget = call.budget();
+            return Err(exec_error(&diagnostic, budget));
+        }
+    }
+    arm_start.checked_add(frame_bits).ok_or_else(|| {
+        fail(
+            call,
+            &row_site,
+            Code::ArithmeticOverflow,
+            Some(BitOffset(arm_start)),
+        )
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_deferred_row_prefix<'p, 'root>(
+    plan: &'p ProfilePlan,
+    spec: &'p TableChoiceSpec,
+    row: &'p TableChoiceArm,
+    arm_site: EventSite<'p>,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut Frame<'root>,
+    event: &mut u64,
+    arm_start: u64,
+    arm_bits: u64,
+    frame_bits: u64,
+) -> Result<(), ExecError> {
+    let row_prefix_start = arm_start.checked_sub(frame_bits).ok_or_else(|| {
+        fail(
+            call,
+            &arm_site,
+            Code::ArithmeticOverflow,
+            Some(BitOffset(arm_start)),
+        )
+    })?;
+    let octets = arm_bits
+        .checked_div(8)
+        .filter(|_| arm_bits % 8 == 0)
+        .ok_or_else(|| {
+            fail(
+                call,
+                &arm_site,
+                Code::InvalidLength,
+                Some(BitOffset(row_prefix_start)),
+            )
+        })?;
+    if frame_bits < 64 && octets >= (1u64 << frame_bits) {
+        return Err(fail(
+            call,
+            &arm_site,
+            Code::InvalidLength,
+            Some(BitOffset(row_prefix_start)),
+        ));
+    }
+    let row_site = ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
+    if let Err(diagnostic) = call.write_bits(
+        frame,
+        row_site,
+        frame.relative(row_prefix_start),
+        frame_bits,
+        octets,
+    ) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
+    Ok(())
+}
+
 fn decode_node<'p, 'root>(
     plan: &'p ProfilePlan,
     node: NodeId,
@@ -2883,6 +3143,22 @@ fn decode_node<'p, 'root>(
                 if let Err(diagnostic) = call.charge_steps(row_site, 1) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
+                }
+                if matches!(
+                    arm,
+                    TableArmSpec::PrefixedOctets(_) | TableArmSpec::LengthOctets(_)
+                ) {
+                    return decode_row_framed_variable_octets(
+                        plan,
+                        arm,
+                        call,
+                        frame,
+                        event,
+                        fields,
+                        row_site,
+                        frame_start,
+                        octets,
+                    );
                 }
                 let expected = arm.width().checked_div(8).ok_or_else(|| {
                     fail(
@@ -5978,41 +6254,9 @@ fn encode_node<'p, 'root>(
                 };
             }
             if let Some(frame_bits) = row.frame_prefix_bits {
-                let row_site =
-                    ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
-                if let Err(diagnostic) = call.charge_steps(row_site, 1) {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
-                }
-                let octets = arm.width().checked_div(8).ok_or_else(|| {
-                    fail(
-                        call,
-                        &row_site,
-                        Code::InternalInvariantViolation,
-                        Some(BitOffset(arm_start)),
-                    )
-                })?;
-                if let Err(diagnostic) = call.write_bits(
-                    frame,
-                    row_site,
-                    frame.relative(arm_start),
-                    frame_bits,
-                    octets,
-                ) {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
-                }
-                arm_start = match arm_start.checked_add(frame_bits) {
-                    Some(offset) => offset,
-                    None => {
-                        return Err(fail(
-                            call,
-                            &row_site,
-                            Code::ArithmeticOverflow,
-                            Some(BitOffset(arm_start)),
-                        ));
-                    }
-                };
+                arm_start = encode_table_row_prefix(
+                    plan, spec, row, arm, call, frame, event, arm_start, frame_bits,
+                )?;
             }
             if let Some(message_node) = message_node {
                 let Some(node) = message_node else {
@@ -6437,6 +6681,16 @@ fn encode_node<'p, 'root>(
                             )
                         })?;
                 }
+            }
+            if let Some(frame_bits) = row.frame_prefix_bits
+                && matches!(
+                    arm,
+                    TableArmSpec::PrefixedOctets(_) | TableArmSpec::LengthOctets(_)
+                )
+            {
+                write_deferred_row_prefix(
+                    plan, spec, row, arm_site, call, frame, event, arm_start, arm_bits, frame_bits,
+                )?;
             }
             consumed.insert(arm.field());
             *offset = match arm_start.checked_add(arm_bits) {
