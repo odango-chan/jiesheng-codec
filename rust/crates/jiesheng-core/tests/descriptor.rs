@@ -9180,3 +9180,56 @@ fn c4_deny_prefix_rows_reject_without_value_access() {
     assert_eq!(encoded.bytes, vec![0x03, 0x42]);
     assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 24);
 }
+
+#[test]
+fn c2_present_reads_derived_span_body_fields() {
+    let add_check = |source: &str, name: &str| {
+        source.replace(
+            "  option (codec.SEQUENCE) = true;",
+            &format!(
+                "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = {{ ID: \"present\" TEST_EXPR: {{ PRESENT: \"{name}\" }} }};"
+            ),
+        )
+    };
+
+    let source = add_check(span_subset_source(), "body");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("ps.Span").unwrap();
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::bytes_value(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0x12, 0x34]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    let source = add_check(span_case_source(), "body");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("psc.SpanCase").unwrap();
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x07, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 33);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::uint(8, 7).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 32);
+
+    // The carrier may be derived on send and is not the body fact admitted above.
+    let source = add_check(span_subset_source(), "n");
+    let bytes = compile_authoring(&source);
+    let error = PlanStore::default()
+        .load(
+            "span.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}

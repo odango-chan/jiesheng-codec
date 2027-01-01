@@ -5530,10 +5530,12 @@ fn lower_sequence(
                         next_field.full_name.clone(),
                     ));
                 }
+                presence_fields.insert(short_field_name(&next_field.name).to_string(), body.field);
                 children.push(CheckedNode::SpanAssert { carrier, body });
             } else if matches!(next_field.kind, FieldKind::Uint32 | FieldKind::Uint64) {
                 let (body, prefix_bits, ignore_suffix) =
                     lower_scalar_span_body(artifact, budget, next_field, next_source)?;
+                presence_fields.insert(short_field_name(&next_field.name).to_string(), body.field);
                 children.push(CheckedNode::ScalarSpanAssert {
                     carrier,
                     body,
