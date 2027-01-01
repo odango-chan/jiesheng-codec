@@ -9973,6 +9973,75 @@ fn c3_rest_octets_consume_the_fixed_payload_before_a_fixed_suffix() {
 }
 
 #[test]
+fn c7_fixed_message_at_bit_asserts_offset() {
+    let source = r#"syntax = "proto3";
+package pam;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pam.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  Inner inner = 2 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }, (codec.LAYOUT) = { AT_BIT: 8 }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 16];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pam.Outer").unwrap();
+    let inner = plan.contract.message("pam.Inner").unwrap();
+    let (head, value) = (outer.fields[0].id, inner.fields[0].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xAB, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 16,
+            value: 0xAABB
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(value, Value::uint(16, 0xAABB).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0xAA, 0xBB]);
+
+    let mismatch = source.replace("AT_BIT: 8", "AT_BIT: 16");
+    let bytes = compile_authoring(&mismatch);
+    let error = PlanStore::default()
+        .load(
+            "mismatched-message-at-bit.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+
+    let prefixed = source.replace(
+        "(codec.FRAME) = { FIXED: 16 UNIT: BITS }",
+        "(codec.FRAME) = { PREFIX_BITS: 8 }",
+    );
+    let bytes = compile_authoring(&prefixed);
+    let error = PlanStore::default()
+        .load(
+            "prefixed-message-at-bit.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
+#[test]
 fn c7_fixed_bit_string_at_bit_asserts_offset() {
     let source = r#"syntax = "proto3";
 package pab;

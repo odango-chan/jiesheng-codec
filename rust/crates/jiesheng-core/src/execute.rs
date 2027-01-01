@@ -2447,10 +2447,12 @@ fn decode_node<'p, 'root>(
             field,
             scoped,
             region_bits,
+            at_bit,
             body,
             ..
         } => {
             let site = named_site(plan, full_name, next_event(event));
+            assert_at_bit(call, frame, site, *at_bit)?;
             let start = call.cursor_pos();
             let end = start
                 .0
@@ -4819,10 +4821,12 @@ fn encode_node<'p, 'root>(
             field,
             scoped,
             region_bits,
+            at_bit,
             body,
             ..
         } => {
             let site = named_site(plan, full_name, next_event(event));
+            assert_at_bit_offset(call, site, *offset, *at_bit)?;
             let start = *offset;
             let scoped_values = if *scoped {
                 let Some(Value::Message {

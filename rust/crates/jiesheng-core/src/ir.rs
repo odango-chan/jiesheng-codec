@@ -471,6 +471,7 @@ pub enum CheckedNode {
         scoped: bool,
         region_bits: u64,
         rest_reserve_bits: Option<u64>,
+        at_bit: Option<u64>,
         body: Box<CheckedNode>,
     },
     LengthMessageCall {

@@ -84,6 +84,7 @@ pub enum PlanNode {
         field: crate::value::FieldId,
         scoped: bool,
         region_bits: u64,
+        at_bit: Option<u64>,
         body: NodeId,
     },
     LengthMessageCall {
@@ -1934,6 +1935,7 @@ fn lower_message_call(
     source: &crate::descriptor::FieldDescriptor,
     tables: &BTreeMap<String, TableSpec>,
     allow_guard: bool,
+    allow_at_bit: bool,
     scalar_fields: Option<&BTreeMap<String, PrimitiveSpec>>,
     presence_fields: Option<&BTreeMap<String, crate::value::FieldId>>,
     preceding_suffixes: &[u64],
@@ -1968,8 +1970,46 @@ fn lower_message_call(
     let mut rest = None;
     let mut reserve_bits = None;
     let mut unit = None;
+    let mut at_bit = None;
     for option in codec_options(&source.options.decoded) {
         if option_suffix(&option.extension) == "WHEN" && allow_guard {
+            continue;
+        }
+        if option_suffix(&option.extension) == "LAYOUT" && allow_at_bit {
+            let DecodedValue::Message { fields, .. } = &option.value else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.LAYOUT", contract_field.full_name),
+                ));
+            };
+            for field in fields {
+                match field.name.as_str() {
+                    "AT_BIT" => match field.value {
+                        DecodedValue::Uint64(value) => at_bit = Some(value),
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("{}.LAYOUT.AT_BIT", contract_field.full_name),
+                            ));
+                        }
+                    },
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.LAYOUT.{}", contract_field.full_name, field.name),
+                        ));
+                    }
+                }
+            }
             continue;
         }
         if option_suffix(&option.extension) != "FRAME" {
@@ -2189,6 +2229,21 @@ fn lower_message_call(
             child.full_name.clone(),
         )
     })?;
+    if at_bit.is_some()
+        && (fixed.is_none()
+            || rest.is_some()
+            || prefix_bits.is_some()
+            || length_ref.is_some()
+            || included_bits.is_some())
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.LAYOUT.AT_BIT", contract_field.full_name),
+        ));
+    }
     let body = lower_sequence(
         artifact,
         budget,
@@ -2226,6 +2281,7 @@ fn lower_message_call(
             scoped: false,
             region_bits: body_bits,
             rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
+            at_bit: None,
             body: Box::new(body),
         });
     }
@@ -2499,6 +2555,7 @@ fn lower_message_call(
         scoped: false,
         region_bits,
         rest_reserve_bits: None,
+        at_bit,
         body: Box::new(body),
     })
 }
@@ -3630,6 +3687,7 @@ fn lower_table_arm(
             source,
             tables,
             false,
+            false,
             Some(scalar_fields),
             None,
             preceding_suffixes,
@@ -3642,6 +3700,7 @@ fn lower_table_arm(
                 scoped: _,
                 region_bits,
                 rest_reserve_bits,
+                at_bit,
                 body,
             } => Ok(TableArmSpec::Message {
                 field: contract_field.id,
@@ -3654,6 +3713,7 @@ fn lower_table_arm(
                     scoped: false,
                     region_bits,
                     rest_reserve_bits,
+                    at_bit,
                     body,
                 }),
                 plan_node: None,
@@ -7106,6 +7166,7 @@ fn lower_repeated_message(
         &element_source,
         tables,
         false,
+        false,
         None,
         None,
         &[],
@@ -7118,6 +7179,7 @@ fn lower_repeated_message(
             scoped: _,
             region_bits,
             rest_reserve_bits,
+            at_bit: _,
             body,
         } => {
             if region_bits == 0 || max_physical.checked_mul(region_bits).is_none() {
@@ -7159,6 +7221,7 @@ fn lower_repeated_message(
                     scoped: false,
                     region_bits,
                     rest_reserve_bits,
+                    at_bit: None,
                     body,
                 }),
             })))
@@ -8589,6 +8652,7 @@ fn lower_sequence(
                     source_field,
                     tables,
                     true,
+                    true,
                     Some(&scalar_fields),
                     Some(&presence_fields),
                     &contiguous_preceding_suffixes(&children),
@@ -9011,6 +9075,7 @@ fn lower_sequence(
                 source_field,
                 tables,
                 false,
+                true,
                 Some(&scalar_fields),
                 Some(&presence_fields),
                 &contiguous_preceding_suffixes(&children),
@@ -9441,6 +9506,12 @@ fn lower_sequence(
                     spec.name.as_str(),
                 )
             }),
+            CheckedNode::MessageCall {
+                at_bit,
+                region_bits,
+                full_name,
+                ..
+            } => at_bit.map(|at_bit| (at_bit, Some(*region_bits), full_name.as_str())),
             _ => None,
         };
         if let Some((at_bit, width, name)) = at {
@@ -10139,6 +10210,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             field,
             scoped,
             region_bits,
+            at_bit,
             body,
             ..
         } => {
@@ -10150,6 +10222,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 field: *field,
                 scoped: *scoped,
                 region_bits: *region_bits,
+                at_bit: *at_bit,
                 body,
             });
             id
