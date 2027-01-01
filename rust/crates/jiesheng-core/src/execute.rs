@@ -2912,6 +2912,7 @@ fn decode_node<'p, 'root>(
             name,
             length_field,
             prefix_bits,
+            extra_bits,
             min_octets,
             max_octets,
             body,
@@ -2936,6 +2937,7 @@ fn decode_node<'p, 'root>(
                 }
                 let region_bits = length
                     .checked_mul(8)
+                    .and_then(|bits| bits.checked_add(*extra_bits))
                     .ok_or_else(|| fail(call, &site, Code::ArithmeticOverflow, Some(item_start)))?;
                 let body_start = call.cursor_pos();
                 let end = body_start
@@ -5645,6 +5647,7 @@ fn encode_node<'p, 'root>(
             name,
             length_field,
             prefix_bits,
+            extra_bits,
             min_octets,
             max_octets,
             body,
@@ -5741,14 +5744,17 @@ fn encode_node<'p, 'root>(
                     .0
                     .checked_sub(abs_start)
                     .ok_or_else(|| fail(call, &site, Code::OutOfRegion, Some(BitOffset(start))))?;
-                let max_bits = max_octets.checked_mul(8).ok_or_else(|| {
-                    fail(
-                        call,
-                        &site,
-                        Code::ArithmeticOverflow,
-                        Some(BitOffset(start)),
-                    )
-                })?;
+                let max_bits = max_octets
+                    .checked_mul(8)
+                    .and_then(|bits| bits.checked_add(*extra_bits))
+                    .ok_or_else(|| {
+                        fail(
+                            call,
+                            &site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(start)),
+                        )
+                    })?;
                 let region_bits = available.min(max_bits);
                 let abs_end = abs_start.checked_add(region_bits).ok_or_else(|| {
                     fail(
@@ -5791,7 +5797,7 @@ fn encode_node<'p, 'root>(
                     },
                     |diagnostic, budget| exec_error(diagnostic, budget),
                 )?;
-                if local % 8 != 0 {
+                if local < *extra_bits {
                     return Err(fail(
                         call,
                         &site,
@@ -5799,7 +5805,16 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(start)),
                     ));
                 }
-                let length = local / 8;
+                let measured = local - *extra_bits;
+                if measured % 8 != 0 {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidLength,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                let length = measured / 8;
                 if length < *min_octets || length > *max_octets {
                     return Err(fail(
                         call,

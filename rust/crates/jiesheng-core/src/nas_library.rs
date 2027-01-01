@@ -1278,6 +1278,9 @@ fn push_node_fields(node: &CheckedNode, out: &mut Vec<FieldId>) {
         CheckedNode::RepeatedMessage(spec) if !out.contains(&spec.field) => {
             out.push(spec.field);
         }
+        CheckedNode::RepeatedPrefixedMessage(spec) if !out.contains(&spec.field) => {
+            out.push(spec.field);
+        }
         _ => {}
     }
 }
@@ -1678,7 +1681,7 @@ fn nested_structured_body_inner(
             }
         }
     }
-    if !cursor.is_multiple_of(8) {
+    if !(cursor + base_bits).is_multiple_of(8) {
         return None;
     }
     if let Some(contract_field) = tail_bytes {
@@ -1744,12 +1747,19 @@ fn nested_structured_body_inner(
             }
         }
         let component = parse_component(component_option?).ok()?;
+
         if matches!(first_contract.kind, FieldKind::Uint32 | FieldKind::Uint64)
             && first_source.label != crate::descriptor::Label::Repeated
             && component.length_derivation_rule_id.is_some()
             && component.value_source.as_deref() == Some("derived")
         {
             let prefix_bits = component.bit_width?;
+            let octet = component.bit_octet?;
+            let msb = component.bit_msb?;
+            if octet != 1 || msb != 8 || prefix_bits > 64 {
+                return None;
+            }
+            let extra_bits = 8u64.saturating_sub(prefix_bits);
             let min_octets = component.value_min?;
             let max_octets = component.value_max?;
             let body = nested_structured_body_inner(
@@ -1766,6 +1776,7 @@ fn nested_structured_body_inner(
                     name: contract_field.full_name.clone(),
                     length_field: first_contract.id,
                     prefix_bits,
+                    extra_bits,
                     min_octets,
                     max_octets,
                     body: Box::new(body),
