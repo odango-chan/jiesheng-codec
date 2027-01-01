@@ -1,6 +1,6 @@
 # NAS 全量作者稿 · #34 / #68
 
-> [新版完整 ASN.1 源稿](../NAS-ASN1/NAS.asn) · [阅读顺序、差分与证据边界](../NAS-ASN1/README.md)。本目录保留为上轮 Protobuf 对照样本，包含旧标注。新版可独立生成值模型。
+> [新版直接编写的 Protobuf 全稿](../NAS-Protobuf/README.md) · [消息入口](../NAS-Protobuf/nas.proto) · [IE 与内部结构](../NAS-Protobuf/nas_ies.proto)。本目录保留 553 处旧标注，作为反查样本。新版可以单独使用 protoc 编译。
 
 **评审用，四类局部线缆样本可对照，全量等价性未建立。** 这里展示取消独立规则注册表后的写法。正式的 RC1 示例和 Rust 验证基线仍在 [../NAS](../NAS/)。[Draft PR #68](https://github.com/odango-chan/jiesheng-codec/pull/68) 记录了差分、条文依据和未解决事项。[NAS 映射文档](../../docs/engineering/profiles/nas/nas-schema-mapping.md) 维护正式结论。
 

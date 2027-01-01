@@ -264,6 +264,51 @@ def sensitivity():
         s['distinguished_mutations']+=1
 
 
+
+def audit_choices(types):
+    # Read-only linkage AFTER all descriptor interpretation. None of the
+    # following data is passed to the fragment checks or the compiler.
+    with open('docs/archive/through-m/choices-v8.csv') as stream:
+        old={(r['choice'].split('.')[0],r['member']):r for r in csv.DictReader(stream)}
+    rows=[]
+    for k,m in products.items():
+        by_name={a['name']:a for a in flat(types[k])}
+        for g in m.oneofs:
+            for f in g.fields:
+                prev=old.get((k,f.name),{})
+                code=by_name[f.name].get('tag',{}).get('number')
+                simple=re.fullmatch(r'\w+=(\d+)',prev.get('predicate',''))
+                if simple and code is not None:
+                    assert code==int(simple[1]),(k,f.name,code,prev)
+                    s['archive_simple_keys']+=1
+                rows.append(dict(owner=k,group=g.name,arm=f.name,number=f.number,key=code,
+                                 evidence='single code' if code is not None else 'no unique local code',
+                                 historical_predicate=prev.get('predicate','')))
+    assert sum(r['key'] is None for r in rows)==19
+    save('choices',rows)
+
+    # Index human notes for review. The descriptor was built without source
+    # locations. Only record what is visible and where another limit exists.
+    notes=[]
+    for file in ('nas.proto','nas_ies.proto'):
+        owner=''
+        for n,line in enumerate((root/'source'/file).read_text().splitlines(),1):
+            if line.startswith('message '):
+                owner=line.split()[1]
+            if ';  //' not in line:
+                continue
+            decl,note=line.split(';  //',1)
+            name=decl.split(' = ')[0].split()[-1]
+            m=products[owner]
+            info=next(a for a in flat(types[owner]) if a['name']==name)
+            has_size='size' in info
+            notes.append(dict(file=file,line=n,owner=owner,field=name,note=note.strip(),
+                              descriptor_extent=info.get('size','') if has_size else '',
+                              review='check tighter limit' if has_size else 'review independent evidence'))
+    save('notes',notes)
+    s['review_notes']=len(notes)
+
+
 def compare(types):
     # These snapshots share extension numbers. Keep the oracle in a private pool.
     from google.protobuf import descriptor_pool
@@ -425,6 +470,7 @@ def compare(types):
                     assert alt['tag']['number']==int(row['predicate'].split('=')[1])
                 s['n3qai_arms']+=1
     assert s['n3qai_arms']==16
+    audit_choices(types)
     print('PB evidence',dict(s),flush=True)
     (report/'comparison.json').write_text(json.dumps(s,indent=2,sort_keys=True))
 

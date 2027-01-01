@@ -143,10 +143,12 @@ For example, a product containing a header, a real choice and a repeated suffix 
 
 In the [sized value proposal](type-system.md#sized-values), UIntN abbreviates a constrained INTEGER and BitN abbreviates a fixed BIT STRING. Boolean keeps its own two-value semantics. A member with such a type inherits its value representation once. Do not reinterpret an enumeration, counter, field reference or byte sequence by matching its name. The public library must justify its size by reuse and must not contain NAS member lists.
 
-<a id="native-nas"></a>
+<a id="direct-pb"></a>
 
-### Proposed V1 revision · ASN.1 source and a generated value model
+### Proposed V1 revision · direct Editions authoring
 
-Read the [complete NAS module](../../../examples/NAS-ASN1/NAS.asn) as an experiment under #68. RC1 stays frozen. This proposal uses one authored module. A SEQUENCE preserves member order, a CHOICE selects one alternative and SEQUENCE OF carries an ordered collection. OPTIONAL on the enclosing choice permits no selection. Named numbers on INTEGER retain the underlying numeric domain. Boolean, UIntN and BitN are aliases for BOOLEAN, bounded nonnegative INTEGER and fixed size BIT STRING. Their wire widths belong to the profile.
+The [complete trial](../../../examples/NAS-Protobuf/README.md) uses Protobuf as the sole source language. ASN.1 supplies the concepts of a product, an alternative, a list and a constrained value. No translation stage or ASN.1 compiler participates. RC1 remains frozen. Compile this independent proposal in its own descriptor pool. The [earlier experiment](https://github.com/odango-chan/jiesheng-codec/commit/9c88e12fc0399483fcb2d1b450c3046c1adcf251) showed how to organize values but put the source boundary in the wrong place.
 
-A generated Editions file is a value projection. Never recover a selector by sorting its enum, use PB field numbers as NAS codes, or accept an unset mandatory choice because a oneof permits it. The projection erases fixed spare regions and the two zero-information selector slots. It keeps physically measured scalar evidence where declared. Binding a prefix to a measured value requires a unique writer, including a check on a supplied value. Use the [transfer proposal](encoding-rules.md#native-transfer) to assess admissibility. An unresolved dependency blocks that interpretation. The experiment creates no production input format.
+A message is an ordered product. A real oneof occupies one product position. Its field identities are independent of any transfer key. A repeated field supplies an ordered collection. Explicit presence distinguishes an absent box from an inner zero. A present value box with no value needs rejection. A singleton prefix has no writable scalar. A missing mandatory oneof can be constructed in PB and still needs validation. Comments and generated code have no authority over admission.
+
+This proposal permits an exact enum symbol relation under [these conditions](encoding-rules.md#direct-pb-transfer). It carries actual numeric protocol assignments. Reject ambiguous, missing and partial evidence for a proposed interpretation. This is a new profile convention, not an inference available to older editions. No code generation callback, per-member rule file or production interpreter is introduced.
