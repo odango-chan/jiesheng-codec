@@ -16,6 +16,8 @@ protoc -I. --include_imports --descriptor_set_out=out/nas.pb \
 
 Actions 使用 protoc 37.1，并显式提供发行包中 descriptor.proto 的 include 目录。Python 从 nas_pb2 导入消息，从 nas_ies_pb2 导入 IE。运行生产 Load 的准入条件没有改变。
 
+**[反向审计六项现有选项与 SEND 的适用边界](reverse-options.md)** · [增量验证](../../experiments/poc/nas-authoring-34/reverse_options.py)
+
 **[ASN.1 约束与原生 Protobuf 选项对照](option-audit.md)** · [增量验证](../../experiments/poc/nas-authoring-34/option_trials.py)
 
 **[SIZE、数值范围和离散集合的适用边界](domain-audit.md)** · [增量验证](../../experiments/poc/nas-authoring-34/domain_audit.py)
