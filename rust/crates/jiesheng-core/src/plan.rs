@@ -130,6 +130,16 @@ pub enum PlanNode {
         element_bits: u64,
         body: NodeId,
     },
+    RepeatedPrefixedMessage {
+        field: crate::value::FieldId,
+        message: crate::value::MessageId,
+        name: String,
+        length_field: crate::value::FieldId,
+        prefix_bits: u64,
+        min_octets: u64,
+        max_octets: u64,
+        body: NodeId,
+    },
     PaddingBits {
         bits: u64,
         value: u64,
@@ -1772,7 +1782,9 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
             RepeatTermination::FixedCount { count } => count.checked_mul(spec.element.width),
             _ => None,
         },
-        CheckedNode::TableChoice(_) | CheckedNode::RepeatedMessage(_) => None,
+        CheckedNode::TableChoice(_)
+        | CheckedNode::RepeatedMessage(_)
+        | CheckedNode::RepeatedPrefixedMessage(_) => None,
         CheckedNode::GuardedScalar { .. } | CheckedNode::GuardedNode { .. } => None,
         CheckedNode::Sequence { children, .. } => {
             let mut total = 0u64;
@@ -5727,6 +5739,7 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
         CheckedNode::PaddingBits(_) => {}
         CheckedNode::RepeatedScalar(spec) => push_field(out, spec.field),
         CheckedNode::RepeatedMessage(spec) => push_field(out, spec.field),
+        CheckedNode::RepeatedPrefixedMessage(spec) => push_field(out, spec.field),
         CheckedNode::AtomicGroup { members, .. } => {
             for member in members {
                 push_field(out, member.field);
@@ -8231,6 +8244,10 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
             let (uses, edges) = count_ir(&spec.body);
             (uses + 1, edges + 1)
         }
+        CheckedNode::RepeatedPrefixedMessage(spec) => {
+            let (uses, edges) = count_ir(&spec.body);
+            (uses + 1, edges + 1)
+        }
         CheckedNode::TableChoice(spec) => (spec.rows.len() as u64, 0),
         CheckedNode::GuardedScalar { .. } => (2, 0),
         CheckedNode::GuardedNode { child, .. } => {
@@ -8403,6 +8420,21 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             nodes.push(PlanNode::PaddingBits {
                 bits: spec.bits,
                 value: spec.value,
+            });
+            id
+        }
+        CheckedNode::RepeatedPrefixedMessage(spec) => {
+            let body = emit_plan(&spec.body, nodes);
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::RepeatedPrefixedMessage {
+                field: spec.field,
+                message: spec.message,
+                name: spec.name.clone(),
+                length_field: spec.length_field,
+                prefix_bits: spec.prefix_bits,
+                min_octets: spec.min_octets,
+                max_octets: spec.max_octets,
+                body,
             });
             id
         }

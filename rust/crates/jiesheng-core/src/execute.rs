@@ -1420,6 +1420,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
         PlanNode::GuardedNode { child, .. } => node_site(plan, *child, event),
         PlanNode::RepeatedScalar(spec) => named_site(plan, &spec.name, event),
         PlanNode::RepeatedMessage { name, .. } => named_site(plan, name, event),
+        PlanNode::RepeatedPrefixedMessage { name, .. } => named_site(plan, name, event),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
 }
@@ -1699,7 +1700,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
         }
         PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
         PlanNode::GuardedNode { child, .. } => node_bits(plan, *child),
-        PlanNode::RepeatedMessage { .. } => None,
+        PlanNode::RepeatedMessage { .. } | PlanNode::RepeatedPrefixedMessage { .. } => None,
         PlanNode::RepeatedScalar(spec) => {
             let body = spec.max_physical.checked_mul(spec.element.width)?;
             match spec.termination {
@@ -2903,6 +2904,90 @@ fn decode_node<'p, 'root>(
                 }
             };
             fields.insert(arm.field(), Presence::Present(value));
+            Ok(())
+        }
+        PlanNode::RepeatedPrefixedMessage {
+            field,
+            message,
+            name,
+            length_field,
+            prefix_bits,
+            min_octets,
+            max_octets,
+            body,
+        } => {
+            let site = named_site(plan, name, next_event(event));
+            let mut items = Vec::new();
+            while call.cursor_pos().0 < frame.region().end().0 {
+                if let Err(diagnostic) = call.charge_steps(site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let item_start = call.cursor_pos();
+                let length = match call.read_bits(frame, site, *prefix_bits) {
+                    Ok(length) => length,
+                    Err(diagnostic) => {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                };
+                if length < *min_octets || length > *max_octets {
+                    return Err(fail(call, &site, Code::InvalidLength, Some(item_start)));
+                }
+                let region_bits = length
+                    .checked_mul(8)
+                    .ok_or_else(|| fail(call, &site, Code::ArithmeticOverflow, Some(item_start)))?;
+                let body_start = call.cursor_pos();
+                let end = body_start
+                    .0
+                    .checked_add(region_bits)
+                    .ok_or_else(|| fail(call, &site, Code::ArithmeticOverflow, Some(body_start)))?;
+                if end > frame.region().end().0 {
+                    return Err(fail(call, &site, Code::InvalidLength, Some(item_start)));
+                }
+                let Ok(region) = Region::new(body_start, BitPos(end)) else {
+                    return Err(fail(call, &site, Code::InvalidLength, Some(item_start)));
+                };
+                let width = u32::try_from(*prefix_bits).map_err(|_| {
+                    fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(item_start),
+                    )
+                })?;
+                let length_value = Value::uint(width, length).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(item_start),
+                    )
+                })?;
+                let mut local = FieldMap::default();
+                local.insert(*length_field, Presence::Present(length_value));
+                let call_site = named_site(plan, name, next_event(event));
+                call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        decode_node(plan, *body, state, child_frame, event, &mut local)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+                items.push(Value::Message {
+                    message_id: *message,
+                    fields: local,
+                });
+            }
+            fields.insert(
+                *field,
+                Presence::Present(Value::Repeated {
+                    field: *field,
+                    items,
+                }),
+            );
             Ok(())
         }
         PlanNode::RepeatedMessage {
@@ -5538,6 +5623,209 @@ fn encode_node<'p, 'root>(
                     ));
                 }
             };
+            Ok(())
+        }
+        PlanNode::RepeatedPrefixedMessage {
+            field,
+            message,
+            name,
+            length_field,
+            prefix_bits,
+            min_octets,
+            max_octets,
+            body,
+        } => {
+            let site = named_site(plan, name, next_event(event));
+            let Some(Value::Repeated {
+                field: actual,
+                items,
+            }) = values.get(field)
+            else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(*offset)),
+                ));
+            };
+            if actual != field {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                ));
+            }
+            for item in items {
+                let Value::Message {
+                    message_id,
+                    fields: item_fields,
+                } = item
+                else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(*offset)),
+                    ));
+                };
+                if message_id != message {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(*offset)),
+                    ));
+                }
+                let supplied_length = match item_fields.get(*length_field) {
+                    Some(Presence::Present(Value::UInt { width, value }))
+                        if u64::from(*width) == *prefix_bits =>
+                    {
+                        Some(*value)
+                    }
+                    Some(Presence::Present(_)) => {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidStructuredValue,
+                            Some(BitOffset(*offset)),
+                        ));
+                    }
+                    _ => None,
+                };
+                let mut item_values = BTreeMap::new();
+                for (id, presence) in item_fields.iter() {
+                    if id == length_field {
+                        continue;
+                    }
+                    if let Presence::Present(value) = presence {
+                        item_values.insert(*id, value.clone());
+                    }
+                }
+                let start = *offset;
+                let origin = frame.region().start().0;
+                let prefix_bits = *prefix_bits;
+                let body_start = start.checked_add(prefix_bits).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?;
+                let abs_start = origin.checked_add(body_start).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?;
+                let available = frame
+                    .region()
+                    .end()
+                    .0
+                    .checked_sub(abs_start)
+                    .ok_or_else(|| fail(call, &site, Code::OutOfRegion, Some(BitOffset(start))))?;
+                let max_bits = max_octets.checked_mul(8).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?;
+                let region_bits = available.min(max_bits);
+                let abs_end = abs_start.checked_add(region_bits).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?;
+                let Ok(region) = Region::new(BitPos(abs_start), BitPos(abs_end)) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidSource,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                if let Err(diagnostic) = call.charge_steps(site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let call_site = named_site(plan, name, next_event(event));
+                let local = call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        let mut local = 0u64;
+                        encode_node(
+                            plan,
+                            *body,
+                            state,
+                            child_frame,
+                            event,
+                            &mut local,
+                            &item_values,
+                            consumed,
+                        )?;
+                        Ok::<u64, ExecError>(local)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+                if local % 8 != 0 {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidLength,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                let length = local / 8;
+                if length < *min_octets || length > *max_octets {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidLength,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                if prefix_bits < 64 && length >= (1u64 << prefix_bits) {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidLength,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                if supplied_length.is_some_and(|supplied| supplied != length) {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidLength,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                if let Err(diagnostic) =
+                    call.write_bits(frame, site, frame.relative(start), prefix_bits, length)
+                {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                *offset = body_start.checked_add(local).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?;
+            }
+            consumed.insert(*field);
             Ok(())
         }
         PlanNode::RepeatedMessage {
