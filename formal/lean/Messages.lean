@@ -1,5 +1,6 @@
 import Denotation
 import WireLedger
+import RoundTrip
 
 namespace Messages
 open Budget Sequences Dynamic WireLedger Structure Denotation Octets BitSlice
@@ -222,6 +223,55 @@ theorem read_root_value (lim : Vector) (maxPos j p n : Nat)
   obtain ⟨fit,paid,content,eq,ev⟩ := tx
   rw [← xEq]
   exact content.2
+
+def WriteReadPair (lim : Vector) (maxPos i j p n : Nat) (base : Bytes) :
+    RoundTrip.Pair (List Bool) Bytes (List Bool) where
+  enc x w := WriteRoot lim maxPos i p n base x w
+  dec w x := ReadRoot lim maxPos j p n w x
+  value x := x
+  wire w := slice w p n
+  sendable x := ∃ w, WriteRoot lim maxPos i p n base x w
+  readable w := ∃ x, ReadRoot lim maxPos j p n w x
+
+theorem write_read_compatible (lim : Vector) (maxPos i j p n : Nat)
+    (base : Bytes) (halign : (p+n) % 8 = 0)
+    (hfit : p+n ≤ base.length*8)
+    (hwrite : ∀ x, x.length = n → ∃ t,
+      transfer lim maxPos i (.write x) (start base p n) t [.primary i (p+n)])
+    (hread : ∀ x w, WriteRoot lim maxPos i p n base x w → ∃ t,
+      transfer lim maxPos j (.read n) (start w p n) t [.primary j (p+n)]) :
+    RoundTrip.Compatible (WriteReadPair lim maxPos i j p n base) := by
+  constructor
+  · intro x hx
+    exact hx
+  · intro w hw
+    exact hw
+  · rintro x w hx henc
+    have henc' := henc
+    have hslice := write_root_slice lim maxPos i p n base x w hfit henc
+    refine ⟨?_,hslice⟩
+    obtain ⟨hlen,t,xs,runEq,wEq⟩ := henc
+    obtain ⟨u,htr⟩ := hread x w henc'
+    exact ⟨u.staged.1.value,read_root_of_transfer lim maxPos j p n w u halign htr⟩
+  · rintro w x hw hdec
+    have hdec' := hdec
+    obtain ⟨hlen,t,xs,runEq,xEq⟩ := hdec
+    obtain ⟨u,htr⟩ := hwrite x hlen
+    have hsend := write_root_of_transfer lim maxPos i p n base x u hlen halign htr
+    obtain ⟨spec,_,_⟩ := (root lim maxPos (fun _ => .read n) (.field j)
+      (start w p n) t xs).mp runEq
+    have tx : transfer lim maxPos j (.read n) (start w p n) t xs := by
+      simpa [build,ports,Denotation.spec] using spec
+    unfold transfer at tx
+    obtain ⟨fit,paid,content,eq,ev⟩ := tx
+    have hfitw : p+n ≤ w.length*8 := by
+      simpa [Access.Fits,Access.hit,job,enter,start] using fit.2.2
+    have hrv := read_root_value lim maxPos j p n w x hdec'
+    have hslice := ByteSpan.saved_slice w p n hfitw
+    have hwire : x = slice w p n := by rw [hslice,← hrv]
+    refine ⟨⟨u.staged.1.data,hsend⟩,?_⟩
+    change x = slice w p n
+    exact hwire
 
 theorem failure (lim : Vector) (p : Node View) (s : State View Book)
     (d : Fault) (b : Book) (xs : List Event)
