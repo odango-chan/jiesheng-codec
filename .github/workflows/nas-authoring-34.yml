@@ -153,7 +153,7 @@ jobs:
       - name: Compare isolated native option carriers and generated Python navigation
         run: |
           export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
-          python -B "$TESTS/option_navigation.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+          python -B "$TESTS/option_trials.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
