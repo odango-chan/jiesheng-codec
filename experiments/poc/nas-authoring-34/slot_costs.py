@@ -1,6 +1,5 @@
 """Disposable Editions comparisons for #68. No compiler or runtime dependency."""
 from collections import Counter, defaultdict
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -191,11 +190,17 @@ def trial(label,spares):
         d.mkdir(exist_ok=True,parents=True)
     for p in (root/'source').glob('*.proto'):
         text=p.read_text()
+        eligible=fixed_octets() if label=='scalar' else {}
         if p.name=='nas_types.proto':
             for k in library:
-                if not imports[k]:
+                if not imports[k] or all(owner in eligible for owner,_ in imports[k]):
                     text=re.sub('(?m)^message '+k+r' .*\n','',text)
         if p.name=='nas_ies.proto':
+            for k,n in eligible.items():
+                start=text.index('message '+k+' {')
+                end=text.index('\n}',start)
+                line=text[start:end].replace('  Octets'+str(n)+' ','  bytes ')
+                text=text[:start]+line+text[end:]
             for k in spares:
                 start=text.index('message '+k+' {')
                 line=text.index('  Spare',start)
@@ -209,6 +214,93 @@ def trial(label,spares):
                     *sorted(f.name for f in src.glob('*.proto'))],cwd=src,check=True)
     subprocess.run([sys.executable,'-B',__file__,str(path),label],check=True)
     return json.loads((path/'review/view.json').read_text())
+
+
+
+def fixed_octets():
+    # Only a sole required content field in a fixed IE with proven
+    # full-octet occurrences. Never use the old nested type to infer N.
+    out={}
+    for k,m in products.items():
+        if len(m.fields)!=1 or not m.GetOptions().HasExtension(opt.IE) or not imports[k]:
+            continue
+        ie=m.GetOptions().Extensions[opt.IE]
+        if not (0<ie.value_min_octets==ie.value_max_octets):
+            continue
+        f=m.fields[0]
+        if f.containing_oneof or f.is_repeated or f.GetOptions().ListFields():
+            continue
+        if kind(f)!='bytes' and not re.fullmatch(r'Octets\d+',kind(f)):
+            continue
+        full=True
+        for owner,member in imports[k]:
+            data=member.GetOptions()
+            role=next((e for e in (opt.M,opt.C,opt.O) if data.HasExtension(e)),None)
+            if role is None:
+                full=False
+                break
+            p=data.Extensions[role]
+            if p.value_bits or p.format not in (opt.LV,opt.TLV,opt.TV,opt.LV_E,opt.TLV_E):
+                full=False
+                break
+        if full:
+            out[k]=ie.value_min_octets
+    return out
+
+
+def octets_probe(ts):
+    eligible=fixed_octets()
+    rows=[]
+    for k,n in eligible.items():
+        m=products[k]
+        f=m.fields[0]
+        cls=base.message_factory.GetMessageClass(m)
+        direct=kind(f)=='bytes'
+        if direct:
+            item=ts[k]['members'][0]
+            assert mode=='scalar' and item['size']==(n,n)
+            item['bits']=8*n
+        else:
+            assert kind(f)=='Octets'+str(n)
+            x=cls()
+            getattr(x,f.name).SetInParent()
+            assert x.HasField(f.name) and not getattr(x,f.name).HasField('value')
+        assert not cls().HasField(f.name)
+        for size in sorted({0,n-1,n,n+1}):
+            raw=bytes(size)
+            x=cls()
+            if direct:
+                setattr(x,f.name,raw)
+            else:
+                getattr(x,f.name).value=raw
+            y=cls.FromString(x.SerializeToString())
+            assert y.HasField(f.name)
+            payload=getattr(y,f.name)
+            assert (payload if direct else payload.value)==raw
+            counts['octets_valid' if size==n else 'octets_outside']+=1
+        rows.append(dict(ie=k,clause=m.GetOptions().Extensions[opt.IE].clause,
+                         field=f.name,octets=n,carrier=kind(f),sites=len(imports[k])))
+    save('fixed-octets',rows)
+    counts['octet_candidates']=len(rows)
+
+
+def uas(ts):
+    # TS 24.501 9.11.2.18 table: UAS is bit 1. Bits 8..2 encode as zero.
+    from nas_ies_pb2 import ServiceLevelAaServiceStatusIndication as Status
+    m=ts[Status.DESCRIPTOR.name]['members']
+    assert sum(a['bits'] for a in m)==(1 if mode=='baseline' else 8)
+    if mode!='baseline':
+        assert m[0]['restricted-to']==(0,0) and m[0]['bits']==7
+        for flag in (False,True):
+            msg=Status()
+            msg.uas_services_enabled.value=flag
+            clone=Status.FromString(msg.SerializeToString())
+            assert clone.uas_services_enabled.HasField('value')
+            key=next(a['tag']['number'] for a in ts['ServiceLevelAaParameter']['members']
+                     if a['name']=='service_level_aa_service_status_indication')
+            actual=bytes([key,1,int(clone.uas_services_enabled.value)])
+            assert actual==bytes.fromhex('500101' if flag else '500100')
+            counts['uas_examples']+=1
 
 
 def normalized():
@@ -463,6 +555,8 @@ if mode=='baseline':
     erasure_controls()
 gaps,ts,chunks=normalized()
 print('Cost inferred',mode,len(gaps),sorted(gaps),flush=True)
+octets_probe(ts)
+uas(ts)
 short_cases(gaps)
 envelope_cases(ts)
 paths=usage(gaps,ts,chunks)
@@ -475,7 +569,7 @@ view=dict(gaps=gaps,types=ts,counts=counts,paths=paths,witness=witness)
 if mode=='baseline':
     assert (len(gaps),counts['library'],counts['spares'],counts['frames'])==(40,75,121,14)
     results={'baseline':json.loads((report/'view.json').read_text())}
-    for label in ['trim','share']:
+    for label in ['trim','share','scalar']:
         res=trial(label,gaps)
         original=results['baseline']
         assert not (original['gaps'].keys()-res['gaps'].keys())
@@ -488,7 +582,7 @@ if mode=='baseline':
             assert res['types'][k]['members'][1:]==original['types'][k]['members']
         assert res['witness']==original['witness']
         results[label]=res
-    assert results['trim']['types']==results['share']['types']
+    assert results['trim']['types']==results['share']['types']==results['scalar']['types']
     save('cost-roots',[dict(root=k,**{n:r['paths'][k] for n,r in results.items()}) for k in paths])
     (report/'costs.json').write_text(json.dumps({n:r['counts'] for n,r in results.items()},indent=2))
     print('Cost comparison OK',len(ts),len(paths),dict(witness),flush=True)
