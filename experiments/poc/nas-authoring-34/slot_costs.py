@@ -551,10 +551,70 @@ def erasure_controls():
           counts['order_octets'],counts['additional_empty_lists'],counts['trailing_counterexamples'],flush=True)
 
 
+
+def host_frames(chunks):
+    # Use each candidate's own generated classes, including the extra oneof.
+    # These are host shape probes, not fabricated valid NAS payloads.
+    for k,m in products.items():
+        if k in chunks:
+            continue
+        for f in m.fields:
+            if kind(f) not in set(frames)|chunks:
+                continue
+            cls=base.message_factory.GetMessageClass(m)
+            wrapper=all_types[kind(f)]
+            children=wrapper.oneofs[0].fields if wrapper.oneofs else [wrapper.fields[-1]]
+            for c in children:
+                x=cls()
+                obj=getattr(x,f.name)
+                if c.message_type:
+                    getattr(obj,c.name).SetInParent()
+                else:
+                    setattr(obj,c.name,b'')
+                y=cls.FromString(x.SerializeToString())
+                assert y.HasField(f.name) and getattr(y,f.name).HasField(c.name)
+                if f.containing_oneof:
+                    assert y.WhichOneof(f.containing_oneof.name)==f.name
+                if c.containing_oneof:
+                    assert getattr(y,f.name).WhichOneof(c.containing_oneof.name)==c.name
+                counts['host_frames']+=1
+    assert counts['host_frames']==22
+
+
+def absent_markers():
+    # Negative control. Remove public singletons and their uses from a
+    # temporary copy, including inline frames. Compile real PB code.
+    markers={k for k,m in library.items() if not m.fields}
+    pattern=r'\b(?:'+'|'.join(sorted(markers))+r')\s+\w+\s*=\s*\d+(?:\s*\[[^\]]*\])?;'
+    out=root/'trials'/'erase'
+    out.mkdir(parents=True,exist_ok=True)
+    removed=0
+    for path in (root/'source').glob('*.proto'):
+        source=path.read_text()
+        if path.name=='nas_types.proto':
+            source=re.sub(r'(?m)^message \w+ \{\}\n','',source)
+        else:
+            source,n=re.subn(pattern,'',source)
+            removed+=n
+        (out/path.name).write_text(source)
+    assert removed==264
+    subprocess.run(['protoc','-I.',sys.argv[3],'--python_out=.','--pyi_out=.',
+                    '--descriptor_set_out=negative.pb',*sorted(p.name for p in out.glob('*.proto'))],
+                   cwd=out,check=True)
+    subprocess.run([sys.executable,'-B','-c',
+        'import nas_pb2,nas_ies_pb2 as m\n'
+        'assert not m.QosDelete.DESCRIPTOR.fields\n'
+        'assert [f.name for f in m.QosAddFilters.DESCRIPTOR.fields]==["filters","tail"]\n'
+        'assert [f.name for f in m.WideTLVERequestedQosRules.DESCRIPTOR.fields]==["value"]\n'
+        'assert not hasattr(m.QosRule(),"rule_operation_code")\n'],cwd=out,check=True)
+    counts['markers_erased']=removed
+
 if mode=='baseline':
     erasure_controls()
+    absent_markers()
 gaps,ts,chunks=normalized()
 print('Cost inferred',mode,len(gaps),sorted(gaps),flush=True)
+host_frames(chunks)
 octets_probe(ts)
 uas(ts)
 short_cases(gaps)
@@ -574,7 +634,7 @@ if mode=='baseline':
         original=results['baseline']
         assert not (original['gaps'].keys()-res['gaps'].keys())
         changed={k for k in ts if original['types'][k]!=res['types'][k]}
-        print('Cost unexpected changes',label,changed,flush=True)
+        print('Cost protocol delta',label,changed,flush=True)
         assert changed==res['gaps'].keys()-original['gaps'].keys()
         assert changed=={'ServiceLevelAaServiceStatusIndication'}
         for k in changed:
