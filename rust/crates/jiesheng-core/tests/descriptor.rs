@@ -17042,4 +17042,47 @@ fn nas_real_service_request_round_trips_padding_and_optional_paging_masks() {
         let encoded = encode_plan(&plan, &input, limits).unwrap();
         assert_eq!(encoded.bytes, wire);
     }
+    let mut base = vec![
+        0x7E, 0x00, 0x4C, 0x00, 0x00, 0x07, 0xF4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    let mut type1_wire = base.clone();
+    type1_wire.extend_from_slice(&[0x28, 0x01, 0x01]);
+    let type1 = decode_plan(&plan, &type1_wire, limits).unwrap();
+    let Value::Message {
+        fields: type1_fields,
+        ..
+    } = &type1.value
+    else {
+        panic!("message expected");
+    };
+    let type1_paging = type1_fields.get(paging_type).unwrap().clone();
+    let mut type3_wire = base.clone();
+    type3_wire.extend_from_slice(&[0x28, 0x03, 0x03, 0x02, 0x00]);
+    let type3 = decode_plan(&plan, &type3_wire, limits).unwrap();
+    let Value::Message {
+        fields: type3_fields,
+        ..
+    } = &type3.value
+    else {
+        panic!("message expected");
+    };
+    let mut bad = EncodeInput::new();
+    for (id, presence) in type3_fields.iter() {
+        if let Presence::Present(value) = presence {
+            bad.insert(*id, value.clone());
+        }
+    }
+    if let Presence::Present(value) = type1_paging {
+        bad.insert(paging_type, value);
+    }
+    let err = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(err.code, Code::InvalidStructuredValue);
+
+    base.extend_from_slice(&[0x28, 0x03, 0x01, 0x02, 0x00]);
+    assert!(decode_plan(&plan, &base, limits).is_err());
+    let mut missing = vec![
+        0x7E, 0x00, 0x4C, 0x00, 0x00, 0x07, 0xF4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    missing.extend_from_slice(&[0x28, 0x01, 0x03]);
+    assert!(decode_plan(&plan, &missing, limits).is_err());
 }

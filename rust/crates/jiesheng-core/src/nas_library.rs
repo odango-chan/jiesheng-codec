@@ -14,7 +14,7 @@ use crate::ir::{
 };
 use crate::value::FieldId;
 use crate::wire::{BitOrder, ByteOrder};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const NAS_SCHEMA_VERSION: &str = "2.4.0";
 pub const NAS_REGISTRY_VERSION: u64 = 8;
@@ -1153,13 +1153,142 @@ fn node_fixed_bits(node: &CheckedNode) -> Option<u64> {
 
 fn nested_structured_body(
     contract: &SourceContract,
+    rules: &[NasRule],
     wrapper: &ContractField,
 ) -> Option<CheckedNode> {
-    nested_structured_body_inner(contract, wrapper, None, 0)
+    nested_structured_body_inner(contract, rules, wrapper, None, 0)
+}
+
+fn condition_expression_to_bool(
+    contract: &SourceContract,
+    expression: &NasConditionExpression,
+    field_specs: &BTreeMap<String, PrimitiveSpec>,
+) -> Option<BoolExpr> {
+    match expression {
+        NasConditionExpression::AllOf(expressions) => {
+            let values = expressions
+                .iter()
+                .map(|expression| condition_expression_to_bool(contract, expression, field_specs))
+                .collect::<Option<Vec<_>>>()?;
+            (!values.is_empty()).then_some(BoolExpr::And(values))
+        }
+        NasConditionExpression::AnyOf(expressions) => {
+            let values = expressions
+                .iter()
+                .map(|expression| condition_expression_to_bool(contract, expression, field_specs))
+                .collect::<Option<Vec<_>>>()?;
+            (!values.is_empty()).then_some(BoolExpr::Or(values))
+        }
+        NasConditionExpression::Not(expression) => Some(BoolExpr::Not(Box::new(
+            condition_expression_to_bool(contract, expression, field_specs)?,
+        ))),
+        NasConditionExpression::Operand(operand) => {
+            if operand.kind != 2 {
+                return None;
+            }
+            let spec = field_specs.get(operand.field.as_ref()?)?;
+            let mut tests = Vec::new();
+            if let Some(enum_id) = spec.enum_id {
+                let enumeration = contract.enum_by_id(enum_id)?;
+                for name in &operand.enum_values {
+                    let (_, number) = enumeration
+                        .values
+                        .iter()
+                        .find(|(candidate, _)| candidate == name)?;
+                    let code = spec
+                        .enum_values
+                        .iter()
+                        .find(|entry| entry.number == i64::from(*number))?
+                        .code;
+                    tests.push(BoolExpr::Comparison(Box::new(CheckTest {
+                        left: CheckOperand::EnumField(spec.clone()),
+                        right: CheckOperand::Unsigned(code),
+                        comparison: ComparisonOp::Eq,
+                        signed: false,
+                    })));
+                }
+            }
+            for value in &operand.integer_values {
+                let (left, right, signed) = match spec.primitive {
+                    PrimitiveType::Unsigned => (
+                        CheckOperand::Field(spec.clone()),
+                        CheckOperand::Unsigned(u64::try_from(*value).ok()?),
+                        false,
+                    ),
+                    PrimitiveType::Signed => (
+                        CheckOperand::SignedField(spec.clone()),
+                        CheckOperand::Signed(*value),
+                        true,
+                    ),
+                    PrimitiveType::Boolean => (
+                        CheckOperand::BooleanField(spec.clone()),
+                        CheckOperand::Boolean(*value != 0),
+                        false,
+                    ),
+                    PrimitiveType::Enum => {
+                        let code = spec
+                            .enum_values
+                            .iter()
+                            .find(|entry| entry.number == *value)?
+                            .code;
+                        (
+                            CheckOperand::EnumField(spec.clone()),
+                            CheckOperand::Unsigned(code),
+                            false,
+                        )
+                    }
+                };
+                tests.push(BoolExpr::Comparison(Box::new(CheckTest {
+                    left,
+                    right,
+                    comparison: ComparisonOp::Eq,
+                    signed,
+                })));
+            }
+            if tests.is_empty() {
+                return None;
+            }
+            let result = BoolExpr::Or(tests);
+            match operand.operator {
+                4 | 6 => Some(BoolExpr::Not(Box::new(result))),
+                3 | 5 => Some(result),
+                _ => None,
+            }
+        }
+    }
+}
+
+fn registry_condition_guard(
+    rules: &[NasRule],
+    contract: &SourceContract,
+    message_name: &str,
+    field_name: &str,
+    field_specs: &BTreeMap<String, PrimitiveSpec>,
+) -> Option<GuardSpec> {
+    let binding = rules
+        .iter()
+        .filter(|rule| rule.kind == 1 && rule.readiness == 1)
+        .filter_map(|rule| rule.condition.as_ref())
+        .flat_map(|condition| condition.bindings.iter())
+        .find(|binding| {
+            binding.message.as_deref() == Some(message_name)
+                && binding.field.as_deref() == Some(field_name)
+                && binding.presence_relation == Some(3)
+        })?;
+    let guard = GuardExpr::General(Box::new(condition_expression_to_bool(
+        contract,
+        binding.expression.as_ref()?,
+        field_specs,
+    )?));
+    Some(GuardSpec {
+        send: guard.clone(),
+        receive: guard,
+    })
 }
 
 fn nested_structured_body_inner(
     contract: &SourceContract,
+    rules: &[NasRule],
     wrapper: &ContractField,
     skip_field: Option<i32>,
     base_bits: u64,
@@ -1196,6 +1325,7 @@ fn nested_structured_body_inner(
         return None;
     }
     let mut entries = Vec::new();
+    let mut field_specs = BTreeMap::new();
     let mut repeated = None;
     let mut tail_bytes = None;
     let mut tail_message = None;
@@ -1294,6 +1424,7 @@ fn nested_structured_body_inner(
         } else {
             let spec = primitive(contract, contract_field, width, None)?;
             let spec = constrain_primitive(spec, &component)?;
+            field_specs.insert(contract_field.name.clone(), spec.clone());
             entries.push(Piece::Scalar {
                 start,
                 width,
@@ -1416,12 +1547,19 @@ fn nested_structured_body_inner(
             max_octets: u16::MAX as u64,
         }));
     } else if let Some(contract_field) = tail_message {
-        let body = nested_structured_body(contract, contract_field)?;
+        let body = nested_structured_body(contract, rules, contract_field)?;
         let fixed = node_fixed_bits(&body)?;
         let mut body_fields = Vec::new();
         push_node_fields(&body, &mut body_fields);
         let first = *body_fields.first()?;
-        let guard = GuardSpec {
+        let guard = registry_condition_guard(
+            rules,
+            contract,
+            &message.full_name,
+            &contract_field.name,
+            &field_specs,
+        )
+        .unwrap_or_else(|| GuardSpec {
             send: GuardExpr::General(Box::new(BoolExpr::Present(first))),
             receive: GuardExpr::Not(CheckTest {
                 left: CheckOperand::RemainingBits,
@@ -1429,7 +1567,7 @@ fn nested_structured_body_inner(
                 comparison: ComparisonOp::Lt,
                 signed: false,
             }),
-        };
+        });
         children.push(CheckedNode::GuardedNode {
             guard,
             child: Box::new(body),
@@ -1474,6 +1612,7 @@ fn nested_structured_body_inner(
             let max_octets = component.value_max?;
             let body = nested_structured_body_inner(
                 contract,
+                rules,
                 contract_field,
                 Some(first_source.number),
                 prefix_bits,
@@ -1491,7 +1630,7 @@ fn nested_structured_body_inner(
                 },
             ));
         } else {
-            let body = nested_structured_body(contract, contract_field)?;
+            let body = nested_structured_body(contract, rules, contract_field)?;
             let element_bits = node_fixed_bits(&body)?;
             if element_bits == 0 || !element_bits.is_multiple_of(8) {
                 return None;
@@ -1769,7 +1908,7 @@ fn lower_envelope(
 /// expansion is the common fixed header plus optional type-6 tagged IE shape.
 /// It is selected from wire roles and typed parameters, never a message name.
 pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, NasLibraryError> {
-    let (_library, message) = inspect(contract, root)?;
+    let (library, message) = inspect(contract, root)?;
     if message.envelope_role.is_some() {
         let envelope = envelope_metadata(contract, root)?
             .ok_or_else(|| lower_error("missing_envelope_metadata", root))?;
@@ -1916,7 +2055,8 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
         if field.family == NasFieldFamily::M {
             match field.component.format {
                 Some(4 | 6) => {
-                    if let Some(body) = nested_structured_body(contract, contract_field)
+                    if let Some(body) =
+                        nested_structured_body(contract, &library.rules, contract_field)
                         && let Some(TypeRef::Message(message_id)) = contract_field.type_ref
                     {
                         children.push(CheckedNode::PrefixedMessageCall {
@@ -2055,7 +2195,9 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                         min_octets: minimum,
                         max_octets: maximum,
                     })
-                } else if let Some(body) = nested_structured_body(contract, contract_field) {
+                } else if let Some(body) =
+                    nested_structured_body(contract, &library.rules, contract_field)
+                {
                     TableArmSpec::PrefixedMessage {
                         field: field.id,
                         name: field.full_name.clone(),
