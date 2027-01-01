@@ -1,36 +1,25 @@
-"""Finite NAS differential for #34, NOT a loadable V1 codec.
-
-Use the old audit's scope (names of bit sites, relative-only sites and Type 1
-classification). Never use old widths/coordinates to fill in new ones. Exercise
-two different bit kernels, including non-zero neighbours and non-octet fields.
-"""
+"""Structural tests of the registry-free draft. Compare only after projection."""
 from collections import Counter, defaultdict
 from copy import deepcopy
 import json
 from pathlib import Path
+import re
 import sys
 
 root = Path(sys.argv[1])
-sys.path.insert(0, str(root/'draft/gen'))
+sys.path.insert(0, str(root/'native/gen'))
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
 from google.protobuf import descriptor_pool, message_factory
 from core import options_pb2 as core
 import nas_rc1_pb2 as nas
 
-TYPE1 = set("""NasKeySetIdentifier FiveGsRegistrationType PayloadContainerType
-DeRegistrationType ServiceType FiveGsIdentityType AccessType ControlPlaneServiceType
-PduSessionType SscMode""".split())
-BITS = ('bit_octet', 'bit_msb', 'bit_width')
 ROLES = (nas.M, nas.C, nas.O, nas.COMPONENT)
 
 
 def read(mode):
-    fds = FileDescriptorSet.FromString((root/mode/'gen/all.pb').read_bytes())
-    files = {f.name: f for f in fds.file}
-    messages = {m.name: m for f in fds.file if f.options.HasExtension(nas.MODULE)
-                for m in f.message_type}
-    reg = files['nas_rules.proto'].options.Extensions[nas.MODULE]
-    return files, messages, {r.id: r for r in reg.rules}
+    files = {f.name: f for f in FileDescriptorSet.FromString((root/mode/'gen/all.pb').read_bytes()).file}
+    return files, {m.name: m for f in files.values() if f.options.HasExtension(nas.MODULE)
+                   for m in f.message_type}
 
 
 def short(f):
@@ -47,163 +36,130 @@ def fields(m):
     return {f.name: f for f in m.field}
 
 
-def stripped(f):
-    d = deepcopy(f)
-    d.ClearField('number')
-    for k in ROLES:
-        if not d.options.HasExtension(k):
-            continue
-        p = d.options.Extensions[k]
-        for name in BITS:
-            p.ClearField(name)
-        if k == nas.COMPONENT and not p.ListFields():
-            d.options.ClearExtension(k)
-    if not d.options.ListFields():
-        d.ClearField('options')
-    return d
-
-
 def position(p):
     return (p.bit_octet-1)*8 + 8 - (p.bit_msb or 8) if p.bit_octet else None
-
-
-old, before, rules = read('base')
-new, after, current = read('draft')
-assert before.keys() == after.keys() and len(before) == 461
-assert rules.keys() == current.keys() and len(rules) == 833
-for name, fd in old.items():
-    if fd.options.HasExtension(nas.MODULE):
-        assert fd.enum_type == new[name].enum_type
-
-widths = {}
-for m in new['common/types.proto'].message_type:
-    v, = m.field
-    assert v.name == 'value' and v.type == (v.TYPE_BOOL if m.name == 'Boolean' else v.TYPE_UINT32)
-    widths[m.name] = v.options.Extensions[core.BITS]
-assert widths == dict(Boolean=1, UInt3=3, UInt4=4, UInt8=8)
-
-steps_changed = []
-lengths = {}
-delegates = {}
-kinds = Counter()
-for key, r in current.items():
-    kinds[nas.NasRuleKind.Name(r.kind)] += 1
-    src = rules[key]
-    owner = r.element_layout.element_message.split('.')[-1]
-    if src != r:
-        assert owner in after
-        a, b = deepcopy(src), deepcopy(r)
-        sa, sb = a.element_layout.steps, b.element_layout.steps
-        assert Counter(t.SerializeToString() for t in sa) == Counter(t.SerializeToString() for t in sb)
-        order = list(fields(after[owner]))
-        for i, (x, y) in enumerate(zip(sa, sb)):
-            if x == y:
-                continue
-            assert x.kind == y.kind == nas.NAS_LAYOUT_STEP_KIND_FIELD
-            assert y.field in order
-        moved = [y.field for x, y in zip(sa, sb) if x != y]
-        assert moved == sorted(moved, key=order.index), (owner, moved)
-        del sa[:], sb[:]
-        assert a == b
-        steps_changed.append(key)
-    for step in r.element_layout.steps:
-        if step.kind == nas.NAS_LAYOUT_STEP_KIND_LENGTH_FIELD and step.length_width:
-            lengths[owner, step.field] = {nas.NAS_LENGTH_INDICATOR_ONE_OCTET: 8,
-                                         nas.NAS_LENGTH_INDICATOR_TWO_OCTETS: 16}[step.length_width]
-    if r.delegated.boundary_known and r.delegated.fixed_octets:
-        delegates[key] = r.delegated.fixed_octets*8
-assert len(steps_changed) == 22
-print('rules', kinds, 'permutations', len(steps_changed), flush=True)
-
-reference = {}
-uses = defaultdict(list)
-totals = Counter()
-for name, m in after.items():
-    a, b = fields(before[name]), fields(m)
-    assert a.keys() == b.keys()
-    totals['reordered'] += list(a) != list(b)
-    baseline, meta = deepcopy(before[name]), deepcopy(m)
-    baseline.ClearField('field')
-    meta.ClearField('field')
-    assert baseline == meta, name
-    for member, f in b.items():
-        x = a[member]
-        p = opt(x)
-        k = name, member
-        uses[short(f)].append(opt(f))
-        if p.bit_width:
-            reference[k] = position(p), p.bit_width
-        totals['renumbered'] += f.number != x.number
-        for role, q in [('old', p), ('draft', opt(f))]:
-            totals[role] += sum(q.HasField(t) for t in BITS)
-        left, right = stripped(x), stripped(f)
-        if short(f) in widths:
-            assert f.type_name == '.ca.protocol.' + short(f)
-            assert x.type == (x.TYPE_BOOL if short(f) == 'Boolean' else x.TYPE_UINT32)
-            right.type = x.type
-            right.ClearField('type_name')
-        assert left == right, (k, left, right)
-print('structure', totals, flush=True)
-assert totals == Counter(old=2736, draft=447, reordered=54, renumbered=601)
 
 
 def fixed(m):
     return {position(r): r.bit_width for r in m.options.Extensions[nas.STRUCTURE].fixed_bit_regions}
 
 
-def half(f):
-    p = opt(f)
-    return p.format == nas.V and (short(f) in TYPE1 or short(f) == 'SecurityHeaderType' or p.wire_role == nas.SPARE)
+new, after = read('native')
+widths = {m.name: m.field[0].options.Extensions[core.BITS]
+          for m in new['common/types.proto'].message_type}
+assert widths == dict(Boolean=1, UInt3=3, UInt4=4, UInt8=8)
+assert 'nas_rules.proto' not in new
+for path in (root/'native/src').rglob('*.proto'):
+    if path.name in ('nas_rc1.proto', 'nas_format.proto', 'options.proto'):
+        continue
+    assert not re.search(r'\b\w*rule_ids?\s*:|\bR-[A-Z0-9]+-|nas_rules\.proto|^\s*rules\s*\{',
+                         path.read_text(), re.M), path
 
 
-def width(name, f):
+def scalar(m, f):
     p = opt(f)
     if p.bit_width:
         return p.bit_width
-    if half(f):
-        return 4
-    t = short(f)
-    if t in widths:
-        return widths[t]
-    if (name, f.name) in lengths:
-        return lengths[name, f.name]
-    if p.delegation_rule_id in delegates:
-        return delegates[p.delegation_rule_id]
-    assert t in ('ProtocolDescriptionFlags', 'RtpHeaderExtensionInformation', 'RemoteUePortRange'), (name, f)
-    return sum(width(t, x) for x in after[t].field) + sum(fixed(after[t]).values())
+    if short(f) in widths:
+        return widths[short(f)]
+    if len(m.field) == 1 and f.type == f.TYPE_BYTES and m.options.HasExtension(nas.IE):
+        ie = m.options.Extensions[nas.IE]
+        if ie.value_min_octets == ie.value_max_octets:
+            return ie.value_min_octets * 8
+    return 0
 
 
-candidate = {}
+def extent(m):
+    # A local fixed-size product, never recursively sum lists/alternatives.
+    parts = [scalar(m, d) for d in m.field]
+    if (not parts or not all(parts) or m.oneof_decl or
+            any(d.label == d.LABEL_REPEATED or d.options.HasExtension(nas.C) for d in m.field)):
+        return 0
+    return sum(parts) + sum(fixed(m).values())
+
+
+def project(types):
+    # Compute local evidence for every member before reading the old FDS.
+    # Only compare absolute coordinates where the baseline actually has one.
+    uses = defaultdict(list)
+    header_types = set()
+    for m in types.values():
+        for f in m.field:
+            p = opt(f)
+            uses[short(f)].append(p)
+            if p.wire_role == nas.PLAIN and f.type_name:
+                header_types.add(f.type_name)
+    local = {name: extent(m) for name, m in types.items()}
+    spans = {}
+    for name, m in types.items():
+        half = (any(p.format == nas.V for p in uses[name]) and local[name] == 4 or
+                uses[name] and all(p.format == nas.TV and p.value_bits == 4 for p in uses[name]))
+        cursor = 4 if half else 0
+        head = 0
+        gaps = fixed(m)
+        for f in m.field:
+            p = opt(f)
+            w = scalar(m, f) or local.get(short(f), 0)
+            if p.format == nas.V and (p.wire_role == nas.SPARE or f.type_name in header_types or w == 4):
+                start = head + (4 if head % 8 == 0 else -4)
+                head += 4
+                w = 4
+            else:
+                if p.format == nas.V:
+                    head += 8 * (p.value_min_octets or 1)
+                if p.bit_octet:
+                    start = position(p)
+                else:
+                    while cursor in gaps:
+                        cursor += gaps[cursor]
+                    start = cursor
+            spans[name, f.name] = start, w
+            cursor = start+w if start is not None and w else None
+    return spans
+
+
+observed = project(after)
+assert len(observed) == 1930
+old, before = read('base')
+previous, previous_types = read('draft')
+assert before.keys() == after.keys() == previous_types.keys()
+reference, candidate = {}, {}
+replacements = []
+totals = Counter()
 for name, m in after.items():
-    low = name in TYPE1 or (uses[name] and all(p.format == nas.TV and p.value_bits == 4 for p in uses[name]))
-    cursor = 4 if low else 0
-    skip = fixed(m)
-    head = 0
-    for f in m.field:
+    prior = previous_types[name]
+    assert list(fields(prior)) == list(fields(m))
+    assert prior.oneof_decl == m.oneof_decl and prior.enum_type == m.enum_type
+    assert prior.reserved_range == m.reserved_range and prior.reserved_name == m.reserved_name
+    assert fixed(prior) == fixed(m)
+    for f, d in zip(m.field, prior.field):
         k = name, f.name
-        p = opt(f)
-        if k not in reference:
-            assert not p.bit_width and not p.bit_octet and short(f) not in widths
-            if m.options.HasExtension(nas.MESSAGE) and p.format == nas.V:
-                head += 8
+        a, b = deepcopy(f), deepcopy(d)
+        a.ClearField('options')
+        b.ClearField('options')
+        assert a == b, k
+        assert f.options.Extensions[nas.SEND] == d.options.Extensions[nas.SEND]
+        assert [f.options.HasExtension(r) for r in ROLES[:3]] == [d.options.HasExtension(r) for r in ROLES[:3]]
+        p, q = opt(f), opt(d)
+        for key in ('format', 'iei', 'wire_role', 'value_bits', 'value_min', 'value_max',
+                    'value_min_octets', 'value_max_octets', 'bit_msb', 'bit_octet',
+                    'discriminator', 'discriminator_kind', 'discriminator_source_field'):
+            assert getattr(p, key) == getattr(q, key), (k, key)
+        if p.bit_width != q.bit_width:
+            assert not q.bit_width and p.bit_width
+            replacements.append(['.'.join(k), p.bit_width])
+        totals['members'] += 1
+        t = opt(fields(before[name])[f.name])
+        if not t.bit_width:
             continue
-        w = width(name, f)
-        if half(f):
-            start = head + (4 if head % 8 == 0 else -4)
-            head += 4
-        elif p.bit_octet:
-            start = position(p)
-        elif reference[k][0] is None:  # relative field; never synthesize an absolute offset
-            start = None
-        else:
-            while cursor in skip:
-                cursor += skip[cursor]
-            start = cursor
-        candidate[k] = start, w
-        cursor = None if start is None else start+w
-        assert candidate[k] == reference[k], (k, candidate[k], reference[k])
-assert len(candidate) == 930 and sum(a is None for a, w in candidate.values()) == 13
-print('bit sites 930, positioned 917, relative 13, mismatches 0', flush=True)
+        ref = position(t), t.bit_width
+        start, width = observed[k]
+        reference[k] = ref
+        candidate[k] = start if ref[0] is not None else None, width
+        assert candidate[k] == ref, (k, ref, candidate[k])
+assert len(reference) == 930 and sum(a is None for a, w in reference.values()) == 13
+assert len(replacements) == 93
+print('registry-free: 1930 members, 930 widths, 917 absolute positions; 13 width-only; 93 primitive widths restored', flush=True)
 
 
 def oracle(bits, start, width, value=None):
@@ -328,33 +284,6 @@ for name, m in after.items():
             cases['out_of_width_pb_accepted'] += 1
 assert cases['wrapper_sites'] == 464 and cases['out_of_width_pb_accepted'] == 102
 
-# Focused registry witness. Independently vary both flags and both
-# presences. Explicit zero/false must count as present.
-key = 'R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI'
-for flags in range(4):
-    for present in range(4):
-        for wrapped, catalog, registry in [(False, base_classes, rules), (True, draft_classes, current)]:
-            obj = catalog['ExtendedVlanPcpDeiComponent']()
-            set_value(obj, 'pcp_present', bool(flags & 2), wrapped)
-            set_value(obj, 'dei_present', bool(flags & 1), wrapped)
-            if present & 2:
-                set_value(obj, 'pcp', 0, wrapped)
-            if present & 1:
-                set_value(obj, 'dei', False, wrapped)
-            obj = copy_pb(obj)
-            row = registry[key].condition
-            assert len(row.bindings) == 2
-            accepts = True
-            for b in row.bindings:
-                op = b.expression.operand
-                assert b.presence_relation == nas.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
-                assert op.operator == nas.NAS_CONDITION_OPERATOR_EQUALS
-                target, = op.integer_values
-                active = read_value(obj, op.field.field, wrapped) == target
-                accepts &= obj.HasField(b.field.field) == active
-            assert accepts == (flags == present)
-        cases['condition_pass' if accepts else 'condition_reject'] += 1
-
 # TS 24.501 8.2.1 / 8.2.5. Use the existing RC1 ABBA and RAND fixture
 # (experiments/poc/nas-rc1/check.py::generated) and hard-coded outer octets.
 # Only this exact subset of complete frames is asserted here.
@@ -406,9 +335,57 @@ for wrapped, catalog, owners, spans, codec in [
                 assert out == frame
                 cases['draft_frames' if wrapped else 'base_frames'] += 1
 
-print('finite NAS bit differential', cases, flush=True)
-(root/'layout.json').write_text(json.dumps({
-    'scope': 'Named bit sites, not complete message replay',
-    'structure': totals, 'rule_kinds': kinds, 'reordered_rules': steps_changed, 'cases': cases,
-    'sites': {'.'.join(k): v for k, v in candidate.items()}
-}, indent=2, sort_keys=True))
+
+# Deliberately test where an information-losing projection is ambiguous.
+# The baseline is only the oracle. Do not feed its branches into the draft.
+reg = {r.id: r for r in previous['nas_rules.proto'].options.Extensions[nas.MODULE].rules}
+assert len(reg) == 833
+witness = reg['R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI'].condition
+assert len(witness.bindings) == 2
+for flags in range(4):
+    for presence in range(4):
+        obj = draft_classes['ExtendedVlanPcpDeiComponent']()
+        obj.pcp_present.value = bool(flags & 2)
+        obj.dei_present.value = bool(flags & 1)
+        if presence & 2:
+            obj.pcp.value = 0
+        if presence & 1:
+            obj.dei.value = False
+        recovered = copy_pb(obj)
+        assert recovered == obj
+        valid = True
+        for b in witness.bindings:
+            op = b.expression.operand
+            assert b.presence_relation == nas.NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
+            assert op.operator == nas.NAS_CONDITION_OPERATOR_EQUALS
+            target, = op.integer_values
+            active = getattr(recovered, op.field.field).value == target
+            valid &= active == recovered.HasField(b.field.field)
+        assert valid == (flags == presence)
+        cases['predicate_required' if not valid else 'predicate_match'] += 1
+
+# ePCO: only show the length-prefix cut. The dummy byte is opaque.
+rule = reg['R-EPCO-CONTAINER-LENGTH-WIDTH'].length_width
+declared = observed['AdditionalParameter', 'length'][1]
+assert declared == 8
+examples = []
+for row in rule.cases:
+    assert row.discriminator_field == 'container_identifier'
+    n = {nas.NAS_LENGTH_INDICATOR_ONE_OCTET: 1, nas.NAS_LENGTH_INDICATOR_TWO_OCTETS: 2}[row.width]
+    header = row.when_value.to_bytes(2, 'big')
+    wire = header + (1).to_bytes(n, 'big') + b'\xaa'
+    encoded = header + (1).to_bytes(declared//8, 'big') + b'\xaa'
+    observed_length = int.from_bytes(wire[2:2+declared//8], 'big')
+    assert (wire == encoded) == (observed_length == 1)
+    cases['epco_equal' if wire == encoded else 'epco_width_delta'] += 1
+    examples.append(dict(code=hex(row.when_value), direction=nas.NasMessageDirection.Name(row.direction),
+                         expected=wire.hex(), fixed_width=encoded.hex(), read_length=observed_length))
+assert cases['epco_width_delta'] == 11 and cases['predicate_required'] == 12
+print('Registry-free finite tests, expected differences included', cases, flush=True)
+print('NON-EQUIVALENT: fixed ePCO width is direction-blind. PB alone does not enforce VLAN relations.')
+output = root/'comparison'
+output.mkdir(exist_ok=True)
+(output/'results.json').write_text(json.dumps(dict(
+    equivalent=False, scope='structural draft; not usable as an RC1 runtime input',
+    cases=cases, local_widths=replacements, epco=examples,
+    sites={'.'.join(k): v for k, v in candidate.items()}), indent=2, sort_keys=True))

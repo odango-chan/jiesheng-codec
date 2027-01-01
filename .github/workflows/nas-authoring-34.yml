@@ -79,9 +79,10 @@ jobs:
           mapfile -t sources < <(find . -name '*.proto' | sort)
           protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --python_out=../gen --descriptor_set_out=../gen/all.pb "${sources[@]}"
 
-      - name: Prior draft only - validate existing bit and registry oracle
+      - name: Test registry-free draft and reproduce known non-equivalence
         run: python -B "$TESTS/layout.py" "$OUT"
       - name: Historical oracle only - check prior rule decisions
+        if: ${{ !cancelled() }}
         run: python -B "$TESTS/rule_audit.py" "$OUT"
       - name: Historical oracle only - check presence controls
         if: ${{ !cancelled() }}
