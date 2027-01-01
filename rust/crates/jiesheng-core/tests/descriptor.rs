@@ -9793,3 +9793,119 @@ message Bools {
     assert_eq!(error.bit, Some(BitOffset(0)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 5);
 }
+
+fn rest_octet_source() -> &'static str {
+    r#"syntax = "proto3";
+package pro;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pro.RestOctet" };
+message RestOctet {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { FIXED: 2 } }, (codec.FRAME) = { REST: true RESERVE_BITS: 8 }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c3_rest_octets_consume_the_fixed_payload_before_a_fixed_suffix() {
+    let (bytes, plan) = authoring_plan(rest_octet_source());
+    let message = plan.contract.message("pro.RestOctet").unwrap();
+    let (head, data, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAB, 0x12, 0x34, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::uint(8, 0x56).unwrap()))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 25);
+
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x12, 0x34, 0x56]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, decode_steps);
+
+    let final_source = rest_octet_source()
+        .replace(" REST: true RESERVE_BITS: 8", " REST: true")
+        .replace("  uint32 tail = 3 [(codec.BITS) = 8];\n", "");
+    let (bytes, plan) = authoring_plan(&final_source);
+    let message = plan.contract.message("pro.RestOctet").unwrap();
+    let (head, data) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAB, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let final_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(final_steps, 16);
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x12, 0x34]);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::EvaluationSteps),
+        final_steps
+    );
+}
+
+#[test]
+fn c3_rest_octets_reject_variable_or_mismatched_shapes_at_load() {
+    let base = rest_octet_source();
+    let tail = "  uint32 tail = 3 [(codec.BITS) = 8];\n";
+    let cases = [
+        base.replace(
+            "SIZE: { FIXED: 2 }",
+            "SIZE: { RANGE: { MIN: 1 MAX: 4 } }",
+        ),
+        base.replace(
+            "REST: true RESERVE_BITS: 8",
+            "REST: true RESERVE_BITS: 8 UNIT: BITS",
+        ),
+        base.replace(
+            "REST: true RESERVE_BITS: 8",
+            "RESERVE_BITS: 8",
+        ),
+        base.replace(
+            "REST: true RESERVE_BITS: 8",
+            "REST: false RESERVE_BITS: 8",
+        ),
+        base.replace("RESERVE_BITS: 8", "RESERVE_BITS: 16"),
+        base.replace(
+            "REST: true RESERVE_BITS: 8",
+            "REST: true RESERVE_BITS: 8 INCLUDED_BITS: 8",
+        ),
+        base.replace(
+            tail,
+            "  bytes tail = 3 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];\n",
+        ),
+    ];
+    for source in cases {
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "rest-octet.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    }
+}

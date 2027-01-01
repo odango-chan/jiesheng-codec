@@ -1139,6 +1139,8 @@ fn lower_octets(
     let mut length_ref = None;
     let mut included_bits = None;
     let mut unit = None;
+    let mut rest = None;
+    let mut reserve_bits = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
@@ -1366,6 +1368,30 @@ fn lower_octets(
                                 ));
                             }
                         },
+                        "REST" => match field.value {
+                            DecodedValue::Bool(value) => rest = Some(value),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.FRAME.REST", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        "RESERVE_BITS" => match field.value {
+                            DecodedValue::Uint64(value) => reserve_bits = Some(value),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.FRAME.RESERVE_BITS", contract_field.full_name),
+                                ));
+                            }
+                        },
                         _ => {
                             return Err(plan_error(
                                 artifact,
@@ -1422,11 +1448,47 @@ fn lower_octets(
             format!("{}.FRAME.INCLUDED_BITS", contract_field.full_name),
         ));
     }
+    if rest.is_some_and(|value| !value)
+        || (rest != Some(true) && reserve_bits.is_some())
+        || (rest == Some(true)
+            && (fixed.is_none()
+                || range.is_some()
+                || prefix_bits.is_some()
+                || length_ref.is_some()
+                || included_bits.is_some()
+                || unit.is_some()))
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    if rest == Some(true) {
+        let Some(octets) = fixed else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        };
+        return Ok(OctetLowering::Fixed(OctetStringSpec {
+            field: contract_field.id,
+            name: contract_field.full_name.clone(),
+            octets,
+            rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
+        }));
+    }
     match (fixed, range, prefix_bits, length_ref) {
         (Some(octets), None, None, None) => Ok(OctetLowering::Fixed(OctetStringSpec {
             field: contract_field.id,
             name: contract_field.full_name.clone(),
             octets,
+            rest_reserve_bits: None,
         })),
         (None, Some((min_octets, max_octets)), Some(prefix_bits), None) => {
             let included_bits = included_bits.unwrap_or(0);
@@ -6049,6 +6111,44 @@ fn lower_sequence(
                 Phase::Lower,
                 Code::UnsupportedRequiredConstruct,
                 full_name.clone(),
+            ));
+        }
+    }
+    for (index, child) in children.iter().enumerate() {
+        let CheckedNode::Octets(spec) = child else {
+            continue;
+        };
+        let Some(reserve_bits) = spec.rest_reserve_bits else {
+            continue;
+        };
+        let mut suffix_bits = 0u64;
+        for next in &children[index + 1..] {
+            let Some(bits) = fixed_bits(next) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    spec.name.clone(),
+                ));
+            };
+            suffix_bits = suffix_bits.checked_add(bits).ok_or_else(|| {
+                plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ArithmeticOverflow,
+                    spec.name.clone(),
+                )
+            })?;
+        }
+        if suffix_bits != reserve_bits {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                spec.name.clone(),
             ));
         }
     }
