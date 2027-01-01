@@ -143,7 +143,17 @@ def factor(text):
                 parts=all_types[kind(f)].fields
                 if len(parts)==3:
                     by_prefix[tuple(map(kind,list(parts)[:2]))].append(f)
-        groups={p:fs for p,fs in by_prefix.items() if len(fs)>1}
+        groups={}
+        for prefix,fs in by_prefix.items():
+            # Combining separated runs changes declaration order (AA 0x50).
+            # A run already using one frame has nothing to share.
+            run=[]
+            for f in fs:
+                if run and f.index!=run[-1].index+1:
+                    break
+                run.append(f)
+            if len({kind(f) for f in run})>1:
+                groups[prefix]=run
         if not groups:
             continue
         assert m.oneofs[0].name=='value' and not m.GetOptions().ListFields()
@@ -382,6 +392,75 @@ def usage(gaps,ts,chunks):
     return dict(paths)
 
 
+
+def erasure_controls():
+    # Empty PB children still have observable host presence. At erasure
+    # compare field descriptors byte for byte, excluding no ordinary field.
+    from google.protobuf import descriptor_pb2 as pb
+    source=pb.FileDescriptorSet.FromString((root/'bindings/nas.pb').read_bytes())
+    markers={k for k,m in library.items() if not m.fields}
+    def erased(change):
+        ds=pb.FileDescriptorSet()
+        ds.CopyFrom(source)
+        by_name={m.name:m for fd in ds.file if fd.package=='nas.study' for m in fd.message_type}
+        change(by_name)
+        for m in by_name.values():
+            for i in reversed(range(len(m.field))):
+                if m.field[i].type_name.split('.')[-1] in markers:
+                    del m.field[i]
+        return ds.SerializeToString(deterministic=True)
+    def change_width(d):
+        f=d['QosRule'].field[1]
+        assert f.type_name.endswith('.Length16')
+        f.type_name='.nas.study.Length8'
+    def change_count(d):
+        for k in ('QosAddFilters','QosDeleteFilters'):
+            f=d[k].field[0]
+            assert f.type_name.endswith('.PositiveCount4')
+            f.type_name='.nas.study.Count4'
+    def move_key(d):
+        fs=d['QosRule'].field
+        assert fs[2].type_name.endswith('.Selector3')
+        fs.insert(3,fs.pop(2))
+    def move_pad(d):
+        fs=d['MaxNumberOfSupportedPacketFilters'].field
+        assert fs[1].type_name.endswith('.Spare5')
+        fs.insert(0,fs.pop(1))
+    ref=erased(lambda d:None)
+    for edit in [change_width,change_count,move_key,move_pad]:
+        assert erased(edit)==ref
+    assert len(markers)==29
+    assert (1).to_bytes(2,'big')!=(1).to_bytes(1,'big')
+    # Structural cases only. Flipping DQR and key moves the operation.
+    for op in range(1,7):
+        for d in [0,1]:
+            for n in range(16):
+                a=op*32+d*16+n
+                b=d*128+op*16+n
+                assert a!=b
+                counts['order_octets']+=1
+                # Four tail sizes, two directions. Only op 3/5 differ.
+                for tail in range(4):
+                    if op in (3,5) and tail<=2 and n==0:
+                        counts['additional_empty_lists']+=2
+    for value in range(17,1025):
+        assert (value<<5)!=value
+        counts['trailing_counterexamples']+=1
+    for name in markers:
+        for owner,f in imports[name]:
+            cls=base.message_factory.GetMessageClass(all_types[owner])
+            obj=cls()
+            assert not obj.HasField(f.name)
+            getattr(obj,f.name).SetInParent()
+            assert cls.FromString(obj.SerializeToString()).HasField(f.name)
+            counts['empty_presence']+=1
+            counts['conditional_empty']+=int(f.GetOptions().HasExtension(opt.C))
+    print('Cost controls',counts['empty_presence'],counts['conditional_empty'],
+          counts['order_octets'],counts['additional_empty_lists'],counts['trailing_counterexamples'],flush=True)
+
+
+if mode=='baseline':
+    erasure_controls()
 gaps,ts,chunks=normalized()
 print('Cost inferred',mode,len(gaps),sorted(gaps),flush=True)
 short_cases(gaps)
