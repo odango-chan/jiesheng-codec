@@ -100,6 +100,78 @@ theorem root (lim : Vector) (maxPos : Nat) (fields : Nat → Transfer) (tree : T
       spec (ports lim maxPos fields) lim p s t xs ∧ t.pos = t.cap ∧ t.pos % 8 = 0 :=
   whole _ _ _ (closed lim maxPos fields tree) s t xs
 
+def start (bs : Bytes) (p n : Nat) : State View Book :=
+  ⟨p,p+n,(⟨bs,[]⟩,fun _ _ => false),Budget.initial⟩
+
+def WriteRoot (lim : Vector) (maxPos i p n : Nat) (base : Bytes)
+    (x : List Bool) (w : Bytes) : Prop :=
+  x.length = n ∧ ∃ t xs,
+    run (Transaction.plan
+      [eval lim (build lim maxPos (fun _ => .write x) (.field i))]
+      Fault.trailing) (start base p n) = .ok t xs ∧
+    t.staged.1.data = w
+
+def ReadRoot (lim : Vector) (maxPos j p n : Nat) (w : Bytes)
+    (x : List Bool) : Prop :=
+  x.length = n ∧ ∃ t xs,
+    run (Transaction.plan
+      [eval lim (build lim maxPos (fun _ => .read n) (.field j))]
+      Fault.trailing) (start w p n) = .ok t xs ∧
+    t.staged.1.value = x
+
+theorem write_root_of_transfer (lim : Vector) (maxPos i p n : Nat)
+    (base : Bytes) (x : List Bool) (t : State View Book)
+    (hlen : x.length = n) (halign : (p+n) % 8 = 0)
+    (ht : transfer lim maxPos i (.write x) (start base p n) t
+      [.primary i (p+n)]) :
+    WriteRoot lim maxPos i p n base x t.staged.1.data := by
+  have original := ht
+  unfold transfer at ht
+  obtain ⟨fit,paid,content,eq,ev⟩ := ht
+  let u : State View Book := leave ⟨Access.advance (start base p n).pos (job (.write x)),
+    (start base p n).cap, t.staged.fst,
+    Coverage.pay (enter (start base p n)).book
+      (Access.hit (start base p n).pos (job (.write x)))⟩
+  have htEq : t = u := eq
+  have original' : transfer lim maxPos i (.write x) (start base p n) u
+      [.primary i (p+n)] := by simpa [htEq] using original
+  have posCap : u.pos = u.cap := by
+    simp [u,leave,Access.advance,Access.hit,job,start,hlen]
+  refine ⟨hlen,u,[.primary i (p+n)],?_,rfl⟩
+  apply (root lim maxPos (fun _ => .write x) (.field i) (start base p n) u _).mpr
+  refine ⟨?_,posCap,?_⟩
+  · simpa [build,ports,Denotation.spec] using original'
+  · rw [posCap]
+    exact halign
+
+theorem read_root_of_transfer (lim : Vector) (maxPos j p n : Nat)
+    (w : Bytes) (t : State View Book)
+    (halign : (p+n) % 8 = 0)
+    (ht : transfer lim maxPos j (.read n) (start w p n) t
+      [.primary j (p+n)]) :
+    ReadRoot lim maxPos j p n w t.staged.1.value := by
+  have original := ht
+  unfold transfer at ht
+  obtain ⟨fit,paid,content,eq,ev⟩ := ht
+  have valueLen : t.staged.1.value.length = n := by
+    rw [content.2]
+    exact Primitive.read_size _ _ _
+  let u : State View Book := leave ⟨Access.advance (start w p n).pos (job (.read n)),
+    (start w p n).cap, t.staged.fst,
+    Coverage.pay (enter (start w p n)).book
+      (Access.hit (start w p n).pos (job (.read n)))⟩
+  have htEq : t = u := eq
+  have original' : transfer lim maxPos j (.read n) (start w p n) u
+      [.primary j (p+n)] := by simpa [htEq] using original
+  have posCap : u.pos = u.cap := by
+    simp [u,leave,Access.advance,Access.hit,job,start]
+  refine ⟨valueLen,u,[.primary j (p+n)],?_,rfl⟩
+  apply (root lim maxPos (fun _ => .read n) (.field j) (start w p n) u _).mpr
+  refine ⟨?_,posCap,?_⟩
+  · simpa [build,ports,Denotation.spec] using original'
+  · rw [posCap]
+    exact halign
+
 theorem failure (lim : Vector) (p : Node View) (s : State View Book)
     (d : Fault) (b : Book) (xs : List Event)
     (bad : run (Transaction.plan [eval lim p] Fault.trailing) s = .fail d b xs) :
