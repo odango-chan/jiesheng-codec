@@ -12,7 +12,31 @@ on:
 permissions:
   contents: read
 jobs:
-  protobuf:
+  bound-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Locate NAS field tables in the pinned ETSI edition
+        run: |
+          set -euo pipefail
+          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
+          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -y poppler-utils
+          fi
+          pdftotext -layout -f 820 -l 1210 nas.pdf nas.txt
+          python - <<'PY'
+          import re
+          pages=open('nas.txt').read().split('\f')
+          for i in (963,964,1007,1008,1009,1033,1034,1035,1036,1071,1072,1103,1104,1105,1106):
+              lines=[' '.join(l.split()) for l in pages[i-820].splitlines()]
+              for j,l in enumerate(lines):
+                  if (i==1103 and l and not l.startswith(('ETSI','3GPP TS'))) or re.search(
+                      r'NR.CGI|300|Length of rejected|length of the rejected|octets? [134] to [356]|shall be set to zero|packet filters field|shall be greater|packet filters shall|number of packet|supported plmn information contents|length of ecsp',l,re.I):
+                      print('E',i,j,l[:156])
+          PY
+  protobuf:  protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
       OUT: ${{ github.workspace }}/out-pb
