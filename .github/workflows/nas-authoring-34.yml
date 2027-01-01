@@ -12,6 +12,41 @@ on:
 permissions:
   contents: read
 jobs:
+  verify-original:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify the pinned TS and locate the affected clauses for the review
+        run: |
+          set -euo pipefail
+          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
+          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -y poppler-utils
+          fi
+          pdftotext -layout -f 820 -l 1210 nas.pdf nas.txt
+          python - <<'PY'
+          import re
+          wanted = set('9.11.2.18 9.11.2.17 9.11.2.10 9.11.4.13'.split())
+          pages = {}
+          current = None
+          words = re.compile(r'type [1346] |spare|octet [1-4]\b|[01] [01] |number of packet filter|rule operation|length of qos rule|shall (ignore|be coded)|length of .*parameter',re.I)
+          for page,body in enumerate(open('nas.txt').read().split('\f'),820):
+              for line in body.splitlines():
+                  line=' '.join(line.split())
+                  m=re.match(r'^(9\.11\.\d+\.\d+[A-Z]?)\s+',line)
+                  if m:
+                      current=m[1]
+                      if current in wanted:
+                          pages.setdefault(current,page)
+                  if current not in wanted:
+                      continue
+                  if (current=='9.11.2.18' or words.search(line)) and not line.startswith(('ETSI','3GPP TS')):
+                      print('S',page,current,line[:157])
+          print('PAGES',pages)
+          print('MISSING',sorted(wanted-set(pages)))
+          PY
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34

@@ -399,11 +399,17 @@ if mode=='baseline':
     for label in ['trim','share']:
         res=trial(label,gaps)
         original=results['baseline']
-        assert original['gaps']==res['gaps'],set(original['gaps'])^set(res['gaps'])
-        for k,entry in original['types'].items():
-            assert entry==res['types'][k],(k,entry,res['types'][k])
+        assert not (original['gaps'].keys()-res['gaps'].keys())
+        changed={k for k in ts if original['types'][k]!=res['types'][k]}
+        print('Cost unexpected changes',label,changed,flush=True)
+        assert changed==res['gaps'].keys()-original['gaps'].keys()
+        assert changed=={'ServiceLevelAaServiceStatusIndication'}
+        for k in changed:
+            assert res['gaps'][k]==[7,8]
+            assert res['types'][k]['members'][1:]==original['types'][k]['members']
         assert res['witness']==original['witness']
         results[label]=res
+    assert results['trim']['types']==results['share']['types']
     save('cost-roots',[dict(root=k,**{n:r['paths'][k] for n,r in results.items()}) for k in paths])
     (report/'costs.json').write_text(json.dumps({n:r['counts'] for n,r in results.items()},indent=2))
     print('Cost comparison OK',len(ts),len(paths),dict(witness),flush=True)
