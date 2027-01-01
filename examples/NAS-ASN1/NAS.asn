@@ -1,0 +1,5001 @@
+JieshengNAS DEFINITIONS AUTOMATIC TAGS ::= BEGIN
+
+-- Draft 68. 3GPP TS 24.501 V19.6.2. Abstract values and NAS authoring conventions.
+-- The NAS transfer syntax is separate from ASN.1 BER and PER.
+
+-- Basic value types
+-- ===================================================================
+Boolean ::= BOOLEAN
+UInt1 ::= INTEGER (0..1)
+UInt2 ::= INTEGER (0..3)
+UInt3 ::= INTEGER (0..7)
+UInt4 ::= INTEGER (0..15)
+UInt5 ::= INTEGER (0..31)
+UInt6 ::= INTEGER (0..63)
+UInt7 ::= INTEGER (0..127)
+UInt8 ::= INTEGER (0..255)
+UInt10 ::= INTEGER (0..1023)
+UInt11 ::= INTEGER (0..2047)
+UInt12 ::= INTEGER (0..4095)
+UInt16 ::= INTEGER (0..65535)
+UInt20 ::= INTEGER (0..1048575)
+UInt24 ::= INTEGER (0..16777215)
+UInt32 ::= INTEGER (0..4294967295)
+UInt36 ::= INTEGER (0..68719476735)
+UInt64 ::= INTEGER (0..18446744073709551615)
+Bit1 ::= BIT STRING (SIZE (1))
+Bit2 ::= BIT STRING (SIZE (2))
+Bit3 ::= BIT STRING (SIZE (3))
+Bit4 ::= BIT STRING (SIZE (4))
+Bit5 ::= BIT STRING (SIZE (5))
+Bit6 ::= BIT STRING (SIZE (6))
+Bit7 ::= BIT STRING (SIZE (7))
+Bit8 ::= BIT STRING (SIZE (8))
+Bit32 ::= BIT STRING (SIZE (32))
+Bit64 ::= BIT STRING (SIZE (64))
+
+-- Physical item counts and lengths in octets
+-- ===================================================================
+Count16 ::= UInt16
+Count4 ::= UInt4
+Count6 ::= UInt6
+Count8 ::= UInt8
+Length16 ::= UInt16
+Length24 ::= UInt24
+Length4 ::= UInt4
+Length8 ::= UInt8
+Size16 ::= UInt16
+Size8 ::= UInt8
+
+-- NAS envelopes. The tagged member carries the IEI. V is the bare type.
+-- ===================================================================
+LV {T} ::= SEQUENCE { value T }
+LV-E {T} ::= SEQUENCE { value T }
+TLV {T} ::= SEQUENCE { value T }
+TLV-E {T} ::= SEQUENCE { value T }
+TV {T} ::= SEQUENCE { value T }
+TV4 {T} ::= SEQUENCE { value T }
+WideTLV {T} ::= SEQUENCE { value T }
+WideTLV-E {T} ::= SEQUENCE { value T }
+
+-- 5GMM messages
+-- ===================================================================
+-- TS 24.501 8.2.1   AUTHENTICATION REQUEST
+AuthenticationRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (86),
+    spare-half-octet-2 UInt4 (0),
+    ng-ksi NasKeySetIdentifier,
+    abba LV { Abba },
+    authentication-parameter-rand [33] TV { AuthenticationParameterRand } OPTIONAL,
+    authentication-parameter-autn [32] TLV { AuthenticationParameterAutn } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL
+}
+
+-- TS 24.501 8.2.2   AUTHENTICATION RESPONSE
+AuthenticationResponse ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (87),
+    authentication-response-parameter [45] TLV { AuthenticationResponseParameter } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL
+}
+
+-- TS 24.501 8.2.3   AUTHENTICATION RESULT
+AuthenticationResult ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (90),
+    spare-half-octet-2 UInt4 (0),
+    ng-ksi NasKeySetIdentifier,
+    eap-message LV-E { EapMessage },
+    abba [56] TLV { Abba } OPTIONAL,
+    aun3-device-security-key [85] TLV { Aun3DeviceSecurityKey } OPTIONAL
+}
+
+-- TS 24.501 8.2.4   AUTHENTICATION FAILURE
+AuthenticationFailure ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (89),
+    five-gmm-cause FiveGmmCause,
+    authentication-failure-parameter [48] TLV { AuthenticationFailureParameter } OPTIONAL
+}
+
+-- TS 24.501 8.2.5   AUTHENTICATION REJECT
+AuthenticationReject ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (88),
+    eap-message [120] TLV-E { EapMessage } OPTIONAL
+}
+
+-- TS 24.501 8.2.6   REGISTRATION REQUEST
+RegistrationRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (65),
+    ng-ksi NasKeySetIdentifier,
+    five-gs-registration-type FiveGsRegistrationType,
+    five-gs-mobile-identity LV-E { FiveGsMobileIdentity },
+    non-current-native-nas-key-set-identifier [12] TV4 { NasKeySetIdentifier } OPTIONAL,
+    five-gmm-capability [16] TLV { FiveGmmCapability } OPTIONAL,
+    ue-security-capability [46] TLV { UeSecurityCapability } OPTIONAL,
+    requested-nssai [47] TLV { Nssai } OPTIONAL,
+    last-visited-registered-tai [82] TV { FiveGsTrackingAreaIdentity } OPTIONAL,
+    s1-ue-network-capability [23] TLV { S1UeNetworkCapability } OPTIONAL,
+    uplink-data-status [64] TLV { UplinkDataStatus } OPTIONAL,
+    pdu-session-status [80] TLV { PduSessionStatus } OPTIONAL,
+    mico-indication [11] TV4 { MicoIndication } OPTIONAL,
+    ue-status [43] TLV { UeStatus } OPTIONAL,
+    additional-guti [119] TLV-E { FiveGsMobileIdentity } OPTIONAL,
+    allowed-pdu-session-status [37] TLV { AllowedPduSessionStatus } OPTIONAL,
+    ue-usage-setting [24] TLV { UeUsageSetting } OPTIONAL,
+    requested-drx-parameters [81] TLV { FiveGsDrxParameters } OPTIONAL,
+    eps-nas-message-container [112] TLV-E { EpsNasMessageContainer } OPTIONAL,
+    ladn-indication [116] TLV-E { LadnIndication } OPTIONAL,
+    payload-container-type [8] TV4 { PayloadContainerType } OPTIONAL,
+    payload-container [123] TLV-E { PayloadContainer } OPTIONAL,
+    network-slicing-indication [9] TV4 { NetworkSlicingIndication } OPTIONAL,
+    five-gs-update-type [83] TLV { FiveGsUpdateType } OPTIONAL,
+    mobile-station-classmark-2 [65] TLV { MobileStationClassmark2 } OPTIONAL,
+    supported-codecs [66] TLV { SupportedCodecList } OPTIONAL,
+    nas-message-container [113] TLV-E { NasMessageContainer } OPTIONAL,
+    eps-bearer-context-status [96] TLV { EpsBearerContextStatus } OPTIONAL,
+    requested-extended-drx-parameters [110] TLV { ExtendedDrxParameters } OPTIONAL,
+    t3324-value [106] TLV { GprsTimer3 } OPTIONAL,
+    ue-radio-capability-id [103] TLV { UeRadioCapabilityId } OPTIONAL,
+    requested-mapped-nssai [53] TLV { MappedNssai } OPTIONAL,
+    additional-information-requested [72] TLV { AdditionalInformationRequested } OPTIONAL,
+    requested-wus-assistance-information [26] TLV { WusAssistanceInformation } OPTIONAL,
+    n5gc-indication [10] TV4 { N5gcIndication } OPTIONAL,
+    requested-nb-n1-mode-drx-parameters [48] TLV { NbN1ModeDrxParameters } OPTIONAL,
+    ue-request-type [41] TLV { UeRequestType } OPTIONAL,
+    paging-restriction [40] TLV { PagingRestriction } OPTIONAL,
+    service-level-aa-container [114] TLV-E { ServiceLevelAaContainer } OPTIONAL,
+    nid [50] TLV { Nid } OPTIONAL,
+    ue-determined-plmn-with-disaster-condition [22] TLV { PlmnIdentity } OPTIONAL,
+    requested-peips-assistance-information [42] TLV { PeipsAssistanceInformation } OPTIONAL,
+    requested-t3512-value [59] TLV { GprsTimer3 } OPTIONAL,
+    unavailability-information [60] TLV { UnavailabilityInformation } OPTIONAL,
+    non-3gpp-path-switching-information [63] TLV { Non3gppPathSwitchingInformation } OPTIONAL,
+    aun3-indication [86] TLV { Aun3Indication } OPTIONAL,
+    requested-lp-wusps-assistance-information [100] TLV { LpWuspsAssistanceInformation } OPTIONAL
+}
+
+-- TS 24.501 8.2.7   REGISTRATION ACCEPT
+RegistrationAccept ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (66),
+    five-gs-registration-result LV { FiveGsRegistrationResult },
+    five-g-guti [119] TLV-E { FiveGsMobileIdentity } OPTIONAL,
+    equivalent-plmns [74] TLV { PlmnList } OPTIONAL,
+    tai-list [84] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    allowed-nssai [21] TLV { Nssai } OPTIONAL,
+    rejected-nssai [17] TLV { RejectedNssai } OPTIONAL,
+    configured-nssai [49] TLV { Nssai } OPTIONAL,
+    five-gs-network-feature-support [33] TLV { FiveGsNetworkFeatureSupport } OPTIONAL,
+    pdu-session-status [80] TLV { PduSessionStatus } OPTIONAL,
+    pdu-session-reactivation-result [38] TLV { PduSessionReactivationResult } OPTIONAL,
+    pdu-session-reactivation-result-error-cause [114] TLV-E { PduSessionReactivationResultErrorCause } OPTIONAL,
+    ladn-information [121] TLV-E { LadnInformation } OPTIONAL,
+    mico-indication [11] TV4 { MicoIndication } OPTIONAL,
+    network-slicing-indication [9] TV4 { NetworkSlicingIndication } OPTIONAL,
+    service-area-list [39] TLV { ServiceAreaList } OPTIONAL,
+    t3512-value [94] TLV { GprsTimer3 } OPTIONAL,
+    non-3gpp-de-registration-timer-value [93] TLV { GprsTimer2 } OPTIONAL,
+    t3502-value [22] TLV { GprsTimer2 } OPTIONAL,
+    emergency-number-list [52] TLV { EmergencyNumberList } OPTIONAL,
+    extended-emergency-number-list [122] TLV-E { ExtendedEmergencyNumberList } OPTIONAL,
+    sor-transparent-container [115] TLV-E { SorTransparentContainer } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL,
+    nssai-inclusion-mode [10] TV4 { NssaiInclusionMode } OPTIONAL,
+    operator-defined-access-category-definitions [118] TLV-E { OperatorDefinedAccessCategoryDefinitions } OPTIONAL,
+    negotiated-drx-parameters [81] TLV { FiveGsDrxParameters } OPTIONAL,
+    non-3gpp-nw-policies [13] TV4 { Non3gppNwProvidedPolicies } OPTIONAL,
+    eps-bearer-context-status [96] TLV { EpsBearerContextStatus } OPTIONAL,
+    negotiated-extended-drx-parameters [110] TLV { ExtendedDrxParameters } OPTIONAL,
+    t3447-value [108] TLV { GprsTimer3 } OPTIONAL,
+    t3448-value [107] TLV { GprsTimer2 } OPTIONAL,
+    t3324-value [106] TLV { GprsTimer3 } OPTIONAL,
+    ue-radio-capability-id [103] TLV { UeRadioCapabilityId } OPTIONAL,
+    ue-radio-capability-id-deletion-indication [14] TV4 { UeRadioCapabilityIdDeletionIndication } OPTIONAL,
+    pending-nssai [57] TLV { Nssai } OPTIONAL,
+    ciphering-key-data [116] TLV-E { CipheringKeyData } OPTIONAL,
+    cag-information-list [117] TLV-E { CagInformationList } OPTIONAL,
+    truncated-five-g-s-tmsi-configuration [27] TLV { Truncated5gSTmsiConfiguration } OPTIONAL,
+    negotiated-wus-assistance-information [28] TLV { WusAssistanceInformation } OPTIONAL,
+    negotiated-nb-n1-mode-drx-parameters [41] TLV { NbN1ModeDrxParameters } OPTIONAL,
+    extended-rejected-nssai [104] TLV { ExtendedRejectedNssai } OPTIONAL,
+    service-level-aa-container [123] TLV-E { ServiceLevelAaContainer } OPTIONAL,
+    negotiated-peips-assistance-information [51] TLV { PeipsAssistanceInformation } OPTIONAL,
+    five-gs-additional-request-result [53] TLV { FiveGsAdditionalRequestResult } OPTIONAL,
+    nssrg-information [112] TLV-E { NssrgInformation } OPTIONAL,
+    disaster-roaming-wait-range [20] TLV { RegistrationWaitRange } OPTIONAL,
+    disaster-return-wait-range [44] TLV { RegistrationWaitRange } OPTIONAL,
+    list-of-plmns-to-be-used-in-disaster-condition [19] TLV { ListOfPlmnsToBeUsedInDisasterCondition } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-roaming [29] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-regional-provision-of-service [30] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    extended-cag-information-list [113] TLV-E { ExtendedCagInformationList } OPTIONAL,
+    nsag-information [124] TLV-E { NsagInformation } OPTIONAL,
+    equivalent-snpns [61] TLV { SnpnList } OPTIONAL,
+    nid [50] TLV { Nid } OPTIONAL,
+    registration-accept-type-6-ie-container [125] TLV-E { Type6IeContainer } OPTIONAL,
+    ran-timing-synchronization [75] TLV { RanTimingSynchronization } OPTIONAL,
+    alternative-nssai [76] TLV { AlternativeNssai } OPTIONAL,
+    discontinuous-coverage-maximum-time-offset [79] TLV { GprsTimer3 } OPTIONAL,
+    s-nssai-time-validity-information [91] TLV { SnssaiTimeValidityInformation } OPTIONAL,
+    unavailability-configuration [60] TLV { UnavailabilityConfiguration } OPTIONAL,
+    feature-authorization-indication [92] TLV { FeatureAuthorizationIndication } OPTIONAL,
+    on-demand-nssai [97] TLV { OnDemandNssai } OPTIONAL,
+    access-technology-utilization-control [99] TLV { AccessTechnologyUtilizationControl } OPTIONAL,
+    negotiated-lp-wusps-assistance-information [100] TLV { LpWuspsAssistanceInformation } OPTIONAL,
+    lp-wus-status [8] TV4 { LpWusStatus } OPTIONAL
+}
+
+-- TS 24.501 8.2.8   REGISTRATION COMPLETE
+RegistrationComplete ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (67),
+    sor-transparent-container [115] TLV-E { SorTransparentContainer } OPTIONAL
+}
+
+-- TS 24.501 8.2.9   REGISTRATION REJECT
+RegistrationReject ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (68),
+    five-gmm-cause FiveGmmCause,
+    t3346-value [95] TLV { GprsTimer2 } OPTIONAL,
+    t3502-value [22] TLV { GprsTimer2 } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL,
+    rejected-nssai [105] TLV { RejectedNssai } OPTIONAL,
+    cag-information-list [117] TLV-E { CagInformationList } OPTIONAL,
+    extended-rejected-nssai [104] TLV { ExtendedRejectedNssai } OPTIONAL,
+    disaster-return-wait-range [44] TLV { RegistrationWaitRange } OPTIONAL,
+    extended-cag-information-list [113] TLV-E { ExtendedCagInformationList } OPTIONAL,
+    lower-bound-timer-value [58] TLV { GprsTimer3 } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-roaming [29] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-regional-provision-of-service [30] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    n3iwf-identifier [62] TLV { N3iwfIdentifier } OPTIONAL,
+    tnan-information [77] TLV { TnanInformation } OPTIONAL,
+    extended-five-gmm-cause [98] TLV { ExtendedFiveGmmCause } OPTIONAL,
+    access-technology-utilization-control [99] TLV { AccessTechnologyUtilizationControl } OPTIONAL
+}
+
+-- TS 24.501 8.2.10   UL NAS TRANSPORT
+UlNasTransport ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (103),
+    spare-half-octet-2 UInt4 (0),
+    payload-container-type PayloadContainerType,
+    payload-container LV-E { PayloadContainer },
+    pdu-session-id [18] TV { PduSessionIdentity2 } OPTIONAL,
+    old-pdu-session-id [89] TV { PduSessionIdentity2 } OPTIONAL,
+    request-type [8] TV4 { RequestType } OPTIONAL,
+    s-nssai [34] TLV { Snssai } OPTIONAL,
+    dnn [37] TLV { Dnn } OPTIONAL,
+    additional-information [36] TLV { AdditionalInformation } OPTIONAL,
+    ma-pdu-session-information [10] TV4 { MaPduSessionInformation } OPTIONAL,
+    release-assistance-indication [15] TV4 { ReleaseAssistanceIndication } OPTIONAL,
+    non-3gpp-access-path-switching-indication [78] TLV { Non3gppAccessPathSwitchingIndication } OPTIONAL,
+    alternative-s-nssai [90] TLV { Snssai } OPTIONAL,
+    payload-container-information [9] TV4 { PayloadContainerInformation } OPTIONAL
+}
+
+-- TS 24.501 8.2.11   DL NAS TRANSPORT
+DlNasTransport ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (104),
+    spare-half-octet-2 UInt4 (0),
+    payload-container-type PayloadContainerType,
+    payload-container LV-E { PayloadContainer },
+    pdu-session-id [18] TV { PduSessionIdentity2 } OPTIONAL,
+    additional-information [36] TLV { AdditionalInformation } OPTIONAL,
+    five-gmm-cause [88] TV { FiveGmmCause } OPTIONAL,
+    back-off-timer-value [55] TLV { GprsTimer3 } OPTIONAL,
+    lower-bound-timer-value [58] TLV { GprsTimer3 } OPTIONAL
+}
+
+-- TS 24.501 8.2.12   DEREGISTRATION REQUEST
+DeregistrationRequestUeOriginating ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (69),
+    ng-ksi NasKeySetIdentifier,
+    de-registration-type DeRegistrationType,
+    five-gs-mobile-identity LV-E { FiveGsMobileIdentity },
+    unavailability-information [60] TLV { UnavailabilityInformation } OPTIONAL,
+    nas-message-container [113] TLV-E { NasMessageContainer } OPTIONAL
+}
+
+-- TS 24.501 8.2.13   DEREGISTRATION ACCEPT
+DeregistrationAcceptUeOriginating ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (70)
+}
+
+-- TS 24.501 8.2.14   DEREGISTRATION REQUEST
+DeregistrationRequestUeTerminated ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (71),
+    spare-half-octet-2 UInt4 (0),
+    de-registration-type DeRegistrationType,
+    five-gmm-cause [88] TV { FiveGmmCause } OPTIONAL,
+    t3346-value [95] TLV { GprsTimer2 } OPTIONAL,
+    rejected-nssai [109] TLV { RejectedNssai } OPTIONAL,
+    cag-information-list [117] TLV-E { CagInformationList } OPTIONAL,
+    extended-rejected-nssai [104] TLV { ExtendedRejectedNssai } OPTIONAL,
+    disaster-return-wait-range [44] TLV { RegistrationWaitRange } OPTIONAL,
+    extended-cag-information-list [113] TLV-E { ExtendedCagInformationList } OPTIONAL,
+    lower-bound-timer-value [58] TLV { GprsTimer3 } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-roaming [29] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-regional-provision-of-service [30] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    access-technology-utilization-control [99] TLV { AccessTechnologyUtilizationControl } OPTIONAL
+}
+
+-- TS 24.501 8.2.15   DEREGISTRATION ACCEPT
+DeregistrationAcceptUeTerminated ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (72)
+}
+
+-- TS 24.501 8.2.16   SERVICE REQUEST
+ServiceRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (76),
+    service-type ServiceType,
+    ng-ksi NasKeySetIdentifier,
+    five-g-s-tmsi LV-E { FiveGsMobileIdentity },
+    uplink-data-status [64] TLV { UplinkDataStatus } OPTIONAL,
+    pdu-session-status [80] TLV { PduSessionStatus } OPTIONAL,
+    allowed-pdu-session-status [37] TLV { AllowedPduSessionStatus } OPTIONAL,
+    nas-message-container [113] TLV-E { NasMessageContainer } OPTIONAL,
+    ue-request-type [41] TLV { UeRequestType } OPTIONAL,
+    paging-restriction [40] TLV { PagingRestriction } OPTIONAL
+}
+
+-- TS 24.501 8.2.17   SERVICE ACCEPT
+ServiceAccept ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (78),
+    pdu-session-status [80] TLV { PduSessionStatus } OPTIONAL,
+    pdu-session-reactivation-result [38] TLV { PduSessionReactivationResult } OPTIONAL,
+    pdu-session-reactivation-result-error-cause [114] TLV-E { PduSessionReactivationResultErrorCause } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL,
+    t3448-value [107] TLV { GprsTimer2 } OPTIONAL,
+    five-gs-additional-request-result [52] TLV { FiveGsAdditionalRequestResult } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-roaming [29] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-regional-provision-of-service [30] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL
+}
+
+-- TS 24.501 8.2.18   SERVICE REJECT
+ServiceReject ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (77),
+    five-gmm-cause FiveGmmCause,
+    pdu-session-status [80] TLV { PduSessionStatus } OPTIONAL,
+    t3346-value [95] TLV { GprsTimer2 } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL,
+    t3448-value [107] TLV { GprsTimer2 } OPTIONAL,
+    cag-information-list [117] TLV-E { CagInformationList } OPTIONAL,
+    disaster-return-wait-range [44] TLV { RegistrationWaitRange } OPTIONAL,
+    extended-cag-information-list [113] TLV-E { ExtendedCagInformationList } OPTIONAL,
+    lower-bound-timer-value [58] TLV { GprsTimer3 } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-roaming [29] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    forbidden-tais-for-the-list-of-five-gs-forbidden-tracking-areas-for-regional-provision-of-service [30] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    access-technology-utilization-control [99] TLV { AccessTechnologyUtilizationControl } OPTIONAL
+}
+
+-- TS 24.501 8.2.19   CONFIGURATION UPDATE COMMAND
+ConfigurationUpdateCommand ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (84),
+    configuration-update-indication [13] TV4 { ConfigurationUpdateIndication } OPTIONAL,
+    five-g-guti [119] TLV-E { FiveGsMobileIdentity } OPTIONAL,
+    tai-list [84] TLV { FiveGsTrackingAreaIdentityList } OPTIONAL,
+    allowed-nssai [21] TLV { Nssai } OPTIONAL,
+    service-area-list [39] TLV { ServiceAreaList } OPTIONAL,
+    full-name-for-network [67] TLV { NetworkName } OPTIONAL,
+    short-name-for-network [69] TLV { NetworkName } OPTIONAL,
+    local-time-zone [70] TV { TimeZone } OPTIONAL,
+    universal-time-and-local-time-zone [71] TV { TimeZoneAndTime } OPTIONAL,
+    network-daylight-saving-time [73] TLV { DaylightSavingTime } OPTIONAL,
+    ladn-information [121] TLV-E { LadnInformation } OPTIONAL,
+    mico-indication [11] TV4 { MicoIndication } OPTIONAL,
+    network-slicing-indication [9] TV4 { NetworkSlicingIndication } OPTIONAL,
+    configured-nssai [49] TLV { Nssai } OPTIONAL,
+    rejected-nssai [17] TLV { RejectedNssai } OPTIONAL,
+    operator-defined-access-category-definitions [118] TLV-E { OperatorDefinedAccessCategoryDefinitions } OPTIONAL,
+    sms-indication [15] TV4 { SmsIndication } OPTIONAL,
+    t3447-value [108] TLV { GprsTimer3 } OPTIONAL,
+    cag-information-list [117] TLV-E { CagInformationList } OPTIONAL,
+    ue-radio-capability-id [103] TLV { UeRadioCapabilityId } OPTIONAL,
+    ue-radio-capability-id-deletion-indication [10] TV4 { UeRadioCapabilityIdDeletionIndication } OPTIONAL,
+    five-gs-registration-result [68] TLV { FiveGsRegistrationResult } OPTIONAL,
+    truncated-five-g-s-tmsi-configuration [27] TLV { Truncated5gSTmsiConfiguration } OPTIONAL,
+    additional-configuration-indication [12] TV4 { AdditionalConfigurationIndication } OPTIONAL,
+    extended-rejected-nssai [104] TLV { ExtendedRejectedNssai } OPTIONAL,
+    service-level-aa-container [114] TLV-E { ServiceLevelAaContainer } OPTIONAL,
+    nssrg-information [112] TLV-E { NssrgInformation } OPTIONAL,
+    disaster-roaming-wait-range [20] TLV { RegistrationWaitRange } OPTIONAL,
+    disaster-return-wait-range [44] TLV { RegistrationWaitRange } OPTIONAL,
+    list-of-plmns-to-be-used-in-disaster-condition [19] TLV { ListOfPlmnsToBeUsedInDisasterCondition } OPTIONAL,
+    extended-cag-information-list [113] TLV-E { ExtendedCagInformationList } OPTIONAL,
+    updated-peips-assistance-information [31] TLV { PeipsAssistanceInformation } OPTIONAL,
+    nsag-information [115] TLV-E { NsagInformation } OPTIONAL,
+    priority-indicator [14] TV4 { PriorityIndicator } OPTIONAL,
+    ran-timing-synchronization [75] TLV { RanTimingSynchronization } OPTIONAL,
+    extended-ladn-information [120] TLV-E { ExtendedLadnInformation } OPTIONAL,
+    alternative-nssai [76] TLV { AlternativeNssai } OPTIONAL,
+    s-nssai-location-validity-information [123] TLV-E { SnssaiLocationValidityInformation } OPTIONAL,
+    s-nssai-time-validity-information [91] TLV { SnssaiTimeValidityInformation } OPTIONAL,
+    discontinuous-coverage-maximum-time-offset [79] TLV { GprsTimer3 } OPTIONAL,
+    partially-allowed-nssai [116] TLV-E { PartialNssai } OPTIONAL,
+    partially-rejected-nssai [122] TLV-E { PartialNssai } OPTIONAL,
+    feature-authorization-indication [92] TLV { FeatureAuthorizationIndication } OPTIONAL,
+    on-demand-nssai [97] TLV { OnDemandNssai } OPTIONAL,
+    access-technology-utilization-control [99] TLV { AccessTechnologyUtilizationControl } OPTIONAL,
+    updated-lp-wusps-assistance-information [100] TLV { LpWuspsAssistanceInformation } OPTIONAL,
+    lp-wus-status [8] TV4 { LpWusStatus } OPTIONAL
+}
+
+-- TS 24.501 8.2.20   CONFIGURATION UPDATE COMPLETE
+ConfigurationUpdateComplete ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (85)
+}
+
+-- TS 24.501 8.2.21   IDENTITY REQUEST
+IdentityRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (91),
+    spare-half-octet-2 UInt4 (0),
+    identity-type FiveGsIdentityType
+}
+
+-- TS 24.501 8.2.22   IDENTITY RESPONSE
+IdentityResponse ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (92),
+    mobile-identity LV-E { FiveGsMobileIdentity }
+}
+
+-- TS 24.501 8.2.23   NOTIFICATION
+Notification ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (101),
+    spare-half-octet-2 UInt4 (0),
+    access-type AccessType
+}
+
+-- TS 24.501 8.2.24   NOTIFICATION RESPONSE
+NotificationResponse ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (102),
+    pdu-session-status [80] TLV { PduSessionStatus } OPTIONAL
+}
+
+-- TS 24.501 8.2.25   SECURITY MODE COMMAND
+SecurityModeCommand ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (93),
+    selected-nas-security-algorithms NasSecurityAlgorithms,
+    spare-half-octet-2 UInt4 (0),
+    ng-ksi NasKeySetIdentifier,
+    replayed-ue-security-capabilities LV { UeSecurityCapability },
+    imeisv-request [14] TV4 { ImeisvRequest } OPTIONAL,
+    selected-eps-nas-security-algorithms [87] TV { EpsNasSecurityAlgorithms } OPTIONAL,
+    additional-five-g-security-information [54] TLV { Additional5gSecurityInformation } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL,
+    abba [56] TLV { Abba } OPTIONAL,
+    replayed-s1-ue-security-capabilities [25] TLV { S1UeSecurityCapability } OPTIONAL,
+    aun3-device-security-key [85] TLV { Aun3DeviceSecurityKey } OPTIONAL
+}
+
+-- TS 24.501 8.2.26   SECURITY MODE COMPLETE
+SecurityModeComplete ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (94),
+    imeisv [119] TLV-E { FiveGsMobileIdentity } OPTIONAL,
+    nas-message-container [113] TLV-E { NasMessageContainer } OPTIONAL,
+    non-imeisv-pei [120] TLV-E { FiveGsMobileIdentity } OPTIONAL
+}
+
+-- TS 24.501 8.2.27   SECURITY MODE REJECT
+SecurityModeReject ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (95),
+    five-gmm-cause FiveGmmCause
+}
+
+-- TS 24.501 8.2.28   SECURITY PROTECTED 5GS NAS MESSAGE
+SecurityProtected5gsNasMessage ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType,
+    message-authentication-code OCTET STRING (SIZE (4)),
+    sequence-number UInt8,
+    plain-5gs-nas-message OCTET STRING (SIZE (2..65535))
+}
+
+-- TS 24.501 8.2.29   5GMM STATUS
+FiveGmmStatus ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (100),
+    five-gmm-cause FiveGmmCause
+}
+
+-- TS 24.501 8.2.30   CONTROL PLANE SERVICE REQUEST
+ControlPlaneServiceRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (79),
+    ng-ksi NasKeySetIdentifier,
+    control-plane-service-type ControlPlaneServiceType,
+    ciot-small-data-container [111] TLV { CiotSmallDataContainer } OPTIONAL,
+    payload-container-type [8] TV4 { PayloadContainerType } OPTIONAL,
+    payload-container [123] TLV-E { PayloadContainer } OPTIONAL,
+    pdu-session-id [18] TV { PduSessionIdentity2 } OPTIONAL,
+    pdu-session-status [80] TLV { PduSessionStatus } OPTIONAL,
+    release-assistance-indication [15] TV4 { ReleaseAssistanceIndication } OPTIONAL,
+    uplink-data-status [64] TLV { UplinkDataStatus } OPTIONAL,
+    nas-message-container [113] TLV-E { NasMessageContainer } OPTIONAL,
+    additional-information [36] TLV { AdditionalInformation } OPTIONAL,
+    allowed-pdu-session-status [37] TLV { AllowedPduSessionStatus } OPTIONAL,
+    ue-request-type [41] TLV { UeRequestType } OPTIONAL,
+    paging-restriction [40] TLV { PagingRestriction } OPTIONAL
+}
+
+-- TS 24.501 8.2.31   NETWORK SLICE-SPECIFIC AUTHENTICATION COMMAND
+NetworkSliceSpecificAuthenticationCommand ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (80),
+    s-nssai LV { Snssai },
+    eap-message LV-E { EapMessage }
+}
+
+-- TS 24.501 8.2.32   NETWORK SLICE-SPECIFIC AUTHENTICATION COMPLETE
+NetworkSliceSpecificAuthenticationComplete ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (81),
+    s-nssai LV { Snssai },
+    eap-message LV-E { EapMessage }
+}
+
+-- TS 24.501 8.2.33   NETWORK SLICE-SPECIFIC AUTHENTICATION RESULT
+NetworkSliceSpecificAuthenticationResult ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (82),
+    s-nssai LV { Snssai },
+    eap-message LV-E { EapMessage }
+}
+
+-- TS 24.501 8.2.34   RELAY KEY REQUEST
+RelayKeyRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (105),
+    prti ProSeRelayTransactionIdentity,
+    relay-key-request-parameters LV { RelayKeyRequestParameters }
+}
+
+-- TS 24.501 8.2.35   RELAY KEY ACCEPT
+RelayKeyAccept ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (106),
+    prti ProSeRelayTransactionIdentity,
+    relay-key-response-parameters LV-E { RelayKeyResponseParameters },
+    eap-message [120] TLV-E { EapMessage } OPTIONAL
+}
+
+-- TS 24.501 8.2.36   RELAY KEY REJECT
+RelayKeyReject ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (107),
+    prti ProSeRelayTransactionIdentity,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL
+}
+
+-- TS 24.501 8.2.37   RELAY AUTHENTICATION REQUEST
+RelayAuthenticationRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (108),
+    prti ProSeRelayTransactionIdentity,
+    eap-message LV-E { EapMessage }
+}
+
+-- TS 24.501 8.2.38   RELAY AUTHENTICATION RESPONSE
+RelayAuthenticationResponse ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (126),
+    spare-half-octet UInt4 (0),
+    security-header-type SecurityHeaderType (0),
+    message-type Nas5gmmMessageType (109),
+    prti ProSeRelayTransactionIdentity,
+    eap-message LV-E { EapMessage }
+}
+
+-- 5GSM messages and security envelope
+-- ===================================================================
+-- TS 24.501 8.3.7   PDU SESSION MODIFICATION REQUEST
+PduSessionModificationRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (201),
+    five-gsm-capability [40] TLV { FiveGsmCapability } OPTIONAL,
+    five-gsm-cause [89] TV { FiveGsmCause } OPTIONAL,
+    maximum-number-of-supported-packet-filters [85] TV { MaxNumberOfSupportedPacketFilters } OPTIONAL,
+    always-on-pdu-session-requested [11] TV4 { AlwaysOnPduSessionRequested } OPTIONAL,
+    integrity-protection-maximum-data-rate [19] TV { IntegrityProtectionMaximumDataRate } OPTIONAL,
+    requested-qos-rules [122] TLV-E { RequestedQosRules } OPTIONAL,
+    requested-qos-flow-descriptions [121] TLV-E { RequestedQosFlowDescriptions } OPTIONAL,
+    mapped-eps-bearer-contexts [117] TLV-E { MappedEpsBearerContexts } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { UplinkExtendedProtocolConfigurationOptions } OPTIONAL,
+    port-management-information-container [116] TLV-E { PortManagementInformationContainer } OPTIONAL,
+    ip-header-compression-configuration [102] TLV { IpHeaderCompressionConfiguration } OPTIONAL,
+    ethernet-header-compression-configuration [31] TLV { EthernetHeaderCompressionConfiguration } OPTIONAL,
+    requested-mbs-container [112] TLV-E { RequestedMbsContainer } OPTIONAL,
+    service-level-aa-container [114] TLV-E { ServiceLevelAaContainer } OPTIONAL,
+    non-3gpp-delay-budget [115] TLV-E { Non3gppDelayBudget } OPTIONAL,
+    ursp-rule-enforcement-reports [54] TLV { UrspRuleEnforcementReports } OPTIONAL,
+    non-3gpp-device-information [124] TLV-E { Non3gppDeviceInformation } OPTIONAL,
+    unknown-information-elements UnknownInformationElements OPTIONAL
+}
+
+-- TS 24.501 8.3.1   PDU SESSION ESTABLISHMENT REQUEST
+PduSessionEstablishmentRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (193),
+    integrity-protection-maximum-data-rate IntegrityProtectionMaximumDataRate,
+    pdu-session-type [9] TV4 { PduSessionType } OPTIONAL,
+    ssc-mode [10] TV4 { SscMode } OPTIONAL,
+    five-gsm-capability [40] TLV { FiveGsmCapability } OPTIONAL,
+    maximum-number-of-supported-packet-filters [85] TV { MaxNumberOfSupportedPacketFilters } OPTIONAL,
+    always-on-pdu-session-requested [11] TV4 { AlwaysOnPduSessionRequested } OPTIONAL,
+    sm-pdu-dn-request-container [57] TLV { SmPduDnRequestContainer } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { UplinkExtendedProtocolConfigurationOptions } OPTIONAL,
+    ip-header-compression-configuration [102] TLV { IpHeaderCompressionConfiguration } OPTIONAL,
+    ds-tt-ethernet-port-mac-address [110] TLV { DsTtEthernetPortMacAddress } OPTIONAL,
+    ue-ds-tt-residence-time [111] TLV { UeDsTtResidenceTime } OPTIONAL,
+    port-management-information-container [116] TLV-E { PortManagementInformationContainer } OPTIONAL,
+    ethernet-header-compression-configuration [31] TLV { EthernetHeaderCompressionConfiguration } OPTIONAL,
+    suggested-interface-identifier [41] TLV { PduAddress } OPTIONAL,
+    service-level-aa-container [114] TLV-E { ServiceLevelAaContainer } OPTIONAL,
+    requested-mbs-container [112] TLV-E { RequestedMbsContainer } OPTIONAL,
+    pdu-session-pair-id [52] TLV { PduSessionPairId } OPTIONAL,
+    rsn [53] TLV { Rsn } OPTIONAL,
+    ursp-rule-enforcement-reports [54] TLV { UrspRuleEnforcementReports } OPTIONAL
+}
+
+-- TS 24.501 8.3.2   PDU SESSION ESTABLISHMENT ACCEPT
+PduSessionEstablishmentAccept ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (194),
+    selected-ssc-mode SscMode,
+    selected-pdu-session-type PduSessionType,
+    authorized-qos-rules LV-E { RequestedQosRules },
+    session-ambr LV { SessionAmbr },
+    five-gsm-cause [89] TV { FiveGsmCause } OPTIONAL,
+    pdu-address [41] TLV { PduAddress } OPTIONAL,
+    rq-timer-value [86] TV { GprsTimer } OPTIONAL,
+    s-nssai [34] TLV { Snssai } OPTIONAL,
+    always-on-pdu-session-indication [8] TV4 { AlwaysOnPduSessionIndication } OPTIONAL,
+    mapped-eps-bearer-contexts [117] TLV-E { MappedEpsBearerContexts } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL,
+    authorized-qos-flow-descriptions [121] TLV-E { RequestedQosFlowDescriptions } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { DownlinkExtendedProtocolConfigurationOptions } OPTIONAL,
+    dnn [37] TLV { Dnn } OPTIONAL,
+    five-gsm-network-feature-support [23] TLV { FiveGsmNetworkFeatureSupport } OPTIONAL,
+    serving-plmn-rate-control [24] TLV { ServingPlmnRateControl } OPTIONAL,
+    atsss-container [119] TLV-E { AtsssContainer } OPTIONAL,
+    control-plane-only-indication [12] TV4 { ControlPlaneOnlyIndication } OPTIONAL,
+    ip-header-compression-configuration [102] TLV { IpHeaderCompressionConfiguration } OPTIONAL,
+    ethernet-header-compression-configuration [31] TLV { EthernetHeaderCompressionConfiguration } OPTIONAL,
+    service-level-aa-container [114] TLV-E { ServiceLevelAaContainer } OPTIONAL,
+    received-mbs-container [113] TLV-E { ReceivedMbsContainer } OPTIONAL,
+    n3qai [112] TLV-E { N3qai } OPTIONAL,
+    protocol-description [115] TLV-E { ProtocolDescription } OPTIONAL,
+    ecn-marking-for-l4s-indication [56] TLV { EcnMarkingForL4sIndication } OPTIONAL
+}
+
+-- TS 24.501 8.3.3   PDU SESSION ESTABLISHMENT REJECT
+PduSessionEstablishmentReject ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (195),
+    five-gsm-cause FiveGsmCause,
+    back-off-timer-value [55] TLV { GprsTimer3 } OPTIONAL,
+    allowed-ssc-mode [15] TV4 { AllowedSscMode } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL,
+    five-gsm-congestion-re-attempt-indicator [97] TLV { FiveGsmCongestionReattemptIndicator } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { DownlinkExtendedProtocolConfigurationOptions } OPTIONAL,
+    re-attempt-indicator [29] TLV { ReattemptIndicator } OPTIONAL,
+    service-level-aa-container [114] TLV-E { ServiceLevelAaContainer } OPTIONAL,
+    atsss-container [119] TLV-E { AtsssContainer } OPTIONAL
+}
+
+-- TS 24.501 8.3.4   PDU SESSION AUTHENTICATION COMMAND
+PduSessionAuthenticationCommand ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (197),
+    eap-message LV-E { EapMessage },
+    extended-protocol-configuration-options [123] TLV-E { DownlinkExtendedProtocolConfigurationOptions } OPTIONAL
+}
+
+-- TS 24.501 8.3.5   PDU SESSION AUTHENTICATION COMPLETE
+PduSessionAuthenticationComplete ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (198),
+    eap-message LV-E { EapMessage },
+    extended-protocol-configuration-options [123] TLV-E { UplinkExtendedProtocolConfigurationOptions } OPTIONAL
+}
+
+-- TS 24.501 8.3.6   PDU SESSION AUTHENTICATION RESULT
+PduSessionAuthenticationResult ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (199),
+    eap-message [120] TLV-E { EapMessage } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { DownlinkExtendedProtocolConfigurationOptions } OPTIONAL
+}
+
+-- TS 24.501 8.3.8   PDU SESSION MODIFICATION REJECT
+PduSessionModificationReject ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (202),
+    five-gsm-cause FiveGsmCause,
+    back-off-timer-value [55] TLV { GprsTimer3 } OPTIONAL,
+    five-gsm-congestion-re-attempt-indicator [97] TLV { FiveGsmCongestionReattemptIndicator } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { DownlinkExtendedProtocolConfigurationOptions } OPTIONAL,
+    re-attempt-indicator [29] TLV { ReattemptIndicator } OPTIONAL
+}
+
+-- TS 24.501 8.3.9   PDU SESSION MODIFICATION COMMAND
+PduSessionModificationCommand ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (203),
+    five-gsm-cause [89] TV { FiveGsmCause } OPTIONAL,
+    session-ambr [42] TLV { SessionAmbr } OPTIONAL,
+    rq-timer-value [86] TV { GprsTimer } OPTIONAL,
+    always-on-pdu-session-indication [8] TV4 { AlwaysOnPduSessionIndication } OPTIONAL,
+    authorized-qos-rules [122] TLV-E { RequestedQosRules } OPTIONAL,
+    mapped-eps-bearer-contexts [117] TLV-E { MappedEpsBearerContexts } OPTIONAL,
+    authorized-qos-flow-descriptions [121] TLV-E { RequestedQosFlowDescriptions } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { DownlinkExtendedProtocolConfigurationOptions } OPTIONAL,
+    atsss-container [119] TLV-E { AtsssContainer } OPTIONAL,
+    ip-header-compression-configuration [102] TLV { IpHeaderCompressionConfiguration } OPTIONAL,
+    port-management-information-container [116] TLV-E { PortManagementInformationContainer } OPTIONAL,
+    serving-plmn-rate-control [30] TLV { ServingPlmnRateControl } OPTIONAL,
+    ethernet-header-compression-configuration [31] TLV { EthernetHeaderCompressionConfiguration } OPTIONAL,
+    received-mbs-container [113] TLV-E { ReceivedMbsContainer } OPTIONAL,
+    service-level-aa-container [114] TLV-E { ServiceLevelAaContainer } OPTIONAL,
+    alternative-s-nssai [90] TLV { Snssai } OPTIONAL,
+    n3qai [112] TLV-E { N3qai } OPTIONAL,
+    protocol-description [115] TLV-E { ProtocolDescription } OPTIONAL,
+    ecn-marking-for-l4s-indication [56] TLV { EcnMarkingForL4sIndication } OPTIONAL
+}
+
+-- TS 24.501 8.3.10   PDU SESSION MODIFICATION COMPLETE
+PduSessionModificationComplete ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (204),
+    extended-protocol-configuration-options [123] TLV-E { UplinkExtendedProtocolConfigurationOptions } OPTIONAL,
+    port-management-information-container [116] TLV-E { PortManagementInformationContainer } OPTIONAL
+}
+
+-- TS 24.501 8.3.11   PDU SESSION MODIFICATION COMMAND REJECT
+PduSessionModificationCommandReject ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (205),
+    five-gsm-cause FiveGsmCause,
+    extended-protocol-configuration-options [123] TLV-E { UplinkExtendedProtocolConfigurationOptions } OPTIONAL
+}
+
+-- TS 24.501 8.3.12   PDU SESSION RELEASE REQUEST
+PduSessionReleaseRequest ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (209),
+    five-gsm-cause [89] TV { FiveGsmCause } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { UplinkExtendedProtocolConfigurationOptions } OPTIONAL
+}
+
+-- TS 24.501 8.3.13   PDU SESSION RELEASE REJECT
+PduSessionReleaseReject ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (210),
+    five-gsm-cause FiveGsmCause,
+    extended-protocol-configuration-options [123] TLV-E { DownlinkExtendedProtocolConfigurationOptions } OPTIONAL
+}
+
+-- TS 24.501 8.3.14   PDU SESSION RELEASE COMMAND
+PduSessionReleaseCommand ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (211),
+    five-gsm-cause FiveGsmCause,
+    back-off-timer-value [55] TLV { GprsTimer3 } OPTIONAL,
+    eap-message [120] TLV-E { EapMessage } OPTIONAL,
+    five-gsm-congestion-re-attempt-indicator [97] TLV { FiveGsmCongestionReattemptIndicator } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { DownlinkExtendedProtocolConfigurationOptions } OPTIONAL,
+    access-type [13] TV4 { AccessType } OPTIONAL,
+    service-level-aa-container [114] TLV-E { ServiceLevelAaContainer } OPTIONAL,
+    alternative-s-nssai [90] TLV { Snssai } OPTIONAL
+}
+
+-- TS 24.501 8.3.15   PDU SESSION RELEASE COMPLETE
+PduSessionReleaseComplete ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (212),
+    five-gsm-cause [89] TV { FiveGsmCause } OPTIONAL,
+    extended-protocol-configuration-options [123] TLV-E { UplinkExtendedProtocolConfigurationOptions } OPTIONAL
+}
+
+-- TS 24.501 8.3.16   5GSM STATUS
+FiveGsmStatus ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (214),
+    five-gsm-cause FiveGsmCause
+}
+
+-- TS 24.501 8.3.17   SERVICE-LEVEL AUTHENTICATION COMMAND
+ServiceLevelAuthenticationCommand ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (216),
+    service-level-aa-container LV-E { ServiceLevelAaContainer }
+}
+
+-- TS 24.501 8.3.18   SERVICE-LEVEL AUTHENTICATION COMPLETE
+ServiceLevelAuthenticationComplete ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (217),
+    service-level-aa-container LV-E { ServiceLevelAaContainer }
+}
+
+-- TS 24.501 8.3.19   REMOTE UE REPORT
+RemoteUeReport ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (218),
+    remote-ue-context-connected [118] TLV-E { RemoteUeContextList } OPTIONAL,
+    remote-ue-context-disconnected [112] TLV-E { RemoteUeContextList } OPTIONAL
+}
+
+-- TS 24.501 8.3.20   REMOTE UE REPORT RESPONSE
+RemoteUeReportResponse ::= SEQUENCE {
+    extended-protocol-discriminator ExtendedProtocolDiscriminator (46),
+    pdu-session-identity UInt8,
+    procedure-transaction-identity UInt8,
+    message-type NasMessageType (219)
+}
+
+-- Shared information elements
+-- ===================================================================
+-- TS 24.501 9.11.2.1   Additional information
+AdditionalInformation ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..255))
+}
+
+-- TS 24.501 9.11.2.1A   Access type
+AccessType ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    access-type AccessTypeValue
+}
+
+-- TS 24.501 9.11.2.1B   DNN
+Dnn ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..100))
+}
+
+-- TS 24.501 9.11.2.2   EAP message
+EapMessage ::= SEQUENCE {
+    value OCTET STRING (SIZE (4..1501))
+}
+
+-- TS 24.501 9.11.2.3   GPRS timer
+GprsTimer ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.2.4   GPRS timer 2
+GprsTimer2 ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.2.5   GPRS timer 3
+GprsTimer3 ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.2.6   Intra N1 mode NAS transparent container
+IntraN1ModeNasTransparentContainer ::= SEQUENCE {
+    message-authentication-code UInt32,
+    type-of-ciphering-algorithm FiveGCipheringAlgorithm,
+    type-of-integrity-protection-algorithm FiveGIntegrityProtectionAlgorithm,
+    spare-region-1 UInt3 (0),
+    kacf Boolean,
+    tsc Boolean,
+    key-set-identifier-in-5-g UInt3,
+    sequence-number UInt8
+}
+
+-- TS 24.501 9.11.2.7   N1 mode to S1 mode NAS transparent container
+N1ModeToS1ModeNasTransparentContainer ::= SEQUENCE {
+    sequence-number UInt8
+}
+
+-- TS 24.501 9.11.2.8   S-NSSAI
+Snssai ::= SEQUENCE {
+    sst UInt8,
+    sd UInt24 OPTIONAL,
+    mapped-hplmn-sst UInt8 OPTIONAL,
+    mapped-hplmn-sd UInt24 OPTIONAL
+}
+
+-- TS 24.501 9.11.2.9   S1 mode to N1 mode NAS transparent container
+S1ModeToN1ModeNasTransparentContainer ::= SEQUENCE {
+    message-authentication-code UInt32,
+    type-of-ciphering-algorithm FiveGCipheringAlgorithm,
+    type-of-integrity-protection-algorithm FiveGIntegrityProtectionAlgorithm,
+    spare-region-1 UInt1 (0),
+    ncc UInt3,
+    tsc Boolean,
+    key-set-identifier-in-5-g UInt3,
+    spare-region-2 UInt8 (0),
+    spare-region-3 UInt8 (0)
+}
+
+-- TS 24.501 9.11.2.19   Time duration
+TimeDuration ::= SEQUENCE {
+    value OCTET STRING (SIZE (3))
+}
+
+-- TS 24.501 9.11.2.20   Unavailability information
+UnavailabilityInformation ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..7))
+}
+
+-- TS 24.501 9.11.2.21   Unavailability configuration
+UnavailabilityConfiguration ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..7))
+}
+
+-- 5GMM information elements and structures
+-- ===================================================================
+-- TS 24.501 9.11.3.1   5GMM capability
+FiveGmmCapability ::= SEQUENCE {
+    sgc Boolean,
+    five-g-iphc-cp-cio-t Boolean,
+    n3-data Boolean,
+    five-g-cp-cio-t Boolean,
+    restrict-ec Boolean,
+    lpp Boolean,
+    ho-attach Boolean,
+    s1-mode Boolean,
+    racs Boolean OPTIONAL,
+    nssaa Boolean OPTIONAL,
+    five-g-lcs Boolean OPTIONAL,
+    v2-xcnpc5 Boolean OPTIONAL,
+    v2-xcepc5 Boolean OPTIONAL,
+    v2-x-uu Boolean OPTIONAL,
+    five-g-up-cio-t Boolean OPTIONAL,
+    five-gs-rvcc Boolean OPTIONAL,
+    n-5-g-pro-se-l2relay Boolean OPTIONAL,
+    n-5-g-pro-se-dc Boolean OPTIONAL,
+    n-5-g-pro-se-dd Boolean OPTIONAL,
+    er-nssai Boolean OPTIONAL,
+    five-g-ehc-cp-cio-t Boolean OPTIONAL,
+    multiple-up Boolean OPTIONAL,
+    wusa Boolean OPTIONAL,
+    cag Boolean OPTIONAL,
+    pr Boolean OPTIONAL,
+    rpr Boolean OPTIONAL,
+    piv Boolean OPTIONAL,
+    ncr Boolean OPTIONAL,
+    nr-pssi Boolean OPTIONAL,
+    n-5-g-pro-se-l3rmt Boolean OPTIONAL,
+    n-5-g-pro-se-l2rmt Boolean OPTIONAL,
+    n-5-g-pro-se-l3relay Boolean OPTIONAL,
+    mpsiu Boolean OPTIONAL,
+    uas Boolean OPTIONAL,
+    nsag Boolean OPTIONAL,
+    ex-cag Boolean OPTIONAL,
+    ssnpnsi Boolean OPTIONAL,
+    event-notification Boolean OPTIONAL,
+    mint Boolean OPTIONAL,
+    nssrg Boolean OPTIONAL,
+    sbts Boolean OPTIONAL,
+    nsr Boolean OPTIONAL,
+    ladn-ds Boolean OPTIONAL,
+    rantiming Boolean OPTIONAL,
+    eci Boolean OPTIONAL,
+    esi Boolean OPTIONAL,
+    rcman Boolean OPTIONAL,
+    rcmap Boolean OPTIONAL,
+    n-5-g-pro-se-l2end Boolean OPTIONAL,
+    n-5-g-pro-se-l3-u2-u-relay Boolean OPTIONAL,
+    n-5-g-pro-se-l2-u2-u-relay Boolean OPTIONAL,
+    rslps Boolean OPTIONAL,
+    sbns Boolean OPTIONAL,
+    un-per Boolean OPTIONAL,
+    a2-xnpc5 Boolean OPTIONAL,
+    a2-xepc5 Boolean OPTIONAL,
+    a2-x-uu Boolean OPTIONAL,
+    slvi Boolean OPTIONAL,
+    temp-ns Boolean OPTIONAL,
+    supl Boolean OPTIONAL,
+    lcs-upp Boolean OPTIONAL,
+    pns Boolean OPTIONAL,
+    rslp Boolean OPTIONAL,
+    n-5-g-pro-se-l3end Boolean OPTIONAL,
+    lp-wuspsai-si Boolean OPTIONAL,
+    atuc Boolean OPTIONAL,
+    rslppu Boolean OPTIONAL,
+    rslpvu Boolean OPTIONAL,
+    nsuc Boolean OPTIONAL,
+    rslpl Boolean OPTIONAL,
+    nvl-satnr Boolean OPTIONAL,
+    mcsiu Boolean OPTIONAL,
+    lwd Boolean OPTIONAL,
+    ef5-l Boolean OPTIONAL,
+    mint-eps Boolean OPTIONAL,
+    n-5-g-pro-se-l2-imrelay Boolean OPTIONAL,
+    n-5-g-pro-se-l3-imrelay Boolean OPTIONAL,
+    mlcsup Boolean OPTIONAL,
+    n-5-g-pro-se-mci Boolean OPTIONAL,
+    ophpae Boolean OPTIONAL,
+    spare-region-1 UInt8 (0) OPTIONAL,
+    spare-region-2 UInt8 (0) OPTIONAL,
+    spare-region-3 UInt8 (0) OPTIONAL
+}
+
+-- TS 24.501 9.11.3.2   5GMM cause
+FiveGmmCause ::= SEQUENCE {
+    cause-value FiveGmmCauseValue
+}
+
+-- TS 24.501 9.11.3.2A   5GS DRX parameters
+FiveGsDrxParameters ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    drx-value FiveGsDrxValue
+}
+
+-- TS 24.501 9.11.3.3   5GS identity type
+FiveGsIdentityType ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    type-ofidentity FiveGsIdentityTypeValue
+}
+
+-- TS 24.501 9.11.3.4   5GS mobile identity
+FiveGsMobileIdentity ::= SEQUENCE {
+    type-of-identity FiveGsMobileIdentityType,
+    guti-or-stmsi-fixed-bits UInt5 (30) OPTIONAL,
+    identity-digit-1 UInt4 OPTIONAL,
+    odd-even-indication Boolean OPTIONAL,
+    supi-format SupiFormat OPTIONAL,
+    suci-spare-bit8 UInt1 (0) OPTIONAL,
+    suci-spare-bit4 UInt1 (0) OPTIONAL,
+    mauri Boolean OPTIONAL,
+    mac-spare-bits UInt4 (0) OPTIONAL,
+    no-identity-spare-bits UInt5 (0) OPTIONAL,
+    eui64-spare-bits UInt5 (0) OPTIONAL,
+    identity CHOICE {
+        five-g-guti [2] FiveGsGutiIdentity,
+        imei-or-imeisv [PRIVATE 1] ImeiOrImeisvIdentity,
+        suci [1] SuciIdentity,
+        five-g-s-tmsi [4] FiveGsSTmsiIdentity,
+        mac-address [6] MacAddressIdentity,
+        eui64 [7] Eui64Identity,
+        no-identity [0] NoIdentity
+    }
+}
+
+FiveGsGutiIdentity ::= SEQUENCE {
+    mcc-digit-2 UInt4,
+    mcc-digit-1 UInt4,
+    mnc-digit-3 UInt4,
+    mcc-digit-3 UInt4,
+    mnc-digit-2 UInt4,
+    mnc-digit-1 UInt4,
+    amf-region-id UInt8,
+    amf-set-id UInt10,
+    amf-pointer UInt6,
+    five-g-tmsi UInt32
+}
+
+FiveGsSTmsiIdentity ::= SEQUENCE {
+    amf-set-id UInt10,
+    amf-pointer UInt6,
+    five-g-tmsi UInt32
+}
+
+ImeiOrImeisvIdentity ::= SEQUENCE {
+    identity-digits OCTET STRING (SIZE (7..8))
+}
+
+SuciIdentity ::= CHOICE {
+    suci-imsi [0] SuciImsiContent,
+    suci-nai [PRIVATE 1] SuciNaiContent
+}
+
+SuciImsiContent ::= SEQUENCE {
+    mcc-digit-2 UInt4,
+    mcc-digit-1 UInt4,
+    mnc-digit-3 UInt4,
+    mcc-digit-3 UInt4,
+    mnc-digit-2 UInt4,
+    mnc-digit-1 UInt4,
+    routing-indicator-digit-2 UInt4,
+    routing-indicator-digit-1 UInt4,
+    routing-indicator-digit-4 UInt4,
+    routing-indicator-digit-3 UInt4,
+    spare-region-1 UInt4 (0),
+    protection-scheme-id ProtectionSchemeId,
+    home-network-public-key-identifier UInt8 (0..254),
+    scheme-output CHOICE {
+        msin-digits [0] OCTET STRING (SIZE (1..65527)),
+        encrypted-scheme-output [PRIVATE 1] OCTET STRING (SIZE (1..65527))
+    }
+}
+
+SuciNaiContent ::= SEQUENCE {
+    suci-nai OCTET STRING (SIZE (1..65534))
+}
+
+MacAddressIdentity ::= SEQUENCE {
+    mac-address OCTET STRING (SIZE (6))
+}
+
+Eui64Identity ::= SEQUENCE {
+    eui64 OCTET STRING (SIZE (8))
+}
+
+NoIdentity ::= SEQUENCE {}
+
+-- TS 24.501 9.11.3.5   5GS network feature support
+FiveGsNetworkFeatureSupport ::= SEQUENCE {
+    mpsi Boolean,
+    iwk-n26 Boolean,
+    emf FiveGsEmfValue,
+    emc FiveGsEmcValue,
+    ims-vo-ps-n3-gpp Boolean,
+    ims-vo-ps-3-gpp Boolean,
+    five-g-up-cio-t Boolean OPTIONAL,
+    five-g-iphc-cp-cio-t Boolean OPTIONAL,
+    n3-data Boolean OPTIONAL,
+    five-g-cp-cio-t Boolean OPTIONAL,
+    restrict-ec RestrictEcValue OPTIONAL,
+    mcsi Boolean OPTIONAL,
+    emcn3 Boolean OPTIONAL,
+    un-per Boolean OPTIONAL,
+    pr Boolean OPTIONAL,
+    rpr Boolean OPTIONAL,
+    piv Boolean OPTIONAL,
+    ncr Boolean OPTIONAL,
+    five-g-ehc-cp-cio-t Boolean OPTIONAL,
+    ats-ind Boolean OPTIONAL,
+    five-g-lcs Boolean OPTIONAL,
+    spare-region-1 UInt2 (0) OPTIONAL,
+    ef5-l Boolean OPTIONAL,
+    mlcsup Boolean OPTIONAL,
+    rslp Boolean OPTIONAL,
+    supl Boolean OPTIONAL,
+    lcs-upp Boolean OPTIONAL,
+    naps Boolean OPTIONAL
+}
+
+-- TS 24.501 9.11.3.6   5GS registration result
+FiveGsRegistrationResult ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    disaster-roaming-registration-result-value Boolean,
+    emergency-registered Boolean,
+    nssaa-performed Boolean,
+    sms-allowed Boolean,
+    five-gs-registration-result-value FiveGsRegistrationResultValue
+}
+
+-- TS 24.501 9.11.3.7   5GS registration type
+FiveGsRegistrationType ::= SEQUENCE {
+    for Boolean,
+    five-gs-registration-type-value FiveGsRegistrationTypeValue
+}
+
+-- TS 24.501 9.11.3.8   5GS tracking area identity
+FiveGsTrackingAreaIdentity ::= SEQUENCE {
+    mcc-digit-2 UInt4,
+    mcc-digit-1 UInt4,
+    mnc-digit-3 UInt4,
+    mcc-digit-3 UInt4,
+    mnc-digit-2 UInt4,
+    mnc-digit-1 UInt4,
+    tac UInt24
+}
+
+TrackingAreaCode ::= SEQUENCE {
+    tac UInt24
+}
+
+-- TS 24.501 9.11.3.9   5GS tracking area identity list
+FiveGsTrackingAreaIdentityList ::= SEQUENCE {
+    partial-tracking-area-identity-lists SEQUENCE OF PartialTrackingAreaIdentityList
+}
+
+PartialTrackingAreaIdentityList ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    type-of-list TrackingAreaListType,
+    number-of-elements UInt5,
+    content CHOICE {
+        non-consecutive-tac-list [0] NonConsecutiveTacList,
+        consecutive-tac-list [1] ConsecutiveTacList,
+        different-plmn-tai-list [2] DifferentPlmnTaiList
+    }
+}
+
+NonConsecutiveTacList ::= SEQUENCE {
+    plmn PlmnIdentity,
+    tacs SEQUENCE OF TrackingAreaCode
+}
+
+ConsecutiveTacList ::= SEQUENCE {
+    plmn PlmnIdentity,
+    first-tac TrackingAreaCode
+}
+
+DifferentPlmnTaiList ::= SEQUENCE {
+    tai-entries SEQUENCE OF FiveGsTrackingAreaIdentity
+}
+
+-- TS 24.501 9.11.3.9A   5GS update type
+FiveGsUpdateType ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    eps-pnb-cio-t UInt2,
+    five-gs-pnb-cio-t FiveGsPnbCiotValue,
+    ng-ran-rcu Boolean,
+    sms-requested Boolean
+}
+
+-- TS 24.501 9.11.3.10   ABBA
+Abba ::= SEQUENCE {
+    value OCTET STRING (SIZE (2..255))
+}
+
+-- TS 24.501 9.11.3.12   Additional 5G security information
+Additional5gSecurityInformation ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    rinmr Boolean,
+    hdp Boolean
+}
+
+-- TS 24.501 9.11.3.12A   Additional information requested
+AdditionalInformationRequested ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    cipher-key Boolean
+}
+
+-- TS 24.501 9.11.3.13   Allowed PDU session status
+AllowedPduSessionStatus ::= SEQUENCE {
+    psi-7 Boolean,
+    psi-6 Boolean,
+    psi-5 Boolean,
+    psi-4 Boolean,
+    psi-3 Boolean,
+    psi-2 Boolean,
+    psi-1 Boolean,
+    psi-0 Boolean,
+    psi-15 Boolean,
+    psi-14 Boolean,
+    psi-13 Boolean,
+    psi-12 Boolean,
+    psi-11 Boolean,
+    psi-10 Boolean,
+    psi-9 Boolean,
+    psi-8 Boolean,
+    spare-region-1 UInt8 (0) OPTIONAL,
+    spare-region-2 UInt8 (0) OPTIONAL,
+    spare-region-3 UInt8 (0) OPTIONAL,
+    spare-region-4 UInt8 (0) OPTIONAL,
+    spare-region-5 UInt8 (0) OPTIONAL,
+    spare-region-6 UInt8 (0) OPTIONAL,
+    spare-region-7 UInt8 (0) OPTIONAL,
+    spare-region-8 UInt8 (0) OPTIONAL,
+    spare-region-9 UInt8 (0) OPTIONAL,
+    spare-region-10 UInt8 (0) OPTIONAL,
+    spare-region-11 UInt8 (0) OPTIONAL,
+    spare-region-12 UInt8 (0) OPTIONAL,
+    spare-region-13 UInt8 (0) OPTIONAL,
+    spare-region-14 UInt8 (0) OPTIONAL,
+    spare-region-15 UInt8 (0) OPTIONAL,
+    spare-region-16 UInt8 (0) OPTIONAL,
+    spare-region-17 UInt8 (0) OPTIONAL,
+    spare-region-18 UInt8 (0) OPTIONAL,
+    spare-region-19 UInt8 (0) OPTIONAL,
+    spare-region-20 UInt8 (0) OPTIONAL,
+    spare-region-21 UInt8 (0) OPTIONAL,
+    spare-region-22 UInt8 (0) OPTIONAL,
+    spare-region-23 UInt8 (0) OPTIONAL,
+    spare-region-24 UInt8 (0) OPTIONAL,
+    spare-region-25 UInt8 (0) OPTIONAL,
+    spare-region-26 UInt8 (0) OPTIONAL,
+    spare-region-27 UInt8 (0) OPTIONAL,
+    spare-region-28 UInt8 (0) OPTIONAL,
+    spare-region-29 UInt8 (0) OPTIONAL,
+    spare-region-30 UInt8 (0) OPTIONAL
+}
+
+-- TS 24.501 9.11.3.14   Authentication failure parameter
+AuthenticationFailureParameter ::= SEQUENCE {
+    value OCTET STRING (SIZE (14))
+}
+
+-- TS 24.501 9.11.3.15   Authentication parameter AUTN
+AuthenticationParameterAutn ::= SEQUENCE {
+    value OCTET STRING (SIZE (16))
+}
+
+-- TS 24.501 9.11.3.16   Authentication parameter RAND
+AuthenticationParameterRand ::= SEQUENCE {
+    value OCTET STRING (SIZE (16))
+}
+
+-- TS 24.501 9.11.3.17   Authentication response parameter
+AuthenticationResponseParameter ::= SEQUENCE {
+    value OCTET STRING (SIZE (16))
+}
+
+-- TS 24.501 9.11.3.18   Configuration update indication
+ConfigurationUpdateIndication ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    red Boolean,
+    ack Boolean
+}
+
+-- TS 24.501 9.11.3.18A   CAG information list
+CagInformationList ::= SEQUENCE {
+    entries SEQUENCE OF CagInformationListEntry
+}
+
+CagInformationListEntry ::= SEQUENCE {
+    length-of-entry-contents Length8 (4..255),
+    mcc-digit-2 UInt4,
+    mcc-digit-1 UInt4,
+    mnc-digit-3 UInt4,
+    mcc-digit-3 UInt4,
+    mnc-digit-2 UInt4,
+    mnc-digit-1 UInt4,
+    spare-region-1 UInt6 (0),
+    spare-bit-2 UInt1,
+    cag-only Boolean,
+    cag-ids SEQUENCE OF CagId
+}
+
+CagId ::= SEQUENCE {
+    cag-id UInt32
+}
+
+-- TS 24.501 9.11.3.18B   CIoT small data container
+CiotSmallDataContainer ::= SEQUENCE {
+    data-type CiotDataContainerDataType,
+    contents CHOICE {
+        control-plane-user-data [0] CiotControlPlaneUserData,
+        sms-data [1] CiotSmsData,
+        location-services-message [2] CiotLocationServicesMessage
+    }
+}
+
+CiotControlPlaneUserData ::= SEQUENCE {
+    ddx CiotDownlinkDataExpected,
+    pdu-session-identity CiotPduSessionIdentity,
+    control-plane-user-data OCTET STRING (SIZE (1..254))
+}
+
+CiotSmsData ::= SEQUENCE {
+    spare-bits UInt5 (0),
+    sms-message OCTET STRING (SIZE (1..254))
+}
+
+CiotLocationServicesMessage ::= SEQUENCE {
+    ddx CiotDownlinkDataExpected,
+    spare-bits UInt3 (0),
+    length-of-additional-information Size8 (0..253),
+    additional-information OCTET STRING (SIZE (0..253)),
+    location-services-message OCTET STRING (SIZE (0..253))
+}
+
+-- TS 24.501 9.11.3.18C   Ciphering key data
+CipheringKeyData ::= SEQUENCE {
+    ciphering-data-sets SEQUENCE OF CipheringDataSet
+}
+
+CipheringDataSet ::= SEQUENCE {
+    ciphering-set-id UInt16,
+    ciphering-key OCTET STRING,
+    spare-region-1 UInt3 (0),
+    c0-length UInt5 (0..16),
+    c0 OCTET STRING (SIZE (0..16)),
+    eutra-pos-sib-length-spare-bits UInt4 (0),
+    eutra-pos-sib-length UInt4,
+    eutra-pos-sib-applicability OCTET STRING (SIZE (0..15)),
+    nr-pos-sib-length-spare-bits UInt4 (0),
+    nr-pos-sib-length UInt4,
+    nr-pos-sib-applicability OCTET STRING (SIZE (0..15)),
+    validity-start-time OCTET STRING (SIZE (5)),
+    validity-duration UInt16,
+    length-of-tais-list Length8 (0..112),
+    tais-list FiveGsTrackingAreaIdentityList OPTIONAL
+}
+
+-- TS 24.501 9.11.3.18D   Control plane service type
+ControlPlaneServiceType ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    control-plane-service-typevalue ControlPlaneServiceTypeValue
+}
+
+-- TS 24.501 9.11.3.19   Daylight saving time
+DaylightSavingTime ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.3.20   De-registration type
+DeRegistrationType ::= SEQUENCE {
+    switchoff Boolean,
+    re-registration-required Boolean,
+    access-type DeregistrationAccessTypeValue
+}
+
+-- TS 24.501 9.11.3.23   Emergency number list
+EmergencyNumberList ::= SEQUENCE {
+    value OCTET STRING (SIZE (3..48))
+}
+
+-- TS 24.501 9.11.3.23A   EPS bearer context status
+EpsBearerContextStatus ::= SEQUENCE {
+    value OCTET STRING (SIZE (2))
+}
+
+-- TS 24.501 9.11.3.24   EPS NAS message container
+EpsNasMessageContainer ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..65535))
+}
+
+-- TS 24.501 9.11.3.25   EPS NAS security algorithms
+EpsNasSecurityAlgorithms ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.3.26   Extended emergency number list
+ExtendedEmergencyNumberList ::= SEQUENCE {
+    value OCTET STRING (SIZE (4..65535))
+}
+
+-- TS 24.501 9.11.3.26A   Extended DRX parameters
+ExtendedDrxParameters ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..2))
+}
+
+-- TS 24.501 9.11.3.28   IMEISV request
+ImeisvRequest ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.3.29   LADN indication
+LadnIndication ::= SEQUENCE {
+    ladn-dnn-values SEQUENCE OF LadnDnnValue
+}
+
+LadnDnnValue ::= SEQUENCE {
+    length-of-dnn-value Size8 (1..100),
+    dnn-value OCTET STRING (SIZE (1..100))
+}
+
+-- TS 24.501 9.11.3.30   LADN information
+LadnInformation ::= SEQUENCE {
+    entries SEQUENCE OF LadnInformationEntry
+}
+
+LadnInformationEntry ::= SEQUENCE {
+    length-of-dnn-value Size8 (1..100),
+    dnn-value OCTET STRING (SIZE (1..100)),
+    length-of-tracking-area-identity-list Length8 (7..112),
+    tracking-area-identity-list FiveGsTrackingAreaIdentityList
+}
+
+-- TS 24.501 9.11.3.31   MICO indication
+MicoIndication ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    sprti Boolean,
+    raai Boolean
+}
+
+-- TS 24.501 9.11.3.31A   MA PDU session information
+MaPduSessionInformation ::= SEQUENCE {
+    ma-pdu-session-information-value MaPduSessionInformationValue
+}
+
+-- TS 24.501 9.11.3.31B   Mapped NSSAI
+MappedNssai ::= SEQUENCE {
+    mapped-snssai-contents SEQUENCE OF MappedSnssaiContent
+}
+
+MappedSnssaiContent ::= SEQUENCE {
+    length-of-mapped-snssai-content Length8 (1..4),
+    mapped-hplmn-sst UInt8,
+    mapped-hplmn-sd UInt24 OPTIONAL
+}
+
+-- TS 24.501 9.11.3.31C   Mobile station classmark 2
+MobileStationClassmark2 ::= SEQUENCE {
+    value OCTET STRING (SIZE (3))
+}
+
+-- TS 24.501 9.11.3.32   NAS key set identifier
+NasKeySetIdentifier ::= SEQUENCE {
+    tsc Boolean,
+    nas-key-set-identifier UInt3
+}
+
+-- TS 24.501 9.11.3.33   NAS message container
+NasMessageContainer ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..65535))
+}
+
+-- TS 24.501 9.11.3.34   NAS security algorithms
+NasSecurityAlgorithms ::= SEQUENCE {
+    type-of-ciphering-algorithm FiveGCipheringAlgorithm,
+    type-of-integrity-protection-algorithm FiveGIntegrityProtectionAlgorithm
+}
+
+-- TS 24.501 9.11.3.35   Network name
+NetworkName ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..255))
+}
+
+-- TS 24.501 9.11.3.36   Network slicing indication
+NetworkSlicingIndication ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    dcni Boolean,
+    nssci Boolean
+}
+
+-- TS 24.501 9.11.3.36A   Non-3GPP NW provided policies
+Non3gppNwProvidedPolicies ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.3.37   NSSAI
+Nssai ::= SEQUENCE {
+    snssai-values SEQUENCE OF SnssaiValue
+}
+
+SnssaiValue ::= SEQUENCE {
+    length-of-snssai-value Length8 (1..8),
+    snssai Snssai
+}
+
+-- TS 24.501 9.11.3.37A   NSSAI inclusion mode
+NssaiInclusionMode ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    nssai-inclusion-mode NssaiInclusionModeValue
+}
+
+-- TS 24.501 9.11.3.38   Operator-defined access category definitions
+OperatorDefinedAccessCategoryDefinitions ::= SEQUENCE {
+    definitions SEQUENCE OF OperatorDefinedAccessCategoryDefinition
+}
+
+OperatorDefinedAccessCategoryDefinition ::= SEQUENCE {
+    length-of-definition-contents Length8 (3..255),
+    precedence-value UInt8,
+    psac Boolean,
+    spare-region-1 UInt2 (0),
+    operator-defined-access-category-number UInt5,
+    length-of-criteria Size8,
+    criteria OperatorDefinedAccessCategoryCriteria,
+    standardized-access-category-octet OperatorDefinedStandardizedAccessCategoryOctet OPTIONAL
+}
+
+OperatorDefinedStandardizedAccessCategoryOctet ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    standardized-access-category OperatorDefinedStandardizedAccessCategory
+}
+
+OperatorDefinedAccessCategoryCriteria ::= SEQUENCE {
+    components SEQUENCE (SIZE (1..MAX)) OF OperatorDefinedAccessCategoryCriteriaComponent
+}
+
+OperatorDefinedAccessCategoryCriteriaComponent ::= SEQUENCE {
+    criteria-type OperatorDefinedAccessCategoryCriteriaType,
+    criteria-value CHOICE {
+        dnn [0] OperatorDefinedDnnCriteria,
+        os-app [1] OperatorDefinedOsAppCriteria,
+        snssai [2] OperatorDefinedSnssaiCriteria
+    }
+}
+
+OperatorDefinedDnnCriteria ::= SEQUENCE {
+    number-of-dnn-pairs Count8,
+    dnn-pairs SEQUENCE (SIZE (1..255)) OF OperatorDefinedDnnValue
+}
+
+OperatorDefinedDnnValue ::= SEQUENCE {
+    dnn-value-length Length8,
+    dnn-value OCTET STRING
+}
+
+OperatorDefinedOsAppCriteria ::= SEQUENCE {
+    number-of-app-ids Count8,
+    app-ids SEQUENCE (SIZE (1..255)) OF OperatorDefinedOsAppId
+}
+
+OperatorDefinedOsAppId ::= SEQUENCE {
+    os-id OCTET STRING (SIZE (16)),
+    os-app-id-length Length8,
+    os-app-id-value OCTET STRING
+}
+
+OperatorDefinedSnssaiCriteria ::= SEQUENCE {
+    number-of-snssai-pairs Count8,
+    snssai-pairs SEQUENCE (SIZE (1..255)) OF OperatorDefinedSnssaiValue
+}
+
+OperatorDefinedSnssaiValue ::= SEQUENCE {
+    snssai-value-length Length8 (1..4),
+    sst UInt8,
+    sd UInt24 OPTIONAL
+}
+
+-- TS 24.501 9.11.3.39   Payload container
+PayloadContainer ::= CHOICE {
+    event-notification [10] PayloadContainerEventNotification,
+    multiple-payloads [15] PayloadContainerMultiplePayloads,
+    payload-content [PRIVATE 0] OCTET STRING
+}
+
+PayloadContainerEventNotification ::= SEQUENCE {
+    number-of-event-notification-indicators Count8,
+    indicators SEQUENCE (SIZE (1..255)) OF PayloadContainerEventNotificationIndicator
+}
+
+PayloadContainerEventNotificationIndicator ::= SEQUENCE {
+    type-of-event-notification-indicator PayloadContainerEventNotificationIndicatorType,
+    length-of-event-notification-indicator Length8,
+    indicator-value OCTET STRING
+}
+
+PayloadContainerMultiplePayloads ::= SEQUENCE {
+    number-of-entries Count8,
+    entries SEQUENCE (SIZE (1..255)) OF PayloadContainerEntry
+}
+
+PayloadContainerEntry ::= SEQUENCE {
+    length-of-entry Length16 (1..65535),
+    number-of-optional-ies Count4,
+    payload-container-type PayloadContainerTypeValue,
+    optional-ies SEQUENCE OF PayloadContainerOptionalIe,
+    payload-container-entry-contents OCTET STRING
+}
+
+PayloadContainerOptionalIe ::= SEQUENCE {
+    type-of-optional-ie PayloadContainerOptionalIeType,
+    length-of-optional-ie Length8,
+    ie-value OCTET STRING
+}
+
+-- TS 24.501 9.11.3.40   Payload container type
+PayloadContainerType ::= SEQUENCE {
+    payload-container-type-value PayloadContainerTypeValue
+}
+
+-- TS 24.501 9.11.3.41   PDU session identity 2
+PduSessionIdentity2 ::= SEQUENCE {
+    pdu-session-identity-2-value UInt8 (0..15)
+}
+
+-- TS 24.501 9.11.3.42   PDU session reactivation result
+PduSessionReactivationResult ::= SEQUENCE {
+    psi-7 Boolean,
+    psi-6 Boolean,
+    psi-5 Boolean,
+    psi-4 Boolean,
+    psi-3 Boolean,
+    psi-2 Boolean,
+    psi-1 Boolean,
+    psi-0 Boolean,
+    psi-15 Boolean,
+    psi-14 Boolean,
+    psi-13 Boolean,
+    psi-12 Boolean,
+    psi-11 Boolean,
+    psi-10 Boolean,
+    psi-9 Boolean,
+    psi-8 Boolean,
+    spare-region-1 UInt8 (0) OPTIONAL,
+    spare-region-2 UInt8 (0) OPTIONAL,
+    spare-region-3 UInt8 (0) OPTIONAL,
+    spare-region-4 UInt8 (0) OPTIONAL,
+    spare-region-5 UInt8 (0) OPTIONAL,
+    spare-region-6 UInt8 (0) OPTIONAL,
+    spare-region-7 UInt8 (0) OPTIONAL,
+    spare-region-8 UInt8 (0) OPTIONAL,
+    spare-region-9 UInt8 (0) OPTIONAL,
+    spare-region-10 UInt8 (0) OPTIONAL,
+    spare-region-11 UInt8 (0) OPTIONAL,
+    spare-region-12 UInt8 (0) OPTIONAL,
+    spare-region-13 UInt8 (0) OPTIONAL,
+    spare-region-14 UInt8 (0) OPTIONAL,
+    spare-region-15 UInt8 (0) OPTIONAL,
+    spare-region-16 UInt8 (0) OPTIONAL,
+    spare-region-17 UInt8 (0) OPTIONAL,
+    spare-region-18 UInt8 (0) OPTIONAL,
+    spare-region-19 UInt8 (0) OPTIONAL,
+    spare-region-20 UInt8 (0) OPTIONAL,
+    spare-region-21 UInt8 (0) OPTIONAL,
+    spare-region-22 UInt8 (0) OPTIONAL,
+    spare-region-23 UInt8 (0) OPTIONAL,
+    spare-region-24 UInt8 (0) OPTIONAL,
+    spare-region-25 UInt8 (0) OPTIONAL,
+    spare-region-26 UInt8 (0) OPTIONAL,
+    spare-region-27 UInt8 (0) OPTIONAL,
+    spare-region-28 UInt8 (0) OPTIONAL,
+    spare-region-29 UInt8 (0) OPTIONAL,
+    spare-region-30 UInt8 (0) OPTIONAL
+}
+
+-- TS 24.501 9.11.3.43   PDU session reactivation result error cause
+PduSessionReactivationResultErrorCause ::= SEQUENCE {
+    entries SEQUENCE (SIZE (1..MAX)) OF PduSessionReactivationResultErrorCauseEntry
+}
+
+PduSessionReactivationResultErrorCauseEntry ::= SEQUENCE {
+    pdu-session-id UInt8 (1..15),
+    cause-value UInt8
+}
+
+-- TS 24.501 9.11.3.44   PDU session status
+PduSessionStatus ::= SEQUENCE {
+    psi-7 Boolean,
+    psi-6 Boolean,
+    psi-5 Boolean,
+    psi-4 Boolean,
+    psi-3 Boolean,
+    psi-2 Boolean,
+    psi-1 Boolean,
+    psi-0 Boolean,
+    psi-15 Boolean,
+    psi-14 Boolean,
+    psi-13 Boolean,
+    psi-12 Boolean,
+    psi-11 Boolean,
+    psi-10 Boolean,
+    psi-9 Boolean,
+    psi-8 Boolean,
+    spare-region-1 UInt8 (0) OPTIONAL,
+    spare-region-2 UInt8 (0) OPTIONAL,
+    spare-region-3 UInt8 (0) OPTIONAL,
+    spare-region-4 UInt8 (0) OPTIONAL,
+    spare-region-5 UInt8 (0) OPTIONAL,
+    spare-region-6 UInt8 (0) OPTIONAL,
+    spare-region-7 UInt8 (0) OPTIONAL,
+    spare-region-8 UInt8 (0) OPTIONAL,
+    spare-region-9 UInt8 (0) OPTIONAL,
+    spare-region-10 UInt8 (0) OPTIONAL,
+    spare-region-11 UInt8 (0) OPTIONAL,
+    spare-region-12 UInt8 (0) OPTIONAL,
+    spare-region-13 UInt8 (0) OPTIONAL,
+    spare-region-14 UInt8 (0) OPTIONAL,
+    spare-region-15 UInt8 (0) OPTIONAL,
+    spare-region-16 UInt8 (0) OPTIONAL,
+    spare-region-17 UInt8 (0) OPTIONAL,
+    spare-region-18 UInt8 (0) OPTIONAL,
+    spare-region-19 UInt8 (0) OPTIONAL,
+    spare-region-20 UInt8 (0) OPTIONAL,
+    spare-region-21 UInt8 (0) OPTIONAL,
+    spare-region-22 UInt8 (0) OPTIONAL,
+    spare-region-23 UInt8 (0) OPTIONAL,
+    spare-region-24 UInt8 (0) OPTIONAL,
+    spare-region-25 UInt8 (0) OPTIONAL,
+    spare-region-26 UInt8 (0) OPTIONAL,
+    spare-region-27 UInt8 (0) OPTIONAL,
+    spare-region-28 UInt8 (0) OPTIONAL,
+    spare-region-29 UInt8 (0) OPTIONAL,
+    spare-region-30 UInt8 (0) OPTIONAL
+}
+
+-- TS 24.501 9.11.3.45   PLMN list
+PlmnList ::= SEQUENCE {
+    value OCTET STRING (SIZE (3..45))
+}
+
+-- TS 24.501 9.11.3.46   Rejected NSSAI
+RejectedNssai ::= SEQUENCE {
+    rejected-snssais SEQUENCE (SIZE (1..8)) OF RejectedNssaiEntry
+}
+
+RejectedNssaiEntry ::= SEQUENCE {
+    length-of-rejected-snssai Length4 (1..4),
+    cause-value RejectedNssaiCauseValue,
+    sst UInt8,
+    sd UInt24 OPTIONAL
+}
+
+-- TS 24.501 9.11.3.46A   Release assistance indication
+ReleaseAssistanceIndication ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.3.47   Request type
+RequestType ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    request-type-value RequestTypeValue
+}
+
+-- TS 24.501 9.11.3.48   S1 UE network capability
+S1UeNetworkCapability ::= SEQUENCE {
+    value OCTET STRING (SIZE (2..13))
+}
+
+-- TS 24.501 9.11.3.48A   S1 UE security capability
+S1UeSecurityCapability ::= SEQUENCE {
+    value OCTET STRING (SIZE (2..5))
+}
+
+-- TS 24.501 9.11.3.49   Service area list
+ServiceAreaList ::= SEQUENCE {
+    partial-lists SEQUENCE (SIZE (1..MAX)) OF ServiceAreaListPartialList
+}
+
+ServiceAreaListPartialList ::= SEQUENCE {
+    allowed-type Boolean,
+    type-of-list ServiceAreaListTypeOfList,
+    number-of-elements UInt5,
+    content CHOICE {
+        non-consecutive-tac-list [0] ServiceAreaListPlmnTacs,
+        consecutive-tac-list [1] ServiceAreaListConsecutiveTacList,
+        different-plmn-tai-list [2] ServiceAreaListDifferentPlmnTais,
+        all-tais [3] ServiceAreaListAllTais
+    }
+}
+
+ServiceAreaListPlmn ::= SEQUENCE {
+    mcc-digit-2 UInt4,
+    mcc-digit-1 UInt4,
+    mnc-digit-3 UInt4,
+    mcc-digit-3 UInt4,
+    mnc-digit-2 UInt4,
+    mnc-digit-1 UInt4
+}
+
+ServiceAreaListTac ::= SEQUENCE {
+    tac UInt24
+}
+
+ServiceAreaListPlmnTacs ::= SEQUENCE {
+    plmn ServiceAreaListPlmn,
+    tacs SEQUENCE (SIZE (1..MAX)) OF ServiceAreaListTac
+}
+
+ServiceAreaListConsecutiveTacList ::= SEQUENCE {
+    plmn ServiceAreaListPlmn,
+    first-tac ServiceAreaListTac
+}
+
+ServiceAreaListTai ::= SEQUENCE {
+    plmn ServiceAreaListPlmn,
+    tac ServiceAreaListTac
+}
+
+ServiceAreaListDifferentPlmnTais ::= SEQUENCE {
+    tais SEQUENCE (SIZE (1..MAX)) OF ServiceAreaListTai
+}
+
+ServiceAreaListAllTais ::= SEQUENCE {
+    plmn ServiceAreaListPlmn
+}
+
+-- TS 24.501 9.11.3.50   Service type
+ServiceType ::= SEQUENCE {
+    service-type-value ServiceTypeValue
+}
+
+-- TS 24.501 9.11.3.50A   SMS indication
+SmsIndication ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    sai Boolean
+}
+
+-- TS 24.501 9.11.3.51   SOR transparent container
+SorTransparentContainer ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    ap Boolean OPTIONAL,
+    bit4-flag CHOICE {
+        ack [0] Boolean,
+        msssnpnsils [1] Boolean
+    },
+    bit3-flag CHOICE {
+        list-type [0] Boolean,
+        mssnpnsi [1] Boolean
+    },
+    bit2-flag CHOICE {
+        list-indication [0] Boolean,
+        mssi [1] Boolean
+    },
+    sor-data-type SorDataType,
+    payload CHOICE {
+        update-data [0] SorUpdateData,
+        acknowledgement-data [1] SorAcknowledgementData
+    }
+}
+
+SorUpdateData ::= SEQUENCE {
+    sor-mac-iausf OCTET STRING (SIZE (16)),
+    counter-sor OCTET STRING (SIZE (2)),
+    secured-packet OCTET STRING OPTIONAL,
+    plmn-id-and-access-technology-list SorPlmnAccessTechnologyList OPTIONAL,
+    additional-parameters SorAdditionalParameters OPTIONAL
+}
+
+SorAcknowledgementData ::= SEQUENCE {
+    sor-mac-iue OCTET STRING (SIZE (16))
+}
+
+SorPlmnAccessTechnologyList ::= SEQUENCE {
+    length-of-plmn-id-and-access-technology-list Length8 OPTIONAL,
+    entries SEQUENCE OF SorPlmnAccessTechnologyEntry
+}
+
+SorPlmnAccessTechnologyEntry ::= SEQUENCE {
+    plmn-id OCTET STRING (SIZE (3)),
+    access-technology-identifier OCTET STRING (SIZE (2))
+}
+
+SorAdditionalParameters ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    sssli Boolean,
+    sssi Boolean,
+    sscmi Boolean,
+    si Boolean,
+    sor-cmci SorCmci OPTIONAL,
+    sor-snpn-si SorSnpnSi OPTIONAL,
+    sor-snpn-si-ls SorSnpnSiLs OPTIONAL
+}
+
+SorCmci ::= SEQUENCE {
+    length-of-sor-cmci-contents Length16,
+    rules SEQUENCE OF SorCmciRule
+}
+
+SorCmciRule ::= SEQUENCE {
+    length-of-sor-cmci-rule-contents Length16 (2..65535),
+    tsor-cm-timer-value UInt8,
+    criterion-type SorCmciCriterionType,
+    criterion-value CHOICE {
+        dnn [1] SorCmciDnnCriterion,
+        snssai-sst [2] UInt8,
+        snssai-sst-and-sd [3] SorCmciSnssaiSstSd
+    } OPTIONAL
+}
+
+SorCmciDnnCriterion ::= SEQUENCE {
+    dnn-length Length8,
+    dnn-value OCTET STRING
+}
+
+SorCmciSnssaiSstSd ::= SEQUENCE {
+    sst UInt8,
+    sd UInt24
+}
+
+SorSnpnSi ::= SEQUENCE {
+    length-of-sor-snpn-si-contents Length16 (1..65535),
+    spare-region-1 UInt6 (0),
+    clgi Boolean,
+    clsi Boolean,
+    ch-controlled-prioritized-list-of-preferred-snpns SorSnpnList OPTIONAL,
+    ch-controlled-prioritized-list-of-gins SorGinList OPTIONAL
+}
+
+SorSnpnList ::= SEQUENCE {
+    length-of-list-contents Length16 (9..65535),
+    snpn-identities SEQUENCE (SIZE (1..MAX)) OF SorSnpnIdentity
+}
+
+SorGinList ::= SEQUENCE {
+    length-of-list-contents Length16 (9..65535),
+    gins SEQUENCE (SIZE (1..MAX)) OF SorSnpnIdentity
+}
+
+SorSnpnIdentity ::= SEQUENCE {
+    plmn ServiceAreaListPlmn,
+    spare-region-1 UInt4 (0),
+    nid-assignment-mode UInt4,
+    nid-value OCTET STRING (SIZE (5))
+}
+
+SorSnpnSiLs ::= SEQUENCE {
+    length-of-sor-snpn-si-ls-contents Length16 (1..65535),
+    spare-region-1 UInt6 (0),
+    clglsi Boolean,
+    clslsi Boolean,
+    ch-controlled-prioritized-list-of-preferred-snpns-for-localized-services SorSnpnInfoList OPTIONAL,
+    ch-controlled-prioritized-list-of-preferred-gins-for-localized-services SorGinInfoList OPTIONAL
+}
+
+SorSnpnInfoList ::= SEQUENCE {
+    length-of-list-contents Length16 (9..65535),
+    snpn-infos SEQUENCE (SIZE (1..MAX)) OF SorSnpnInfo
+}
+
+SorGinInfoList ::= SEQUENCE {
+    length-of-list-contents Length16 (9..65535),
+    gin-infos SEQUENCE (SIZE (1..MAX)) OF SorSnpnInfo
+}
+
+SorSnpnInfo ::= SEQUENCE {
+    length-of-snpn-info Length16 (10..65535),
+    spare-region-1 UInt5 (0),
+    lvii Boolean,
+    laii Boolean,
+    time-ind Boolean,
+    snpn-identity SorSnpnIdentity,
+    time-validity-information SorTimeValidityInformation OPTIONAL,
+    location-assistance-information SorLocationAssistanceInformation OPTIONAL,
+    location-validity-information SorLocationValidityInformation OPTIONAL
+}
+
+SorTimeValidityInformation ::= SEQUENCE {
+    number-of-time-periods Count8,
+    time-periods SEQUENCE OF SorTimePeriod
+}
+
+SorTimePeriod ::= SEQUENCE {
+    time-period OCTET STRING (SIZE (16))
+}
+
+SorLocationAssistanceInformation ::= SEQUENCE {
+    spare-region-1 UInt5 (0),
+    taisi Boolean,
+    taipi Boolean,
+    gadi Boolean,
+    geographical-area-descriptions SorGeographicalAreaDescriptions OPTIONAL,
+    tracking-area-information-of-plmns SorTaiOfPlmnList OPTIONAL,
+    tracking-area-information-of-snpns SorTaiOfSnpnList OPTIONAL
+}
+
+SorGeographicalAreaDescriptions ::= SEQUENCE {
+    number-of-geographical-area-descriptions Count8,
+    descriptions SEQUENCE OF SorGeographicalAreaDescription
+}
+
+SorGeographicalAreaDescription ::= SEQUENCE {
+    type-of-shape UInt4,
+    shape CHOICE {
+        point [0] OCTET STRING (SIZE (6)),
+        circle [1] OCTET STRING (SIZE (7)),
+        ellipse [3] OCTET STRING (SIZE (10)),
+        polygon [5] SorPolygon,
+        altitude [8] OCTET STRING (SIZE (8)),
+        altitude-ellipsoid [9] OCTET STRING (SIZE (13)),
+        arc [10] OCTET STRING (SIZE (12)),
+        high-accuracy-ellipse [11] OCTET STRING (SIZE (12)),
+        high-accuracy-ellipsoid [12] OCTET STRING (SIZE (17)),
+        scalable-ellipse [13] OCTET STRING (SIZE (12)),
+        scalable-ellipsoid [14] OCTET STRING (SIZE (17))
+    }
+}
+
+SorPolygon ::= SEQUENCE {
+    point-count Count4,
+    points SEQUENCE (SIZE (3..15)) OF SorPoint
+}
+
+SorPoint ::= SEQUENCE {
+    coordinates OCTET STRING (SIZE (6))
+}
+
+SorTaiOfPlmnList ::= SEQUENCE {
+    number-of-tai-of-plmns Count8,
+    tais SEQUENCE OF SorTaiOfPlmn
+}
+
+SorTaiOfPlmn ::= SEQUENCE {
+    plmn ServiceAreaListPlmn,
+    tac-list SorTacList
+}
+
+SorTaiOfSnpnList ::= SEQUENCE {
+    number-of-tai-of-snpns Count8,
+    tais SEQUENCE OF SorTaiOfSnpn
+}
+
+SorTaiOfSnpn ::= SEQUENCE {
+    snpn-identity SorSnpnIdentity,
+    tac-list SorTacList
+}
+
+SorTacList ::= SEQUENCE {
+    number-of-tacs Count8,
+    tacs SEQUENCE (SIZE (1..255)) OF ServiceAreaListTac
+}
+
+SorLocationValidityInformation ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    taci Boolean,
+    tac-list SorTacList OPTIONAL
+}
+
+-- TS 24.501 9.11.3.51A   Supported codec list
+SupportedCodecList ::= SEQUENCE {
+    value OCTET STRING (SIZE (3..255))
+}
+
+-- TS 24.501 9.11.3.52   Time zone
+TimeZone ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.3.53   Time zone and time
+TimeZoneAndTime ::= SEQUENCE {
+    value OCTET STRING (SIZE (7))
+}
+
+-- TS 24.501 9.11.3.53A   UE parameters update transparent container
+UeParametersUpdateTransparentContainer ::= SEQUENCE {
+    spare-region-1 UInt5 (0),
+    reg Boolean OPTIONAL,
+    bit2-flag CHOICE {
+        ack [0] Boolean,
+        uhp [1] Boolean
+    },
+    upu-data-type UeParametersUpdateDataType,
+    payload CHOICE {
+        list-data [0] UeParametersUpdateListData,
+        ack-data [1] UeParametersUpdateAckData
+    }
+}
+
+UeParametersUpdateListData ::= SEQUENCE {
+    upu-mac-iausf OCTET STRING (SIZE (16)),
+    counter-upu OCTET STRING (SIZE (2)),
+    update-data-sets SEQUENCE OF UeParametersUpdateDataSet
+}
+
+UeParametersUpdateAckData ::= SEQUENCE {
+    upu-mac-iue OCTET STRING (SIZE (16))
+}
+
+UeParametersUpdateDataSet ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    data-set-type UeParametersUpdateDataSetType,
+    length-of-data-set Length16 (1..65535),
+    data-set CHOICE {
+        secured-packet [1] OCTET STRING,
+        default-configured-nssai [2] Nssai,
+        disaster-roaming-information [3] UeParametersUpdateDisasterRoamingInformation,
+        me-routing-indicator [4] UeParametersUpdateRoutingIndicator,
+        protected-header-information [5] UeParametersUpdateProtectedHeader
+    } OPTIONAL
+}
+
+UeParametersUpdateDisasterRoamingInformation ::= SEQUENCE {
+    spare-region-1 UInt5 (0),
+    dreieps Boolean,
+    aol Boolean,
+    drei Boolean
+}
+
+UeParametersUpdateRoutingIndicator ::= SEQUENCE {
+    routing-indicator-digit-2 UInt4,
+    routing-indicator-digit-1 UInt4,
+    routing-indicator-digit-4 UInt4,
+    routing-indicator-digit-3 UInt4
+}
+
+UeParametersUpdateProtectedHeader ::= SEQUENCE {
+    spare-region-1 UInt5 (0),
+    reg Boolean,
+    ack Boolean,
+    upu-data-type UeParametersUpdateDataType
+}
+
+-- TS 24.501 9.11.3.54   UE security capability
+UeSecurityCapability ::= SEQUENCE {
+    five-g-ea0 Boolean,
+    n-128-five-g-ea1 Boolean,
+    n-128-five-g-ea2 Boolean,
+    n-128-five-g-ea3 Boolean,
+    five-g-ea4 Boolean,
+    five-g-ea5 Boolean,
+    five-g-ea6 Boolean,
+    five-g-ea7 Boolean,
+    five-g-ia0 Boolean,
+    n-128-five-g-ia1 Boolean,
+    n-128-five-g-ia2 Boolean,
+    n-128-five-g-ia3 Boolean,
+    five-g-ia4 Boolean,
+    five-g-ia5 Boolean,
+    five-g-ia6 Boolean,
+    five-g-ia7 Boolean,
+    eea0 Boolean OPTIONAL,
+    n-128-eea1 Boolean OPTIONAL,
+    n-128-eea2 Boolean OPTIONAL,
+    n-128-eea3 Boolean OPTIONAL,
+    eea4 Boolean OPTIONAL,
+    eea5 Boolean OPTIONAL,
+    eea6 Boolean OPTIONAL,
+    eea7 Boolean OPTIONAL,
+    eia0 Boolean OPTIONAL,
+    n-128-eia1 Boolean OPTIONAL,
+    n-128-eia2 Boolean OPTIONAL,
+    n-128-eia3 Boolean OPTIONAL,
+    eia4 Boolean OPTIONAL,
+    eia5 Boolean OPTIONAL,
+    eia6 Boolean OPTIONAL,
+    eia7 Boolean OPTIONAL,
+    spare-region-1 UInt8 (0) OPTIONAL,
+    spare-region-2 UInt8 (0) OPTIONAL,
+    spare-region-3 UInt8 (0) OPTIONAL,
+    spare-region-4 UInt8 (0) OPTIONAL
+}
+
+-- TS 24.501 9.11.3.55   UE's usage setting
+UeUsageSetting ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    ue-s-usage-setting Boolean
+}
+
+-- TS 24.501 9.11.3.56   UE status
+UeStatus ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    n1-mode-reg Boolean,
+    s1-mode-reg Boolean
+}
+
+-- TS 24.501 9.11.3.57   Uplink data status
+UplinkDataStatus ::= SEQUENCE {
+    psi-7 Boolean,
+    psi-6 Boolean,
+    psi-5 Boolean,
+    psi-4 Boolean,
+    psi-3 Boolean,
+    psi-2 Boolean,
+    psi-1 Boolean,
+    psi-0 Boolean,
+    psi-15 Boolean,
+    psi-14 Boolean,
+    psi-13 Boolean,
+    psi-12 Boolean,
+    psi-11 Boolean,
+    psi-10 Boolean,
+    psi-9 Boolean,
+    psi-8 Boolean,
+    spare-region-1 UInt8 (0) OPTIONAL,
+    spare-region-2 UInt8 (0) OPTIONAL,
+    spare-region-3 UInt8 (0) OPTIONAL,
+    spare-region-4 UInt8 (0) OPTIONAL,
+    spare-region-5 UInt8 (0) OPTIONAL,
+    spare-region-6 UInt8 (0) OPTIONAL,
+    spare-region-7 UInt8 (0) OPTIONAL,
+    spare-region-8 UInt8 (0) OPTIONAL,
+    spare-region-9 UInt8 (0) OPTIONAL,
+    spare-region-10 UInt8 (0) OPTIONAL,
+    spare-region-11 UInt8 (0) OPTIONAL,
+    spare-region-12 UInt8 (0) OPTIONAL,
+    spare-region-13 UInt8 (0) OPTIONAL,
+    spare-region-14 UInt8 (0) OPTIONAL,
+    spare-region-15 UInt8 (0) OPTIONAL,
+    spare-region-16 UInt8 (0) OPTIONAL,
+    spare-region-17 UInt8 (0) OPTIONAL,
+    spare-region-18 UInt8 (0) OPTIONAL,
+    spare-region-19 UInt8 (0) OPTIONAL,
+    spare-region-20 UInt8 (0) OPTIONAL,
+    spare-region-21 UInt8 (0) OPTIONAL,
+    spare-region-22 UInt8 (0) OPTIONAL,
+    spare-region-23 UInt8 (0) OPTIONAL,
+    spare-region-24 UInt8 (0) OPTIONAL,
+    spare-region-25 UInt8 (0) OPTIONAL,
+    spare-region-26 UInt8 (0) OPTIONAL,
+    spare-region-27 UInt8 (0) OPTIONAL,
+    spare-region-28 UInt8 (0) OPTIONAL,
+    spare-region-29 UInt8 (0) OPTIONAL,
+    spare-region-30 UInt8 (0) OPTIONAL
+}
+
+-- TS 24.501 9.11.3.68   UE radio capability ID
+UeRadioCapabilityId ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..255))
+}
+
+-- TS 24.501 9.11.3.69   UE radio capability ID deletion indication
+UeRadioCapabilityIdDeletionIndication ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    deletion-request UeRadioCapabilityIdDeletionRequestValue
+}
+
+-- TS 24.501 9.11.3.70   Truncated 5G-S-TMSI configuration
+Truncated5gSTmsiConfiguration ::= SEQUENCE {
+    truncated-amf-set-id-value UInt4 (1..10),
+    truncated-amf-pointer-value UInt4 (1..6)
+}
+
+-- TS 24.501 9.11.3.71   WUS assistance information
+WusAssistanceInformation ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.3.72   N5GC indication
+N5gcIndication ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    n5-gcreg Boolean
+}
+
+-- TS 24.501 9.11.3.73   NB-N1 mode DRX parameters
+NbN1ModeDrxParameters ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    nb-n1-mode-drx-value NbN1ModeDrxValue
+}
+
+-- TS 24.501 9.11.3.74   Additional configuration indication
+AdditionalConfigurationIndication ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    scmr Boolean
+}
+
+-- TS 24.501 9.11.3.75   Extended rejected NSSAI
+ExtendedRejectedNssai ::= SEQUENCE {
+    partial-lists SEQUENCE (SIZE (1..MAX)) OF ExtendedRejectedNssaiPartialList
+}
+
+ExtendedRejectedNssaiPartialList ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    type-of-list ExtendedRejectedNssaiTypeOfList,
+    number-of-elements UInt4,
+    back-off-timer-value UInt8 OPTIONAL,
+    rejected-snssais SEQUENCE (SIZE (1..MAX)) OF ExtendedRejectedNssaiRejectedSnssai
+}
+
+ExtendedRejectedNssaiRejectedSnssai ::= SEQUENCE {
+    length-of-rejected-snssai Length4 (1..8),
+    cause-value ExtendedRejectedNssaiCauseValue,
+    sst UInt8,
+    sd UInt24 OPTIONAL,
+    mapped-hplmn-sst UInt8 OPTIONAL,
+    mapped-hplmn-sd UInt24 OPTIONAL
+}
+
+-- TS 24.501 9.11.3.76   UE request type
+UeRequestType ::= SEQUENCE {
+    value OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.3.77   Paging restriction
+PagingRestriction ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    paging-restriction-type PagingRestrictionType,
+    pdu-session-masks PagingRestrictionPduSessionMasks OPTIONAL
+}
+
+PagingRestrictionPduSessionMasks ::= SEQUENCE {
+    psi-7 Boolean,
+    psi-6 Boolean,
+    psi-5 Boolean,
+    psi-4 Boolean,
+    psi-3 Boolean,
+    psi-2 Boolean,
+    psi-1 Boolean,
+    spare-region-1 UInt1 (0),
+    psi-15 Boolean,
+    psi-14 Boolean,
+    psi-13 Boolean,
+    psi-12 Boolean,
+    psi-11 Boolean,
+    psi-10 Boolean,
+    psi-9 Boolean,
+    psi-8 Boolean,
+    trailing-spare-octets OCTET STRING
+}
+
+-- TS 24.501 9.11.3.79   NID
+Nid ::= SEQUENCE {
+    value OCTET STRING (SIZE (6))
+}
+
+-- TS 24.501 9.11.3.80   PEIPS assistance information
+PeipsAssistanceInformation ::= SEQUENCE {
+    type-parameter PeipsAssistanceInformationTypeParameter
+}
+
+PeipsAssistanceInformationTypeParameter ::= SEQUENCE {
+    type-of-information PeipsAssistanceInformationType,
+    information-value CHOICE {
+        paging-subgroup-id [0] UInt5 (0..7),
+        ue-paging-probability [1] PeipsUePagingProbability
+    }
+}
+
+-- TS 24.501 9.11.3.81   5GS additional request result
+FiveGsAdditionalRequestResult ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    prd PagingRestrictionDecisionValue
+}
+
+-- TS 24.501 9.11.3.82   NSSRG information
+NssrgInformation ::= SEQUENCE {
+    nssrg-values-for-snssai SEQUENCE (SIZE (1..MAX)) OF NssrgValuesForSnssai
+}
+
+NssrgValuesForSnssai ::= SEQUENCE {
+    length Length8 (3..255),
+    snssai-length Size8 (1..8),
+    snssai Snssai,
+    nssrg-values SEQUENCE (SIZE (1..MAX)) OF NssrgValue
+}
+
+NssrgValue ::= SEQUENCE {
+    nssrg-value UInt8
+}
+
+-- TS 24.501 9.11.3.83   List of PLMNs to be used in disaster condition
+ListOfPlmnsToBeUsedInDisasterCondition ::= SEQUENCE {
+    plmn-ids SEQUENCE OF PlmnIdentity
+}
+
+-- TS 24.501 9.11.3.84   Registration wait range
+RegistrationWaitRange ::= SEQUENCE {
+    minimum-registration-wait-time UInt8,
+    maximum-registration-wait-time UInt8
+}
+
+-- TS 24.501 9.11.3.85   PLMN identity
+PlmnIdentity ::= SEQUENCE {
+    mcc-digit-2 UInt4,
+    mcc-digit-1 UInt4,
+    mnc-digit-3 UInt4,
+    mcc-digit-3 UInt4,
+    mnc-digit-2 UInt4,
+    mnc-digit-1 UInt4
+}
+
+-- TS 24.501 9.11.3.86   Extended CAG information list
+ExtendedCagInformationList ::= SEQUENCE {
+    entries SEQUENCE OF ExtendedCagInformationListEntry
+}
+
+ExtendedCagInformationListEntry ::= SEQUENCE {
+    length-of-entry-contents Length16 (4..65533),
+    plmn-identity PlmnIdentity,
+    spare-region-1 UInt4 (0),
+    caili Boolean,
+    lci Boolean,
+    spare-region-2 UInt1 (0),
+    cag-only Boolean,
+    length-of-cag-id-list Size16 (4..65532) OPTIONAL,
+    cag-ids SEQUENCE OF ExtendedCagId,
+    length-of-additional-info-list Size16 (7..65535) OPTIONAL,
+    additional-info-items SEQUENCE (SIZE (1..MAX)) OF ExtendedCagIdWithAdditionalInfo OPTIONAL
+}
+
+ExtendedCagId ::= SEQUENCE {
+    cag-id OCTET STRING (SIZE (4))
+}
+
+ExtendedCagIdWithAdditionalInfo ::= SEQUENCE {
+    length-of-contents Length16 (5..65533),
+    cag-id ExtendedCagId,
+    spare-region-1 UInt1 (0),
+    svii ExtendedCagValidityInformationIndicator,
+    tvii Boolean,
+    time-validity-information ExtendedCagTimeValidityInformation OPTIONAL
+}
+
+ExtendedCagTimeValidityInformation ::= SEQUENCE {
+    number-of-time-periods Count8,
+    time-periods SEQUENCE (SIZE (1..255)) OF ExtendedCagTimePeriod
+}
+
+ExtendedCagTimePeriod ::= SEQUENCE {
+    time-period OCTET STRING (SIZE (16))
+}
+
+-- TS 24.501 9.11.3.87   NSAG information
+NsagInformation ::= SEQUENCE {
+    nsag-entries SEQUENCE (SIZE (1..MAX)) OF NsagEntry
+}
+
+NsagEntry ::= SEQUENCE {
+    length-of-nsag Length8 (5..196),
+    nsag-identifier UInt8,
+    snssai-list NsagSnssaiList,
+    nsag-priority UInt8,
+    tai-list NsagTaiList OPTIONAL
+}
+
+NsagSnssaiList ::= SEQUENCE {
+    length Length8 (2..80),
+    snssais SEQUENCE (SIZE (1..MAX)) OF NsagSnssai
+}
+
+NsagSnssai ::= SEQUENCE {
+    length Length8 (1..4),
+    sst UInt8,
+    sd UInt24 OPTIONAL
+}
+
+NsagTaiList ::= SEQUENCE {
+    length Length8 (7..112),
+    tai-list FiveGsTrackingAreaIdentityList
+}
+
+-- TS 24.501 9.11.3.88   ProSe relay transaction identity
+ProSeRelayTransactionIdentity ::= SEQUENCE {
+    pro-se-relay-transaction-identity-value UInt8 (0..254)
+}
+
+-- TS 24.501 9.11.3.89   Relay key request parameters
+RelayKeyRequestParameters ::= SEQUENCE {
+    relay-service-code OCTET STRING (SIZE (3)),
+    nonce-1 OCTET STRING (SIZE (16)),
+    spare-region-1 UInt7 (0),
+    ue-id-type RelayKeyUeIdType,
+    ue-id CHOICE {
+        suci [0] RelayKeySuciUeId,
+        cp-pruk-id [1] OCTET STRING
+    }
+}
+
+RelayKeySuciUeId ::= SEQUENCE {
+    length Length16 (1..65535),
+    mobile-identity FiveGsMobileIdentity
+}
+
+-- TS 24.501 9.11.3.90   Relay key response parameters
+RelayKeyResponseParameters ::= SEQUENCE {
+    key-knr-prose OCTET STRING (SIZE (32)),
+    nonce-2 OCTET STRING (SIZE (16)),
+    cp-pruk-id OCTET STRING
+}
+
+-- TS 24.501 9.11.3.91   Priority indicator
+PriorityIndicator ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    mcsi Boolean,
+    mpsi Boolean
+}
+
+-- TS 24.501 9.11.3.92   SNPN list
+SnpnList ::= SEQUENCE {
+    snpn-identities SEQUENCE (SIZE (1..MAX)) OF SnpnIdentity
+}
+
+SnpnIdentity ::= SEQUENCE {
+    plmn-identity PlmnIdentity,
+    nid OCTET STRING (SIZE (6))
+}
+
+-- TS 24.501 9.11.3.93   N3IWF identifier
+N3iwfIdentifier ::= SEQUENCE {
+    n3iwf-identifier-type N3iwfIdentifierType,
+    identifier-entry CHOICE {
+        ipv4-address [1] OCTET STRING (SIZE (4)),
+        ipv6-address [2] OCTET STRING (SIZE (16)),
+        ipv4v6-address [3] N3iwfIpv4v6Address,
+        fqdn [4] OCTET STRING
+    }
+}
+
+N3iwfIpv4v6Address ::= SEQUENCE {
+    ipv4-address OCTET STRING (SIZE (4)),
+    ipv6-address OCTET STRING (SIZE (16))
+}
+
+-- TS 24.501 9.11.3.94   TNAN information
+TnanInformation ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    ssid-ind Boolean,
+    tngf-id-ind Boolean,
+    tngf-id-length Size8 OPTIONAL,
+    tngf-id OCTET STRING OPTIONAL,
+    ssid-length Size8 (0..32) OPTIONAL,
+    ssid OCTET STRING OPTIONAL
+}
+
+-- TS 24.501 9.11.3.95   RAN timing synchronization
+RanTimingSynchronization ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    rec-req Boolean
+}
+
+-- TS 24.501 9.11.3.96   Extended LADN information
+ExtendedLadnInformation ::= SEQUENCE {
+    ladns SEQUENCE OF ExtendedLadnEntry
+}
+
+ExtendedLadnEntry ::= SEQUENCE {
+    length-of-dnn-value Size8 (1..100),
+    dnn-value OCTET STRING,
+    snssai-length Size8 (1..8),
+    snssai Snssai,
+    tai-list-length Size8 (7..112),
+    tai-list FiveGsTrackingAreaIdentityList
+}
+
+-- TS 24.501 9.11.3.97   Alternative NSSAI
+AlternativeNssai ::= SEQUENCE {
+    entries SEQUENCE (SIZE (0..8)) OF AlternativeNssaiEntry
+}
+
+AlternativeNssaiEntry ::= SEQUENCE {
+    snssai-to-be-replaced EmbeddedSnssai,
+    alternative-snssai EmbeddedSnssai
+}
+
+EmbeddedSnssai ::= SEQUENCE {
+    length-of-snssai-contents Length8 (1..8),
+    snssai Snssai
+}
+
+-- TS 24.501 9.11.3.98   Type 6 IE container
+Type6IeContainer ::= SEQUENCE {
+    entries SEQUENCE (SIZE (1..MAX)) OF Type6IeContainerEntry
+}
+
+Type6IeContainerEntry ::= SEQUENCE {
+    iei Type6IeContainerIei,
+    length Length16,
+    value CHOICE {
+        extended-ladn-information [1] ExtendedLadnInformation,
+        snssai-location-validity-information [2] SnssaiLocationValidityInformation,
+        partially-allowed-nssai [3] PartialNssai,
+        partially-rejected-nssai [4] PartialNssai,
+        unknown [PRIVATE 0] UnknownType6Ie
+    }
+}
+
+UnknownType6Ie ::= SEQUENCE {
+    contents OCTET STRING
+}
+
+-- TS 24.501 9.11.3.99   Non-3GPP access path switching indication
+Non3gppAccessPathSwitchingIndication ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    naps Boolean
+}
+
+-- TS 24.501 9.11.3.100   S-NSSAI location validity information
+SnssaiLocationValidityInformation ::= SEQUENCE {
+    entries SEQUENCE (SIZE (1..MAX)) OF SnssaiLocationValidityEntry
+}
+
+SnssaiLocationValidityEntry ::= SEQUENCE {
+    length Length16,
+    snssai EmbeddedSnssai,
+    ns-aos SnssaiLocationValidityNsAos
+}
+
+SnssaiLocationValidityNsAos ::= SEQUENCE {
+    number-of-nr-cgis Count16,
+    nr-cgis SEQUENCE (SIZE (1..300)) OF SnssaiLocationValidityNrCgi
+}
+
+SnssaiLocationValidityNrCgi ::= SEQUENCE {
+    nr-cell-id UInt36,
+    spare-region-1 UInt4 (0),
+    mcc-digit-2 UInt4 (0..9),
+    mcc-digit-1 UInt4 (0..9),
+    mnc-digit-3 UInt4,
+    mcc-digit-3 UInt4 (0..9),
+    mnc-digit-2 UInt4 (0..9),
+    mnc-digit-1 UInt4 (0..9)
+}
+
+-- TS 24.501 9.11.3.101   S-NSSAI time validity information
+SnssaiTimeValidityInformation ::= SEQUENCE {
+    entries SEQUENCE (SIZE (1..MAX)) OF SnssaiTimeValidityEntry
+}
+
+SnssaiTimeValidityEntry ::= SEQUENCE {
+    length Length8 (20..255),
+    snssai EmbeddedSnssai,
+    time-validity SnssaiTimeValidityBlock
+}
+
+SnssaiTimeValidityBlock ::= SEQUENCE {
+    length Length8 (17..255),
+    time-windows SEQUENCE (SIZE (1..MAX)) OF SnssaiTimeValidityWindow
+}
+
+SnssaiTimeValidityWindow ::= SEQUENCE {
+    length-of-time-window Length8 (16..25),
+    start-time UInt64,
+    stop-time UInt64,
+    recurrence SnssaiTimeValidityRecurrence OPTIONAL
+}
+
+SnssaiTimeValidityRecurrence ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    recurrence-pattern RecurrencePattern,
+    recurrence-end-time UInt64 OPTIONAL
+}
+
+-- TS 24.501 9.11.3.102   Non-3GPP path switching information
+Non3gppPathSwitchingInformation ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    nsonr Boolean
+}
+
+-- TS 24.501 9.11.3.103   Partial NSSAI
+PartialNssai ::= SEQUENCE {
+    entries SEQUENCE OF PartialNssaiEntry
+}
+
+PartialNssaiEntry ::= SEQUENCE {
+    snssai EmbeddedSnssai,
+    tracking-area-identity-list PartialNssaiTrackingAreaIdentityList
+}
+
+PartialNssaiTrackingAreaIdentityList ::= SEQUENCE {
+    length Length8 (7..112),
+    tracking-area-identity-list FiveGsTrackingAreaIdentityList
+}
+
+-- TS 24.501 9.11.3.104   AUN3 indication
+Aun3Indication ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    aun3-reg Boolean
+}
+
+-- TS 24.501 9.11.3.105   Feature authorization indication
+FeatureAuthorizationIndication ::= SEQUENCE {
+    spare-region-1 UInt5 (0),
+    hpase Boolean,
+    mbsrai MbsrAuthorizationIndication,
+    spare-octets OCTET STRING
+}
+
+-- TS 24.501 9.11.3.106   Payload container information
+PayloadContainerInformation ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    pru Boolean
+}
+
+-- TS 24.501 9.11.3.107   AUN3 device security key
+Aun3DeviceSecurityKey ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    askt Aun3DeviceSecurityKeyType,
+    length-of-key-content Length8 (32..253),
+    key-content OCTET STRING
+}
+
+-- TS 24.501 9.11.3.108   On-demand NSSAI
+OnDemandNssai ::= SEQUENCE {
+    information SEQUENCE (SIZE (1..MAX)) OF OnDemandNssaiInformation
+}
+
+OnDemandNssaiInformation ::= SEQUENCE {
+    length-of-information Length8 (2..12),
+    on-demand-snssai EmbeddedSnssai,
+    slice-deregistration-inactivity-timer SliceDeregistrationInactivityTimer OPTIONAL
+}
+
+SliceDeregistrationInactivityTimer ::= SEQUENCE {
+    value OCTET STRING (SIZE (3))
+}
+
+-- TS 24.501 9.11.3.109   Extended 5GMM cause
+ExtendedFiveGmmCause ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    sat-nr Boolean
+}
+
+-- TS 24.501 9.11.3.110   Access technology utilization control
+AccessTechnologyUtilizationControl ::= SEQUENCE {
+    value OCTET STRING (SIZE (0..3))
+}
+
+-- TS 24.501 9.11.3.111   LP-WUSPS assistance information
+LpWuspsAssistanceInformation ::= SEQUENCE {
+    assistance-information-type LpWuspsAssistanceInformationType OPTIONAL
+}
+
+LpWuspsAssistanceInformationType ::= SEQUENCE {
+    type-of-information TypeOfInformation,
+    value CHOICE {
+        lp-wusps-paging-subgroup-id [0] UInt5 (0..30),
+        ue-paging-probability-information [1] UePagingProbability
+    }
+}
+
+-- TS 24.501 9.11.3.112   LP-WUS status
+LpWusStatus ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    lws Boolean
+}
+
+-- 5GSM information elements and structures
+-- ===================================================================
+-- TS 24.501 9.11.4.1   5GSM capability
+FiveGsmCapability ::= SEQUENCE {
+    transfer-of-port-management-information-containers Boolean,
+    atsss-steering AtsssSteering,
+    ethernet-pdn-type-in-s1-mode Boolean,
+    multi-homed-ipv6-pdu-session Boolean,
+    reflective-qos Boolean,
+    mpquic-ip-any-steering-mode Boolean,
+    mpquic-udp-any-steering-mode Boolean,
+    mptcp-any-steering-mode Boolean,
+    atsss-ll-support AtsssLlSupport,
+    srtp-multiplexed-media-identification-information Boolean,
+    sdn-aepc-undefined-in-r19-6-2 Boolean,
+    access-performance-measurements-per-qos-flow-rule Boolean,
+    spare-region-1 UInt6 (0) OPTIONAL,
+    extended-802-1q-pcp-dei Boolean,
+    mpquic-e-any-steering-mode Boolean,
+    spare-octets OCTET STRING (SIZE (10))
+}
+
+-- TS 24.501 9.11.4.2   5GSM cause
+FiveGsmCause ::= SEQUENCE {
+    cause FiveGsmCauseValue
+}
+
+-- TS 24.501 9.11.4.9   Maximum number of supported packet filters
+MaxNumberOfSupportedPacketFilters ::= SEQUENCE {
+    maximum-number-of-supported-packet-filters UInt11 (17..1024),
+    spare-region-1 UInt5 (0)
+}
+
+-- TS 24.501 9.11.4.4   Always-on PDU session requested
+AlwaysOnPduSessionRequested ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    always-on-pdu-session-requested Boolean
+}
+
+-- TS 24.501 9.11.4.7   Integrity protection maximum data rate
+IntegrityProtectionMaximumDataRate ::= SEQUENCE {
+    uplink IntegrityProtectionDataRate,
+    downlink IntegrityProtectionDataRate
+}
+
+-- TS 24.501 9.11.4.24   IP header compression configuration
+IpHeaderCompressionConfiguration ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    rohc-profile-0x0104-ip Boolean,
+    rohc-profile-0x0103-esp-ip Boolean,
+    rohc-profile-0x0102-udp-ip Boolean,
+    rohc-profile-0x0006-tcp-ip Boolean,
+    rohc-profile-0x0004-ip Boolean,
+    rohc-profile-0x0003-esp-ip Boolean,
+    rohc-profile-0x0002-udp-ip Boolean,
+    max-cid UInt16 (1..16383),
+    additional-context-parameters-type IphcAdditionalContextParametersType OPTIONAL,
+    additional-context-parameters-container OCTET STRING (SIZE (1..251)) OPTIONAL
+}
+
+-- TS 24.501 9.11.4.28   Ethernet header compression configuration
+EthernetHeaderCompressionConfiguration ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    cid-length EthernetHeaderCompressionCidLength
+}
+
+-- TS 24.501 9.11.4.27   Port management information container
+PortManagementInformationContainer ::= SEQUENCE {
+    port-management-information-container OCTET STRING (SIZE (1..65535))
+}
+
+-- TS 24.501 9.11.4.6   Extended protocol configuration options
+UplinkExtendedProtocolConfigurationOptions ::= SEQUENCE {
+    header EpcoHeader,
+    protocol-options SEQUENCE OF ProtocolConfigurationOption,
+    additional-parameters SEQUENCE OF UplinkAdditionalParameter
+}
+
+-- TS 24.501 9.11.4.6   Extended protocol configuration options
+DownlinkExtendedProtocolConfigurationOptions ::= SEQUENCE {
+    header EpcoHeader,
+    protocol-options SEQUENCE OF ProtocolConfigurationOption,
+    additional-parameters SEQUENCE OF DownlinkAdditionalParameter
+}
+
+EpcoHeader ::= SEQUENCE {
+    spare-region-1 UInt1 (1),
+    spare-region-2 UInt4 (0),
+    configuration-protocol UInt3
+}
+
+ProtocolConfigurationOption ::= SEQUENCE {
+    protocol-identifier EpcoProtocol,
+    contents LV { OCTET STRING }
+}
+
+UplinkAdditionalParameter ::= CHOICE {
+    dns-ipv4-request [13] WideTLV { EpcoSupportIndicator },
+    qos-rules-support [35] WideTLV { EpcoSupportIndicator },
+    qos-flows-support [36] WideTLV { EpcoSupportIndicator },
+    common [PRIVATE 0] CommonAdditionalParameter
+}
+
+DownlinkAdditionalParameter ::= CHOICE {
+    dns-ipv4 [13] WideTLV { OCTET STRING (SIZE (4)) },
+    qos-rules [35] WideTLV-E { RequestedQosRules },
+    qos-flows [36] WideTLV-E { RequestedQosFlowDescriptions },
+    atsss-response [48] WideTLV-E { OCTET STRING },
+    dns-security [49] WideTLV-E { OCTET STRING },
+    ecs-address [50] WideTLV-E { OCTET STRING },
+    common [PRIVATE 0] CommonAdditionalParameter
+}
+
+CommonAdditionalParameter ::= CHOICE {
+    service-level-aa-container [65] WideTLV-E { ServiceLevelAaContainer },
+    sdnaepc-eap [81] WideTLV-E { OCTET STRING },
+    ue-policy [86] WideTLV-E { OCTET STRING },
+    unknown [PRIVATE 0] UnknownAdditionalParameter
+}
+
+EpcoSupportIndicator ::= SEQUENCE {}
+
+UnknownAdditionalParameter ::= SEQUENCE {
+    container-identifier UInt16,
+    contents LV { OCTET STRING }
+}
+
+-- TS 24.501 9.11.4.8   Mapped EPS bearer contexts
+MappedEpsBearerContexts ::= SEQUENCE {
+    contexts SEQUENCE OF MappedEpsBearerContext
+}
+
+MappedEpsBearerContext ::= SEQUENCE {
+    eps-bearer-identity UInt4,
+    spare-region-1 UInt4 (0),
+    length Length16,
+    operation-code EpsBearerOperationCode,
+    spare-region-2 UInt1 (0),
+    e-bit Boolean,
+    number-of-eps-parameters Count4,
+    eps-parameters SEQUENCE OF EpsParameter
+}
+
+EpsParameter ::= SEQUENCE {
+    identifier EpsParameterIdentifier,
+    length Length8,
+    contents OCTET STRING
+}
+
+-- TS 24.501 9.11.4.13   Requested QoS rules
+RequestedQosRules ::= SEQUENCE {
+    qos-rules SEQUENCE OF QosRule
+}
+
+QosRule ::= SEQUENCE {
+    qos-rule-identifier UInt8,
+    length-of-qos-rule Length16,
+    rule-operation-code QosRuleOperationCode,
+    dqr Boolean,
+    operation CHOICE {
+        create [1] QosCreate,
+        delete-rule [2] QosDelete,
+        add-filters [3] QosAddFilters,
+        replace-filters [4] QosReplaceFilters,
+        delete-filters [5] QosDeleteFilters,
+        modify-without-filters [6] QosModifyWithoutFilters
+    }
+}
+
+QosCreate ::= SEQUENCE {
+    count Count4,
+    filters SEQUENCE OF PacketFilter,
+    precedence UInt8,
+    flow QosFlowBinding
+}
+
+QosDelete ::= SEQUENCE {
+    count Count4 (0)
+}
+
+QosAddFilters ::= SEQUENCE {
+    count Count4,
+    filters SEQUENCE (SIZE (1..15)) OF PacketFilter,
+    tail QosModificationTail OPTIONAL
+}
+
+QosReplaceFilters ::= SEQUENCE {
+    count Count4,
+    filters SEQUENCE OF PacketFilter,
+    tail QosModificationTail OPTIONAL
+}
+
+QosDeleteFilters ::= SEQUENCE {
+    count Count4,
+    identifiers SEQUENCE (SIZE (1..15)) OF PacketFilterIdentifier,
+    tail QosModificationTail OPTIONAL
+}
+
+QosModifyWithoutFilters ::= SEQUENCE {
+    count Count4 (0),
+    tail QosModificationTail OPTIONAL
+}
+
+QosModificationTail ::= SEQUENCE {
+    precedence UInt8,
+    flow QosFlowBinding OPTIONAL
+}
+
+QosFlowBinding ::= SEQUENCE {
+    segregation Boolean OPTIONAL,
+    qos-flow-identifier UInt6
+}
+
+PacketFilterIdentifier ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    identifier UInt4
+}
+
+PacketFilterList ::= SEQUENCE {
+    packet-filters SEQUENCE OF PacketFilter
+}
+
+PacketFilter ::= SEQUENCE {
+    direction PacketFilterDirection,
+    identifier UInt4,
+    length-of-packet-filter-contents Length8,
+    components SEQUENCE (SIZE (1..MAX)) OF PacketFilterComponent
+}
+
+PacketFilterComponent ::= CHOICE {
+    match-all [1] MatchAllComponent,
+    ipv4-remote-address [16] Ipv4AddressAndMask,
+    ipv4-local-address [17] Ipv4AddressAndMask,
+    ipv6-remote-address-prefix [33] Ipv6AddressAndPrefixLength,
+    ipv6-local-address-prefix [35] Ipv6AddressAndPrefixLength,
+    protocol-identifier-next-header [48] ProtocolIdentifierComponent,
+    single-local-port [64] SinglePortComponent,
+    local-port-range [65] PortRangeComponent,
+    single-remote-port [80] SinglePortComponent,
+    remote-port-range [81] PortRangeComponent,
+    security-parameter-index [96] SecurityParameterIndexComponent,
+    type-of-service-traffic-class [112] TypeOfServiceAndMask,
+    flow-label [128] FlowLabelComponent,
+    destination-mac-address [129] MacAddressComponent,
+    source-mac-address [130] MacAddressComponent,
+    c-tag-vid [131] VlanIdentifierComponent,
+    s-tag-vid [132] VlanIdentifierComponent,
+    c-tag-pcp-dei [133] VlanPcpDeiComponent,
+    extended-c-tag-pcp-dei [138] ExtendedVlanPcpDeiComponent,
+    s-tag-pcp-dei [134] VlanPcpDeiComponent,
+    extended-s-tag-pcp-dei [139] ExtendedVlanPcpDeiComponent,
+    ethertype [135] EthertypeComponent,
+    destination-mac-address-range [136] MacAddressRangeComponent,
+    source-mac-address-range [137] MacAddressRangeComponent,
+    rtp-multiplexed-media-identification-information [145] RtpMultiplexedMediaIdentificationInformation,
+    unknown [PRIVATE 0] UnknownPacketFilterComponent
+}
+
+MatchAllComponent ::= SEQUENCE {}
+
+Ipv4AddressAndMask ::= SEQUENCE {
+    ipv4-address OCTET STRING (SIZE (4)),
+    ipv4-address-mask Bit32
+}
+
+Ipv6AddressAndPrefixLength ::= SEQUENCE {
+    ipv6-address OCTET STRING (SIZE (16)),
+    prefix-length UInt8
+}
+
+ProtocolIdentifierComponent ::= SEQUENCE {
+    protocol-identifier-next-header UInt8
+}
+
+SinglePortComponent ::= SEQUENCE {
+    port UInt16
+}
+
+PortRangeComponent ::= SEQUENCE {
+    port-range-low-limit UInt16,
+    port-range-high-limit UInt16
+}
+
+SecurityParameterIndexComponent ::= SEQUENCE {
+    security-parameter-index UInt32
+}
+
+TypeOfServiceAndMask ::= SEQUENCE {
+    type-of-service-traffic-class UInt8,
+    mask UInt8
+}
+
+FlowLabelComponent ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    flow-label UInt20
+}
+
+MacAddressComponent ::= SEQUENCE {
+    mac-address OCTET STRING (SIZE (6))
+}
+
+MacAddressRangeComponent ::= SEQUENCE {
+    mac-address-range-low-limit OCTET STRING (SIZE (6)),
+    mac-address-range-high-limit OCTET STRING (SIZE (6))
+}
+
+VlanIdentifierComponent ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    vid UInt12
+}
+
+VlanPcpDeiComponent ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    pcp UInt3,
+    dei Boolean
+}
+
+ExtendedVlanPcpDeiComponent ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    pcp UInt3 OPTIONAL,
+    dei Boolean OPTIONAL
+}
+
+EthertypeComponent ::= SEQUENCE {
+    ethertype UInt16
+}
+
+RtpMultiplexedMediaIdentificationInformation ::= SEQUENCE {
+    number-of-entries Count8,
+    entries SEQUENCE OF RtpMultiplexedMediaIdentificationInformationEntry
+}
+
+RtpMultiplexedMediaIdentificationInformationEntry ::= SEQUENCE {
+    length-of-value-part Length8,
+    spare-region-1 UInt3 (0),
+    rtcp-packet-type-present Boolean,
+    rtp-sdes-header-extension-id-for-mid-present Boolean,
+    mid-identification-tag-present Boolean,
+    payload-type-present Boolean,
+    ssrc-present Boolean,
+    ssrc UInt32 OPTIONAL,
+    payload-type UInt8 OPTIONAL,
+    mid-identification-tag MidIdentificationTag OPTIONAL,
+    rtp-sdes-header-extension-id-for-mid UInt8 OPTIONAL,
+    rtcp-packet-type UInt8 OPTIONAL
+}
+
+MidIdentificationTag ::= SEQUENCE {
+    length Length8,
+    tag OCTET STRING
+}
+
+UnknownPacketFilterComponent ::= SEQUENCE {
+    type-identifier UInt8,
+    value OCTET STRING
+}
+
+-- TS 24.501 9.11.4.12   Requested QoS flow descriptions
+RequestedQosFlowDescriptions ::= SEQUENCE {
+    qos-flow-descriptions SEQUENCE OF QosFlowDescription
+}
+
+QosFlowDescription ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    qos-flow-identifier UInt6 (1..63),
+    operation-code QosFlowOperationCode,
+    spare-region-2 UInt5 (0),
+    spare-region-3 UInt1 (0),
+    e-bit Boolean,
+    number-of-parameters Count6,
+    parameters SEQUENCE OF QosFlowParameter
+}
+
+QosFlowParameter ::= SEQUENCE {
+    identifier QosFlowParameterIdentifier,
+    length Length8,
+    value CHOICE {
+        five-qi [1] FiveQi,
+        gfbr-uplink [2] QosFlowBitRate,
+        gfbr-downlink [3] QosFlowBitRate,
+        mfbr-uplink [4] QosFlowBitRate,
+        mfbr-downlink [5] QosFlowBitRate,
+        averaging-window [6] AveragingWindow,
+        eps-bearer-identity [7] EpsBearerIdentityParameter,
+        unknown [PRIVATE 0] UnknownQosFlowParameter
+    }
+}
+
+FiveQi ::= SEQUENCE {
+    value UInt8 (1..255)
+}
+
+QosFlowBitRate ::= SEQUENCE {
+    unit BitRateUnitValue,
+    value UInt16
+}
+
+AveragingWindow ::= SEQUENCE {
+    milliseconds UInt16
+}
+
+EpsBearerIdentityParameter ::= SEQUENCE {
+    eps-bearer-identity UInt4,
+    spare-region-1 UInt4 (0)
+}
+
+UnknownQosFlowParameter ::= SEQUENCE {
+    value OCTET STRING
+}
+
+-- TS 24.501 9.11.4.30   Requested MBS container
+RequestedMbsContainer ::= SEQUENCE {
+    multicast-mbs-session-information SEQUENCE OF MulticastMbsSessionInformation
+}
+
+MulticastMbsSessionInformation ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    mbs-operation MbsOperation,
+    type-of-multicast-mbs-session-id MulticastMbsSessionIdType,
+    multicast-mbs-session-id CHOICE {
+        tmgi [1] Tmgi,
+        source-specific-ip-multicast-address-ipv4 [2] SourceSpecificIpMulticastAddressIpv4,
+        source-specific-ip-multicast-address-ipv6 [3] SourceSpecificIpMulticastAddressIpv6
+    }
+}
+
+Tmgi ::= SEQUENCE {
+    length-of-tmgi-contents Length8 (3..6),
+    mbms-service-id OCTET STRING (SIZE (3)),
+    mcc-mnc OCTET STRING (SIZE (3)) OPTIONAL
+}
+
+SourceSpecificIpMulticastAddressIpv4 ::= SEQUENCE {
+    source-ipv4-address OCTET STRING (SIZE (4)),
+    destination-ipv4-address OCTET STRING (SIZE (4))
+}
+
+SourceSpecificIpMulticastAddressIpv6 ::= SEQUENCE {
+    source-ipv6-address OCTET STRING (SIZE (16)),
+    destination-ipv6-address OCTET STRING (SIZE (16))
+}
+
+-- TS 24.501 9.11.2.10   Service-level-AA container
+ServiceLevelAaContainer ::= SEQUENCE {
+    parameters SEQUENCE OF ServiceLevelAaParameter
+}
+
+ServiceLevelAaParameter ::= SEQUENCE {
+    parameter-type ServiceLevelAaParameterType,
+    length Length8 OPTIONAL,
+    value CHOICE {
+        service-level-device-id [16] ServiceLevelDeviceId,
+        service-level-aa-server-address [32] ServiceLevelAaServerAddress,
+        service-level-aa-response [48] ServiceLevelAaResponse,
+        service-level-aa-payload-type [64] ServiceLevelAaPayloadTypeIndicator,
+        service-level-aa-payload [112] ServiceLevelAaPayload,
+        service-level-aa-pending-indication [10] ServiceLevelAaPendingIndication,
+        service-level-aa-service-status-indication [80] ServiceLevelAaServiceStatusIndication,
+        unknown [PRIVATE 0] UnknownServiceLevelAaParameter
+    }
+}
+
+-- TS 24.501 9.11.2.11   Service-level device ID
+ServiceLevelDeviceId ::= SEQUENCE {
+    device-id UTF8String
+}
+
+-- TS 24.501 9.11.2.12   Service-level-AA server address
+ServiceLevelAaServerAddress ::= SEQUENCE {
+    address-type ServerAddressType,
+    address CHOICE {
+        ipv4-address [1] OCTET STRING (SIZE (4)),
+        ipv6-address [2] OCTET STRING (SIZE (16)),
+        ipv4v6-address [3] ServiceLevelAaServerAddressIpv4v6,
+        fqdn [4] OCTET STRING
+    }
+}
+
+ServiceLevelAaServerAddressIpv4v6 ::= SEQUENCE {
+    ipv4-address OCTET STRING (SIZE (4)),
+    ipv6-address OCTET STRING (SIZE (16))
+}
+
+-- TS 24.501 9.11.2.13   Service-level-AA payload
+ServiceLevelAaPayload ::= SEQUENCE {
+    payload OCTET STRING (SIZE (1..65535))
+}
+
+-- TS 24.501 9.11.2.14   Service-level-AA response
+ServiceLevelAaResponse ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    c2-authorization-result ServiceLevelAaResult,
+    service-level-aa-result ServiceLevelAaResult
+}
+
+-- TS 24.501 9.11.2.15   Service-level-AA payload type
+ServiceLevelAaPayloadTypeIndicator ::= SEQUENCE {
+    payload-type ServiceLevelAaPayloadTypeValue
+}
+
+-- TS 24.501 9.11.2.17   Service-level-AA pending indication
+ServiceLevelAaPendingIndication ::= SEQUENCE {
+    service-level-aa-procedure-to-be-performed Boolean
+}
+
+-- TS 24.501 9.11.2.18   Service-level-AA service status indication
+ServiceLevelAaServiceStatusIndication ::= SEQUENCE {
+    uas-services-enabled Boolean
+}
+
+UnknownServiceLevelAaParameter ::= SEQUENCE {
+    contents OCTET STRING
+}
+
+-- TS 24.501 9.11.4.37   Non-3GPP delay budget
+Non3gppDelayBudget ::= SEQUENCE {
+    delay-budgets SEQUENCE OF Non3gppDelayBudgetEntry
+}
+
+Non3gppDelayBudgetEntry ::= SEQUENCE {
+    non-3gpp-delay-budget-value UInt16,
+    spare-region-1 UInt6 (0),
+    qfi-present Boolean,
+    packet-filter-present Boolean,
+    number-of-qfis Count8 OPTIONAL,
+    qfis SEQUENCE OF QosFlowIdentifierValue,
+    packet-filters PacketFilterList OPTIONAL
+}
+
+QosFlowIdentifierValue ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    qfi UInt6 (1..63)
+}
+
+-- TS 24.501 9.11.4.38   URSP rule enforcement reports
+UrspRuleEnforcementReports ::= SEQUENCE {
+    reports SEQUENCE OF UrspRuleEnforcementReport
+}
+
+UrspRuleEnforcementReport ::= SEQUENCE {
+    number-of-connection-capability-identifiers Count8,
+    connection-capability-identifiers SEQUENCE (SIZE (1..255)) OF ConnectionCapabilityIdentifier
+}
+
+ConnectionCapabilityIdentifier ::= SEQUENCE {
+    identifier OCTET STRING (SIZE (1))
+}
+
+-- TS 24.501 9.11.4.41   Non-3GPP device information
+Non3gppDeviceInformation ::= SEQUENCE {
+    spare-region-1 UInt5 (0),
+    pdu-session-type Non3gppPduSessionType,
+    devices SEQUENCE OF Non3gppDevice
+}
+
+Non3gppDevice ::= SEQUENCE {
+    length Length8,
+    spare-region-1 UInt2 (0),
+    length-of-non-3gpp-device-identifier UInt6,
+    non-3gpp-device-identifier OCTET STRING,
+    connection-information CHOICE {
+        ipv4-connection-information [1] Ipv4ConnectionInformation,
+        ipv6-connection-information [2] Ipv6ConnectionInformation,
+        ipv4v6-connection-information [3] Ipv4v6ConnectionInformation,
+        ethernet-connection-information [5] EthernetConnectionInformation
+    }
+}
+
+PortRange ::= SEQUENCE {
+    port-range-low-limit UInt16,
+    port-range-high-limit UInt16
+}
+
+Ipv6AddressAndPrefix ::= SEQUENCE {
+    ipv6-address OCTET STRING (SIZE (16)),
+    prefix-length UInt8
+}
+
+Ipv4ConnectionInformation ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    ipv4-port-range-present Boolean,
+    ipv4-address-present Boolean,
+    ipv4-address OCTET STRING (SIZE (4)) OPTIONAL,
+    number-of-ipv4-port-ranges Count8 OPTIONAL,
+    ipv4-port-ranges SEQUENCE OF PortRange
+}
+
+Ipv6ConnectionInformation ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    ipv6-port-range-present Boolean,
+    ipv6-prefix-present Boolean,
+    ipv6-address-or-prefix CHOICE {
+        ipv6-address [0] OCTET STRING (SIZE (16)),
+        ipv6-prefix [1] Ipv6AddressAndPrefix
+    },
+    number-of-ipv6-port-ranges Count8 OPTIONAL,
+    ipv6-port-ranges SEQUENCE OF PortRange
+}
+
+Ipv4v6ConnectionInformation ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    ipv6-port-range-present Boolean,
+    ipv6-address-or-prefix-presence Ipv6AddressOrPrefixPresence,
+    ipv4-port-range-present Boolean,
+    ipv4-address-presence Ipv4AddressPresence,
+    ipv4-address OCTET STRING (SIZE (4)) OPTIONAL,
+    number-of-ipv4-port-ranges Count8 OPTIONAL,
+    ipv4-port-ranges SEQUENCE OF PortRange,
+    ipv6-address-or-prefix CHOICE {
+        ipv6-address [1] OCTET STRING (SIZE (16)),
+        ipv6-prefix [2] Ipv6AddressAndPrefix
+    } OPTIONAL,
+    number-of-ipv6-port-ranges Count8 OPTIONAL,
+    ipv6-port-ranges SEQUENCE OF PortRange
+}
+
+EthernetConnectionInformation ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    vlan-tag-id-present Boolean,
+    mac-address OCTET STRING (SIZE (6)),
+    vlan-tag-id UInt16 OPTIONAL
+}
+
+-- TS 24.501 9.11.4.3   Always-on PDU session indication
+AlwaysOnPduSessionIndication ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    apsi Boolean
+}
+
+-- TS 24.501 9.11.4.5   Allowed SSC mode
+AllowedSscMode ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    ssc3 Boolean,
+    ssc2 Boolean,
+    ssc1 Boolean
+}
+
+-- TS 24.501 9.11.4.10   PDU address
+PduAddress ::= SEQUENCE {
+    spare-region-1 UInt4 (0),
+    si6lla Boolean,
+    pdu-session-type-value PduAddressSessionType,
+    pdu-address-information CHOICE {
+        pdu-address-ipv4 [1] PduAddressIpv4Information,
+        pdu-address-ipv6 [2] PduAddressIpv6Information,
+        pdu-address-ipv4v6 [3] PduAddressIpv4v6Information
+    },
+    smf-ipv6-link-local-address OCTET STRING OPTIONAL
+}
+
+PduAddressIpv4Information ::= SEQUENCE {
+    ipv4-address OCTET STRING (SIZE (4))
+}
+
+PduAddressIpv6Information ::= SEQUENCE {
+    interface-identifier OCTET STRING (SIZE (8))
+}
+
+PduAddressIpv4v6Information ::= SEQUENCE {
+    interface-identifier OCTET STRING (SIZE (8)),
+    ipv4-address OCTET STRING (SIZE (4))
+}
+
+-- TS 24.501 9.11.4.11   PDU session type
+PduSessionType ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    pdu-session-type-value PduSessionTypeValue
+}
+
+-- TS 24.501 9.11.4.14   Session-AMBR
+SessionAmbr ::= SEQUENCE {
+    unit-for-session-ambr-for-downlink BitRateUnitValue,
+    session-ambr-for-downlink UInt16,
+    unit-for-session-ambr-for-uplink BitRateUnitValue,
+    session-ambr-for-uplink UInt16
+}
+
+-- TS 24.501 9.11.4.15   SM PDU DN request container
+SmPduDnRequestContainer ::= SEQUENCE {
+    value OCTET STRING (SIZE (1..253))
+}
+
+-- TS 24.501 9.11.4.16   SSC mode
+SscMode ::= SEQUENCE {
+    spare-region-1 UInt1 (0),
+    ssc-mode-value SscModeValue
+}
+
+-- TS 24.501 9.11.4.17   Re-attempt indicator
+ReattemptIndicator ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    eplmnc Boolean,
+    ratc Boolean
+}
+
+-- TS 24.501 9.11.4.18   5GSM network feature support
+FiveGsmNetworkFeatureSupport ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    naps Boolean,
+    ept-s1 Boolean,
+    spare-region-2 UInt8 (0) OPTIONAL,
+    spare-region-3 UInt8 (0) OPTIONAL,
+    spare-region-4 UInt8 (0) OPTIONAL,
+    spare-region-5 UInt8 (0) OPTIONAL,
+    spare-region-6 UInt8 (0) OPTIONAL,
+    spare-region-7 UInt8 (0) OPTIONAL,
+    spare-region-8 UInt8 (0) OPTIONAL,
+    spare-region-9 UInt8 (0) OPTIONAL,
+    spare-region-10 UInt8 (0) OPTIONAL,
+    spare-region-11 UInt8 (0) OPTIONAL,
+    spare-region-12 UInt8 (0) OPTIONAL,
+    spare-region-13 UInt8 (0) OPTIONAL
+}
+
+-- TS 24.501 9.11.4.20   Serving PLMN rate control
+ServingPlmnRateControl ::= SEQUENCE {
+    value OCTET STRING (SIZE (2))
+}
+
+-- TS 24.501 9.11.4.21   5GSM congestion re-attempt indicator
+FiveGsmCongestionReattemptIndicator ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    catbo Boolean,
+    abo Boolean
+}
+
+-- TS 24.501 9.11.4.22   ATSSS container
+AtsssContainer ::= SEQUENCE {
+    value OCTET STRING (SIZE (0..65535))
+}
+
+-- TS 24.501 9.11.4.23   Control plane only indication
+ControlPlaneOnlyIndication ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    cpoi-value Boolean
+}
+
+-- TS 24.501 9.11.4.25   DS-TT Ethernet port MAC address
+DsTtEthernetPortMacAddress ::= SEQUENCE {
+    ds-tt-ethernet-port-mac-address-contents OCTET STRING (SIZE (6))
+}
+
+-- TS 24.501 9.11.4.26   UE-DS-TT residence time
+UeDsTtResidenceTime ::= SEQUENCE {
+    ue-ds-tt-residence-time-contents OCTET STRING (SIZE (8))
+}
+
+-- TS 24.501 9.11.4.29   Remote UE context list
+RemoteUeContextList ::= SEQUENCE {
+    number-of-remote-ue-contexts Count8,
+    remote-ue-contexts SEQUENCE (SIZE (1..255)) OF RemoteUeContext
+}
+
+RemoteUeContext ::= SEQUENCE {
+    length-of-remote-ue-context Length8 (11..255),
+    spare-region-1 UInt4 (0),
+    remote-ue-id-format RemoteUeIdFormat,
+    remote-ue-id-type RemoteUeIdType,
+    length-of-remote-ue-id Size8 (1..255),
+    remote-ue-id RemoteUeId,
+    protocol-and-address-information RemoteUeProtocolAndAddressInformation,
+    hplmn-id OCTET STRING (SIZE (3)) OPTIONAL
+}
+
+RemoteUeId ::= CHOICE {
+    nai RemoteUeIdNai,
+    pruk-id-64bit RemoteUeId64BitString,
+    mobile-identity RemoteUeIdMobileIdentity
+}
+
+RemoteUeIdNai ::= SEQUENCE {
+    nai OCTET STRING
+}
+
+RemoteUeId64BitString ::= SEQUENCE {
+    pruk-id-64bit Bit64
+}
+
+RemoteUeIdMobileIdentity ::= SEQUENCE {
+    mobile-identity OCTET STRING
+}
+
+RemoteUeProtocolAndAddressInformation ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
+    udp-port-range-for-ipv4-indicator Boolean,
+    tcp-port-range-for-ipv4-indicator Boolean,
+    protocol-used RemoteUeProtocol,
+    address-information CHOICE {
+        ipv4-address-information [PRIVATE 1] RemoteUeIpv4AddressInformation,
+        ipv4-udp-port-range-information [PRIVATE 2] RemoteUeIpv4UdpPortRangeInformation,
+        ipv4-tcp-port-range-information [PRIVATE 3] RemoteUeIpv4TcpPortRangeInformation,
+        ipv4-udp-tcp-port-range-information [PRIVATE 4] RemoteUeIpv4UdpTcpPortRangeInformation,
+        ipv6-address-information [2] RemoteUeIpv6AddressInformation,
+        ethernet-address-information [5] RemoteUeEthernetAddressInformation
+    }
+}
+
+RemoteUeIpv4AddressInformation ::= SEQUENCE {
+    ipv4-address OCTET STRING (SIZE (4))
+}
+
+RemoteUeIpv4UdpPortRangeInformation ::= SEQUENCE {
+    ipv4-address OCTET STRING (SIZE (4)),
+    udp-port-range RemoteUePortRange
+}
+
+RemoteUeIpv4TcpPortRangeInformation ::= SEQUENCE {
+    ipv4-address OCTET STRING (SIZE (4)),
+    tcp-port-range RemoteUePortRange
+}
+
+RemoteUeIpv4UdpTcpPortRangeInformation ::= SEQUENCE {
+    ipv4-address OCTET STRING (SIZE (4)),
+    udp-port-range RemoteUePortRange,
+    tcp-port-range RemoteUePortRange
+}
+
+RemoteUeIpv6AddressInformation ::= SEQUENCE {
+    ipv6-prefix OCTET STRING (SIZE (8))
+}
+
+RemoteUeEthernetAddressInformation ::= SEQUENCE {
+    mac-address OCTET STRING (SIZE (6))
+}
+
+RemoteUePortRange ::= SEQUENCE {
+    lowest-port UInt16,
+    highest-port UInt16
+}
+
+-- TS 24.501 9.11.4.31   Received MBS container
+ReceivedMbsContainer ::= SEQUENCE {
+    received-mbs-information SEQUENCE OF ReceivedMbsInformation
+}
+
+ReceivedMbsInformation ::= SEQUENCE {
+    rejection-cause MbsRejectionCause,
+    mbs-service-area-indication MbsServiceAreaIndication,
+    mbs-decision MbsDecision,
+    spare-region-1 UInt3 (0),
+    ip-address-type MbsIpAddressType,
+    mbs-security-container-indication Boolean,
+    mbs-timer-indication MbsTimerIndication,
+    ip-address-existence Boolean,
+    tmgi Tmgi,
+    source-ipv4-address OCTET STRING OPTIONAL,
+    source-ipv6-address OCTET STRING OPTIONAL,
+    destination-ipv4-address OCTET STRING OPTIONAL,
+    destination-ipv6-address OCTET STRING OPTIONAL,
+    mbs-tai-list MbsTaiList OPTIONAL,
+    nr-cgi-list NrCgiList OPTIONAL,
+    mbs-start-time OCTET STRING (SIZE (6)) OPTIONAL,
+    mbs-backoff-timer OCTET STRING (SIZE (1)) OPTIONAL,
+    mbs-security-container MbsSecurityContainer OPTIONAL
+}
+
+MbsTaiList ::= SEQUENCE {
+    length-of-mbs-tai-list-contents Length8,
+    tai-list-contents OCTET STRING
+}
+
+NrCgiList ::= SEQUENCE {
+    length-of-nr-cgi-list-contents Length8,
+    nr-cgis SEQUENCE OF NrCgi
+}
+
+NrCgi ::= SEQUENCE {
+    nr-cell-id UInt36,
+    spare-region-1 UInt4 (0),
+    mcc-mnc OCTET STRING (SIZE (3))
+}
+
+MbsSecurityContainer ::= SEQUENCE {
+    number-of-mbs-security-keys-sets Count8,
+    mbs-security-keys-sets SEQUENCE OF MbsSecurityKeysSet
+}
+
+MbsSecurityKeysSet ::= SEQUENCE {
+    spare-region-1 UInt7 (0),
+    mtk-indication Boolean,
+    key-domain-id OCTET STRING (SIZE (3)),
+    msk-id OCTET STRING (SIZE (4)),
+    msk OCTET STRING (SIZE (16)),
+    mtk-id OCTET STRING (SIZE (2)) OPTIONAL,
+    encrypted-mtk OCTET STRING (SIZE (16)) OPTIONAL
+}
+
+-- TS 24.501 9.11.4.32   PDU session pair ID
+PduSessionPairId ::= SEQUENCE {
+    pdu-session-pair-id UInt8 (0..6)
+}
+
+-- TS 24.501 9.11.4.33   RSN
+Rsn ::= SEQUENCE {
+    rsn RsnValue
+}
+
+-- TS 24.501 9.11.4.34   ECS address
+EcsAddress ::= SEQUENCE {
+    type-of-spatial-validity-condition EcsSpatialValidityConditionType,
+    type-of-ecs-address EcsAddressType,
+    ecs-address CHOICE {
+        ipv4-address [0] EcsIpv4Address,
+        ipv6-address [1] EcsIpv6Address,
+        fqdn-address [2] EcsFqdnAddress,
+        unspecified-address-information [15] EcsUnspecifiedAddressInformation
+    },
+    geographical-validity-contents EcsGeographicalValidityContents OPTIONAL,
+    tracking-area-validity-contents EcsTrackingAreaValidityContents OPTIONAL,
+    country-wide-validity-contents EcsCountryWideValidityContents OPTIONAL,
+    information-indicators EcsInformationIndicators OPTIONAL,
+    ecs-authentication-methods EcsAuthenticationMethods OPTIONAL,
+    ecs-supported-plmns-information-list EcsSupportedPlmnsInformationList OPTIONAL
+}
+
+EcsIpv4Address ::= SEQUENCE {
+    ipv4-address OCTET STRING (SIZE (4))
+}
+
+EcsIpv6Address ::= SEQUENCE {
+    ipv6-address OCTET STRING (SIZE (16))
+}
+
+EcsFqdnAddress ::= SEQUENCE {
+    length-of-fqdn-value Length8,
+    fqdn-value OCTET STRING
+}
+
+EcsUnspecifiedAddressInformation ::= SEQUENCE {
+    upper-layer-information OCTET STRING
+}
+
+EcsGeographicalValidityContents ::= SEQUENCE {
+    length-of-spatial-validity-condition-contents Length16,
+    geographical-service-area OCTET STRING
+}
+
+EcsTrackingAreaValidityContents ::= SEQUENCE {
+    length-of-spatial-validity-condition-contents Length16,
+    tracking-areas SEQUENCE OF EcsTai
+}
+
+EcsCountryWideValidityContents ::= SEQUENCE {
+    length-of-spatial-validity-condition-contents Length16,
+    mccs SEQUENCE OF EcsMcc
+}
+
+EcsTai ::= SEQUENCE {
+    plmn OCTET STRING (SIZE (3)),
+    tac UInt24
+}
+
+EcsMcc ::= SEQUENCE {
+    mcc-digit-2 UInt4 (0..9),
+    mcc-digit-1 UInt4 (0..9),
+    spare-region-1 UInt4 (15),
+    mcc-digit-3 UInt4
+}
+
+EcsInformationIndicators ::= SEQUENCE {
+    spare-region-1 UInt6 (0),
+    ecs-supported-plmns-information-list-indicator Boolean,
+    ecs-authentication-methods-indicator Boolean
+}
+
+EcsAuthenticationMethods ::= SEQUENCE {
+    spare-region-1 UInt5 (0),
+    tls-with-gba-indicator Boolean,
+    tls-with-akma-indicator Boolean,
+    tls-client-server-certificate-indicator Boolean
+}
+
+EcsSupportedPlmnsInformationList ::= SEQUENCE {
+    length-of-ecs-supported-plmns-information-list-contents Length24,
+    supported-plmn-information SEQUENCE OF EcsSupportedPlmnInformation
+}
+
+EcsSupportedPlmnInformation ::= SEQUENCE {
+    length-of-supported-plmn-information-contents Length24,
+    plmn-identity OCTET STRING (SIZE (3)),
+    ecsp-information SEQUENCE OF EcsEcspInformation
+}
+
+EcsEcspInformation ::= SEQUENCE {
+    length-of-ecsp-identifier-contents Length16,
+    ecsp-identifier OCTET STRING
+}
+
+-- TS 24.501 9.11.4.36   N3QAI
+N3qai ::= SEQUENCE {
+    n3qai-entries SEQUENCE OF N3qaiEntry
+}
+
+N3qaiEntry ::= SEQUENCE {
+    number-of-qfis Count8,
+    qfis SEQUENCE OF N3qaiQosFlowIdentifier,
+    number-of-n3qai-parameters Count8,
+    parameters SEQUENCE OF N3qaiParameter
+}
+
+N3qaiQosFlowIdentifier ::= SEQUENCE {
+    qos-flow-identifier UInt8 (1..63)
+}
+
+N3qaiParameter ::= SEQUENCE {
+    identifier N3qaiParameterIdentifier,
+    length-of-parameter-contents Length8,
+    contents CHOICE {
+        five-qi [1] FiveQi,
+        gfbr-uplink [2] QosFlowBitRate,
+        gfbr-downlink [3] QosFlowBitRate,
+        mfbr-uplink [4] QosFlowBitRate,
+        mfbr-downlink [5] QosFlowBitRate,
+        averaging-window [6] AveragingWindow,
+        resource-type [7] N3qaiDelegatedParameterContents,
+        priority-level [8] N3qaiDelegatedParameterContents,
+        packet-delay-budget [9] N3qaiDelegatedParameterContents,
+        packet-error-rate [10] N3qaiDelegatedParameterContents,
+        maximum-data-burst-volume [11] N3qaiDelegatedParameterContents,
+        maximum-packet-loss-rate-downlink [12] N3qaiDelegatedParameterContents,
+        maximum-packet-loss-rate-uplink [13] N3qaiDelegatedParameterContents,
+        arp [14] N3qaiArpParameter,
+        periodicity [15] N3qaiPeriodicityParameter,
+        unknown-parameter [PRIVATE 0] UnknownN3qaiParameterContents
+    }
+}
+
+N3qaiDelegatedParameterContents ::= SEQUENCE {
+    parameter-contents OCTET STRING
+}
+
+N3qaiArpParameter ::= SEQUENCE {
+    arp UInt8 (1..15)
+}
+
+N3qaiPeriodicityParameter ::= SEQUENCE {
+    periodicity-value OCTET STRING
+}
+
+UnknownN3qaiParameterContents ::= SEQUENCE {
+    parameter-contents OCTET STRING
+}
+
+-- TS 24.501 9.11.4.39   Protocol description
+ProtocolDescription ::= SEQUENCE {
+    entries SEQUENCE OF ProtocolDescriptionEntry
+}
+
+ProtocolDescriptionEntry ::= SEQUENCE {
+    length-of-protocol-description Length16 (1..65535),
+    qos-rule-identifier UInt8,
+    flags ProtocolDescriptionFlags OPTIONAL,
+    rtp-header-extension-information RtpHeaderExtensionInformation OPTIONAL,
+    rtp-payload-information-list RtpPayloadInformationList OPTIONAL
+}
+
+ProtocolDescriptionFlags ::= SEQUENCE {
+    spare-region-1 UInt2 (0),
+    rtp-payload-information-list-presence-indicator Boolean,
+    rtp-header-extension-information-presence-indicator Boolean,
+    transport-protocol ProtocolDescriptionTransportProtocol
+}
+
+RtpHeaderExtensionInformation ::= SEQUENCE {
+    rtp-header-extension-type RtpHeaderExtensionType,
+    rtp-header-extension-id UInt8 (1..255)
+}
+
+RtpPayloadInformationList ::= SEQUENCE {
+    length-of-rtp-payload-information-list Length16,
+    rtp-payload-information SEQUENCE OF RtpPayloadInformation
+}
+
+RtpPayloadInformation ::= SEQUENCE {
+    rtp-payload-format RtpPayloadFormat,
+    number-of-rtp-payload-types Count8,
+    rtp-payload-types SEQUENCE OF RtpPayloadType
+}
+
+RtpPayloadType ::= SEQUENCE {
+    rtp-payload-type UInt8 (0..127)
+}
+
+-- TS 24.501 9.11.4.40   ECN marking for L4S indication
+EcnMarkingForL4sIndication ::= SEQUENCE {
+    entries SEQUENCE OF EcnMarkingForL4sIndicationEntry
+}
+
+EcnMarkingForL4sIndicationEntry ::= SEQUENCE {
+    qos-rule-identifier UInt8
+}
+
+-- Receive evidence
+-- ===================================================================
+UnknownInformationElement ::= SEQUENCE {
+    iei UInt32,
+    iei-width-bits UInt32,
+    format NasIeFormat,
+    length UInt32,
+    value OCTET STRING,
+    value-bit-offset UInt32,
+    wire-position UInt32
+}
+
+UnknownInformationElements ::= SEQUENCE {
+    elements SEQUENCE OF UnknownInformationElement
+}
+
+-- Named number domains
+-- ===================================================================
+NasIeFormat ::= INTEGER (0..255)
+
+AccessTypeValue ::= INTEGER {
+    access-type-value-reserved-0(0),
+    access-type-value-3gpp-access(1),
+    access-type-value-non-3gpp-access(2)
+} (0..3)
+
+AtsssLlSupport ::= INTEGER {
+    atsss-ll-support-not-supported(0),
+    atsss-ll-support-active-standby-steering-mode-only(1),
+    atsss-ll-support-any-steering-mode-allowed-for-atsss-ll(2)
+} (0..3)
+
+AtsssSteering ::= INTEGER {
+    atsss-steering-not-supported(0),
+    atsss-steering-atsss-ll-with-any-steering-mode(1),
+    atsss-steering-mptcp-any-steering-mode-and-atsss-ll-active-standby(2),
+    atsss-steering-mptcp-any-steering-mode-and-atsss-ll-any-steering-mode(3)
+} (0..15)
+
+Aun3DeviceSecurityKeyType ::= INTEGER {
+    aun3-device-security-key-type-master-session-key(0),
+    aun3-device-security-key-type-kwagf-key(1)
+} (0..3)
+
+BitRateUnitValue ::= INTEGER {
+    bit-rate-unit-value-not-used(0),
+    bit-rate-unit-1-kbps(1),
+    bit-rate-unit-4-kbps(2),
+    bit-rate-unit-16-kbps(3),
+    bit-rate-unit-64-kbps(4),
+    bit-rate-unit-256-kbps(5),
+    bit-rate-unit-1-mbps(6),
+    bit-rate-unit-4-mbps(7),
+    bit-rate-unit-16-mbps(8),
+    bit-rate-unit-64-mbps(9),
+    bit-rate-unit-256-mbps(10),
+    bit-rate-unit-1-gbps(11),
+    bit-rate-unit-4-gbps(12),
+    bit-rate-unit-16-gbps(13),
+    bit-rate-unit-64-gbps(14),
+    bit-rate-unit-256-gbps(15),
+    bit-rate-unit-1-tbps(16),
+    bit-rate-unit-4-tbps(17),
+    bit-rate-unit-16-tbps(18),
+    bit-rate-unit-64-tbps(19),
+    bit-rate-unit-256-tbps(20),
+    bit-rate-unit-1-pbps(21),
+    bit-rate-unit-4-pbps(22),
+    bit-rate-unit-16-pbps(23),
+    bit-rate-unit-64-pbps(24),
+    bit-rate-unit-256-pbps(25)
+} (0..255)
+
+CiotDataContainerDataType ::= INTEGER {
+    ciot-data-container-data-type-control-plane-user-data(0),
+    ciot-data-container-data-type-sms(1),
+    ciot-data-container-data-type-location-services-message-container(2)
+} (0..7)
+
+CiotDownlinkDataExpected ::= INTEGER {
+    ciot-downlink-data-expected-no-information-available(0),
+    ciot-downlink-data-expected-no-further-uplink-and-no-further-downlink(1),
+    ciot-downlink-data-expected-only-single-downlink-and-no-further-uplink(2)
+} (0..3)
+
+CiotPduSessionIdentity ::= INTEGER {
+    ciot-pdu-session-identity-no-pdu-session-identity-assigned(0),
+    ciot-pdu-session-identity-pdu-session-identity-value-1(1),
+    ciot-pdu-session-identity-pdu-session-identity-value-2(2),
+    ciot-pdu-session-identity-pdu-session-identity-value-3(3),
+    ciot-pdu-session-identity-pdu-session-identity-value-4(4),
+    ciot-pdu-session-identity-pdu-session-identity-value-5(5),
+    ciot-pdu-session-identity-pdu-session-identity-value-6(6),
+    ciot-pdu-session-identity-pdu-session-identity-value-7(7)
+} (0..7)
+
+ControlPlaneServiceTypeValue ::= INTEGER {
+    control-plane-service-type-mobile-originating-request(0),
+    control-plane-service-type-mobile-terminating-request(1),
+    control-plane-service-type-emergency-services(2),
+    control-plane-service-type-emergency-services-fallback(3)
+} (0..7)
+
+DeregistrationAccessTypeValue ::= INTEGER {
+    deregistration-access-type-value-reserved-0(0),
+    deregistration-access-type-value-3gpp-access(1),
+    deregistration-access-type-value-non-3gpp-access(2),
+    deregistration-access-type-value-3gpp-access-and-non-3gpp-access(3)
+} (0..3)
+
+EcsAddressType ::= INTEGER {
+    ecs-address-type-ipv4(0),
+    ecs-address-type-ipv6(1),
+    ecs-address-type-fqdn(2),
+    ecs-address-type-unspecified(15)
+} (0..15)
+
+EcsSpatialValidityConditionType ::= INTEGER {
+    ecs-spatial-validity-condition-type-no-spatial-validity-condition(0),
+    ecs-spatial-validity-condition-type-geographical-service-area(1),
+    ecs-spatial-validity-condition-type-tracking-area(2),
+    ecs-spatial-validity-condition-type-country-wide(3)
+} (0..15)
+
+EpcoProtocol ::= INTEGER {
+    epco-protocol-unspecified(0),
+    epco-lcp(49185),
+    epco-pap(49187),
+    epco-chap(49699),
+    epco-ipcp(32801)
+} (0..65535)
+
+EpsBearerOperationCode ::= INTEGER {
+    eps-bearer-operation-code-unspecified(0),
+    eps-bearer-operation-code-create-new-eps-bearer(1),
+    eps-bearer-operation-code-delete-existing-eps-bearer(2),
+    eps-bearer-operation-code-modify-existing-eps-bearer(3)
+} (0..3)
+
+EpsParameterIdentifier ::= INTEGER {
+    eps-parameter-identifier-unspecified(0),
+    eps-parameter-identifier-mapped-eps-qos-parameters(1),
+    eps-parameter-identifier-mapped-extended-eps-qos-parameters(2),
+    eps-parameter-identifier-traffic-flow-template(3),
+    eps-parameter-identifier-apn-ambr(4),
+    eps-parameter-identifier-extended-apn-ambr(5)
+} (0..255)
+
+EthernetHeaderCompressionCidLength ::= INTEGER {
+    ethernet-header-compression-cid-length-not-used(0),
+    ethernet-header-compression-cid-length-7-bits(1),
+    ethernet-header-compression-cid-length-15-bits(2)
+} (0..3)
+
+ExtendedCagValidityInformationIndicator ::= INTEGER {
+    extended-cag-validity-information-indicator-absent(0),
+    extended-cag-validity-information-indicator-present(1)
+} (0..63)
+
+ExtendedProtocolDiscriminator ::= INTEGER {
+    extended-protocol-discriminator-unspecified(0),
+    extended-protocol-discriminator-5gsm(46),
+    extended-protocol-discriminator-5gmm(126)
+} (0..255)
+
+ExtendedRejectedNssaiCauseValue ::= INTEGER {
+    extended-rejected-nssai-cause-value-not-available-in-current-plmn-or-snpn(0),
+    extended-rejected-nssai-cause-value-not-available-in-current-registration-area(1),
+    extended-rejected-nssai-cause-value-not-available-due-to-failed-or-revoked-nssaa(2),
+    extended-rejected-nssai-cause-value-not-available-due-to-maximum-number-of-ues-reached(3)
+} (0..15)
+
+ExtendedRejectedNssaiTypeOfList ::= INTEGER {
+    extended-rejected-nssai-type-of-list-without-back-off-timer(0),
+    extended-rejected-nssai-type-of-list-with-back-off-timer(1)
+} (0..7)
+
+FiveGCipheringAlgorithm ::= INTEGER {
+    five-g-ciphering-algorithm-5g-ea0(0),
+    five-g-ciphering-algorithm-128-5g-ea1(1),
+    five-g-ciphering-algorithm-128-5g-ea2(2),
+    five-g-ciphering-algorithm-128-5g-ea3(3),
+    five-g-ciphering-algorithm-5g-ea4(4),
+    five-g-ciphering-algorithm-5g-ea5(5),
+    five-g-ciphering-algorithm-5g-ea6(6),
+    five-g-ciphering-algorithm-5g-ea7(7)
+} (0..15)
+
+FiveGIntegrityProtectionAlgorithm ::= INTEGER {
+    five-g-integrity-protection-algorithm-5g-ia0(0),
+    five-g-integrity-protection-algorithm-128-5g-ia1(1),
+    five-g-integrity-protection-algorithm-128-5g-ia2(2),
+    five-g-integrity-protection-algorithm-128-5g-ia3(3),
+    five-g-integrity-protection-algorithm-5g-ia4(4),
+    five-g-integrity-protection-algorithm-5g-ia5(5),
+    five-g-integrity-protection-algorithm-5g-ia6(6),
+    five-g-integrity-protection-algorithm-5g-ia7(7)
+} (0..15)
+
+FiveGmmCauseValue ::= INTEGER {
+    five-gmm-cause-unspecified(0),
+    five-gmm-cause-illegal-ue(3),
+    five-gmm-cause-pei-not-accepted(5),
+    five-gmm-cause-illegal-me(6),
+    five-gmm-cause-5gs-services-not-allowed(7),
+    five-gmm-cause-ue-identity-cannot-be-derived-by-the-network(9),
+    five-gmm-cause-implicitly-de-registered(10),
+    five-gmm-cause-plmn-not-allowed(11),
+    five-gmm-cause-tracking-area-not-allowed(12),
+    five-gmm-cause-roaming-not-allowed-in-this-tracking-area(13),
+    five-gmm-cause-no-suitable-cells-in-tracking-area(15),
+    five-gmm-cause-mac-failure(20),
+    five-gmm-cause-synch-failure(21),
+    five-gmm-cause-congestion(22),
+    five-gmm-cause-ue-security-capabilities-mismatch(23),
+    five-gmm-cause-security-mode-rejected-unspecified(24),
+    five-gmm-cause-non-5g-authentication-unacceptable(26),
+    five-gmm-cause-n1-mode-not-allowed(27),
+    five-gmm-cause-restricted-service-area(28),
+    five-gmm-cause-redirection-to-epc-required(31),
+    five-gmm-cause-iab-node-operation-not-authorized(36),
+    five-gmm-cause-ladn-not-available(43),
+    five-gmm-cause-no-network-slices-available(62),
+    five-gmm-cause-maximum-number-of-pdu-sessions-reached(65),
+    five-gmm-cause-insufficient-resources-for-specific-slice-and-dnn(67),
+    five-gmm-cause-insufficient-resources-for-specific-slice(69),
+    five-gmm-cause-ngksi-already-in-use(71),
+    five-gmm-cause-non-3gpp-access-to-5gcn-not-allowed(72),
+    five-gmm-cause-serving-network-not-authorized(73),
+    five-gmm-cause-temporarily-not-authorized-for-this-snpn(74),
+    five-gmm-cause-permanently-not-authorized-for-this-snpn(75),
+    five-gmm-cause-not-authorized-for-this-cag-or-authorized-for-cag-cells-only(76),
+    five-gmm-cause-wireline-access-area-not-allowed(77),
+    five-gmm-cause-plmn-not-allowed-to-operate-at-the-present-ue-location(78),
+    five-gmm-cause-uas-services-not-allowed(79),
+    five-gmm-cause-disaster-roaming-for-the-determined-plmn-with-disaster-condition-not-allowed(80),
+    five-gmm-cause-selected-n3iwf-is-not-compatible-with-the-allowed-nssai(81),
+    five-gmm-cause-selected-tngf-is-not-compatible-with-the-allowed-nssai(82),
+    five-gmm-cause-payload-was-not-forwarded(90),
+    five-gmm-cause-dnn-not-supported-or-not-subscribed-in-the-slice(91),
+    five-gmm-cause-insufficient-user-plane-resources-for-the-pdu-session(92),
+    five-gmm-cause-onboarding-services-terminated(93),
+    five-gmm-cause-user-plane-positioning-not-authorized(94),
+    five-gmm-cause-semantically-incorrect-message(95),
+    five-gmm-cause-invalid-mandatory-information(96),
+    five-gmm-cause-message-type-non-existent-or-not-implemented(97),
+    five-gmm-cause-message-type-not-compatible-with-the-protocol-state(98),
+    five-gmm-cause-information-element-non-existent-or-not-implemented(99),
+    five-gmm-cause-conditional-ie-error(100),
+    five-gmm-cause-message-not-compatible-with-the-protocol-state(101),
+    five-gmm-cause-protocol-error-unspecified(111)
+} (0..255)
+
+FiveGsDrxValue ::= INTEGER {
+    five-gs-drx-value-not-specified(0),
+    five-gs-drx-value-t32(1),
+    five-gs-drx-value-t64(2),
+    five-gs-drx-value-t128(3),
+    five-gs-drx-value-t256(4)
+} (0..15)
+
+FiveGsEmcValue ::= INTEGER {
+    five-gs-emc-emergency-services-not-supported(0),
+    five-gs-emc-supported-in-nr-connected-to-5gcn-only(1),
+    five-gs-emc-supported-in-e-utra-connected-to-5gcn-only(2),
+    five-gs-emc-supported-in-nr-and-e-utra-connected-to-5gcn(3)
+} (0..3)
+
+FiveGsEmfValue ::= INTEGER {
+    five-gs-emf-emergency-services-fallback-not-supported(0),
+    five-gs-emf-supported-in-nr-connected-to-5gcn-only(1),
+    five-gs-emf-supported-in-e-utra-connected-to-5gcn-only(2),
+    five-gs-emf-supported-in-nr-and-e-utra-connected-to-5gcn(3)
+} (0..3)
+
+FiveGsIdentityTypeValue ::= INTEGER {
+    five-gs-identity-type-unspecified(0),
+    five-gs-identity-type-suci(1),
+    five-gs-identity-type-5g-guti(2),
+    five-gs-identity-type-imei(3),
+    five-gs-identity-type-5g-s-tmsi(4),
+    five-gs-identity-type-imeisv(5),
+    five-gs-identity-type-mac-address(6),
+    five-gs-identity-type-eui-64(7)
+} (0..7)
+
+FiveGsMobileIdentityType ::= INTEGER {
+    five-gs-mobile-identity-type-no-identity(0),
+    five-gs-mobile-identity-type-suci(1),
+    five-gs-mobile-identity-type-5g-guti(2),
+    five-gs-mobile-identity-type-imei(3),
+    five-gs-mobile-identity-type-5g-s-tmsi(4),
+    five-gs-mobile-identity-type-imeisv(5),
+    five-gs-mobile-identity-type-mac-address(6),
+    five-gs-mobile-identity-type-eui-64(7)
+} (0..7)
+
+FiveGsPnbCiotValue ::= INTEGER {
+    five-gs-pnb-ciot-no-additional-information(0),
+    five-gs-pnb-ciot-control-plane-ciot-5gs-optimization(1),
+    five-gs-pnb-ciot-user-plane-ciot-5gs-optimization(2)
+} (0..3)
+
+FiveGsRegistrationResultValue ::= INTEGER {
+    five-gs-registration-result-unspecified(0),
+    five-gs-registration-result-3gpp-access(1),
+    five-gs-registration-result-non-3gpp-access(2),
+    five-gs-registration-result-3gpp-access-and-non-3gpp-access(3)
+} (0..7)
+
+FiveGsRegistrationTypeValue ::= INTEGER {
+    five-gs-registration-type-unspecified(0),
+    five-gs-registration-type-initial-registration(1),
+    five-gs-registration-type-mobility-registration-updating(2),
+    five-gs-registration-type-periodic-registration-updating(3),
+    five-gs-registration-type-emergency-registration(4),
+    five-gs-registration-type-snpn-onboarding-registration(5),
+    five-gs-registration-type-disaster-roaming-mobility-registration-updating(6),
+    five-gs-registration-type-disaster-roaming-initial-registration(7)
+} (0..7)
+
+FiveGsmCauseValue ::= INTEGER {
+    five-gsm-cause-unspecified(0),
+    five-gsm-cause-operator-determined-barring(8),
+    five-gsm-cause-insufficient-resources(26),
+    five-gsm-cause-missing-or-unknown-dnn(27),
+    five-gsm-cause-unknown-pdu-session-type(28),
+    five-gsm-cause-user-authentication-or-authorization-failed(29),
+    five-gsm-cause-request-rejected-unspecified(31),
+    five-gsm-cause-service-option-not-supported(32),
+    five-gsm-cause-requested-service-option-not-subscribed(33),
+    five-gsm-cause-pti-already-in-use(35),
+    five-gsm-cause-regular-deactivation(36),
+    five-gsm-cause-5gs-qos-not-accepted(37),
+    five-gsm-cause-network-failure(38),
+    five-gsm-cause-reactivation-requested(39),
+    five-gsm-cause-semantic-error-in-the-tft-operation(41),
+    five-gsm-cause-syntactical-error-in-the-tft-operation(42),
+    five-gsm-cause-invalid-pdu-session-identity(43),
+    five-gsm-cause-semantic-errors-in-packet-filters(44),
+    five-gsm-cause-syntactical-error-in-packet-filters(45),
+    five-gsm-cause-out-of-ladn-service-area(46),
+    five-gsm-cause-pti-mismatch(47),
+    five-gsm-cause-pdu-session-type-ipv4-only-allowed(50),
+    five-gsm-cause-pdu-session-type-ipv6-only-allowed(51),
+    five-gsm-cause-pdu-session-does-not-exist(54),
+    five-gsm-cause-pdu-session-type-ipv4v6-only-allowed(57),
+    five-gsm-cause-pdu-session-type-unstructured-only-allowed(58),
+    five-gsm-cause-unsupported-5qi-value(59),
+    five-gsm-cause-pdu-session-type-ethernet-only-allowed(61),
+    five-gsm-cause-insufficient-resources-for-specific-slice-and-dnn(67),
+    five-gsm-cause-not-supported-ssc-mode(68),
+    five-gsm-cause-insufficient-resources-for-specific-slice(69),
+    five-gsm-cause-missing-or-unknown-dnn-in-a-slice(70),
+    five-gsm-cause-invalid-pti-value(81),
+    five-gsm-cause-maximum-data-rate-per-ue-for-user-plane-integrity-protection-is-too-low(82),
+    five-gsm-cause-semantic-error-in-the-qos-operation(83),
+    five-gsm-cause-syntactical-error-in-the-qos-operation(84),
+    five-gsm-cause-invalid-mapped-eps-bearer-identity(85),
+    five-gsm-cause-uas-services-not-allowed(86),
+    five-gsm-cause-qos-differentiation-for-non-3gpp-device-identifiers-not-available(87),
+    five-gsm-cause-semantically-incorrect-message(95),
+    five-gsm-cause-invalid-mandatory-information(96),
+    five-gsm-cause-message-type-non-existent-or-not-implemented(97),
+    five-gsm-cause-message-type-not-compatible-with-the-protocol-state(98),
+    five-gsm-cause-information-element-non-existent-or-not-implemented(99),
+    five-gsm-cause-conditional-ie-error(100),
+    five-gsm-cause-message-not-compatible-with-the-protocol-state(101),
+    five-gsm-cause-protocol-error-unspecified(111)
+} (0..255)
+
+IntegrityProtectionDataRate ::= INTEGER {
+    integrity-protection-data-rate-64-kbps(0),
+    integrity-protection-data-rate-null(1),
+    integrity-protection-data-rate-full(255)
+} (0..255)
+
+IphcAdditionalContextParametersType ::= INTEGER {
+    iphc-additional-context-parameters-type-rohc-profile-0x0000-no-compression(0),
+    iphc-additional-context-parameters-type-rohc-profile-0x0002-udp-ip(1),
+    iphc-additional-context-parameters-type-rohc-profile-0x0003-esp-ip(2),
+    iphc-additional-context-parameters-type-rohc-profile-0x0004-ip(3),
+    iphc-additional-context-parameters-type-rohc-profile-0x0006-tcp-ip(4),
+    iphc-additional-context-parameters-type-rohc-profile-0x0102-udp-ip(5),
+    iphc-additional-context-parameters-type-rohc-profile-0x0103-esp-ip(6),
+    iphc-additional-context-parameters-type-rohc-profile-0x0104-ip(7),
+    iphc-additional-context-parameters-type-other(8)
+} (0..255)
+
+Ipv4AddressPresence ::= INTEGER {
+    ipv4-address-presence-no-ipv4-address-applicable(0),
+    ipv4-address-presence-applicable-ipv4-address-included(1),
+    ipv4-address-presence-applicable-ipv4-address-not-included(2),
+    ipv4-address-presence-reserved(3)
+} (0..3)
+
+Ipv6AddressOrPrefixPresence ::= INTEGER {
+    ipv6-address-or-prefix-presence-none(0),
+    ipv6-address-or-prefix-presence-address(1),
+    ipv6-address-or-prefix-presence-prefix(2),
+    ipv6-address-or-prefix-presence-reserved(3)
+} (0..3)
+
+MaPduSessionInformationValue ::= INTEGER {
+    ma-pdu-session-information-no-additional-information(0),
+    ma-pdu-session-information-network-upgrade-allowed(1)
+} (0..15)
+
+MbsDecision ::= INTEGER {
+    mbs-decision-unused-0(0),
+    mbs-decision-mbs-service-area-update(1),
+    mbs-decision-mbs-join-is-accepted(2),
+    mbs-decision-mbs-join-is-rejected(3),
+    mbs-decision-remove-ue-from-multicast-mbs-session(4),
+    mbs-decision-mbs-security-information-update(5)
+} (0..7)
+
+MbsIpAddressType ::= INTEGER {
+    mbs-ip-address-type-ipv4(0),
+    mbs-ip-address-type-ipv6(1)
+} (0..1)
+
+MbsOperation ::= INTEGER {
+    mbs-operation-unspecified(0),
+    mbs-operation-join-multicast-mbs-session(1),
+    mbs-operation-leave-multicast-mbs-session(2)
+} (0..3)
+
+MbsRejectionCause ::= INTEGER {
+    mbs-rejection-cause-no-additional-information(0),
+    mbs-rejection-cause-insufficient-resources(1),
+    mbs-rejection-cause-user-not-authorized-to-use-mbs-service(2),
+    mbs-rejection-cause-multicast-mbs-session-not-started-or-will-not-start-soon(3),
+    mbs-rejection-cause-user-outside-of-local-mbs-service-area(4),
+    mbs-rejection-cause-session-context-not-found(5),
+    mbs-rejection-cause-multicast-mbs-session-is-released(6)
+} (0..7)
+
+MbsServiceAreaIndication ::= INTEGER {
+    mbs-service-area-indication-not-included(0),
+    mbs-service-area-indication-mbs-tai-list(1),
+    mbs-service-area-indication-nr-cgi-list(2),
+    mbs-service-area-indication-mbs-tai-list-and-nr-cgi-list(3)
+} (0..3)
+
+MbsTimerIndication ::= INTEGER {
+    mbs-timer-indication-no-mbs-timers(0),
+    mbs-timer-indication-mbs-start-time(1),
+    mbs-timer-indication-mbs-back-off-timer(2)
+} (0..3)
+
+MbsrAuthorizationIndication ::= INTEGER {
+    mbsr-authorization-indication-no-information(0),
+    mbsr-authorization-indication-not-authorized-to-operate-as-mbsr-but-allowed-to-operate-as-a-ue(1),
+    mbsr-authorization-indication-authorized-to-operate-as-mbsr(2)
+} (0..3)
+
+MulticastMbsSessionIdType ::= INTEGER {
+    multicast-mbs-session-id-type-unspecified(0),
+    multicast-mbs-session-id-type-tmgi(1),
+    multicast-mbs-session-id-type-source-specific-ip-multicast-address-ipv4(2),
+    multicast-mbs-session-id-type-source-specific-ip-multicast-address-ipv6(3)
+} (0..3)
+
+N3iwfIdentifierType ::= INTEGER {
+    n3iwf-identifier-type-reserved-0(0),
+    n3iwf-identifier-type-ipv4(1),
+    n3iwf-identifier-type-ipv6(2),
+    n3iwf-identifier-type-ipv4v6(3),
+    n3iwf-identifier-type-fqdn(4)
+} (0..255)
+
+N3qaiParameterIdentifier ::= INTEGER {
+    n3qai-parameter-identifier-unspecified(0),
+    n3qai-parameter-identifier-5qi(1),
+    n3qai-parameter-identifier-gfbr-uplink(2),
+    n3qai-parameter-identifier-gfbr-downlink(3),
+    n3qai-parameter-identifier-mfbr-uplink(4),
+    n3qai-parameter-identifier-mfbr-downlink(5),
+    n3qai-parameter-identifier-averaging-window(6),
+    n3qai-parameter-identifier-resource-type(7),
+    n3qai-parameter-identifier-priority-level(8),
+    n3qai-parameter-identifier-packet-delay-budget(9),
+    n3qai-parameter-identifier-packet-error-rate(10),
+    n3qai-parameter-identifier-maximum-data-burst-volume(11),
+    n3qai-parameter-identifier-maximum-packet-loss-rate-downlink(12),
+    n3qai-parameter-identifier-maximum-packet-loss-rate-uplink(13),
+    n3qai-parameter-identifier-arp(14),
+    n3qai-parameter-identifier-periodicity(15)
+} (0..255)
+
+Nas5gmmMessageType ::= INTEGER {
+    nas-5gmm-message-type-unspecified(0),
+    nas-5gmm-message-type-registration-request(65),
+    nas-5gmm-message-type-registration-accept(66),
+    nas-5gmm-message-type-registration-complete(67),
+    nas-5gmm-message-type-registration-reject(68),
+    nas-5gmm-message-type-deregistration-request-ue-originating(69),
+    nas-5gmm-message-type-deregistration-accept-ue-originating(70),
+    nas-5gmm-message-type-deregistration-request-ue-terminated(71),
+    nas-5gmm-message-type-deregistration-accept-ue-terminated(72),
+    nas-5gmm-message-type-service-request(76),
+    nas-5gmm-message-type-service-reject(77),
+    nas-5gmm-message-type-service-accept(78),
+    nas-5gmm-message-type-control-plane-service-request(79),
+    nas-5gmm-message-type-network-slice-specific-authentication-command(80),
+    nas-5gmm-message-type-network-slice-specific-authentication-complete(81),
+    nas-5gmm-message-type-network-slice-specific-authentication-result(82),
+    nas-5gmm-message-type-configuration-update-command(84),
+    nas-5gmm-message-type-configuration-update-complete(85),
+    nas-5gmm-message-type-authentication-request(86),
+    nas-5gmm-message-type-authentication-response(87),
+    nas-5gmm-message-type-authentication-reject(88),
+    nas-5gmm-message-type-authentication-failure(89),
+    nas-5gmm-message-type-authentication-result(90),
+    nas-5gmm-message-type-identity-request(91),
+    nas-5gmm-message-type-identity-response(92),
+    nas-5gmm-message-type-security-mode-command(93),
+    nas-5gmm-message-type-security-mode-complete(94),
+    nas-5gmm-message-type-security-mode-reject(95),
+    nas-5gmm-message-type-5gmm-status(100),
+    nas-5gmm-message-type-notification(101),
+    nas-5gmm-message-type-notification-response(102),
+    nas-5gmm-message-type-ul-nas-transport(103),
+    nas-5gmm-message-type-dl-nas-transport(104),
+    nas-5gmm-message-type-relay-key-request(105),
+    nas-5gmm-message-type-relay-key-accept(106),
+    nas-5gmm-message-type-relay-key-reject(107),
+    nas-5gmm-message-type-relay-authentication-request(108),
+    nas-5gmm-message-type-relay-authentication-response(109)
+} (0..255)
+
+NasMessageType ::= INTEGER {
+    nas-message-type-unspecified(0),
+    nas-message-type-pdu-session-establishment-request(193),
+    nas-message-type-pdu-session-establishment-accept(194),
+    nas-message-type-pdu-session-establishment-reject(195),
+    nas-message-type-pdu-session-authentication-command(197),
+    nas-message-type-pdu-session-authentication-complete(198),
+    nas-message-type-pdu-session-authentication-result(199),
+    nas-message-type-pdu-session-modification-request(201),
+    nas-message-type-pdu-session-modification-reject(202),
+    nas-message-type-pdu-session-modification-command(203),
+    nas-message-type-pdu-session-modification-complete(204),
+    nas-message-type-pdu-session-modification-command-reject(205),
+    nas-message-type-pdu-session-release-request(209),
+    nas-message-type-pdu-session-release-reject(210),
+    nas-message-type-pdu-session-release-command(211),
+    nas-message-type-pdu-session-release-complete(212),
+    nas-message-type-five-gsm-status(214),
+    nas-message-type-service-level-authentication-command(216),
+    nas-message-type-service-level-authentication-complete(217),
+    nas-message-type-remote-ue-report(218),
+    nas-message-type-remote-ue-report-response(219)
+} (0..255)
+
+NbN1ModeDrxValue ::= INTEGER {
+    nb-n1-mode-drx-value-not-specified(0),
+    nb-n1-mode-drx-value-t32(1),
+    nb-n1-mode-drx-value-t64(2),
+    nb-n1-mode-drx-value-t128(3),
+    nb-n1-mode-drx-value-t256(4),
+    nb-n1-mode-drx-value-t512(5),
+    nb-n1-mode-drx-value-t1024(7)
+} (0..15)
+
+Non3gppPduSessionType ::= INTEGER {
+    non-3gpp-pdu-session-type-unspecified(0),
+    non-3gpp-pdu-session-type-ipv4(1),
+    non-3gpp-pdu-session-type-ipv6(2),
+    non-3gpp-pdu-session-type-ipv4v6(3),
+    non-3gpp-pdu-session-type-ethernet(5)
+} (0..7)
+
+NssaiInclusionModeValue ::= INTEGER {
+    nssai-inclusion-mode-a(0),
+    nssai-inclusion-mode-b(1),
+    nssai-inclusion-mode-c(2),
+    nssai-inclusion-mode-d(3)
+} (0..3)
+
+OperatorDefinedAccessCategoryCriteriaType ::= INTEGER {
+    operator-defined-access-category-criteria-type-dnn(0),
+    operator-defined-access-category-criteria-type-os-id-and-os-app-id(1),
+    operator-defined-access-category-criteria-type-snssai(2)
+} (0..255)
+
+OperatorDefinedStandardizedAccessCategory ::= INTEGER {
+    operator-defined-standardized-access-category-access-category-number-0(0),
+    operator-defined-standardized-access-category-access-category-number-1(1),
+    operator-defined-standardized-access-category-access-category-number-2(2),
+    operator-defined-standardized-access-category-access-category-number-3(3),
+    operator-defined-standardized-access-category-access-category-number-4(4),
+    operator-defined-standardized-access-category-access-category-number-5(5),
+    operator-defined-standardized-access-category-access-category-number-6(6),
+    operator-defined-standardized-access-category-access-category-number-7(7),
+    operator-defined-standardized-access-category-access-category-number-9(9),
+    operator-defined-standardized-access-category-access-category-number-10(10)
+} (0..31)
+
+PacketFilterComponentType ::= INTEGER {
+    packet-filter-component-type-unspecified(0),
+    packet-filter-component-type-match-all(1),
+    packet-filter-component-type-ipv4-remote-address(16),
+    packet-filter-component-type-ipv4-local-address(17),
+    packet-filter-component-type-ipv6-remote-address-prefix-length(33),
+    packet-filter-component-type-ipv6-local-address-prefix-length(35),
+    packet-filter-component-type-protocol-identifier-next-header(48),
+    packet-filter-component-type-single-local-port(64),
+    packet-filter-component-type-local-port-range(65),
+    packet-filter-component-type-single-remote-port(80),
+    packet-filter-component-type-remote-port-range(81),
+    packet-filter-component-type-security-parameter-index(96),
+    packet-filter-component-type-type-of-service-traffic-class(112),
+    packet-filter-component-type-flow-label(128),
+    packet-filter-component-type-destination-mac-address(129),
+    packet-filter-component-type-source-mac-address(130),
+    packet-filter-component-type-802-1q-c-tag-vid(131),
+    packet-filter-component-type-802-1q-s-tag-vid(132),
+    packet-filter-component-type-802-1q-c-tag-pcp-dei(133),
+    packet-filter-component-type-extended-802-1q-c-tag-pcp-dei(138),
+    packet-filter-component-type-802-1q-s-tag-pcp-dei(134),
+    packet-filter-component-type-extended-802-1q-s-tag-pcp-dei(139),
+    packet-filter-component-type-ethertype(135),
+    packet-filter-component-type-destination-mac-address-range(136),
+    packet-filter-component-type-source-mac-address-range(137),
+    packet-filter-component-type-s-rtp-multiplexed-media-identification-information(145)
+} (0..255)
+
+PacketFilterDirection ::= INTEGER {
+    packet-filter-direction-unspecified(0),
+    packet-filter-direction-downlink-only(1),
+    packet-filter-direction-uplink-only(2),
+    packet-filter-direction-bidirectional(3)
+} (0..3)
+
+PagingRestrictionDecisionValue ::= INTEGER {
+    paging-restriction-decision-no-additional-information(0),
+    paging-restriction-decision-accepted(1),
+    paging-restriction-decision-rejected(2)
+} (0..3)
+
+PagingRestrictionType ::= INTEGER {
+    paging-restriction-type-reserved-0(0),
+    paging-restriction-type-all-paging-restricted(1),
+    paging-restriction-type-all-paging-restricted-except-voice(2),
+    paging-restriction-type-all-paging-restricted-except-specified-pdu-sessions(3),
+    paging-restriction-type-all-paging-restricted-except-voice-and-specified-pdu-sessions(4)
+} (0..15)
+
+PayloadContainerEventNotificationIndicatorType ::= INTEGER {
+    payload-container-event-notification-indicator-type-srvcc-handover-cancelled-ims-session-reestablishment-required(0)
+} (0..255)
+
+PayloadContainerOptionalIeType ::= INTEGER {
+    payload-container-optional-ie-type-reserved-0(0),
+    payload-container-optional-ie-type-pdu-session-id(18),
+    payload-container-optional-ie-type-additional-information(36),
+    payload-container-optional-ie-type-5gmm-cause(88),
+    payload-container-optional-ie-type-back-off-timer-value(55),
+    payload-container-optional-ie-type-old-pdu-session-id(89),
+    payload-container-optional-ie-type-request-type(128),
+    payload-container-optional-ie-type-snssai(34),
+    payload-container-optional-ie-type-dnn(37),
+    payload-container-optional-ie-type-release-assistance-indication(240),
+    payload-container-optional-ie-type-ma-pdu-session-information(160)
+} (0..255)
+
+PayloadContainerTypeValue ::= INTEGER {
+    payload-container-type-reserved-0(0),
+    payload-container-type-n1-sm-information(1),
+    payload-container-type-sms(2),
+    payload-container-type-lpp-message-container(3),
+    payload-container-type-sor-transparent-container(4),
+    payload-container-type-ue-policy-container(5),
+    payload-container-type-ue-parameters-update-transparent-container(6),
+    payload-container-type-location-services-message-container(7),
+    payload-container-type-ciot-user-data-container(8),
+    payload-container-type-service-level-aa-container(9),
+    payload-container-type-event-notification(10),
+    payload-container-type-upp-cmi-container(11),
+    payload-container-type-slpp-message-container(12),
+    payload-container-type-multiple-payloads(15)
+} (0..15)
+
+PduAddressSessionType ::= INTEGER {
+    pdu-address-session-type-reserved-0(0),
+    pdu-address-session-type-ipv4(1),
+    pdu-address-session-type-ipv6(2),
+    pdu-address-session-type-ipv4v6(3)
+} (0..7)
+
+PduSessionTypeValue ::= INTEGER {
+    pdu-session-type-unspecified(0),
+    pdu-session-type-ipv4(1),
+    pdu-session-type-ipv6(2),
+    pdu-session-type-ipv4v6(3),
+    pdu-session-type-unstructured(4),
+    pdu-session-type-ethernet(5)
+} (0..7)
+
+PeipsAssistanceInformationType ::= INTEGER {
+    peips-assistance-information-type-paging-subgroup-id(0),
+    peips-assistance-information-type-ue-paging-probability(1)
+} (0..7)
+
+PeipsUePagingProbability ::= INTEGER {
+    peips-ue-paging-probability-p00(0),
+    peips-ue-paging-probability-p05(1),
+    peips-ue-paging-probability-p10(2),
+    peips-ue-paging-probability-p15(3),
+    peips-ue-paging-probability-p20(4),
+    peips-ue-paging-probability-p25(5),
+    peips-ue-paging-probability-p30(6),
+    peips-ue-paging-probability-p35(7),
+    peips-ue-paging-probability-p40(8),
+    peips-ue-paging-probability-p45(9),
+    peips-ue-paging-probability-p50(10),
+    peips-ue-paging-probability-p55(11),
+    peips-ue-paging-probability-p60(12),
+    peips-ue-paging-probability-p65(13),
+    peips-ue-paging-probability-p70(14),
+    peips-ue-paging-probability-p75(15),
+    peips-ue-paging-probability-p80(16),
+    peips-ue-paging-probability-p85(17),
+    peips-ue-paging-probability-p90(18),
+    peips-ue-paging-probability-p95(19),
+    peips-ue-paging-probability-p100(20)
+} (0..31)
+
+ProtectionSchemeId ::= INTEGER {
+    protection-scheme-id-null-scheme(0),
+    protection-scheme-id-ecies-scheme-profile-a(1),
+    protection-scheme-id-ecies-scheme-profile-b(2),
+    protection-scheme-id-operator-specific-12(12),
+    protection-scheme-id-operator-specific-13(13),
+    protection-scheme-id-operator-specific-14(14),
+    protection-scheme-id-operator-specific-15(15)
+} (0..15)
+
+ProtocolDescriptionTransportProtocol ::= INTEGER {
+    protocol-description-transport-protocol-spare-0(0),
+    protocol-description-transport-protocol-rtp(1),
+    protocol-description-transport-protocol-srtp(2)
+} (0..15)
+
+QosFlowOperationCode ::= INTEGER {
+    qos-flow-operation-code-unspecified(0),
+    qos-flow-operation-code-create-new-qos-flow-description(1),
+    qos-flow-operation-code-delete-existing-qos-flow-description(2),
+    qos-flow-operation-code-modify-existing-qos-flow-description(3)
+} (0..7)
+
+QosFlowParameterIdentifier ::= INTEGER {
+    qos-flow-parameter-identifier-unspecified(0),
+    qos-flow-parameter-identifier-5qi(1),
+    qos-flow-parameter-identifier-gfbr-uplink(2),
+    qos-flow-parameter-identifier-gfbr-downlink(3),
+    qos-flow-parameter-identifier-mfbr-uplink(4),
+    qos-flow-parameter-identifier-mfbr-downlink(5),
+    qos-flow-parameter-identifier-averaging-window(6),
+    qos-flow-parameter-identifier-eps-bearer-identity(7)
+} (0..255)
+
+QosRuleOperationCode ::= INTEGER {
+    qos-rule-operation-code-unspecified(0),
+    qos-rule-operation-code-create-new-qos-rule(1),
+    qos-rule-operation-code-delete-existing-qos-rule(2),
+    qos-rule-operation-code-modify-existing-qos-rule-and-add-packet-filters(3),
+    qos-rule-operation-code-modify-existing-qos-rule-and-replace-all-packet-filters(4),
+    qos-rule-operation-code-modify-existing-qos-rule-and-delete-packet-filters(5),
+    qos-rule-operation-code-modify-existing-qos-rule-without-modifying-packet-filters(6)
+} (0..7)
+
+RecurrencePattern ::= INTEGER {
+    recurrence-pattern-everyday(0),
+    recurrence-pattern-every-weekday(1),
+    recurrence-pattern-every-week(2),
+    recurrence-pattern-every-2-weeks(3),
+    recurrence-pattern-every-month-absolute(4),
+    recurrence-pattern-every-month-relative(5),
+    recurrence-pattern-every-quarter-absolute(6),
+    recurrence-pattern-every-quarter-relative(7),
+    recurrence-pattern-every-6-months-absolute(8),
+    recurrence-pattern-every-6-months-relative(9)
+} (0..15)
+
+RejectedNssaiCauseValue ::= INTEGER {
+    rejected-nssai-cause-value-not-available-in-current-plmn-or-snpn(0),
+    rejected-nssai-cause-value-not-available-in-current-registration-area(1),
+    rejected-nssai-cause-value-not-available-due-to-failed-or-revoked-nssaa(2)
+} (0..15)
+
+RelayKeyUeIdType ::= INTEGER {
+    relay-key-ue-id-type-suci(0),
+    relay-key-ue-id-type-cp-pruk-id(1)
+} (0..1)
+
+RemoteUeIdFormat ::= INTEGER {
+    remote-ue-id-format-nai(0),
+    remote-ue-id-format-64-bit-string(1)
+} (0..1)
+
+RemoteUeIdType ::= INTEGER {
+    remote-ue-id-type-reserved-0(0),
+    remote-ue-id-type-up-pruk-id(1),
+    remote-ue-id-type-cp-pruk-id(2),
+    remote-ue-id-type-imei(3),
+    remote-ue-id-type-imeisv(4)
+} (0..7)
+
+RemoteUeProtocol ::= INTEGER {
+    remote-ue-protocol-no-ip-info(0),
+    remote-ue-protocol-ipv4(1),
+    remote-ue-protocol-ipv6(2),
+    remote-ue-protocol-unstructured(4),
+    remote-ue-protocol-ethernet(5)
+} (0..7)
+
+RequestTypeValue ::= INTEGER {
+    request-type-unspecified(0),
+    request-type-initial-request(1),
+    request-type-existing-pdu-session(2),
+    request-type-initial-emergency-request(3),
+    request-type-existing-emergency-pdu-session(4),
+    request-type-modification-request(5),
+    request-type-ma-pdu-request(6)
+} (0..7)
+
+RestrictEcValue ::= INTEGER {
+    restrict-ec-both-ce-modes-not-restricted(0),
+    restrict-ec-both-ce-modes-restricted(1),
+    restrict-ec-ce-mode-b-restricted-wb-n1-only(2)
+} (0..3)
+
+RsnValue ::= INTEGER {
+    rsn-v1(0),
+    rsn-v2(1)
+} (0..255)
+
+RtpHeaderExtensionType ::= INTEGER {
+    rtp-header-extension-type-spare-0(0),
+    rtp-header-extension-type-rtp-header-extension-for-pdu-set-marking(1)
+} (0..255)
+
+RtpPayloadFormat ::= INTEGER {
+    rtp-payload-format-spare-0(0),
+    rtp-payload-format-h264-avc(1),
+    rtp-payload-format-h265-hevc(2)
+} (0..255)
+
+SecurityHeaderType ::= INTEGER {
+    security-header-type-plain-5gs-nas-message(0),
+    security-header-type-integrity-protected(1),
+    security-header-type-integrity-protected-and-ciphered(2),
+    security-header-type-integrity-protected-with-new-5g-nas-security-context(3),
+    security-header-type-integrity-protected-and-ciphered-with-new-5g-nas-security-context(4)
+} (0..15)
+
+ServerAddressType ::= INTEGER {
+    server-address-type-unspecified(0),
+    server-address-type-ipv4(1),
+    server-address-type-ipv6(2),
+    server-address-type-ipv4v6(3),
+    server-address-type-fqdn(4)
+} (0..255)
+
+ServiceAreaListTypeOfList ::= INTEGER {
+    service-area-list-type-of-list-non-consecutive-tacs-one-plmn(0),
+    service-area-list-type-of-list-consecutive-tacs-one-plmn(1),
+    service-area-list-type-of-list-different-plmns(2),
+    service-area-list-type-of-list-all-tais-in-allowed-area(3)
+} (0..3)
+
+ServiceLevelAaParameterType ::= INTEGER {
+    service-level-aa-parameter-type-unspecified(0),
+    service-level-aa-parameter-type-service-level-device-id(16),
+    service-level-aa-parameter-type-service-level-aa-server-address(32),
+    service-level-aa-parameter-type-service-level-aa-response(48),
+    service-level-aa-parameter-type-service-level-aa-payload-type(64),
+    service-level-aa-parameter-type-service-level-aa-service-status-indication(80),
+    service-level-aa-parameter-type-service-level-aa-payload(112),
+    service-level-aa-parameter-type-service-level-aa-pending-indication(10)
+} (0..255)
+
+ServiceLevelAaPayloadTypeValue ::= INTEGER {
+    service-level-aa-payload-type-value-unspecified(0),
+    service-level-aa-payload-type-value-uuaa-payload(1),
+    service-level-aa-payload-type-value-c2-authorization-payload(2)
+} (0..255)
+
+ServiceLevelAaResult ::= INTEGER {
+    service-level-aa-result-no-information(0),
+    service-level-aa-result-successful(1),
+    service-level-aa-result-not-successful-or-revoked(2),
+    service-level-aa-result-reserved(3)
+} (0..3)
+
+ServiceTypeValue ::= INTEGER {
+    service-type-signalling(0),
+    service-type-data(1),
+    service-type-mobile-terminated-services(2),
+    service-type-emergency-services(3),
+    service-type-emergency-services-fallback(4),
+    service-type-high-priority-access(5),
+    service-type-elevated-signalling(6)
+} (0..15)
+
+SorCmciCriterionType ::= INTEGER {
+    sor-cmci-criterion-type-spare-0(0),
+    sor-cmci-criterion-type-dnn(1),
+    sor-cmci-criterion-type-snssai-sst(2),
+    sor-cmci-criterion-type-snssai-sst-and-sd(3),
+    sor-cmci-criterion-type-ims-registration-related-signalling(4),
+    sor-cmci-criterion-type-mmtel-voice-call(5),
+    sor-cmci-criterion-type-mmtel-video-call(6),
+    sor-cmci-criterion-type-sms-over-nas-or-sms-over-ip(7),
+    sor-cmci-criterion-type-sor-security-check-not-successful(8),
+    sor-cmci-criterion-type-match-all(255)
+} (0..255)
+
+SorDataType ::= INTEGER {
+    sor-data-type-steering-of-roaming-information(0),
+    sor-data-type-acknowledgement(1)
+} (0..1)
+
+SscModeValue ::= INTEGER {
+    ssc-mode-value-reserved-0(0),
+    ssc-mode-value-ssc-mode-1(1),
+    ssc-mode-value-ssc-mode-2(2),
+    ssc-mode-value-ssc-mode-3(3)
+} (0..7)
+
+SupiFormat ::= INTEGER {
+    supi-format-imsi(0),
+    supi-format-network-specific-identifier(1),
+    supi-format-gci(2),
+    supi-format-gli(3)
+} (0..7)
+
+TrackingAreaListType ::= INTEGER {
+    tracking-area-list-type-non-consecutive-tacs-one-plmn(0),
+    tracking-area-list-type-consecutive-tacs-one-plmn(1),
+    tracking-area-list-type-different-plmns(2)
+} (0..3)
+
+Type6IeContainerIei ::= INTEGER {
+    type-6-ie-container-iei-unspecified(0),
+    type-6-ie-container-iei-extended-ladn-information(1),
+    type-6-ie-container-iei-snssai-location-validity-information(2),
+    type-6-ie-container-iei-partially-allowed-nssai(3),
+    type-6-ie-container-iei-partially-rejected-nssai(4)
+} (0..255)
+
+TypeOfInformation ::= INTEGER {
+    type-of-information-lp-wusps-paging-subgroup-id(0),
+    type-of-information-ue-paging-probability-information(1)
+} (0..7)
+
+UePagingProbability ::= INTEGER {
+    ue-paging-probability-p00(0),
+    ue-paging-probability-p05(1),
+    ue-paging-probability-p10(2),
+    ue-paging-probability-p15(3),
+    ue-paging-probability-p20(4),
+    ue-paging-probability-p25(5),
+    ue-paging-probability-p30(6),
+    ue-paging-probability-p35(7),
+    ue-paging-probability-p40(8),
+    ue-paging-probability-p45(9),
+    ue-paging-probability-p50(10),
+    ue-paging-probability-p55(11),
+    ue-paging-probability-p60(12),
+    ue-paging-probability-p65(13),
+    ue-paging-probability-p70(14),
+    ue-paging-probability-p75(15),
+    ue-paging-probability-p80(16),
+    ue-paging-probability-p85(17),
+    ue-paging-probability-p90(18),
+    ue-paging-probability-p95(19),
+    ue-paging-probability-p100(20)
+} (0..31)
+
+UeParametersUpdateDataSetType ::= INTEGER {
+    ue-parameters-update-data-set-type-reserved-0(0),
+    ue-parameters-update-data-set-type-routing-indicator-update-data(1),
+    ue-parameters-update-data-set-type-default-configured-nssai-update-data(2),
+    ue-parameters-update-data-set-type-disaster-roaming-information-update-data(3),
+    ue-parameters-update-data-set-type-me-routing-indicator-update-data(4),
+    ue-parameters-update-data-set-type-protected-ue-parameters-update-header-information(5)
+} (0..15)
+
+UeParametersUpdateDataType ::= INTEGER {
+    ue-parameters-update-data-type-update-list(0),
+    ue-parameters-update-data-type-acknowledgement(1)
+} (0..1)
+
+UeRadioCapabilityIdDeletionRequestValue ::= INTEGER {
+    ue-radio-capability-id-deletion-request-not-requested(0),
+    ue-radio-capability-id-deletion-request-network-assigned-ids-deletion-requested(1)
+} (0..7)
+
+END

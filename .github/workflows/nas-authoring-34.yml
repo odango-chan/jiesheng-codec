@@ -12,27 +12,50 @@ on:
 permissions:
   contents: read
 jobs:
-  native-probe:
+  asn1:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-asn1
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
     steps:
-      - run: |
-          python3 -m pip install asn1tools==0.167.0
-          python3 - <<'PY'
-          import asn1tools as a
-          s="""Study DEFINITIONS AUTOMATIC TAGS ::= BEGIN
-          UInt8 ::= INTEGER (0..255)
-          Boolean ::= BOOLEAN
-          Bit3 ::= BIT STRING (SIZE(3))
-          LV {T} ::= SEQUENCE { value T }
-          Reason ::= INTEGER { ok(1), deny(5) } (0..7)
-          Q ::= CHOICE { foo [1] UInt8, bar [2] LV {Reason}, other [PRIVATE 0] OCTET STRING }
-          Msg ::= SEQUENCE { a UInt8 (3..9), b SEQUENCE (SIZE (0..15)) OF Boolean, c [16] LV {Q} OPTIONAL }
-          END"""
-          mods=a.parse_string(s)
-          print('PARSED',mods)
-          c=a.compile_string(s,'uper')
-          print('RESULT',c.decode('Msg',c.encode('Msg',{'a':3,'b':[True],'c':{'value':('foo',6)}})))
-          PY
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile native definitions and project independent PB classes
+        run: |
+          python -m pip install asn1tools==0.167.0
+          mkdir -p "$OUT"
+          python -B "$TESTS/native.py" "$OUT"
+      - name: Compile historical authoring source for comparison only
+        run: |
+          mkdir -p "$OUT"/{previous,src/core}
+          cp -R examples/NAS-Authoring/. "$OUT/src/"
+          cp examples/NAS/core/options.proto "$OUT/src/core/"
+          cp examples/NAS/{nas_rc1,nas_format}.proto "$OUT/src/"
+          cd "$OUT/src"
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=../previous/all.pb --python_out=../previous $(find . -name '*.proto' | sort)
+          cd "$GITHUB_WORKSPACE"
+          python -B "$TESTS/native.py" "$OUT" --compare
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-asn1-review
+          path: |
+            examples/NAS-ASN1/
+            out-asn1/bindings/
+            out-asn1/review/
+          if-no-files-found: error
   authoring:
     env:
       TESTS: experiments/poc/nas-authoring-34
