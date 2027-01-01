@@ -10493,9 +10493,8 @@ fn c5_guarded_scalars_support_signed_boolean_and_enum_fields() {
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
 }
 
-#[test]
-fn c5_guarded_scalar_rejects_at_bit_at_load() {
-    let source = r#"syntax = "proto3";
+fn guarded_at_bit_fixed_source() -> &'static str {
+    r#"syntax = "proto3";
 package pga;
 import "core/options.proto";
 option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pga.GuardedAtBit" };
@@ -10506,18 +10505,147 @@ message GuardedAtBit {
     SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
     RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
   }];
+  uint32 tail = 3 [(codec.BITS) = 8];
 }
-"#;
-    let bytes = compile_authoring(source);
+"#
+}
+
+#[test]
+fn c5_c7_guarded_scalar_at_bit_checks_when_active() {
+    let (bytes, plan) = authoring_plan(guarded_at_bit_fixed_source());
+    let message = plan.contract.message("pga.GuardedAtBit").unwrap();
+    let (flags, value, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xAA, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("guarded at-bit active decode steps: {decode_steps}");
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(value, Value::uint(8, 0xAA).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA, 0x42]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("guarded at-bit active encode steps: {encode_steps}");
+
+    let decoded = decode_plan(&plan, &[0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(value).is_none());
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("guarded at-bit absent decode steps: {absent_decode_steps}");
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 0).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x42]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("guarded at-bit absent encode steps: {absent_encode_steps}");
+
+    let mismatched = guarded_at_bit_fixed_source().replace("AT_BIT: 8", "AT_BIT: 16");
+    let bytes = compile_authoring(&mismatched);
     let error = PlanStore::default()
         .load(
-            "guarded-at-bit.pb",
+            "guarded-at-bit-mismatch.pb",
             &bytes,
             roomy_limits(bytes.len()),
             DescriptorLimits::default(),
         )
         .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.code, Code::InvalidSource);
+}
+
+#[test]
+fn c5_c7_guarded_scalar_at_bit_ignores_inactive_fields_and_checks_active_ones_at_runtime() {
+    let source = r#"syntax = "proto3";
+package pgr;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgr.RuntimeAtBit" };
+message RuntimeAtBit {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  uint32 maybe = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+  uint32 value = 3 [(codec.BITS) = 8, (codec.LAYOUT) = { AT_BIT: 24 }, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+  uint32 tail = 4 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pgr.RuntimeAtBit").unwrap();
+    let (flags, maybe, value, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let error = decode_plan(&plan, &[0x01, 0xAA, 0xBB, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::OutOfRegion);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    let decode_reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("runtime at-bit decode reject steps: {decode_reject_steps}");
+
+    let mut active = EncodeInput::new();
+    active.insert(flags, Value::uint(8, 1).unwrap());
+    active.insert(maybe, Value::uint(8, 0xAA).unwrap());
+    active.insert(value, Value::uint(8, 0xBB).unwrap());
+    active.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &active, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    let encode_reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("runtime at-bit encode reject steps: {encode_reject_steps}");
+
+    let decoded = decode_plan(&plan, &[0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(maybe).is_none());
+    assert!(fields.get(value).is_none());
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x42
+        }))
+    );
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("runtime at-bit absent decode steps: {absent_decode_steps}");
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 0).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x42]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("runtime at-bit absent encode steps: {absent_encode_steps}");
 }
 
 fn guarded_repeat_presence_source() -> &'static str {

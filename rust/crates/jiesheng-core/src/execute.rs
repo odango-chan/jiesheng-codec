@@ -1777,6 +1777,23 @@ fn decode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
+            if let Some(at) = spec.at_bit {
+                let assertion_site = field_site(plan, spec, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(assertion_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let pos = call.cursor_pos();
+                let relative = match frame.relative_position(pos) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        return Err(fail(call, &assertion_site, Code::OutOfRegion, error.bit));
+                    }
+                };
+                if relative != at {
+                    return Err(fail(call, &assertion_site, Code::OutOfRegion, Some(pos)));
+                }
+            }
             let scalar = Scalar {
                 width: spec.width,
                 bytes: spec.byte_order,
@@ -3537,6 +3554,21 @@ fn encode_node<'p, 'root>(
                     ));
                 }
                 return Ok(());
+            }
+            if let Some(at) = spec.at_bit {
+                let assertion_site = field_site(plan, spec, next_event(event));
+                if let Err(diagnostic) = call.charge_steps(assertion_site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                if start != at {
+                    return Err(fail(
+                        call,
+                        &assertion_site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    ));
+                }
             }
             let Some(value) = supplied else {
                 return Err(fail(

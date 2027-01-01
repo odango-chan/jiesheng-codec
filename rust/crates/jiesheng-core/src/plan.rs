@@ -5893,7 +5893,7 @@ fn lower_sequence(
                 source_field,
                 true,
             )?;
-            if group_bits.is_some() || spec.at_bit.is_some() {
+            if group_bits.is_some() {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -6297,7 +6297,11 @@ fn lower_sequence(
     }
     let mut fixed_offset = Some(0u64);
     for child in &children {
-        if let CheckedNode::Primitive(spec) = child
+        let spec = match child {
+            CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => Some(spec),
+            _ => None,
+        };
+        if let Some(spec) = spec
             && let Some(at_bit) = spec.at_bit
         {
             if at_bit.checked_add(spec.width).is_none() {
