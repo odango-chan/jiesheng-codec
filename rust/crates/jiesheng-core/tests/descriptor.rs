@@ -13766,3 +13766,47 @@ fn af2_scalar_span_bodies_accept_signed8_values() {
     let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(encode_steps, 31);
 }
+
+#[test]
+fn af2_scalar_span_bodies_accept_mapped_enum_values() {
+    let source = r#"syntax = "proto3";
+package psce;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psce.SpanCase" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message SpanCase {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  Color body = 2 [(codec.BITS) = 8, (codec.FRAME) = { PREFIX_BITS: 8 IGNORE_SUFFIX: true }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("psce.SpanCase").unwrap();
+    let color_id = plan.contract.enum_by_name("psce.Color").unwrap().id;
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x05, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(body),
+        Some(&Presence::Present(Value::enum_number(color_id, 1)))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 32);
+
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::enum_number(color_id, 1));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x05]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 31);
+}

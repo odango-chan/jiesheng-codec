@@ -2353,6 +2353,7 @@ fn lower_carrier_spec(
 fn lower_scalar_span_body(
     artifact: &str,
     budget: Budget,
+    contract: &SourceContract,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
 ) -> Result<(PrimitiveSpec, u64, bool), DescriptorError> {
@@ -2360,7 +2361,9 @@ fn lower_scalar_span_body(
         || contract_field.proto3_optional
         || contract_field.real_oneof.is_some()
         || contract_field.extendee.is_some()
-        || contract_field.type_ref.is_some()
+        || (contract_field.type_ref.is_some()
+            && (contract_field.kind != FieldKind::Enum
+                || !matches!(contract_field.type_ref, Some(TypeRef::Enum(_)))))
         || !matches!(
             contract_field.kind,
             FieldKind::Uint32
@@ -2369,6 +2372,7 @@ fn lower_scalar_span_body(
                 | FieldKind::Int64
                 | FieldKind::Sint32
                 | FieldKind::Sint64
+                | FieldKind::Enum
         )
     {
         return Err(plan_error(
@@ -2487,13 +2491,20 @@ fn lower_scalar_span_body(
         ));
     }
     let ignore_suffix = ignore_suffix.unwrap_or(false);
-    let primitive = if matches!(
-        contract_field.kind,
-        FieldKind::Int32 | FieldKind::Int64 | FieldKind::Sint32 | FieldKind::Sint64
-    ) {
-        PrimitiveType::Signed
+    let primitive = match contract_field.kind {
+        FieldKind::Uint32 | FieldKind::Uint64 => PrimitiveType::Unsigned,
+        FieldKind::Int32 | FieldKind::Int64 | FieldKind::Sint32 | FieldKind::Sint64 => {
+            PrimitiveType::Signed
+        }
+        FieldKind::Enum => PrimitiveType::Enum,
+        _ => unreachable!("guarded scalar span body kinds"),
+    };
+    let (enum_id, enum_values) = if primitive == PrimitiveType::Enum {
+        let (enum_id, enum_values) =
+            lower_enum_mapping(artifact, budget, contract, contract_field, width)?;
+        (Some(enum_id), enum_values)
     } else {
-        PrimitiveType::Unsigned
+        (None, Vec::new())
     };
     Ok((
         PrimitiveSpec {
@@ -2505,8 +2516,8 @@ fn lower_scalar_span_body(
             bit_order: BitOrder::MsbFirst,
             at_bit: None,
             constraint: None,
-            enum_id: None,
-            enum_values: Vec::new(),
+            enum_id,
+            enum_values,
         },
         prefix_bits,
         ignore_suffix,
@@ -6297,9 +6308,10 @@ fn lower_sequence(
                     | FieldKind::Int64
                     | FieldKind::Sint32
                     | FieldKind::Sint64
+                    | FieldKind::Enum
             ) {
                 let (body, prefix_bits, ignore_suffix) =
-                    lower_scalar_span_body(artifact, budget, next_field, next_source)?;
+                    lower_scalar_span_body(artifact, budget, contract, next_field, next_source)?;
                 presence_fields.insert(short_field_name(&next_field.name).to_string(), body.field);
                 scalar_fields.insert(short_field_name(&next_field.name).to_string(), body.clone());
                 children.push(CheckedNode::ScalarSpanAssert {
