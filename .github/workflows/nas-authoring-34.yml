@@ -30,9 +30,8 @@ jobs:
           pdftotext -layout -f 969 -l 990 nas.pdf sor.txt
           pdftotext -layout -f 1050 -l 1090 nas.pdf qos.txt
           # Restrict review output to the relevant release, clauses and labels.
-          sed -n '1118,1133p;1168,1187p;1228,1234p;1440,1472p' qos.txt | tr -s ' '
-          grep -in -C 2 -E 'extended protocol configuration options|10\.5\.6\.3A|shall be included for the .create new|segregation bit|shall be ignored by the (UE|network)' qos.txt | tr -s ' ' | head -120
-          pdftotext -f 978 -l 990 -layout nas.pdf - | grep -i -C 3 -E 'number of geographical area descriptions|type of shape is coded' | tr -s ' '
+          sed -n '1182,1227p' qos.txt | tr -s ' '
+          grep -in -C 2 -E 'NOTE 1:.*(QFI|QoS|segregation|octet m)' qos.txt | tr -s ' ' | head -60
   authoring:
     env:
       TESTS: experiments/poc/nas-authoring-34
@@ -106,6 +105,8 @@ jobs:
       - name: Historical oracle only - check prior rule decisions
         if: ${{ !cancelled() }}
         run: python -B "$TESTS/rule_audit.py" "$OUT"
+      - name: Review file reachability and NAS semantic deltas
+        run: python -B "$TESTS/review.py" "$OUT"
       - name: Historical oracle only - check presence controls
         if: ${{ !cancelled() }}
         run: python -B "$TESTS/defaults.py" "$OUT/draft"
