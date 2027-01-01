@@ -139,6 +139,38 @@ theorem ordered_test_some (a : Authority) (site : Operands.Site) (n : Nat)
   rw [hfalse] at hk
   exact hk
 
+theorem table_plan (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) :
+    ObjectSets.plan t.widths keys (ObjectSets.ordinary t.source) = some t.ordered := by
+  unfold ObjectSets.table at ht
+  split at ht
+  · obtain ⟨name,_,ht⟩ := Option.bind_eq_some_iff.mp ht
+    obtain ⟨ws,_,ht⟩ := Option.bind_eq_some_iff.mp ht
+    split at ht
+    · obtain ⟨rs,_,ht⟩ := Option.bind_eq_some_iff.mp ht
+      split at ht
+      · obtain ⟨ss,hs,rfl⟩ := (Codebooks.mapped _ _ _).mp ht
+        simp [hs]
+      · contradiction
+    · contradiction
+  · contradiction
+
+theorem ordered_plan_contract (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) :
+    t.ordered.Perm (ObjectSets.ordinary t.source) ∧
+    ((ObjectSets.Sorted t.ordered ∧
+      ((ObjectSets.ordinary t.source).map ObjectSets.rank).Nodup ∧
+      ∀ r ∈ ObjectSets.ordinary t.source, r.priority.isSome = true) ∨
+     (t.ordered = ObjectSets.ordinary t.source ∧
+      (∀ r ∈ ObjectSets.ordinary t.source, r.priority = none) ∧
+      ∃ rows, ObjectSets.tests t.widths (ObjectSets.ordinary t.source) = some rows ∧
+        rows.Pairwise (fun a b => ∀ k ∈ keys,
+          ObjectRows.matchesKey a k → ¬ ObjectRows.matchesKey b k))) := by
+  exact (ObjectSets.plan_exact t.widths keys (ObjectSets.ordinary t.source)
+    t.ordered (table_plan a site n keys xs t ht))
+
 structure Lowering (ws : List Nat) (X : Type) (t : ObjectSets.Table) where
   arm : Inverse.Arm
   owner : RowOptions.Row → List Nat
