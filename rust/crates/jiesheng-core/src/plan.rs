@@ -5898,7 +5898,7 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
-            children.push(lower_inline_choice(
+            let choice = lower_inline_choice(
                 artifact,
                 budget,
                 contract,
@@ -5908,7 +5908,24 @@ fn lower_sequence(
                 &members,
                 tables,
                 &scalar_fields,
-            )?);
+            )?;
+            let arm_fields: Vec<crate::value::FieldId> = match &choice {
+                CheckedNode::InlineChoice(spec) => {
+                    spec.arms.iter().map(|arm| arm.spec.field).collect()
+                }
+                CheckedNode::TableChoice(spec) => spec.arm_fields.clone(),
+                _ => Vec::new(),
+            };
+            for field in arm_fields {
+                if let Some(contract_arm) = contract_message
+                    .fields
+                    .iter()
+                    .find(|candidate| candidate.id == field)
+                {
+                    presence_fields.insert(short_field_name(&contract_arm.name).to_string(), field);
+                }
+            }
+            children.push(choice);
             field_index += members.len();
             continue;
         }

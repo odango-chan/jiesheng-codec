@@ -12626,3 +12626,77 @@ message SignedInline {
     assert_eq!(error.code, Code::InvalidStructuredValue);
     assert_eq!(error.bit, Some(BitOffset(0)));
 }
+
+#[test]
+fn c2_c5_choice_arm_presence_is_visible_to_guards_and_checks() {
+    let source = r#"syntax = "proto3";
+package pcpa;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pcpa.ChoicePresence" };
+message ChoicePresence {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "chosen" TEST_EXPR: { OP: OR ARG: { PRESENT: "a" } ARG: { PRESENT: "b" } } };
+  oneof body {
+    option (codec.CHOICE) = { BIT_OFFSET: 0 BIT_WIDTH: 4 };
+    uint32 a = 1 [(codec.CASE) = 10, (codec.BITS) = 8];
+    uint32 b = 2 [(codec.CASE) = 11, (codec.BITS) = 8];
+  }
+  uint32 after = 3 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { PRESENT: "a" }
+    RECEIVE: { PRESENT: "a" }
+  }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pcpa.ChoicePresence").unwrap();
+    let (a, b, after) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xA5, 0x55], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::uint(8, 0xA5).unwrap()))
+    );
+    assert_eq!(
+        fields.get(after),
+        Some(&Presence::Present(Value::uint(8, 0x55).unwrap()))
+    );
+    let a_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(a_decode_steps, 30);
+
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 0xA5).unwrap());
+    input.insert(after, Value::uint(8, 0x55).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xA5, 0x55]);
+    let a_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(a_encode_steps, 26);
+
+    let decoded = decode_plan(&plan, &[0xB7], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::uint(8, 0xB7).unwrap()))
+    );
+    assert!(fields.get(after).is_none());
+    let b_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(b_decode_steps, 23);
+
+    let mut input = EncodeInput::new();
+    input.insert(b, Value::uint(8, 0xB7).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xB7]);
+    let b_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(b_encode_steps, 18);
+}
