@@ -305,10 +305,14 @@ def DomainSound (ws : List Nat) (dom : List Key) : Prop :=
 def EvidenceSound (ws : List Nat) (evidence : Key → Bool) : Prop :=
   ∀ k, evidence k = true → within ws k = true
 
+def ArmBound (rs : List (Rule X)) (fb : Option (Entry X)) (arm : Arm) : Prop :=
+  (∀ r ∈ rs, r.entry.edge.action = .value arm) ∧
+    ∀ e, fb = some e → e.edge.action = .value arm
+
 def Admitted (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
-    (dom : List Key) (_arm : Arm) (evidence : Key → Bool) : Prop :=
+    (dom : List Key) (arm : Arm) (evidence : Key → Bool) : Prop :=
   RowsFits ws rs ∧ IdsDistinct rs fb ∧
-    DomainSound ws dom ∧ EvidenceSound ws evidence
+    DomainSound ws dom ∧ EvidenceSound ws evidence ∧ ArmBound rs fb arm
 
 theorem admitted_send_exact (ws : List Nat) (rs : List (Rule X))
     (fb : Option (Entry X)) (dom : List Key) (arm : Arm)
@@ -317,7 +321,7 @@ theorem admitted_send_exact (ws : List Nat) (rs : List (Rule X))
     Send rs fb dom arm evidence k x ↔
       k ∈ index (table rs fb) dom (.data arm) evidence ∧
         ∃ e, lookup ws rs fb (some k) = .chosen e ∧ Payload x e := by
-  have ev := permit.2.2.2
+  have ev := permit.2.2.2.1
   constructor
   · intro hs
     have fit : within ws k = true := ev k hs.2.1
@@ -350,6 +354,40 @@ theorem admitted_object_correspondence (ws : List Nat) (rs : List (Rule X))
     lookup_exact ws rs fb,?_,paid_choice rs fb⟩
   intro k x
   exact admitted_send_exact ws rs fb dom arm evidence permit k x
+
+theorem lookup_chosen_unique (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (k : Key) (e₁ e₂ : Entry X)
+    (h₁ : lookup ws rs fb (some k) = .chosen e₁)
+    (h₂ : lookup ws rs fb (some k) = .chosen e₂) : e₁ = e₂ := by
+  rw [h₁] at h₂
+  exact Answer.chosen.inj h₂
+
+theorem chosen_edge_exact (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (k : Key) (edge : Edge)
+    (fit : within ws k = true) :
+    Chosen (table rs fb) k edge ↔
+      ∃ e, lookup ws rs fb (some k) = .chosen e ∧ e.edge = edge := by
+  rw [transfer]
+  constructor
+  · rintro ⟨e,he,rfl⟩
+    exact ⟨e,(lookup_exact ws rs fb k e).mpr ⟨fit,he⟩,rfl⟩
+  · rintro ⟨e,hit,rfl⟩
+    exact ⟨e,((lookup_exact ws rs fb k e).mp hit).2,rfl⟩
+
+theorem admitted_object_closure (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (dom : List Key) (arm : Arm)
+    (evidence : Key → Bool) (permit : Admitted ws rs fb dom arm evidence) :
+    (∀ k e₁ e₂, lookup ws rs fb (some k) = .chosen e₁ →
+      lookup ws rs fb (some k) = .chosen e₂ → e₁ = e₂) ∧
+    (∀ k ∈ dom, ∀ edge,
+      Chosen (table rs fb) k edge ↔
+        ∃ e, lookup ws rs fb (some k) = .chosen e ∧ e.edge = edge) := by
+  constructor
+  · intro k e₁ e₂ h₁ h₂
+    exact lookup_chosen_unique ws rs fb k e₁ e₂ h₁ h₂
+  · intro k hk edge
+    have fit := permit.2.2.1 k hk
+    exact chosen_edge_exact ws rs fb k edge fit
 
 def row (id a b : Nat) : Rule Nat :=
   ⟨[⟨a,3⟩,⟨b,3⟩],⟨id,[7,0],none,⟨.value (.member 7 4),true,5⟩,fun v => v = id⟩⟩
