@@ -1,6 +1,6 @@
 # NAS 全量作者稿 · #34 / #68
 
-**评审用，已复现编解码差异。** 这里展示取消独立规则注册表后的写法。正式的 RC1 示例和 Rust 验证基线仍在 [../NAS](../NAS/)。[Draft PR #68](https://github.com/odango-chan/jiesheng-codec/pull/68) 记录了差分、条文依据和未解决事项。[NAS 映射文档](../../docs/engineering/profiles/nas/nas-schema-mapping.md) 维护正式结论。
+**评审用，四类局部线缆样本可对照，全量等价性未建立。** 这里展示取消独立规则注册表后的写法。正式的 RC1 示例和 Rust 验证基线仍在 [../NAS](../NAS/)。[Draft PR #68](https://github.com/odango-chan/jiesheng-codec/pull/68) 记录了差分、条文依据和未解决事项。[NAS 映射文档](../../docs/engineering/profiles/nas/nas-schema-mapping.md) 维护正式结论。
 
 ## 从哪里读起
 
@@ -14,8 +14,8 @@
 | [nas_5gmm.proto](nas_5gmm.proto) | 38 个消息入口，含安全保护外层 | 注册、移动性管理、鉴权等消息中 IE 的出现位置和发送顺序 |
 | [nas_5gsm.proto](nas_5gsm.proto) | 20 个消息入口，另有两个未知 IE 接收辅助结构 | 会话管理、服务级鉴权等消息的字段和封装 |
 | [nas_common_ies.proto](nas_common_ies.proto) | 14 个公共 IE，如 DNN、S-NSSAI、定时器、透明容器 | 查一个具备协议身份和内部结构的公共 IE |
-| [nas_5gmm_ies.proto](nas_5gmm_ies.proto) | 116 个 IE，118 个辅助结构及局部枚举 | 查 5GMM IE 内部，例如 KSI、SOR 地理区域 |
-| [nas_5gsm_ies.proto](nas_5gsm_ies.proto) | 47 个 IE，106 个辅助结构及局部枚举 | 查 ePCO、QoS、包过滤器、扩展 VLAN 等结构 |
+| [nas_5gmm_ies.proto](nas_5gmm_ies.proto) | 116 个 IE，120 个辅助结构及局部枚举 | 查 5GMM IE 内部，例如 KSI、SOR 地理区域 |
+| [nas_5gsm_ies.proto](nas_5gsm_ies.proto) | 48 个 IE，116 个辅助结构及局部枚举 | 查 ePCO、QoS、包过滤器、扩展 VLAN 等结构 |
 | [nas_5gmm_common.proto](nas_5gmm_common.proto) | 24 个枚举，如安全头类型和 5GMM 原因值 | 查可复用的 5GMM 数值含义 |
 | [nas_5gsm_common.proto](nas_5gsm_common.proto) | 25 个枚举，如 QoS 操作码及跨消息族使用的协议鉴别符 | 查数值到名称的映射。文件名前缀标识归属，引用可以跨族 |
 | [common/types.proto](common/types.proto) | `Boolean`、`UInt3`、`UInt4`、`UInt8` 四个包装类型 | 查固定线缆位宽和 PB 的 `value` 成员。这里不定义 IEI、方向或场景限制 |
@@ -27,7 +27,20 @@
 - **结构跟着类型走。** 按协议位序读声明。把 `message`、`oneof`、`repeated` 分别理解为 ASN.1 的 SEQUENCE、CHOICE 和 SEQUENCE OF 的结构对应。PB 允许 oneof 未选择，也不替 NAS 校验外部判别码。字段号只标识 PB 字段，不能拿来当 IEI、位偏移或发送顺序。
 - **封装跟着用点走。** 同一 IE 可以在不同消息里采用不同封装。看 M/C/O、V/TV/LV/TLV 及扩展长度格式、IEI 和 SEND。消息中的 M/C/O 描述 NAS 要求。PB Presence 描述调用方能否区分缺失和显式零值。两份消息文件采用文件级 IMPLICIT 并保留显式例外，包装类型还要区分外层存在与内层值。
 - **只推导有唯一答案的事实。** 类型和声明顺序能给出连续固定位段。列表顺序本身推不出结束位置，单个整数类型也决定不了按方向变化的长度宽度。先确定独立区域、选择依据和边界，再谈计数、测量与跳过。注释和审计工件均不参与编码。
-- **发送与接收分开判断。** 例如发送端写零、接收端忽略备用位和调用方省略字段是三件事。当前稿在 ePCO 方向、VLAN 联动、SOR 形状边界、QoS 操作与尾部等处仍缺证据。不能以编译成功认定协议等价。
+- **发送与接收分开判断。** 例如发送端写零、接收端忽略备用位和调用方省略字段是三件事。缺少独立边界时不能跳过未知分支。不能以编译成功认定协议等价。
+
+## 四处结构变化
+
+这些是 #68 的作者稿实验，下面的编码解释尚未成为 Language V1 的默认行为。旧 PB 对象与新版不能混用。长度、计数和选择码由内容推导。IMPLICIT 标量不能区分显式零和缺席，验证样本只拒绝与内容矛盾的非零派生值。
+
+| 阅读位置 | 作者填写什么 | 哪些内容仍需编码解释 |
+|---|---|---|
+| [5GSM 消息](nas_5gsm.proto) 和 [ePCO](nas_5gsm_ies.proto) | 用点选择 Uplink 或 Downlink，先放协议选项，再放附加容器。上行 0023H 只选支持指示，下行选择 QoS 规则 | 按方向展开公共分支，具体标签优先于开放分支。16 位容器标识与其后的 1 或 2 字节长度是两个独立尺寸。仅四个具名协议 ID 做了列表归属试验 |
+| [ExtendedVlanPcpDeiComponent](nas_5gsm_ies.proto) | 填写 PCP 或 DEI，未启用时省略。显式零和 false 保留 | 按图以 bit 6、5 分别表示字段出现，bit 4..2、1 保持固定位置。正文有歧义，当前解释仍待裁决，不能把所有 C 字段都理解为存在位图 |
+| [SorGeographicalAreaDescription](nas_5gmm_ies.proto) | 选一个形状。固定形状填写不含形状头的内容，多边形填写 3 至 15 个点，每点 6 字节 | 由选择臂给出高半字节，低半字节用于点数或备用位。测试仅核对边界，未判定坐标或多边形是否合法 |
+| [QosRule](nas_5gsm_ies.proto) | 选六种操作之一，填写该操作允许的列表和尾部。修改时仅能在优先级之后填写流绑定 | 先定规则终点，按计数读完列表，按本地余量识别尾部。方向、保留值、错误恢复不可由 oneof 推出 |
+
+公共的 TLV、长度、定宽和计数约束仍使用已有属性。没有加入注册表或可执行配置。PB 可以保存未选择的 oneof、空包装和越界值。作者稿只描述候选结构，仍需区分协议有效输入与 PB 可构造输入。
 
 ## 编译和复核
 
@@ -38,6 +51,6 @@ protoc -Iexamples/NAS-Authoring -Iexamples/NAS --include_imports \
   --descriptor_set_out=/tmp/nas-34-registration.pb entry/RegistrationRequest.proto
 ```
 
-[Actions](../../.github/workflows/nas-authoring-34.yml) 先隔离编译所有入口，再取历史稿作对照。[复核脚本](../../experiments/poc/nas-authoring-34/review.py) 在工件 `nas-authoring-34` 的 `comparison/` 下输出引用、路径和反例。查文件使用情况看 `dependencies.csv`，查独立入口看 `entry-paths.csv`，查旧规则影响范围看 `prior-exposure.csv`。这些文件仅供复核。
+[Actions](../../.github/workflows/nas-authoring-34.yml) 先独立编译新版和 RC1，再取历史提交作对照。工件 `nas-authoring-34` 的 `candidate/` 是新版生成类、描述符和验证结果。[片段测试](../../experiments/poc/nas-authoring-34/fragments.py) 把各入口的差异写入 `candidate/review/roots.csv`，局部结果写入 `candidate/review/results.json`。工件的 `comparison/` 只记录 [797af25c](https://github.com/odango-chan/jiesheng-codec/tree/797af25cd082f53c56cac5268ccffe5013a6034a/examples/NAS-Authoring) 及更早版本的对照结果，不能当作本版结果或编码输入。
 
-**清理判断。** 58 个入口各有独立用途。其余 8 个文件均有消息路径引用。只看消息会漏掉 6 个独立 IE 入口及其专属结构。唯一没有字段直接使用的业务枚举是 `PacketFilterComponentType`，其 25 个非零值与 `PacketFilterComponent` 的 25 个显式分支键一致。它仍能提供生成代码中的符号名，删除前需检查外部调用。未知分支的边界也不能从这组枚举值推出。
+**清理判断（基线 797af25c）。** 58 个入口各有独立用途。其余 8 个文件均有消息路径引用。只看消息会漏掉 6 个独立 IE 入口及其专属结构。唯一没有字段直接使用的业务枚举是 `PacketFilterComponentType`，其 25 个非零值与 `PacketFilterComponent` 的 25 个显式分支键一致。它仍能提供生成代码中的符号名，删除前需检查外部调用。未知分支的边界也不能从这组枚举值推出。

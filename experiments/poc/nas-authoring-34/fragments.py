@@ -8,12 +8,12 @@ from collections import Counter
 from pathlib import Path
 import csv
 import json
+import re
 import sys
 
 out = Path(sys.argv[1])
 sys.path.insert(0, str(out/'candidate/gen'))
 from google.protobuf.descriptor_pb2 import FileDescriptorSet
-from google.protobuf import message_factory
 import nas_rc1_pb2 as nas
 import nas_5gsm_ies_pb2 as sm
 import nas_5gmm_ies_pb2 as mm
@@ -86,6 +86,14 @@ with (dest/'roots.csv').open('w') as stream:
 scores['identical_types'] = len(types.keys() - changed)
 print('Candidate closure', scores, 'changed types', sorted(changed), flush=True)
 assert scores['affected'] == 17
+assert scores['candidate_paths'] == 9238 and scores['identical_types'] == 436
+assert {n for n in changed if n in roots} == set(epco)
+assert all(old[k] == new[k] for k in new.keys()-roots)
+# No legacy registry references in module, file, message or nested options.
+for path in (out/'candidate/src').rglob('*.proto'):
+    if path.name not in ('nas_rc1.proto', 'nas_format.proto', 'options.proto'):
+        assert not re.search(r'\b\w*rule_ids?\s*:|\bR-[A-Z0-9]+-|nas_rules\.proto|^\s*rules\s*\{',
+                             path.read_text(), re.M), path
 assert not any('rule_id:' in str(m.options) for m in types.values())
 for m in types.values():
     for f in m.field:
@@ -226,10 +234,14 @@ def encode_area(obj):
             raise ValueError('absent choice')
         f = field(item.DESCRIPTOR, name)
         head = opt(f).discriminator << 4
+        if item.type_of_shape and item.type_of_shape != head >> 4:
+            raise ValueError('contradictory shape code')
         data = getattr(item, name)
         if f.message_type:
             if not count.value_min <= len(data.points) <= count.value_max:
                 raise ValueError('polygon count')
+            if data.point_count and data.point_count != len(data.points):
+                raise ValueError('contradictory point count')
             head |= len(data.points)
             if any(len(pt.coordinates) != 6 for pt in data.points):
                 raise ValueError('coordinate size')
@@ -259,6 +271,9 @@ for a in vectors:
 bad_area = mm.SorGeographicalAreaDescriptions()
 bad_area.descriptions.add(point=bytes(7))
 reject(encode_area, bad_area)
+wrong_shape, _ = area(b'\x01\x00'+bytes(6))
+wrong_shape.descriptions[0].type_of_shape = 3
+reject(encode_area, pb(wrong_shape))
 
 # Table 9.11.4.13.1. One concrete bidirectional match-all filter per
 # element for framing tests. No policy claim about repeated match-all.
@@ -348,6 +363,10 @@ def emit_rule(obj, uplink):
     body = getattr(obj, name)
     items = next((getattr(body, f.name) for f in body.DESCRIPTOR.fields if f.is_repeated), [])
     n = len(items)
+    if obj.rule_operation_code and obj.rule_operation_code != code:
+        raise ValueError('contradictory operation')
+    if body.count and body.count != n:
+        raise ValueError('contradictory filter count')
     bounds = opt(body.DESCRIPTOR.fields[0])
     if not bounds.value_min <= n <= bounds.value_max:
         raise ValueError('count')
@@ -375,6 +394,8 @@ def emit_rule(obj, uplink):
             buf.append(qfi | (int(f.segregation.value) << 6))
         elif not field(tail.DESCRIPTOR, 'flow').GetOptions().HasExtension(nas.C):
             raise ValueError('missing mandatory binding')
+    if obj.length_of_qos_rule and obj.length_of_qos_rule != len(buf):
+        raise ValueError('contradictory rule length')
     return bytes([obj.qos_rule_identifier.value])+len(buf).to_bytes(2, 'big')+buf
 
 
@@ -401,6 +422,13 @@ for ul in (False, True):
                     reject(parse_rule, wire+delete, ul)
                     scores['qos_frame_reject'] += 1
 reject(parse_rule, frame(bytes.fromhex('21 30 01'))+delete, True)
+for supplied in ('length_of_qos_rule', 'rule_operation_code'):
+    wrong, _ = parse_rule(delete, True)
+    setattr(wrong, supplied, 4)
+    reject(emit_rule, pb(wrong), True)
+wrong, _ = parse_rule(delete, True)
+wrong.delete_rule.count = 1
+reject(emit_rule, pb(wrong), True)
 for value in (0, 1, 63):
     for ul in (False, True):
         wire = frame(bytes([32, 0, value]))
@@ -462,7 +490,7 @@ def parse_epco(cls, raw):
         length, raw = take(raw, width)
         content, raw = take(raw, int.from_bytes(length, 'big'))
         if f and f.message_type == sm.EpcoSupportIndicator.DESCRIPTOR and content:
-            continue  # ignore the offending contents, check successor framing
+            content = b''  # discard only the contents after bounding this unit
         unit = msg.additional_parameters.add()
         owner = reach(unit, path[:-1])
         if f is None:
@@ -550,7 +578,7 @@ for root, (direction, type_name) in epco.items():
         reject(parse_epco, cls, frame_bytes+bytes.fromhex('c0 21 00'))
         scores['epco_roundtrips'] += 1
     if ul:
-        assert emit_epco(parse_epco(cls, bytes.fromhex('80 00 23 01 ff')+dns)) == b'\x80'+dns
+        assert emit_epco(parse_epco(cls, bytes.fromhex('80 00 23 01 ff')+dns)) == bytes.fromhex('80 00 23 00')+dns
     bad = cls()
     reach(bad.additional_parameters.add(), fallback).container_identifier = 0x23
     reject(emit_epco, bad)

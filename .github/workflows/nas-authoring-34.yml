@@ -102,7 +102,7 @@ jobs:
           mapfile -t sources < <(find . -name '*.proto' | sort)
           protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --python_out=../gen --descriptor_set_out=../gen/all.pb "${sources[@]}"
 
-      - name: Historical only - reproduce the pre-repair counterexamples
+      - name: Compare candidate outer frames and reproduce historical counterexamples
         run: python -B "$TESTS/layout.py" "$OUT"
       - name: Historical oracle only - check prior rule decisions
         if: ${{ !cancelled() }}

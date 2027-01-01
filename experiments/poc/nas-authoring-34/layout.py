@@ -392,31 +392,41 @@ assert cases['local_count_domains'] == 25
 
 # Flat NAS framing only. Body bytes are opaque. Check prefix construction
 # against dev and parse back with candidate options at each LV/TLV site.
-for owner, m in after.items():
-    if not m.options.HasExtension(nas.MESSAGE):
-        continue
-    for f in m.field:
-        orig = opt(fields(before[owner])[f.name])
-        form = orig.format
-        if form not in (nas.LV, nas.LV_E, nas.TLV, nas.TLV_E):
+def framing(owners, stats):
+    for owner, m in owners.items():
+        if not m.options.HasExtension(nas.MESSAGE):
             continue
-        p = opt(f)
-        tag = bytes([orig.iei]) if form in (nas.TLV, nas.TLV_E) else b''
-        size = 2 if form in (nas.LV_E, nas.TLV_E) else 1
-        cases['length_sites'] += 1
-        for n in (0, 1, 255) if size == 1 else (0, 1, 255, 256, 65535):
-            data = b'\xa5'*n
-            frame = tag + n.to_bytes(size, 'big') + data
-            offset = int(p.format in (nas.TLV, nas.TLV_E))
-            width = 1 + int(p.format in (nas.TLV_E, nas.LV_E))
-            if offset:
-                assert frame[0] == p.iei
-            length = int.from_bytes(frame[offset:offset+width], 'big')
-            body = frame[offset+width:offset+width+length]
-            assert length == n and body == data
-            prefix = bytes([p.iei]) if offset else b''
-            assert prefix + len(body).to_bytes(width, 'big') + body == frame
-            cases['framing_probes'] += 1
+        for f in m.field:
+            orig = opt(fields(before[owner])[f.name])
+            form = orig.format
+            if form not in (nas.LV, nas.LV_E, nas.TLV, nas.TLV_E):
+                continue
+            p = opt(f)
+            tag = bytes([orig.iei]) if form in (nas.TLV, nas.TLV_E) else b''
+            size = 2 if form in (nas.LV_E, nas.TLV_E) else 1
+            stats['length_sites'] += 1
+            for n in (0, 1, 255) if size == 1 else (0, 1, 255, 256, 65535):
+                data = b'\xa5'*n
+                frame = tag + n.to_bytes(size, 'big') + data
+                offset = int(p.format in (nas.TLV, nas.TLV_E))
+                width = 1 + int(p.format in (nas.TLV_E, nas.LV_E))
+                if offset:
+                    assert frame[0] == p.iei
+                length = int.from_bytes(frame[offset:offset+width], 'big')
+                body = frame[offset+width:offset+width+length]
+                assert length == n and body == data
+                prefix = bytes([p.iei]) if offset else b''
+                assert prefix + len(body).to_bytes(width, 'big') + body == frame
+                stats['framing_probes'] += 1
+
+
+framing(after, cases)
+_, latest = read('candidate')
+outer = Counter()
+framing(latest, outer)
+assert outer == {'length_sites': 335, 'framing_probes': 1257}
+print('Candidate outer framing vs base', dict(outer), flush=True)
+(root/'candidate/framing.json').write_text(json.dumps(outer, indent=2))
 
 witness = reg['R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI'].condition
 assert len(witness.bindings) == 2
