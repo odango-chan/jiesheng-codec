@@ -29,8 +29,10 @@ jobs:
           fi
           pdftotext -layout -f 969 -l 990 nas.pdf sor.txt
           pdftotext -layout -f 1050 -l 1090 nas.pdf qos.txt
-          grep -i -n -E -C 2 'type of shape|shape description|TS 23.032' sor.txt | tr -s ' '
-          grep -i -n -E -C 2 'PCP indicator|DEI indicator|PCP field|DEI field|PCP value|DEI value|PCP bit|DEI bit|9\.11\.4\.13\.(7|8)|QoS rule precedence (value )?field|QFI field|number of packet filters (shall|field)|extended protocol configuration options information element' qos.txt | tr -s ' '
+          # Restrict review output to the relevant release, clauses and labels.
+          sed -n '1118,1133p;1168,1187p;1228,1234p;1440,1472p' qos.txt | tr -s ' '
+          grep -in -C 2 -E 'extended protocol configuration options|10\.5\.6\.3A|shall be included for the .create new|segregation bit|shall be ignored by the (UE|network)' qos.txt | tr -s ' ' | head -120
+          pdftotext -f 978 -l 990 -layout nas.pdf - | grep -i -C 3 -E 'number of geographical area descriptions|type of shape is coded' | tr -s ' '
   authoring:
     env:
       TESTS: experiments/poc/nas-authoring-34
