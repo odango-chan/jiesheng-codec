@@ -520,4 +520,85 @@ theorem paid_frame_iff (lim : Vector) (f : Frame) (hu : 0 < f.unit)
     refine ⟨by omega,pay,u,ys,?_,⟨by omega,by omega,cap⟩,fun _ => pos,rfl,rfl⟩
     exact (paid_path _ _ _ _ _ _ _ _ _).mpr ⟨ws,len,lo,Nat.le_refl _,calls⟩
 
+theorem invoke_abort (lim : Vector) (e : Event) (q a : Nat) (exactEnd : Bool)
+    (child : Action V) (hc : Transaction.Sound child) (s : State V Book)
+    (d : Fault) (b : Book) (xs : List Event)
+    (bad : invoke lim e q a exactEnd child s = .fail d b xs) :
+    Transaction.publish (invoke lim e q a exactEnd child s) = .error d ∧
+    unwind s (invoke lim e q a exactEnd child s) = {s with book := b} ∧
+    Transaction.Keeps s.book b := by
+  have keep := (invoke_sound lim e q a exactEnd child hc).2 s
+  rw [bad] at keep
+  rw [bad]
+  exact ⟨rfl,rfl,keep⟩
+
+theorem frame_abort (lim : Vector) (f : Frame) (child : Action V)
+    (hc : Transaction.Sound child) (s : State V Book)
+    (d : Fault) (b : Book) (xs : List Event)
+    (bad : frame lim f child s = .fail d b xs) :
+    Transaction.publish (frame lim f child s) = .error d ∧
+    unwind s (frame lim f child s) = {s with book := b} ∧
+    Transaction.Keeps s.book b := by
+  have keep := (frame_sound lim f child hc).2 s
+  rw [bad] at keep
+  rw [bad]
+  exact ⟨rfl,rfl,keep⟩
+
+theorem counted_abort (lim : Vector) (suffix a : Nat) (item : Nat → Action V)
+    (hc : ∀ i, Transaction.Sound (item i)) (n i : Nat) (s : State V Book)
+    (d : Fault) (b : Book) (xs : List Event)
+    (bad : counted lim suffix a item n i s = .fail d b xs) :
+    Transaction.publish (counted lim suffix a item n i s) = .error d ∧
+    unwind s (counted lim suffix a item n i s) = {s with book := b} ∧
+    Transaction.Keeps s.book b := by
+  have keep := (counted_sound lim suffix a item hc n i).2 s
+  rw [bad] at keep
+  rw [bad]
+  exact ⟨rfl,rfl,keep⟩
+
+theorem frame_child_failure (lim : Vector) (f : Frame) (child : Action V)
+    (s : State V Book) (d : Fault) (b : Book) (ys : List Event) (q : Nat)
+    (ep : endpoint f s = some q)
+    (paid : Budget.scan lim s.book (fee (.boundary s.pos)) order = none)
+    (fit : s.pos ≤ q ∧ q ≤ s.cap ∧ 0 ≤ q - s.pos)
+    (bad : child (narrow s (.boundary s.pos) q) = .fail d b ys) :
+    frame lim f child s = .fail d b (.boundary s.pos :: ys) ∧
+    unwind s (frame lim f child s) = {s with book := b} ∧
+    Transaction.publish (frame lim f child s) = .error d := by
+  have eq : frame lim f child s = .fail d b (.boundary s.pos :: ys) := by
+    simp only [frame,paid,ep,invoke,if_pos fit,bad]
+  exact ⟨eq,by rw [eq]; rfl,by rw [eq]; rfl⟩
+
+/- Two nested frames. A failed inner child keeps its fault and trace
+   after both already-paid boundary events. Unwinding at the outer
+   frame restores the original staged state and retains the exact
+   failure book. -/
+theorem nested_frame_failure (lim : Vector) (f g : Frame) (child : Action V)
+    (s : State V Book) (d : Fault) (b : Book) (ys : List Event)
+    (qF qG : Nat)
+    (epF : endpoint f s = some qF)
+    (paidF : Budget.scan lim s.book (fee (.boundary s.pos)) order = none)
+    (fitF : s.pos ≤ qF ∧ qF ≤ s.cap ∧ 0 ≤ qF - s.pos)
+    (epG : endpoint g (narrow s (.boundary s.pos) qF) = some qG)
+    (paidG : Budget.scan lim (narrow s (.boundary s.pos) qF).book
+      (fee (.boundary s.pos)) order = none)
+    (fitG : s.pos ≤ qG ∧ qG ≤ qF ∧ 0 ≤ qG - s.pos)
+    (bad : child (narrow (narrow s (.boundary s.pos) qF)
+      (.boundary s.pos) qG) = .fail d b ys) :
+    frame lim f (frame lim g child) s =
+      .fail d b (.boundary s.pos :: .boundary s.pos :: ys) ∧
+    unwind s (frame lim f (frame lim g child) s) = {s with book := b} ∧
+    Transaction.publish (frame lim f (frame lim g child) s) = .error d := by
+  let s1 : State V Book := narrow s (.boundary s.pos) qF
+  have innerFail : frame lim g child s1 =
+      .fail d b (.boundary s.pos :: ys) := by
+    have fitG' : s1.pos ≤ qG ∧ qG ≤ s1.cap ∧ 0 ≤ qG - s1.pos := by
+      simpa [s1,narrow] using fitG
+    have bad' : child (narrow s1 (.boundary s1.pos) qG) = .fail d b ys := by
+      simpa [s1] using bad
+    exact (frame_child_failure lim g child s1 d b ys qG epG paidG fitG' bad').1
+  have outer := frame_child_failure lim f (frame lim g child) s d b
+    (.boundary s.pos :: ys) qF epF paidF fitF (by simpa [s1] using innerFail)
+  exact ⟨outer.1,outer.2.1,outer.2.2⟩
+
 end Dynamic
