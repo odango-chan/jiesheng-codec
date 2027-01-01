@@ -13861,3 +13861,61 @@ fn af2_span_carriers_accept_nonnegative_signed_types() {
     let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(encode_steps, 31);
 }
+
+#[test]
+fn c7_atomic_groups_support_signed_boolean_and_enum_members() {
+    let source = r#"syntax = "proto3";
+package pgm;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgm.Mixed" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message Mixed {
+  option (codec.SEQUENCE) = true;
+  sint32 a = 1 [(codec.BITS) = 3, (codec.LAYOUT).GROUP_BITS = 8];
+  bool b = 2 [(codec.BITS) = 1];
+  Color c = 3 [(codec.BITS) = 4];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pgm.Mixed").unwrap();
+    let color_id = plan.contract.enum_by_name("pgm.Color").unwrap().id;
+    let (a, b, c) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xF5], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::sint(3, -1).unwrap()))
+    );
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::boolean(true)))
+    );
+    assert_eq!(
+        fields.get(c),
+        Some(&Presence::Present(Value::enum_number(color_id, 1)))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 16);
+
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::sint(3, -1).unwrap());
+    input.insert(b, Value::boolean(true));
+    input.insert(c, Value::enum_number(color_id, 1));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xF5]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 16);
+}
