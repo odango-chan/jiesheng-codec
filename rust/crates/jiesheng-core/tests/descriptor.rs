@@ -16299,16 +16299,26 @@ message Item {
     assert_eq!(decode_empty.code, Code::InvalidLength);
 
     let allow_empty = source.replace("END: true", "END: true ALLOW_EMPTY: true");
-    let bytes = compile_authoring(&allow_empty);
-    let error = PlanStore::default()
-        .load(
-            "empty-message-list.pb",
-            &bytes,
-            roomy_limits(bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    let (bytes, plan) = authoring_plan(&allow_empty);
+    let list = plan.contract.message("prm.ItemList").unwrap();
+    let list_field = list.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(0));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: Vec::new()
+        }))
+    );
+    let mut empty = EncodeInput::new();
+    empty.insert(list_field, Value::repeated(list_field, Vec::new()));
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert!(encoded.bytes.is_empty());
 
     let missing_bound = source.replace(" MAX_PHYSICAL: 4", "");
     let bytes = compile_authoring(&missing_bound);
@@ -16407,16 +16417,26 @@ message Item {
     assert_eq!(error.code, Code::InvalidLength);
 
     let allow_empty = source.replace("END: true", "END: true ALLOW_EMPTY: true");
-    let bytes = compile_authoring(&allow_empty);
-    let error = PlanStore::default()
-        .load(
-            "empty-prefixed-message-list.pb",
-            &bytes,
-            roomy_limits(bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    let (bytes, plan) = authoring_plan(&allow_empty);
+    let list = plan.contract.message("prp.PrefixedItemList").unwrap();
+    let list_field = list.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(0));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: Vec::new()
+        }))
+    );
+    let mut empty = EncodeInput::new();
+    empty.insert(list_field, Value::repeated(list_field, Vec::new()));
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert!(encoded.bytes.is_empty());
 }
 
 #[test]

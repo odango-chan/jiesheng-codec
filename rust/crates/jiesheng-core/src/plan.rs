@@ -6204,6 +6204,7 @@ fn lower_repeated_message(
     let mut field_ref = None;
     let mut max_physical = None;
     let mut size = None;
+    let mut allow_empty = false;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
@@ -6260,15 +6261,7 @@ fn lower_repeated_message(
                                     contract_field.full_name.clone(),
                                 ));
                             };
-                            if value {
-                                return Err(plan_error(
-                                    artifact,
-                                    budget,
-                                    Phase::Lower,
-                                    Code::UnsupportedRequiredConstruct,
-                                    contract_field.full_name.clone(),
-                                ));
-                            }
+                            allow_empty = value;
                         }
                         "MAX_PHYSICAL" => {
                             let DecodedValue::Uint64(value) = field.value else {
@@ -6544,7 +6537,11 @@ fn lower_repeated_message(
                     contract_field.full_name.clone(),
                 ));
             };
-            (RepeatTermination::End, 1, max_physical)
+            (
+                RepeatTermination::End,
+                if allow_empty { 0 } else { 1 },
+                max_physical,
+            )
         }
         (None, Some(RepeatTermination::FixedCount { count }), None) => {
             let Some(max_physical) = max_physical.filter(|value| *value > 0) else {
@@ -6792,7 +6789,7 @@ fn lower_repeated_message(
                     extra_bits: 0,
                     min_octets,
                     max_octets,
-                    min_physical: 1,
+                    min_physical: if allow_empty { 0 } else { 1 },
                     max_physical,
                     size,
                     body,
