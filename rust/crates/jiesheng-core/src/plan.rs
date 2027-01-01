@@ -4918,6 +4918,18 @@ fn lower_repeated_scalar(
     }))
 }
 
+fn record_unconditional_scalar(
+    scalar_fields: &mut BTreeMap<String, PrimitiveSpec>,
+    presence_fields: &mut BTreeMap<String, crate::value::FieldId>,
+    spec: &PrimitiveSpec,
+) {
+    let name = short_field_name(&spec.name).to_string();
+    scalar_fields.insert(name.clone(), spec.clone());
+    if spec.primitive == PrimitiveType::Unsigned {
+        presence_fields.insert(name, spec.field);
+    }
+}
+
 fn lower_sequence(
     artifact: &str,
     budget: Budget,
@@ -5313,8 +5325,7 @@ fn lower_sequence(
             if *total == *target {
                 let completed = group.take().expect("group is present");
                 for member in &completed.0 {
-                    scalar_fields
-                        .insert(short_field_name(&member.name).to_string(), member.clone());
+                    record_unconditional_scalar(&mut scalar_fields, &mut presence_fields, member);
                 }
                 children.push(CheckedNode::AtomicGroup {
                     members: completed.0,
@@ -5332,7 +5343,7 @@ fn lower_sequence(
                 ));
             }
             if spec.width == target {
-                scalar_fields.insert(short_field_name(&spec.name).to_string(), spec.clone());
+                record_unconditional_scalar(&mut scalar_fields, &mut presence_fields, &spec);
                 children.push(CheckedNode::AtomicGroup {
                     members: vec![spec],
                     width: target,
@@ -5349,7 +5360,7 @@ fn lower_sequence(
                 ));
             }
         } else {
-            scalar_fields.insert(short_field_name(&spec.name).to_string(), spec.clone());
+            record_unconditional_scalar(&mut scalar_fields, &mut presence_fields, &spec);
             children.push(CheckedNode::Primitive(spec));
         }
         field_index += 1;

@@ -2929,6 +2929,13 @@ fn c5_direct_guard_rejects_unsupported_conditions_at_load() {
             base.replace(receive, ""),
             Code::UnsupportedRequiredConstruct,
         ),
+        (
+            base.replace(
+                r#"SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }"#,
+                r#"SEND: { PRESENT: "tail" }"#,
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
     ];
     for (source, expected) in cases {
         let bytes = compile_authoring(&source);
@@ -7254,23 +7261,7 @@ fn c5_present_leaf_participates_in_guard_boolean_trees() {
 }
 
 #[test]
-fn present_leaf_rejects_unknown_or_unconditional_fields_at_load() {
-    let base = check_pair_source();
-    let source = base.replace(
-        r#"OP: EQ ARG: { REF: "a" } ARG: { REF: "b" }"#,
-        r#"PRESENT: "a""#,
-    );
-    let bytes = compile_authoring(&source);
-    let error = PlanStore::default()
-        .load(
-            "bad.pb",
-            &bytes,
-            roomy_limits(bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
-
+fn present_leaf_rejects_unknown_fields_at_load() {
     let unknown = guarded_scalar_source().replace(
         "  option (codec.SEQUENCE) = true;",
         "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = { ID: \"present\" TEST_EXPR: { PRESENT: \"missing\" } };",
@@ -8416,4 +8407,99 @@ fn c5_scalar_if_guard_controls_presence_in_both_directions() {
     let decoded = decode_plan(&plan, &[0x01, 0x42], limits).unwrap();
     assert_eq!(decoded.end, BitOffset(16));
     assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 29);
+}
+
+#[test]
+fn c2_present_reads_earlier_unconditional_unsigned_scalars() {
+    let source = check_pair_source().replace(
+        r#"{ OP: EQ ARG: { REF: "a" } ARG: { REF: "b" } }"#,
+        r#"{ OP: AND ARG: { PRESENT: "a" } ARG: { OP: EQ ARG: { REF: "b" } ARG: { U: 1 } } }"#,
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pch.Pair").unwrap();
+    let (a, b) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[7, 1], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+    let error = decode_plan(&plan, &[7, 2], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 7).unwrap());
+    input.insert(b, Value::uint(8, 1).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![7, 1]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+    let mut bad = EncodeInput::new();
+    bad.insert(a, Value::uint(8, 7).unwrap());
+    bad.insert(b, Value::uint(8, 2).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(16)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 25);
+}
+
+#[test]
+fn c5_present_reads_completed_atomic_group_members() {
+    let guard = r#"{ OP: AND ARG: { PRESENT: "kind" } ARG: { PRESENT: "flags" } ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } } }"#;
+    let source = guarded_scalar_source().replace(
+        r#"SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } } RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } }"#,
+        &format!("SEND: {guard} RECEIVE: {guard}"),
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pgd.Guarded").unwrap();
+    let (kind, flags, extra, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    for (wire, expected_steps) in [(&[0x01, 0x42][..], 29), (&[0x23, 0x00, 0x42][..], 38)] {
+        let decoded = decode_plan(&plan, wire, limits).unwrap();
+        assert_eq!(
+            decoded.budget.usage().get(Dimension::EvaluationSteps),
+            expected_steps
+        );
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(fields.get(extra).is_some(), wire.len() == 3);
+        assert_eq!(
+            fields.get(kind),
+            Some(&Presence::Present(Value::UInt {
+                width: 3,
+                value: if wire.len() == 3 { 1 } else { 0 }
+            }))
+        );
+        assert_eq!(
+            fields.get(flags),
+            Some(&Presence::Present(Value::UInt {
+                width: 5,
+                value: if wire.len() == 3 { 3 } else { 1 }
+            }))
+        );
+    }
+
+    let mut absent = EncodeInput::new();
+    absent.insert(kind, Value::uint(3, 0).unwrap());
+    absent.insert(flags, Value::uint(5, 1).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 29);
+
+    let mut present = EncodeInput::new();
+    present.insert(kind, Value::uint(3, 1).unwrap());
+    present.insert(flags, Value::uint(5, 3).unwrap());
+    present.insert(extra, Value::uint(8, 0).unwrap());
+    present.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &present, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x23, 0x00, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 38);
 }
