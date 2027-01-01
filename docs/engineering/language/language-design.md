@@ -142,3 +142,11 @@ Use [the structural expansion](compilation-design.md#authoring-expansion) only w
 For example, a product containing a header, a real choice and a repeated suffix keeps exactly that order. A separate count for the suffix must still bind to it. If two lengths are possible and neither is uniquely bound, reject admission. See the [decision and witnesses](../decisions/README.md#authoring-decision).
 
 In the [sized value proposal](type-system.md#sized-values), UIntN abbreviates a constrained INTEGER and BitN abbreviates a fixed BIT STRING. Boolean keeps its own two-value semantics. A member with such a type inherits its value representation once. Do not reinterpret an enumeration, counter, field reference or byte sequence by matching its name. The public library must justify its size by reuse and must not contain NAS member lists.
+
+<a id="native-nas"></a>
+
+### Proposed V1 revision · ASN.1 source and a generated value model
+
+Read the [complete NAS module](../../../examples/NAS-ASN1/NAS.asn) as an experiment under #68. RC1 stays frozen. This proposal uses one authored module. A SEQUENCE preserves member order, a CHOICE selects one alternative and SEQUENCE OF carries an ordered collection. OPTIONAL on the enclosing choice permits no selection. Named numbers on INTEGER retain the underlying numeric domain. Boolean, UIntN and BitN are aliases for BOOLEAN, bounded nonnegative INTEGER and fixed size BIT STRING. Their wire widths belong to the profile.
+
+A generated Editions file is a value projection. Never recover a selector by sorting its enum, use PB field numbers as NAS codes, or accept an unset mandatory choice because a oneof permits it. The projection erases fixed spare regions and the two zero-information selector slots. It keeps physically measured scalar evidence where declared. Binding a prefix to a measured value requires a unique writer, including a check on a supplied value. Use the [transfer proposal](encoding-rules.md#native-transfer) to assess admissibility. An unresolved dependency blocks that interpretation. The experiment creates no production input format.

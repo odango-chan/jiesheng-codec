@@ -110,6 +110,7 @@ def project():
 
 
 def dump():
+    assert not re.search(r'\bCOMPONENT\b',source.read_text())
     print('Native definitions',len(types),len(products),flush=True)
     data=project()
     assert not any(s in data for s in ('(COMPONENT)','option (','extend google','import "'))
@@ -286,6 +287,9 @@ def compare():
                     assert alt['tag']['number']==int(row['predicate'].split('=')[1])
                 s['n3qai_arms']+=1
     assert s['n3qai_arms']==16
+    assert (s['native_slots'],s['projected_fields'],s['native_paths'],s['projected_paths'])==(1972,1970,9212,9197)
+    assert (s['formats'],s['widths'],s['explicit_selectors'],s['iei'])==(683,371,77,377)
+    assert len(rows)==1973 and sum(r['old_annotation'] for r in rows)==553
     print('Native graph',dict(s),flush=True)
     table('members',rows)
     table('roots',paths)

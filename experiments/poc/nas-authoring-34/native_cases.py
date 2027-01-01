@@ -326,3 +326,49 @@ def fragments(types,s):
                 assert f['type']=='TLV' and f['tag']['number']==76 and f['optional']
                 s['empty_nssai_sites']+=1
     assert s['empty_nssai_sites']==2
+
+    # Repeat the archived relation witnesses against the actual new AST.
+    # Unknown items count physically but do not contribute retained values.
+    entry=members('N3qaiEntry')
+    ident,measure,choice=members('N3qaiParameter')
+    assert [width(f) for f in (entry[0],entry[2],ident,measure)]==[8]*4
+    assert [entry[i]['element']['type'] for i in (1,3)]==['N3qaiQosFlowIdentifier','N3qaiParameter']
+    known=arms(choice)
+    assert set(known)==set(range(1,16)) and known[1]['type']=='FiveQi'
+    assert measure['type']=='Length8' and width(members('FiveQi')[0])==8
+
+    def scan(wire,end):
+        i=0
+        def take(n):
+            nonlocal i
+            if n>end-i:
+                raise ValueError
+            i+=n
+            return wire[i-n:i]
+        q=take(take(1)[0])
+        count=take(1)[0]
+        retained=[]
+        for _ in range(count):
+            key,n=take(2)
+            body=take(n)
+            if key in known:
+                assert known[key]['type']=='FiveQi' and n==1
+                retained.append((key,body))
+        return q,count,retained,i
+
+    for key,n in product(range(16,256),(0,1,255)):
+        raw=bytes([1,5,2,key,n])+bytes(n)+bytes([1,1,9])
+        wire=raw+bytes([1,1,9])
+        q,count,kept,end=scan(wire,len(raw))
+        assert (q,count,kept,end)==(bytes([5]),2,[(1,bytes([9]))],len(raw))
+        rebuilt=bytes([len(q)])+q+bytes([len(kept)])+b''.join(bytes([k,len(b)])+b for k,b in kept)
+        assert rebuilt==bytes([1,5,1,1,1,9]) and rebuilt!=raw
+        s['n3qai_retained']+=1
+        for stop in {0,1,2,3,4,len(raw)-4,len(raw)-1}:
+            try:
+                scan(wire,stop)
+            except ValueError:
+                s['n3qai_cuts']+=1
+            else:
+                raise AssertionError('borrowed from next entry')
+    assert (s['n3qai_retained'],s['n3qai_cuts'])==(720,4800)

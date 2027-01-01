@@ -96,3 +96,13 @@ In a direct physical count relation, one unconditionally active, uniquely bound,
 For a length measured in octets, the next slot and the entire remaining product coincide only if the measured member is the sole remaining slot and consumes the entire measured interval. A real choice occupies one slot. Prove its selected payload, unit, starting point and independent end. Never include a sibling occupying the other half of a shared prefix octet. Do not assume the rest of the parent belongs to a length-delimited child.
 
 A real oneof has no implicit correspondence to an enum's declaration order. Require a unique key relation for both directions, including any available ancestor, unknown handling and unselected case. Never reconstruct a missing association from a similarly named field, historic ledger or a type reused by multiple arms.
+
+<a id="native-transfer"></a>
+
+### Proposed V1 revision · NAS transfer of native ASN.1 values
+
+For the [source study](language-design.md#native-nas), distinguish a tag on a framed IE from a key on an alternative. In the first case the family supplies the physical IEI and length widths. V is bare. TV4 splits an octet into two nibbles. LV and TLV have an eight-bit length, with sixteen bits for the E forms. WideTLV and WideTLV-E use sixteen-bit identifiers. A length delimits exactly its payload. A selected embedded IE owns its envelope once. Private tags distinguish ASN.1 alternatives only. No automatic ASN.1 tag, BER length, PER index or optional bitmap is transmitted by default.
+
+SelectorN is NULL in the abstract value. At its declared position, read N bits and select the unique following keyed choice in the same product. On output take the key only from that arm. Intermediate slots such as DQR remain in place. Require distinct representable keys and a defined policy for a missing or unrecognized key. This convention applies only to the two declared slots. Shared, external and composite keys require independent evidence.
+
+CountN binds the next ordered collection within the product, even across a scalar. A constant zero with no list is terminal. SizeN measures only the next slot. LengthN measures the remaining local suffix starting after the prefix octet, including when a four-bit prefix shares it. Units are octets except for item counts. Preserve physical and retained cardinality separately. Require guards, progress, alignment, non-overlapping owners and a unique local end. Disallow guessing a shared address, a prefix, a length or a receive action from a name. See [examples and unresolved cases](../../../examples/NAS-ASN1/README.md).
