@@ -27,6 +27,28 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03b padding/paging rerun (2027-01-01)
+
+Candidate `ba64a82b` produces [load-58-padding-20270101.tsv](load-58-padding-20270101.tsv).
+This is the current admission evidence:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 28 |
+| Load failure | 30 |
+| Not attempted | 0 |
+
+ServiceRequest is the new Load-success root and has a real round trip for two
+PagingRestriction forms: one type octet with the high spare nibble checked as
+zero, and a three-octet form carrying the 16-bit PagingRestrictionPduSessionMasks
+bitmap (psi_1=true). This exercises PaddingBits and a conditional trailing
+nested message guarded by remaining bits on receive and child presence on send.
+Structures containing real oneof fields now reject instead of silently filtering
+those branches; RelayKeyRequest is not counted as an accepted root. Terminal
+optionless bytes fields are treated only as unmodeled optional trailing spare,
+so padded forms are not claimed. 03c remains partial.
+
 ## 03b byte-component rerun (2027-01-01)
 
 Candidate `bbf2fffa` produces [load-58-relay-20270101.tsv](load-58-relay-20270101.tsv).
