@@ -9217,6 +9217,53 @@ fn lower_sequence(
             ));
         }
     }
+    for (index, child) in children.iter().enumerate() {
+        let CheckedNode::TableChoice(spec) = child else {
+            continue;
+        };
+        for row in &spec.rows {
+            let Some(TableArmSpec::Message { name, body, .. }) = &row.spec else {
+                continue;
+            };
+            let CheckedNode::MessageCall {
+                rest_reserve_bits: Some(reserve_bits),
+                ..
+            } = body.as_ref()
+            else {
+                continue;
+            };
+            let mut suffix_bits = 0u64;
+            for next in &children[index + 1..] {
+                let Some(bits) = fixed_bits(next) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        name.clone(),
+                    ));
+                };
+                suffix_bits = suffix_bits.checked_add(bits).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ArithmeticOverflow,
+                        name.clone(),
+                    )
+                })?;
+            }
+            if suffix_bits != *reserve_bits {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    name.clone(),
+                ));
+            }
+        }
+    }
     let mut fixed_offset = Some(0u64);
     for child in &children {
         let spec = match child {

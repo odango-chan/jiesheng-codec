@@ -16280,6 +16280,112 @@ message ChildB { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) 
 }
 
 #[test]
+fn c4_rest_message_table_arms_validate_suffix_and_round_trip() {
+    let source = r#"syntax = "proto3";
+package ptre;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ptre.Outer"
+  SET: {
+    NAME: "msgs" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 2 MEMBER: 3 }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "msgs" KEY: { REF: "key" } };
+    ChildA a = 2 [(codec.FRAME) = { REST: true RESERVE_BITS: 8 }];
+    ChildB b = 3 [(codec.FRAME) = { REST: true RESERVE_BITS: 8 }];
+  }
+  uint32 tail = 4 [(codec.BITS) = 8];
+}
+message ChildA {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+message ChildB {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("ptre.Outer").unwrap();
+    let child_a = plan.contract.message("ptre.ChildA").unwrap();
+    let child_b = plan.contract.message("ptre.ChildB").unwrap();
+    let (key, tail) = (outer.fields[0].id, outer.fields[3].id);
+    let (a_value, b_value) = (child_a.fields[0].id, child_b.fields[0].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xAA, 0x55], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a_value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x55
+        }))
+    );
+
+    let decoded = decode_plan(&plan, &[0x02, 0xBB, 0x55], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b_value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xBB
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(a_value, Value::uint(8, 0xAA).unwrap());
+    input.insert(tail, Value::uint(8, 0x55).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA, 0x55]);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 2).unwrap());
+    input.insert(b_value, Value::uint(8, 0xBB).unwrap());
+    input.insert(tail, Value::uint(8, 0x55).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xBB, 0x55]);
+
+    let mut missing_tail = EncodeInput::new();
+    missing_tail.insert(key, Value::uint(8, 1).unwrap());
+    missing_tail.insert(a_value, Value::uint(8, 0xAA).unwrap());
+    let error = encode_plan(&plan, &missing_tail, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+
+    let mismatch = source.replace("RESERVE_BITS: 8", "RESERVE_BITS: 16");
+    let bytes = compile_authoring(&mismatch);
+    let error = PlanStore::default()
+        .load(
+            "mismatched-rest-message-table-arm.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
+#[test]
 fn c4_prefix_framed_message_arms_accept_bit_unit_and_back_included_bits() {
     let source = r#"syntax = "proto3";
 package pmb;
