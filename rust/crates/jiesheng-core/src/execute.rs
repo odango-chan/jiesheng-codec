@@ -1532,6 +1532,7 @@ fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<Prepare
             }
             _ => None,
         },
+        TableArmSpec::Message { .. } => None,
         TableArmSpec::LengthOctets(spec) => match value {
             Value::Bytes(bytes) => {
                 let length = u64::try_from(bytes.len()).ok()?;
@@ -2581,6 +2582,17 @@ fn decode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
+            if let TableArmSpec::Message { plan_node, .. } = arm {
+                let Some(node) = *plan_node else {
+                    return Err(fail(
+                        call,
+                        &arm_site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    ));
+                };
+                return decode_node(plan, NodeId(node), call, frame, event, fields);
+            }
             let value = match arm {
                 TableArmSpec::Scalar(spec) => {
                     let scalar = Scalar {
@@ -2722,6 +2734,14 @@ fn decode_node<'p, 'root>(
                         }
                     };
                     Value::Bytes(bytes)
+                }
+                TableArmSpec::Message { .. } => {
+                    return Err(fail(
+                        call,
+                        &arm_site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    ));
                 }
             };
             fields.insert(arm.field(), Presence::Present(value));
@@ -4633,9 +4653,9 @@ fn encode_node<'p, 'root>(
             }
             let selector = if spec.prefix_bits.is_some() {
                 let mut supplied = spec.rows.iter().filter(|row| {
-                    row.spec
-                        .as_ref()
-                        .is_some_and(|arm| values.contains_key(&arm.field()))
+                    row.body_fields
+                        .iter()
+                        .any(|field| values.contains_key(field))
                 });
                 let Some(row) = supplied.next() else {
                     return Err(fail(
@@ -4748,11 +4768,12 @@ fn encode_node<'p, 'root>(
                 }
                 return Ok(());
             };
-            if spec
-                .arm_fields
-                .iter()
-                .any(|field| *field != arm.field() && values.contains_key(field))
-            {
+            if spec.rows.iter().any(|other| {
+                other
+                    .body_fields
+                    .iter()
+                    .any(|field| !row.body_fields.contains(field) && values.contains_key(field))
+            }) {
                 return Err(fail(
                     call,
                     &site,
@@ -4760,30 +4781,42 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
-            let Some(value) = values.get(&arm.field()) else {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::MissingRequiredField,
-                    Some(BitOffset(start)),
-                ));
+            let message_node = match arm {
+                TableArmSpec::Message { plan_node, .. } => Some(*plan_node),
+                _ => None,
+            };
+            let message_value = if message_node.is_some() {
+                None
+            } else {
+                let Some(value) = values.get(&arm.field()) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::MissingRequiredField,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                Some(value)
             };
             let arm_site = named_site(plan, arm.name(), next_event(event));
             if let Err(diagnostic) = call.charge_steps(arm_site, 1) {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
-            let prepared = prepare_table_arm(arm, value).ok_or_else(|| {
-                fail(
-                    call,
-                    &arm_site,
-                    Code::InvalidStructuredValue,
-                    Some(BitOffset(start)),
-                )
-            })?;
-            if let PreparedTableArm::LengthOctets {
+            let prepared = match message_value {
+                Some(value) => Some(prepare_table_arm(arm, value).ok_or_else(|| {
+                    fail(
+                        call,
+                        &arm_site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    )
+                })?),
+                None => None,
+            };
+            if let Some(PreparedTableArm::LengthOctets {
                 expected_length, ..
-            } = &prepared
+            }) = &prepared
             {
                 let TableArmSpec::LengthOctets(spec) = arm else {
                     return Err(fail(
@@ -4898,6 +4931,36 @@ fn encode_node<'p, 'root>(
                     }
                 };
             }
+            if let Some(message_node) = message_node {
+                let Some(node) = message_node else {
+                    return Err(fail(
+                        call,
+                        &arm_site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(arm_start)),
+                    ));
+                };
+                encode_node(
+                    plan,
+                    NodeId(node),
+                    call,
+                    frame,
+                    event,
+                    &mut arm_start,
+                    values,
+                    consumed,
+                )?;
+                *offset = arm_start;
+                return Ok(());
+            }
+            let Some(prepared) = prepared else {
+                return Err(fail(
+                    call,
+                    &arm_site,
+                    Code::InternalInvariantViolation,
+                    Some(BitOffset(arm_start)),
+                ));
+            };
             let mut arm_bits = arm.width();
             match prepared {
                 PreparedTableArm::Scalar(raw) => {

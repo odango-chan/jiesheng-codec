@@ -142,6 +142,13 @@ pub enum TableArmSpec {
     Bits(BitStringSpec),
     PrefixedOctets(PrefixedOctetsSpec),
     LengthOctets(LengthOctetsSpec),
+    Message {
+        field: crate::value::FieldId,
+        name: String,
+        width: u64,
+        body: Box<CheckedNode>,
+        plan_node: Option<u32>,
+    },
 }
 
 impl TableArmSpec {
@@ -152,6 +159,7 @@ impl TableArmSpec {
             Self::Bits(spec) => spec.field,
             Self::PrefixedOctets(spec) => spec.field,
             Self::LengthOctets(spec) => spec.field,
+            Self::Message { field, .. } => *field,
         }
     }
 
@@ -162,6 +170,7 @@ impl TableArmSpec {
             Self::Bits(spec) => spec.octets * 8,
             Self::PrefixedOctets(spec) => spec.prefix_bits + spec.max_octets * 8,
             Self::LengthOctets(spec) => spec.max_octets * 8,
+            Self::Message { width, .. } => *width,
         }
     }
 
@@ -172,6 +181,7 @@ impl TableArmSpec {
             Self::Bits(spec) => spec.name.as_str(),
             Self::PrefixedOctets(spec) => spec.name.as_str(),
             Self::LengthOctets(spec) => spec.name.as_str(),
+            Self::Message { name, .. } => name.as_str(),
         }
     }
 }
@@ -181,6 +191,7 @@ pub struct TableChoiceArm {
     pub case: u64,
     pub row_id: String,
     pub spec: Option<TableArmSpec>,
+    pub body_fields: Vec<crate::value::FieldId>,
     pub receive_only: bool,
     pub otherwise: bool,
     pub mask: u64,

@@ -3428,6 +3428,7 @@ fn lower_table_arm(
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    tables: &BTreeMap<String, TableSpec>,
 ) -> Result<TableArmSpec, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || contract_field.proto3_optional
@@ -3444,6 +3445,36 @@ fn lower_table_arm(
     }
     let mut field = contract_field.clone();
     field.real_oneof = None;
+    if contract_field.kind == FieldKind::Message {
+        let child = lower_message_call(
+            artifact,
+            budget,
+            contract,
+            &field,
+            source,
+            tables,
+            false,
+            None,
+            None,
+            &[],
+        )?;
+        let CheckedNode::MessageCall { region_bits, .. } = &child else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        };
+        return Ok(TableArmSpec::Message {
+            field: contract_field.id,
+            name: contract_field.full_name.clone(),
+            width: *region_bits,
+            body: Box::new(child),
+            plan_node: None,
+        });
+    }
     if contract_field.kind == FieldKind::Bytes {
         if let Some(bits) = lower_bit_string(artifact, budget, &field, source, false)? {
             if bits.octets.checked_mul(8).is_none() {
@@ -3735,6 +3766,7 @@ fn lower_table_choice(
                     contract_field,
                     source_field,
                     scalar_fields,
+                    tables,
                 )?;
                 if let Some(width) = arm_width {
                     if width != spec.width() {
@@ -3791,10 +3823,20 @@ fn lower_table_choice(
                 ));
             }
         }
+        let body_fields = match &spec {
+            Some(TableArmSpec::Message { body, .. }) => {
+                let mut fields = Vec::new();
+                collect_checked_fields(body, &mut fields);
+                fields
+            }
+            Some(arm) => vec![arm.field()],
+            None => Vec::new(),
+        };
         rows.push(TableChoiceArm {
             case: row.case,
             row_id: row.id.clone(),
             spec,
+            body_fields,
             receive_only: row.receive_only,
             otherwise: row.otherwise,
             mask: row.mask.unwrap_or(0),
@@ -3814,7 +3856,29 @@ fn lower_table_choice(
             oneof.name.clone(),
         ));
     }
-    let arm_fields = arm_specs.values().map(|spec| spec.field()).collect();
+    let mut arm_fields = Vec::new();
+    for spec in arm_specs.values() {
+        let fields = match spec {
+            TableArmSpec::Message { body, .. } => {
+                let mut fields = Vec::new();
+                collect_checked_fields(body, &mut fields);
+                fields
+            }
+            arm => vec![arm.field()],
+        };
+        for field in fields {
+            if arm_fields.contains(&field) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    oneof.name.clone(),
+                ));
+            }
+            arm_fields.push(field);
+        }
+    }
     Ok(CheckedNode::TableChoice(TableChoiceSpec {
         selectors,
         selector_name,
@@ -6861,21 +6925,30 @@ fn lower_sequence(
                 tables,
                 &scalar_fields,
             )?;
-            let arm_fields: Vec<crate::value::FieldId> = match &choice {
+            match &choice {
                 CheckedNode::InlineChoice(spec) => {
-                    spec.arms.iter().map(|arm| arm.spec.field).collect()
+                    for arm in &spec.arms {
+                        if let Some(contract_arm) = contract_message
+                            .fields
+                            .iter()
+                            .find(|candidate| candidate.id == arm.spec.field)
+                        {
+                            presence_fields.insert(
+                                short_field_name(&contract_arm.name).to_string(),
+                                arm.spec.field,
+                            );
+                        }
+                    }
                 }
-                CheckedNode::TableChoice(spec) => spec.arm_fields.clone(),
-                _ => Vec::new(),
-            };
-            for field in arm_fields {
-                if let Some(contract_arm) = contract_message
-                    .fields
-                    .iter()
-                    .find(|candidate| candidate.id == field)
-                {
-                    presence_fields.insert(short_field_name(&contract_arm.name).to_string(), field);
+                CheckedNode::TableChoice(spec) => {
+                    register_message_leaf_presence(
+                        contract,
+                        contract_message,
+                        &spec.arm_fields,
+                        &mut presence_fields,
+                    );
                 }
+                _ => {}
             }
             children.push(choice);
             field_index += members.len();
@@ -8273,8 +8346,18 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             id
         }
         CheckedNode::TableChoice(spec) => {
+            let mut spec = spec.clone();
+            for row in &mut spec.rows {
+                if let Some(TableArmSpec::Message {
+                    body, plan_node, ..
+                }) = &mut row.spec
+                {
+                    let child = emit_plan(body, nodes);
+                    *plan_node = Some(child.0);
+                }
+            }
             let id = NodeId(nodes.len() as u32);
-            nodes.push(PlanNode::TableChoice(spec.clone()));
+            nodes.push(PlanNode::TableChoice(spec));
             id
         }
         CheckedNode::GuardedScalar { spec, guard } => {

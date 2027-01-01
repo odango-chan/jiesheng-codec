@@ -15857,3 +15857,91 @@ message B { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 16]
         }))
     );
 }
+
+#[test]
+fn c4_table_fixed_message_value_arms_encode_and_decode_leaf_fields() {
+    let source = r#"syntax = "proto3";
+package pmltpm;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pmltpm.Outer"
+  SET: {
+    NAME: "msgs" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 2 MEMBER: 3 }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "msgs" KEY: { REF: "key" } };
+    ChildA a = 2 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }];
+    ChildB b = 3 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }];
+  }
+}
+message ChildA { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 16]; }
+message ChildB { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 16]; }
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmltpm.Outer").unwrap();
+    let key = outer.fields[0].id;
+    let a_value = plan.contract.message("pmltpm.ChildA").unwrap().fields[0].id;
+    let b_value = plan.contract.message("pmltpm.ChildB").unwrap().fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0xAA, 0xBB], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a_value),
+        Some(&Presence::Present(Value::UInt {
+            width: 16,
+            value: 0xAABB
+        }))
+    );
+    assert_eq!(fields.get(b_value), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 38);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(a_value, Value::uint(16, 0xAABB).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA, 0xBB]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 39);
+    let mut bad = EncodeInput::new();
+    bad.insert(key, Value::uint(8, 1).unwrap());
+    bad.insert(a_value, Value::uint(16, 0xAABB).unwrap());
+    bad.insert(b_value, Value::uint(16, 0xCCDD).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 16);
+
+    let duplicate = source.replace("ChildB b = 3", "ChildA b = 3");
+    let duplicate_bytes = compile_authoring(&duplicate);
+    let error = PlanStore::default()
+        .load(
+            "message-arm-duplicate.pb",
+            &duplicate_bytes,
+            roomy_limits(duplicate_bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "body");
+    let variable = source.replace(
+        r#"ChildA a = 2 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }]"#,
+        r#"ChildA a = 2 [(codec.FRAME) = { PREFIX_BITS: 8 }]"#,
+    );
+    let variable_bytes = compile_authoring(&variable);
+    let error = PlanStore::default()
+        .load(
+            "message-arm-variable.pb",
+            &variable_bytes,
+            roomy_limits(variable_bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "pmltpm.Outer.a");
+}
