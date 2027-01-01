@@ -16419,6 +16419,191 @@ message Item {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
 
+#[test]
+fn c6_count_prefixed_fixed_message_list_round_trips_and_checks_count() {
+    let source = r#"syntax = "proto3";
+package prc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prc.CountedList" };
+message CountedList {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prc.CountedList").unwrap();
+    let item = plan.contract.message("prc.Item").unwrap();
+    let list_field = list.fields[0].id;
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: vec![make_item(0x11), make_item(0x22)]
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11), make_item(0x22)]),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x11, 0x22]);
+
+    let decoded = decode_plan(&plan, &[0x00], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: Vec::new()
+        }))
+    );
+    let mut empty = EncodeInput::new();
+    empty.insert(list_field, Value::repeated(list_field, Vec::new()));
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00]);
+
+    let error = decode_plan(&plan, &[0x05], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    let mut too_many = EncodeInput::new();
+    too_many.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![
+                make_item(0x11),
+                make_item(0x22),
+                make_item(0x33),
+                make_item(0x44),
+                make_item(0x55),
+            ],
+        ),
+    );
+    let error = encode_plan(&plan, &too_many, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+}
+
+#[test]
+fn c6_fixed_count_message_list_enforces_exact_count_and_allows_zero() {
+    let source = r#"syntax = "proto3";
+package prf;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prf.FixedList" };
+message FixedList {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { COUNT: { FIXED: 2 } MAX_PHYSICAL: 2 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prf.FixedList").unwrap();
+    let item = plan.contract.message("prf.Item").unwrap();
+    let list_field = list.fields[0].id;
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: vec![make_item(0x11), make_item(0x22)]
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11), make_item(0x22)]),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x11, 0x22]);
+
+    let mut one = EncodeInput::new();
+    one.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11)]),
+    );
+    let error = encode_plan(&plan, &one, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+
+    let error = decode_plan(&plan, &[0x11], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+
+    let zero = source.replace("COUNT: { FIXED: 2 }", "COUNT: { FIXED: 0 }");
+    let (bytes, plan) = authoring_plan(&zero);
+    let list = plan.contract.message("prf.FixedList").unwrap();
+    let list_field = list.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(0));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: Vec::new()
+        }))
+    );
+    let mut empty = EncodeInput::new();
+    empty.insert(list_field, Value::repeated(list_field, Vec::new()));
+    let encoded = encode_plan(&plan, &empty, limits).unwrap();
+    assert!(encoded.bytes.is_empty());
+}
+
 fn nas_entry_descriptor(name: &str) -> Vec<u8> {
     let root = repo_root();
     let dir = temp_dir("nas-entry");

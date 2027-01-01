@@ -70,7 +70,9 @@ pub struct RepeatedMessageSpec {
     pub field: FieldId,
     pub message: crate::value::MessageId,
     pub name: String,
+    pub termination: RepeatTermination,
     pub element_bits: u64,
+    pub min_physical: u64,
     pub max_physical: u64,
     pub body: Box<CheckedNode>,
 }

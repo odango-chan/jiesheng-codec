@@ -9,8 +9,8 @@ use crate::descriptor::{DecodedValue, FieldKind, MessageDescriptor, OptionsBag};
 use crate::ir::{
     BoolExpr, CheckOperand, CheckTest, CheckedNode, ComparisonOp, EnumWireValue, GuardExpr,
     GuardSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType,
-    RepeatedMessageSpec, RepeatedPrefixedMessageSpec, RestOctetsSpec, ScalarConstraint,
-    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec,
+    RepeatTermination, RepeatedMessageSpec, RepeatedPrefixedMessageSpec, RestOctetsSpec,
+    ScalarConstraint, SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::FieldId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -1893,7 +1893,9 @@ fn nested_structured_body_inner(
                 field: contract_field.id,
                 message: child_id,
                 name: contract_field.full_name.clone(),
+                termination: RepeatTermination::End,
                 element_bits,
+                min_physical: 1,
                 max_physical: u64::MAX,
                 body: Box::new(body),
             }));

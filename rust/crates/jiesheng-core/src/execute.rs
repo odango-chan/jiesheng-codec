@@ -1701,10 +1701,17 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
         PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
         PlanNode::GuardedNode { child, .. } => node_bits(plan, *child),
         PlanNode::RepeatedMessage {
+            termination,
             element_bits,
             max_physical,
             ..
-        } => max_physical.checked_mul(*element_bits),
+        } => {
+            let body = max_physical.checked_mul(*element_bits)?;
+            match termination {
+                RepeatTermination::CountPrefix { prefix_bits } => body.checked_add(*prefix_bits),
+                _ => Some(body),
+            }
+        }
         PlanNode::RepeatedPrefixedMessage {
             prefix_bits,
             extra_bits,
@@ -3030,13 +3037,61 @@ fn decode_node<'p, 'root>(
             field,
             message,
             name,
+            termination,
             element_bits,
+            min_physical,
             max_physical,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
+            let start = call.cursor_pos();
+            let mut remaining_items = match termination {
+                RepeatTermination::End => None,
+                RepeatTermination::FixedCount { count } => {
+                    if *count > *max_physical {
+                        return Err(fail(call, &site, Code::InvalidCount, Some(start)));
+                    }
+                    Some(*count)
+                }
+                RepeatTermination::CountPrefix { prefix_bits } => {
+                    if *prefix_bits == 0 || *prefix_bits > 64 {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InternalInvariantViolation,
+                            Some(start),
+                        ));
+                    }
+                    let code = match call.read_bits(frame, site, *prefix_bits) {
+                        Ok(code) => code,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    if code > *max_physical {
+                        return Err(fail(call, &site, Code::InvalidCount, Some(start)));
+                    }
+                    Some(code)
+                }
+                RepeatTermination::FieldRef { .. } | RepeatTermination::Marker { .. } => {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    ));
+                }
+            };
             let mut items = Vec::new();
-            while call.cursor_pos().0 < frame.region().end().0 {
+            loop {
+                if let Some(remaining_items) = remaining_items {
+                    if remaining_items == 0 {
+                        break;
+                    }
+                } else if call.cursor_pos().0 >= frame.region().end().0 {
+                    break;
+                }
                 let item_start = call.cursor_pos();
                 if items.len() as u64 >= *max_physical {
                     return Err(fail(call, &site, Code::InvalidCount, Some(item_start)));
@@ -3080,8 +3135,11 @@ fn decode_node<'p, 'root>(
                     message_id: *message,
                     fields: local,
                 });
+                if let Some(remaining_items) = &mut remaining_items {
+                    *remaining_items -= 1;
+                }
             }
-            if items.is_empty() {
+            if (items.len() as u64) < *min_physical {
                 return Err(fail(
                     call,
                     &site,
@@ -5921,7 +5979,9 @@ fn encode_node<'p, 'root>(
             field,
             message,
             name,
+            termination,
             element_bits,
+            min_physical,
             max_physical,
             body,
         } => {
@@ -5938,7 +5998,7 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(*offset)),
                 ));
             };
-            if actual != field || items.is_empty() {
+            if actual != field {
                 return Err(fail(
                     call,
                     &site,
@@ -5946,13 +6006,83 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(*offset)),
                 ));
             }
-            if items.len() as u64 > *max_physical {
+            let count = u64::try_from(items.len()).map_err(|_| {
+                fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                )
+            })?;
+            if count < *min_physical {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                ));
+            }
+            if count > *max_physical {
                 return Err(fail(
                     call,
                     &site,
                     Code::InvalidCount,
                     Some(BitOffset(*offset)),
                 ));
+            }
+            match termination {
+                RepeatTermination::End => {}
+                RepeatTermination::FixedCount { count: fixed } => {
+                    if count != *fixed {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidStructuredValue,
+                            Some(BitOffset(*offset)),
+                        ));
+                    }
+                }
+                RepeatTermination::CountPrefix { prefix_bits } => {
+                    if *prefix_bits == 0 || *prefix_bits > 64 {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InternalInvariantViolation,
+                            Some(BitOffset(*offset)),
+                        ));
+                    }
+                    if *prefix_bits < 64 && count >= (1u64 << *prefix_bits) {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidCount,
+                            Some(BitOffset(*offset)),
+                        ));
+                    }
+                    let start = *offset;
+                    if let Err(diagnostic) =
+                        call.write_bits(frame, site, frame.relative(start), *prefix_bits, count)
+                    {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    *offset = start.checked_add(*prefix_bits).ok_or_else(|| {
+                        fail(
+                            call,
+                            &site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(start)),
+                        )
+                    })?;
+                }
+                RepeatTermination::FieldRef { .. } | RepeatTermination::Marker { .. } => {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(*offset)),
+                    ));
+                }
             }
             for item in items {
                 let Value::Message {

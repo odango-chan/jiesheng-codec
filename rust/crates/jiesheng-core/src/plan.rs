@@ -128,7 +128,9 @@ pub enum PlanNode {
         field: crate::value::FieldId,
         message: crate::value::MessageId,
         name: String,
+        termination: RepeatTermination,
         element_bits: u64,
+        min_physical: u64,
         max_physical: u64,
         body: NodeId,
     },
@@ -5897,6 +5899,7 @@ fn lower_repeated_message(
     };
     let mut saw_sequence = false;
     let mut end = None;
+    let mut count = None;
     let mut max_physical = None;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
@@ -5983,6 +5986,87 @@ fn lower_repeated_message(
                                 ));
                             }
                         }
+                        "COUNT" => {
+                            if count.is_some() {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            }
+                            let DecodedValue::Message {
+                                fields: count_fields,
+                                ..
+                            } = &field.value
+                            else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            };
+                            for count_field in count_fields {
+                                if count.is_some() {
+                                    return Err(plan_error(
+                                        artifact,
+                                        budget,
+                                        Phase::Lower,
+                                        Code::InvalidSource,
+                                        contract_field.full_name.clone(),
+                                    ));
+                                }
+                                count = match count_field.name.as_str() {
+                                    "PREFIX_BITS" => {
+                                        let DecodedValue::Uint32(value) = count_field.value else {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                contract_field.full_name.clone(),
+                                            ));
+                                        };
+                                        Some(RepeatTermination::CountPrefix {
+                                            prefix_bits: u64::from(value),
+                                        })
+                                    }
+                                    "FIXED" => {
+                                        let DecodedValue::Uint64(value) = count_field.value else {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                contract_field.full_name.clone(),
+                                            ));
+                                        };
+                                        Some(RepeatTermination::FixedCount { count: value })
+                                    }
+                                    _ => {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::UnsupportedRequiredConstruct,
+                                            contract_field.full_name.clone(),
+                                        ));
+                                    }
+                                };
+                            }
+                            if count.is_none() {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::UnsupportedRequiredConstruct,
+                                    contract_field.full_name.clone(),
+                                ));
+                            }
+                        }
                         _ => {
                             return Err(plan_error(
                                 artifact,
@@ -6006,7 +6090,7 @@ fn lower_repeated_message(
             }
         }
     }
-    if !saw_sequence || end != Some(true) {
+    if !saw_sequence {
         return Err(plan_error(
             artifact,
             budget,
@@ -6015,14 +6099,88 @@ fn lower_repeated_message(
             contract_field.full_name.clone(),
         ));
     }
-    let Some(max_physical) = max_physical.filter(|value| *value > 0) else {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            contract_field.full_name.clone(),
-        ));
+    let (termination, min_physical, max_physical) = match (end, count) {
+        (Some(true), None) => {
+            let Some(max_physical) = max_physical.filter(|value| *value > 0) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            };
+            (RepeatTermination::End, 1, max_physical)
+        }
+        (None, Some(RepeatTermination::FixedCount { count })) => {
+            let Some(max_physical) = max_physical.filter(|value| *value > 0) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            };
+            if count > max_physical {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            (RepeatTermination::FixedCount { count }, count, max_physical)
+        }
+        (None, Some(RepeatTermination::CountPrefix { prefix_bits })) => {
+            if prefix_bits == 0 || prefix_bits > 64 {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            let Some(max_physical) = max_physical.filter(|value| *value > 0) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            };
+            let max_physical = if prefix_bits == 64 {
+                max_physical
+            } else {
+                max_physical.min((1u64 << prefix_bits) - 1)
+            };
+            if max_physical == 0 {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            (
+                RepeatTermination::CountPrefix { prefix_bits },
+                0,
+                max_physical,
+            )
+        }
+        _ => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
     };
     let mut element_field = contract_field.clone();
     element_field.label = crate::descriptor::Label::Optional;
@@ -6065,7 +6223,9 @@ fn lower_repeated_message(
                 field: contract_field.id,
                 message,
                 name: contract_field.full_name.clone(),
+                termination,
                 element_bits: region_bits,
+                min_physical,
                 max_physical,
                 body: Box::new(CheckedNode::MessageCall {
                     message: call_message,
@@ -6083,7 +6243,7 @@ fn lower_repeated_message(
             region_bits,
             body,
             ..
-        } if unit_bits == 8 && included_bits == 0 => {
+        } if unit_bits == 8 && included_bits == 0 && termination == RepeatTermination::End => {
             let (min_octets, max_octets) = match region_bits {
                 Some(bits) if bits > 0 && bits % 8 == 0 => (bits / 8, bits / 8),
                 Some(_) => {
@@ -8872,7 +9032,9 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 field: spec.field,
                 message: spec.message,
                 name: spec.name.clone(),
+                termination: spec.termination,
                 element_bits: spec.element_bits,
+                min_physical: spec.min_physical,
                 max_physical: spec.max_physical,
                 body,
             });
