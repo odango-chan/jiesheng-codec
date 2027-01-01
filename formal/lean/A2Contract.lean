@@ -81,4 +81,36 @@ theorem operand_origin_contract (i : ClosureProgram.Input) (p : ClosureProgram.P
       right
       exact ⟨rfl,rank,activation,spelling,source⟩
 
+theorem legal_option_read_exact (a : AuthorLegal.Author) (hl : AuthorLegal.Legal a)
+    (key : OptionGroups.Key) (d : Option OptionTrees.Value)
+    (y : Option OptionTrees.Value) :
+    OptionGroups.readOne
+        (Imports.symbols a.input.source.graph
+          (ImportRanks.rank a.input.source.graph)) a.input.requests key d = some y ↔
+      ∃ items : List OptionTrees.Item,
+        OptionTrees.Valid a.input.source.graph
+          (ImportRanks.rank a.input.source.graph) a.input.source.root
+          a.input.depth a.input.requests items ∧
+        OptionGroups.Binds
+          (Imports.symbols a.input.source.graph
+            (ImportRanks.rank a.input.source.graph)) a.input.requests items ∧
+        Declarations.Meaning d (OptionGroups.values key items) y := by
+  obtain ⟨items,hv,hb⟩ := AuthorLegal.legal_import_bindings a hl
+  rw [OptionGroups.meaning_exact]
+  constructor
+  · rintro ⟨ys,hys,hm⟩
+    have hbAll := (OptionGroups.binding_exact
+      (Imports.symbols a.input.source.graph (ImportRanks.rank a.input.source.graph))
+      a.input.requests items).mp hb
+    have hyAll := (OptionGroups.binding_exact
+      (Imports.symbols a.input.source.graph (ImportRanks.rank a.input.source.graph))
+      a.input.requests ys).mp hys
+    have eq : ys = items := Option.some.inj (hyAll.symm.trans hbAll)
+    have hm' : Declarations.Meaning d (OptionGroups.values key items) y := by
+      rw [← eq]
+      exact hm
+    exact ⟨items,hv,hb,hm'⟩
+  · rintro ⟨ys,hv',hb',hm⟩
+    exact ⟨ys,hb',hm⟩
+
 end A2Contract
