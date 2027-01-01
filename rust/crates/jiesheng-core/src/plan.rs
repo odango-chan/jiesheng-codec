@@ -1084,6 +1084,14 @@ fn lower_bit_string(
     }))
 }
 
+fn contiguous_preceding_bits(children: &[CheckedNode]) -> Option<u64> {
+    match children.last()? {
+        CheckedNode::Primitive(spec) if spec.at_bit.is_none() => Some(spec.width),
+        CheckedNode::AtomicGroup { width, .. } => Some(*width),
+        _ => None,
+    }
+}
+
 fn lower_octets(
     artifact: &str,
     budget: Budget,
@@ -1091,6 +1099,7 @@ fn lower_octets(
     source: &crate::descriptor::FieldDescriptor,
     allow_guard: bool,
     scalar_fields: Option<&BTreeMap<String, PrimitiveSpec>>,
+    preceding_bits: Option<u64>,
 ) -> Result<OctetLowering, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || (contract_field.proto3_optional && !allow_guard)
@@ -1110,6 +1119,7 @@ fn lower_octets(
     let mut range = None;
     let mut prefix_bits = None;
     let mut length_ref = None;
+    let mut included_bits = None;
     let mut unit = None;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
@@ -1326,6 +1336,18 @@ fn lower_octets(
                                 ));
                             }
                         },
+                        "INCLUDED_BITS" => match field.value {
+                            DecodedValue::Uint64(value) => included_bits = Some(value),
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.FRAME.INCLUDED_BITS", contract_field.full_name),
+                                ));
+                            }
+                        },
                         _ => {
                             return Err(plan_error(
                                 artifact,
@@ -1360,6 +1382,27 @@ fn lower_octets(
             Phase::Lower,
             Code::UnsupportedRequiredConstruct,
             format!("{}.FRAME.UNIT", contract_field.full_name),
+        ));
+    }
+    if included_bits.is_some() && length_ref.is_none() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.FRAME.INCLUDED_BITS", contract_field.full_name),
+        ));
+    }
+    if let Some(included) = included_bits
+        && included != 0
+        && preceding_bits != Some(included)
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.FRAME.INCLUDED_BITS", contract_field.full_name),
         ));
     }
     match (fixed, range, prefix_bits, length_ref) {
@@ -1428,18 +1471,47 @@ fn lower_octets(
                 ));
             }
             let unit_bits = if unit == Some(1) { 1 } else { 8 };
+            let included_bits = included_bits.unwrap_or(0);
             let cap_bits = if length.width == 64 {
                 u64::MAX
             } else {
                 (1u64 << length.width) - 1
             };
-            let cap_octets = if unit_bits == 8 {
-                cap_bits
+            let payload_cap_octets = if unit_bits == 8 {
+                if included_bits % 8 != 0 {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                let included_octets = included_bits / 8;
+                let Some(capacity) = cap_bits.checked_sub(included_octets) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ContradictoryOption,
+                        contract_field.full_name.clone(),
+                    ));
+                };
+                capacity
             } else {
-                cap_bits / 8
+                let Some(capacity_bits) = cap_bits.checked_sub(included_bits) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ContradictoryOption,
+                        contract_field.full_name.clone(),
+                    ));
+                };
+                capacity_bits / 8
             };
             let (min_octets, max_octets) = if let Some(octets) = fixed {
-                if octets > cap_octets {
+                if octets > payload_cap_octets {
                     return Err(plan_error(
                         artifact,
                         budget,
@@ -1462,9 +1534,9 @@ fn lower_octets(
                 (
                     min_octets,
                     match max_octets {
-                        Some(max) if unit_bits == 1 => max.min(cap_octets),
+                        Some(max) if unit_bits == 1 => max.min(payload_cap_octets),
                         Some(max) => max,
-                        None => cap_octets,
+                        None => payload_cap_octets,
                     },
                 )
             };
@@ -1492,6 +1564,7 @@ fn lower_octets(
                 length_field: length.field,
                 length_width: length.width,
                 unit_bits,
+                included_bits,
                 min_octets,
                 max_octets,
             }))
@@ -1549,6 +1622,7 @@ fn lower_message_call(
     tables: &BTreeMap<String, TableSpec>,
     allow_guard: bool,
     scalar_fields: Option<&BTreeMap<String, PrimitiveSpec>>,
+    preceding_bits: Option<u64>,
 ) -> Result<CheckedNode, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || (contract_field.proto3_optional && !allow_guard)
@@ -1576,6 +1650,7 @@ fn lower_message_call(
     let mut fixed = None;
     let mut prefix_bits = None;
     let mut length_ref = None;
+    let mut included_bits = None;
     let mut rest = None;
     let mut reserve_bits = None;
     let mut unit = None;
@@ -1661,6 +1736,18 @@ fn lower_message_call(
                     };
                     length_ref = Some(name.clone());
                 }
+                "INCLUDED_BITS" => match field.value {
+                    DecodedValue::Uint64(value) => included_bits = Some(value),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.FRAME.INCLUDED_BITS", contract_field.full_name),
+                        ));
+                    }
+                },
                 "REST" => match field.value {
                     DecodedValue::Bool(value) => rest = Some(value),
                     _ => {
@@ -1726,6 +1813,27 @@ fn lower_message_call(
             Phase::Lower,
             Code::UnsupportedRequiredConstruct,
             contract_field.full_name.clone(),
+        ));
+    }
+    if included_bits.is_some() && length_ref.is_none() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.FRAME.INCLUDED_BITS", contract_field.full_name),
+        ));
+    }
+    if let Some(included) = included_bits
+        && included != 0
+        && preceding_bits != Some(included)
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.FRAME.INCLUDED_BITS", contract_field.full_name),
         ));
     }
     let unit_bits = match unit.unwrap_or(0) {
@@ -1833,8 +1941,18 @@ fn lower_message_call(
                 contract_field.full_name.clone(),
             ));
         }
+        let included_bits = included_bits.unwrap_or(0);
+        let total_bits = included_bits.checked_add(body_bits).ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::ContradictoryOption,
+                contract_field.full_name.clone(),
+            )
+        })?;
         let length_units = if unit_bits == 8 {
-            if body_bits % 8 != 0 {
+            if total_bits % 8 != 0 {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -1843,9 +1961,9 @@ fn lower_message_call(
                     contract_field.full_name.clone(),
                 ));
             }
-            body_bits / 8
+            total_bits / 8
         } else {
-            body_bits
+            total_bits
         };
         let capacity = if length.width == 64 {
             u64::MAX
@@ -5361,6 +5479,7 @@ fn lower_sequence(
                     tables,
                     true,
                     Some(&scalar_fields),
+                    None,
                 )?;
                 let mut body_fields = Vec::new();
                 collect_checked_fields(&child, &mut body_fields);
@@ -5382,6 +5501,7 @@ fn lower_sequence(
                     source_field,
                     true,
                     Some(&scalar_fields),
+                    None,
                 )? {
                     OctetLowering::Fixed(spec) => CheckedNode::Octets(spec),
                     OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
@@ -5499,28 +5619,35 @@ fn lower_sequence(
             }
             let carrier = lower_carrier_spec(artifact, budget, contract_field, source_field)?;
             if next_field.kind == FieldKind::Bytes {
-                let body =
-                    match lower_octets(artifact, budget, next_field, next_source, false, None)? {
-                        OctetLowering::Prefixed(spec) => spec,
-                        OctetLowering::Fixed(_) => {
-                            return Err(plan_error(
-                                artifact,
-                                budget,
-                                Phase::Lower,
-                                Code::UnsupportedRequiredConstruct,
-                                next_field.full_name.clone(),
-                            ));
-                        }
-                        OctetLowering::Length(_) => {
-                            return Err(plan_error(
-                                artifact,
-                                budget,
-                                Phase::Lower,
-                                Code::UnsupportedRequiredConstruct,
-                                next_field.full_name.clone(),
-                            ));
-                        }
-                    };
+                let body = match lower_octets(
+                    artifact,
+                    budget,
+                    next_field,
+                    next_source,
+                    false,
+                    None,
+                    None,
+                )? {
+                    OctetLowering::Prefixed(spec) => spec,
+                    OctetLowering::Fixed(_) => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            next_field.full_name.clone(),
+                        ));
+                    }
+                    OctetLowering::Length(_) => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            next_field.full_name.clone(),
+                        ));
+                    }
+                };
                 if body.prefix_bits % 8 != 0 {
                     return Err(plan_error(
                         artifact,
@@ -5573,6 +5700,7 @@ fn lower_sequence(
                 tables,
                 false,
                 Some(&scalar_fields),
+                contiguous_preceding_bits(&children),
             )?);
             field_index += 1;
             continue;
@@ -5603,6 +5731,7 @@ fn lower_sequence(
                 source_field,
                 false,
                 Some(&scalar_fields),
+                contiguous_preceding_bits(&children),
             )? {
                 OctetLowering::Fixed(spec) => {
                     presence_fields.insert(

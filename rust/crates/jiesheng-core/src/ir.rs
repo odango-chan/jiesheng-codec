@@ -105,6 +105,7 @@ pub struct LengthOctetsSpec {
     pub length_field: FieldId,
     pub length_width: u64,
     pub unit_bits: u64,
+    pub included_bits: u64,
     pub min_octets: u64,
     pub max_octets: u64,
 }

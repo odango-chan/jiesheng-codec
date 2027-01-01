@@ -1602,14 +1602,16 @@ fn decode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
-            let length = if spec.unit_bits == 8 {
-                length
-            } else {
-                if length % 8 != 0 {
-                    return Err(fail(call, &site, Code::InvalidLength, Some(field_start)));
-                }
-                length / 8
-            };
+            let total_bits = length
+                .checked_mul(spec.unit_bits)
+                .ok_or_else(|| fail(call, &site, Code::InvalidLength, Some(field_start)))?;
+            let payload_bits = total_bits
+                .checked_sub(spec.included_bits)
+                .ok_or_else(|| fail(call, &site, Code::InvalidLength, Some(field_start)))?;
+            if payload_bits % 8 != 0 {
+                return Err(fail(call, &site, Code::InvalidLength, Some(field_start)));
+            }
+            let length = payload_bits / 8;
             if length < spec.min_octets || length > spec.max_octets {
                 return Err(fail(call, &site, Code::InvalidLength, Some(field_start)));
             }
@@ -3138,17 +3140,37 @@ fn encode_node<'p, 'root>(
                     ));
                 }
             };
-            let expected = if spec.unit_bits == 8 {
-                length
-            } else {
-                length.checked_mul(8).ok_or_else(|| {
+            let payload_bits = length.checked_mul(8).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let total_bits = spec
+                .included_bits
+                .checked_add(payload_bits)
+                .ok_or_else(|| {
                     fail(
                         call,
                         &site,
                         Code::ArithmeticOverflow,
                         Some(BitOffset(start)),
                     )
-                })?
+                })?;
+            let expected = if spec.unit_bits == 8 {
+                if total_bits % 8 != 0 {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidLength,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                total_bits / 8
+            } else {
+                total_bits
             };
             if supplied != expected {
                 return Err(fail(

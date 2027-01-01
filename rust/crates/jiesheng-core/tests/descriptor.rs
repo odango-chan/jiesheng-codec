@@ -8675,7 +8675,7 @@ fn c3_length_octets_rejects_unsupported_sources_and_units_at_load() {
         ),
         base.replace(
             "LENGTH: { REF: \"length\" }",
-            "LENGTH: { REF: \"length\" } INCLUDED_BITS: 8",
+            "LENGTH: { REF: \"length\" } INCLUDED_BITS: 16",
         ),
         base.replace(
             "LENGTH: { REF: \"length\" }",
@@ -8973,7 +8973,7 @@ fn c3_length_message_rejects_unsupported_sources_and_variable_bodies_at_load() {
         ),
         base.replace(
             "LENGTH: { REF: \"length\" }",
-            "LENGTH: { REF: \"length\" } INCLUDED_BITS: 8",
+            "LENGTH: { REF: \"length\" } INCLUDED_BITS: 16",
         ),
         base.replace("uint32 length = 1", "sint32 length = 1"),
         base.replace(
@@ -9232,4 +9232,74 @@ fn c2_present_reads_derived_span_body_fields() {
         )
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
+#[test]
+fn c3_length_octets_supports_included_bits() {
+    for (unit, expected_value) in [("", 3u8), (" UNIT: BITS", 24)] {
+        let source = length_octet_source().replace(
+            "LENGTH: { REF: \"length\" }",
+            &format!("LENGTH: {{ REF: \"length\" }}{unit} INCLUDED_BITS: 8"),
+        );
+        let (bytes, plan) = authoring_plan(&source);
+        let message = plan.contract.message("plc.LengthCase").unwrap();
+        let (length, data, tail) = (
+            message.fields[0].id,
+            message.fields[1].id,
+            message.fields[2].id,
+        );
+        let limits = roomy_call(bytes.len());
+        let wire = [expected_value, 0x12, 0x34, 0x42];
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(32));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(data),
+            Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+        );
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, 26);
+
+        let mut input = EncodeInput::new();
+        input.insert(length, Value::uint(8, u64::from(expected_value)).unwrap());
+        input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+        input.insert(tail, Value::uint(8, 0x42).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, decode_steps);
+    }
+}
+
+#[test]
+fn c3_length_message_calls_support_included_bits() {
+    for (unit, expected_value) in [("", 3u8), (" UNIT: BITS", 24)] {
+        let source = length_message_source().replace(
+            "LENGTH: { REF: \"length\" }",
+            &format!("LENGTH: {{ REF: \"length\" }}{unit} INCLUDED_BITS: 8"),
+        );
+        let (bytes, plan) = authoring_plan(&source);
+        let outer = plan.contract.message("plm.Outer").unwrap();
+        let inner = plan.contract.message("plm.Inner").unwrap();
+        let (length, tail) = (outer.fields[0].id, outer.fields[2].id);
+        let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+        let limits = roomy_call(bytes.len());
+        let wire = [expected_value, 0x12, 0x34, 0x42];
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(32));
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, 45);
+
+        let mut input = EncodeInput::new();
+        input.insert(length, Value::uint(8, u64::from(expected_value)).unwrap());
+        input.insert(a, Value::uint(8, 0x12).unwrap());
+        input.insert(b, Value::uint(8, 0x34).unwrap());
+        input.insert(tail, Value::uint(8, 0x42).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, decode_steps);
+    }
 }
