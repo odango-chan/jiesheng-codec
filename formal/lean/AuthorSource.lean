@@ -1368,3 +1368,94 @@ theorem assembly_of_source (s : Authoring) (items : List OptionTrees.Item)
   obtain ⟨a,ha,enums,messages,slots,he,hm',hs,henums',hmessages',hslots'⟩ :=
     assembly_of_parts s items entry hentry henums hmessages hfields
   exact ⟨a,ha,hfields⟩
+
+structure DelegateDecl where
+  owner : Nat
+  file : Nat
+  location : Nat
+  delegateSpelling : Nat
+  frameSpelling : Nat
+  use : DelegateRules.Use
+  frameTree : Vocabulary.Tree
+
+def delegateAtomItem (x : DelegateDecl) : OptionTrees.Item :=
+  ⟨x.file,x.location,⟨x.owner,.delegate,[]⟩,
+    ⟨51017,.atom (.name x.use.id.name)⟩⟩
+
+def frameAtomItem (x : DelegateDecl) : OptionTrees.Item :=
+  ⟨x.file,x.location,⟨x.owner,.frame,[]⟩,⟨51013,x.frameTree⟩⟩
+
+def delegateRequests (x : DelegateDecl) : List OptionTrees.Request :=
+  [⟨x.file,x.location,x.owner,.field,x.delegateSpelling,[],⟨51017,.atom (.name x.use.id.name)⟩⟩,
+   ⟨x.file,x.location,x.owner,.field,x.frameSpelling,[],⟨51013,x.frameTree⟩⟩]
+
+theorem delegateRequests_bind (sym : OptionGroups.Symbols) (x : DelegateDecl)
+    (hdel : sym x.file x.delegateSpelling = [.delegate])
+    (hframe : sym x.file x.frameSpelling = [.frame]) :
+    OptionGroups.bindAll sym (delegateRequests x) =
+      some [delegateAtomItem x,frameAtomItem x] := by
+  simp [OptionGroups.bindAll,OptionGroups.bindOne,delegateRequests,
+    delegateAtomItem,frameAtomItem,OptionGroups.assign,OptionGroups.host,hdel,hframe]
+
+theorem delegate_items_site (d : NativeFields.SiteInfo) (n : Nat) (x : DelegateDecl)
+    (hsite : d.site = .singular ∧ d.carrier = x.use.carrier ∧
+      DelegateRules.Operation.decode ∈ x.use.required)
+    (hframe : ∃ cs, x.frameTree = .node cs ∧
+      FrameRules.load d.here n cs = some (FrameRules.Parameters.mk .rest none none none none)) :
+    DelegateRules.site d n [delegateAtomItem x,frameAtomItem x] x.use = true := by
+  obtain ⟨hs,hc,hr⟩ := hsite
+  obtain ⟨cs,htree,hload⟩ := hframe
+  have hnamed : DelegateRules.named
+      (NativeFields.group .delegate [delegateAtomItem x,frameAtomItem x]) =
+      some x.use.id.name := by
+    simp [NativeFields.group,delegateAtomItem,frameAtomItem,DelegateRules.named]
+  have hallowed : ([delegateAtomItem x,frameAtomItem x]).all
+      DelegateRules.allowed = true := by
+    simp [DelegateRules.allowed,delegateAtomItem,frameAtomItem]
+  have hgroupFrame : NativeFields.group .frame
+      [delegateAtomItem x,frameAtomItem x] = [.node cs] := by
+    simp [NativeFields.group,delegateAtomItem,frameAtomItem,htree]
+  have hframeVal : NativeFields.frame d n
+      [delegateAtomItem x,frameAtomItem x] =
+      some (some (FrameRules.Parameters.mk .rest none none none none)) := by
+    simp [NativeFields.frame,hgroupFrame,FrameRules.optional,NativeFields.record,hload]
+  have hframebind : ((NativeFields.frame d n
+      [delegateAtomItem x,frameAtomItem x]).bind id).isSome = true := by
+    rw [hframeVal]
+    rfl
+  simp [DelegateRules.site,hs,hc,hr,hnamed,hallowed,hframebind]
+
+theorem delegate_items_link (d : NativeFields.SiteInfo) (n : Nat) (x : DelegateDecl)
+    (cs : List DelegateRules.Contract) (c : DelegateRules.Contract)
+    (hsite : d.site = .singular ∧ d.carrier = x.use.carrier ∧
+      DelegateRules.Operation.decode ∈ x.use.required)
+    (hframe : ∃ ys, x.frameTree = .node ys ∧
+      FrameRules.load d.here n ys =
+        some (FrameRules.Parameters.mk .rest none none none none))
+    (hresolve : DelegateRules.resolve cs x.use = some c) :
+    DelegateRules.link d n [delegateAtomItem x,frameAtomItem x] cs x.use = some c := by
+  have hsiteOK := delegate_items_site d n x hsite hframe
+  simp [DelegateRules.link,hsiteOK,hresolve]
+
+theorem field_delegate_of_link (s : Authoring) (items : List OptionTrees.Item)
+    (f : MessageSlots.Field) (x : DelegateDecl) (c : DelegateRules.Contract)
+    (hfit : ClosureProgram.fits f (s.sites f.id) = true)
+    (hext : s.externalUse f.id = some x.use)
+    (hby : NativeFields.byOwner (s.sites f.id) items =
+      [delegateAtomItem x,frameAtomItem x])
+    (hsite : (s.sites f.id).site = .singular ∧
+      (s.sites f.id).carrier = x.use.carrier ∧
+      DelegateRules.Operation.decode ∈ x.use.required)
+    (hframe : ∃ ys, x.frameTree = .node ys ∧
+      FrameRules.load (s.sites f.id).here s.environment.depth ys =
+        some (FrameRules.Parameters.mk .rest none none none none))
+    (hresolve : DelegateRules.resolve s.contracts x.use = some c) :
+    ClosureProgram.field (toInput s) items f = some (.delegated c) := by
+  have hlink : DelegateRules.link (s.sites f.id) s.environment.depth
+      (NativeFields.byOwner (s.sites f.id) items) s.contracts x.use = some c := by
+    rw [hby]
+    exact delegate_items_link (s.sites f.id) s.environment.depth x s.contracts c
+      hsite hframe hresolve
+  unfold ClosureProgram.field
+  dsimp only [toInput]
+  simp [hfit,hext,hlink]
