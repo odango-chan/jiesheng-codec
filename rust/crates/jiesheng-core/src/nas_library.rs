@@ -9,8 +9,8 @@ use crate::descriptor::{DecodedValue, FieldKind, MessageDescriptor, OptionsBag};
 use crate::ir::{
     BoolExpr, CheckOperand, CheckTest, CheckedNode, ComparisonOp, EnumWireValue, GuardExpr,
     GuardSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType,
-    RepeatedMessageSpec, RestOctetsSpec, SequenceTail, TableArmSpec, TableChoiceArm,
-    TableChoiceSpec,
+    RepeatedMessageSpec, RestOctetsSpec, ScalarConstraint, SequenceTail, TableArmSpec,
+    TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::FieldId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -78,6 +78,8 @@ pub struct NasComponent {
     pub value_min_octets: Option<u64>,
     pub value_max_octets: Option<u64>,
     pub value_bits: Option<u64>,
+    pub value_min: Option<u64>,
+    pub value_max: Option<u64>,
     pub bit_octet: Option<u64>,
     pub bit_msb: Option<u64>,
     pub bit_width: Option<u64>,
@@ -197,6 +199,8 @@ fn parse_component(
         value_min_octets: uint_field(fields, "value_min_octets", path)?,
         value_max_octets: uint_field(fields, "value_max_octets", path)?,
         value_bits: uint_field(fields, "value_bits", path)?,
+        value_min: uint_field(fields, "value_min", path)?,
+        value_max: uint_field(fields, "value_max", path)?,
         bit_octet: uint_field(fields, "bit_octet", path)?,
         bit_msb: uint_field(fields, "bit_msb", path)?,
         bit_width: uint_field(fields, "bit_width", path)?,
@@ -464,6 +468,27 @@ fn contract_field<'a>(
         .find(|candidate| candidate.id == field.id)
 }
 
+fn constrain_primitive(mut spec: PrimitiveSpec, component: &NasComponent) -> Option<PrimitiveSpec> {
+    if spec.primitive != PrimitiveType::Unsigned {
+        return Some(spec);
+    }
+    let width_max = if spec.width == 64 {
+        u64::MAX
+    } else {
+        (1u64 << spec.width) - 1
+    };
+    let minimum = component.value_min.unwrap_or(0);
+    let maximum = component.value_max.unwrap_or(width_max);
+    if minimum > maximum || maximum > width_max {
+        return None;
+    }
+    spec.constraint = Some(ScalarConstraint::Unsigned {
+        min: minimum,
+        max: maximum,
+    });
+    Some(spec)
+}
+
 fn enumeration(
     contract: &SourceContract,
     field: &ContractField,
@@ -628,6 +653,7 @@ fn single_leaf_v(contract: &SourceContract, field: &ContractField) -> Option<Pri
         .iter()
         .find(|candidate| candidate.number == leaf.number)?;
     primitive(contract, contract_leaf, width, None)
+        .and_then(|spec| constrain_primitive(spec, &component))
 }
 
 fn push_node_fields(node: &CheckedNode, out: &mut Vec<FieldId>) {
@@ -790,6 +816,7 @@ fn nested_structured_body(
             });
         } else {
             let spec = primitive(contract, contract_field, width, None)?;
+            let spec = constrain_primitive(spec, &component)?;
             entries.push(Piece::Scalar {
                 start,
                 width,
@@ -1138,6 +1165,8 @@ fn lower_envelope(
                     .ok_or_else(|| lower_error("missing_shared_bit_width", &candidate.full_name))?;
                 let mut spec = primitive(contract, candidate_field, width, None)
                     .ok_or_else(|| lower_error("unsupported_shared_field", &candidate.full_name))?;
+                spec = constrain_primitive(spec, &candidate.component)
+                    .ok_or_else(|| lower_error("unsupported_shared_field", &candidate.full_name))?;
                 if let Some((_, allowed)) = envelope
                     .selectors
                     .iter()
@@ -1320,6 +1349,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                 .bit_width
                 .ok_or_else(|| lower_error("missing_shared_bit_width", &field.full_name))?;
             let spec = primitive(contract, contract_field, width, None)
+                .and_then(|spec| constrain_primitive(spec, &field.component))
                 .ok_or_else(|| lower_error("unsupported_shared_field", &field.full_name))?;
             total = total
                 .checked_add(width)

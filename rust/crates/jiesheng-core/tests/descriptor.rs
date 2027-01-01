@@ -16386,6 +16386,13 @@ fn nas_real_dlnas_transport_round_trips_lv_e_payload_and_conditional_tv() {
     input.insert(session, Value::uint(8, 5).unwrap());
     let encoded = encode_plan(&plan, &input, limits).unwrap();
     assert_eq!(encoded.bytes, wire);
+    let err = decode_plan(
+        &plan,
+        &[0x7E, 0x00, 0x68, 0x00, 0x00, 0x01, 0xAB, 0x12, 0x10],
+        limits,
+    )
+    .unwrap_err();
+    assert_eq!(err.code, Code::InvalidStructuredValue);
 }
 
 #[test]
