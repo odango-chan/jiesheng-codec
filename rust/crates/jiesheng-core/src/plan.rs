@@ -2968,7 +2968,7 @@ fn parse_table_row(
         ));
     }
     if otherwise {
-        if !keys.is_empty() || member.is_some() || !masks.is_empty() || priority.is_some() {
+        if !keys.is_empty() || !masks.is_empty() || priority.is_some() {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2978,11 +2978,12 @@ fn parse_table_row(
             ));
         }
         match action {
-            0 if entry.is_some() && frame_prefix_bits.is_none() => {}
-            1 if frame_prefix_bits.is_none() && entry.is_none() => {}
-            2 if frame_prefix_bits.is_some() && entry.is_none() => {}
-            3 if frame_prefix_bits.is_none() => {}
-            4 if frame_prefix_bits.is_none() => {}
+            0 if entry.is_some() && member.is_none() && frame_prefix_bits.is_none() => {}
+            0 if member.is_some() && entry.is_none() && frame_prefix_bits.is_none() => {}
+            1 if frame_prefix_bits.is_none() && entry.is_none() && member.is_none() => {}
+            2 if frame_prefix_bits.is_some() && entry.is_none() && member.is_none() => {}
+            3 if frame_prefix_bits.is_none() && member.is_none() => {}
+            4 if frame_prefix_bits.is_none() && member.is_none() => {}
             _ => {
                 return Err(plan_error(
                     artifact,
@@ -3606,6 +3607,10 @@ fn lower_table_choice(
             || prefix > 64
             || prefix != table.width
             || table.columns.len() != 1
+            || table
+                .rows
+                .iter()
+                .any(|row| row.otherwise && row.member.is_some())
             || table.rows.iter().any(|row| {
                 (row.member.is_some() && row.skip)
                     || (row.member.is_none() && !row.skip && row.frame_prefix_bits.is_some())

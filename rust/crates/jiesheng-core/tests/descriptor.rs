@@ -3112,13 +3112,6 @@ fn c4_table_choice_rejects_unsupported_table_shapes_at_load() {
         (
             base.replace(
                 "ROW: { ID: \"legacy\" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }",
-                "ROW: { ID: \"other\" OTHERWISE: true ACTION: VALUE MEMBER: 2 }",
-            ),
-            Code::UnsupportedRequiredConstruct,
-        ),
-        (
-            base.replace(
-                "ROW: { ID: \"legacy\" KEY: 2 ACTION: EMPTY RECEIVE_ONLY: true }",
                 "ROW: { ID: \"other\" OTHERWISE: true KEY: 2 ACTION: EMPTY }",
             ),
             Code::UnsupportedRequiredConstruct,
@@ -3200,6 +3193,83 @@ fn c4_table_otherwise_completes_unmatched_keys_without_extra_probe() {
     assert_eq!(error.code, Code::InvalidStructuredValue);
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+}
+
+#[test]
+fn c4_table_otherwise_value_arm_selects_only_after_a_complete_fact_key_miss() {
+    let source = r#"syntax = "proto3";
+package ptcv;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ptcv.ComplementValue"
+  SET: {
+    NAME: "values" WIDTH: 8
+    ROW: { ID: "one" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "other" OTHERWISE: true MEMBER: 3 }
+  }
+};
+message ComplementValue {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "values" KEY: { REF: "key" } };
+    uint32 known = 2 [(codec.BITS) = 8];
+    uint32 fallback = 3 [(codec.BITS) = 8];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("ptcv.ComplementValue").unwrap();
+    let (key, known, fallback) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xAA], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(known),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    assert_eq!(fields.get(fallback), None);
+
+    let decoded = decode_plan(&plan, &[0x02, 0xBB], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(known), None);
+    assert_eq!(
+        fields.get(fallback),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xBB
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 2).unwrap());
+    input.insert(fallback, Value::uint(8, 0xBB).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xBB]);
+
+    let mut crossed = EncodeInput::new();
+    crossed.insert(key, Value::uint(8, 1).unwrap());
+    crossed.insert(fallback, Value::uint(8, 0xBB).unwrap());
+    let error = encode_plan(&plan, &crossed, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+
+    let mut reverse_crossed = EncodeInput::new();
+    reverse_crossed.insert(key, Value::uint(8, 2).unwrap());
+    reverse_crossed.insert(known, Value::uint(8, 0xAA).unwrap());
+    let error = encode_plan(&plan, &reverse_crossed, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
 }
 
 fn table_priority_source() -> &'static str {
@@ -4725,6 +4795,13 @@ fn c4_prefixed_table_rejects_unsupported_shapes_at_load() {
             base.replace(
                 "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
                 "ROW: { ID: \"b\" KEY: 7 MEMBER: 2 }",
+            ),
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            base.replace(
+                "ROW: { ID: \"b\" KEY: 7 MEMBER: 3 }",
+                "ROW: { ID: \"other\" OTHERWISE: true MEMBER: 3 }",
             ),
             Code::UnsupportedRequiredConstruct,
         ),
