@@ -1,0 +1,80 @@
+name: NAS authoring verification
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'examples/NAS/**'
+      - 'examples/NAS-Authoring/**'
+      - '.github/workflows/nas-authoring-34.yml'
+      - 'experiments/poc/nas-authoring-34/**'
+      - 'experiments/poc/nas-rc1/**'
+permissions:
+  contents: read
+jobs:
+  authoring:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-34
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Generate isolated descriptors, Python classes and stubs
+        run: |
+          set -euo pipefail
+          protoc --version
+          for mode in base draft; do
+            root="$OUT/$mode"
+            mkdir -p "$root"/{src/core,gen,entries}
+            if [[ "$mode" == base ]]; then
+              cp -R examples/NAS/. "$root/src/"
+            else
+              cp -R examples/NAS-Authoring/. "$root/src/"
+              cp examples/NAS/core/options.proto "$root/src/core/"
+              cp examples/NAS/{nas_rc1,nas_format}.proto "$root/src/"
+            fi
+            (
+              cd "$root/src"
+              args=(-I. -I"$RUNNER_TEMP/pb/include" --include_imports)
+              mapfile -t sources < <(find . -name '*.proto' | sort)
+              protoc "${args[@]}" --descriptor_set_out=../gen/all.pb --python_out=../gen --pyi_out=../gen "${sources[@]}"
+              for e in entry/*.proto; do
+                protoc "${args[@]}" --descriptor_set_out="../entries/$(basename "$e" .proto).pb" "$e"
+              done
+            )
+          done
+      - name: Check every entry, generated class and presence
+        run: |
+          for mode in base draft; do
+            python -B "$TESTS/probe.py" "$OUT/$mode"
+          done
+      - name: Check generated types and definition targets
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install types-protobuf==7.37.0.20261227
+          npm install --prefix "$RUNNER_TEMP/checker" --no-audit --no-fund pyright@1.1.414 @bufbuild/buf@1.76.0
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/typing_check.py" "$OUT/draft"
+          python -B "$TESTS/navigate.py" "$OUT/draft"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-authoring-34
+          path: |
+            out-34/*/gen/
+            out-34/*/entries/
+            out-34/*/*.json
+            out-34/*.json
+          if-no-files-found: error
