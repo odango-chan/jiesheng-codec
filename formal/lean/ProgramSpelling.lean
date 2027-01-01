@@ -92,6 +92,24 @@ def writable (i : Input) (p : Program) :=
   (∀ y ∈ p.items, ∃ t, resolves i.source.graph y t) ∧
   (singletonKeys p.items).Nodup ∧ ∀ y ∈ p.items, Formed i.depth y
 
+def Declared (g : Graph) (y : Item) : Prop :=
+  ∃ d ∈ g.declarations, d.extensionId = y.key.extensionId ∧
+    ∃ t ∈ d.spellings, Imports.Route g .visible y.file d.file ∧
+      ∀ d', Imports.VisibleToken g y.file t d' → d' = d
+
+theorem writable_of_declared (i : Input) (p : Program)
+    (dag : ImportRanks.ClosedDAG i.source.graph)
+    (root : i.source.root ∈ i.source.graph.files)
+    (hd : i.source.graph.declarations.Nodup)
+    (files : ∀ y ∈ p.items, y.file ∈ i.source.graph.files)
+    (names : ∀ y ∈ p.items, Declared i.source.graph y)
+    (hdkeys : (singletonKeys p.items).Nodup)
+    (formed : ∀ y ∈ p.items, Formed i.depth y) :
+    writable i p := by
+  refine ⟨dag,root,?_,hdkeys,formed⟩
+  intro y hy
+  exact resolvable_of_unique_visible dag (files y hy) hd (names y hy)
+
 def print (i : Input) (p : Program) := p.items.map (spell i.source.graph)
 
 theorem reconstruct (i : Input) (p : Program) (h : writable i p)
