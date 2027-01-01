@@ -16,7 +16,7 @@ use crate::ir::{
     CheckedNode, ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec,
     InlineChoiceSpec, LengthOctetsSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec,
     PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint, SequenceTail,
-    TableChoiceArm, TableChoiceSpec, TableSelector,
+    TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -3382,7 +3382,7 @@ fn lower_table_arm(
     contract: &SourceContract,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
-) -> Result<PrimitiveSpec, DescriptorError> {
+) -> Result<TableArmSpec, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || contract_field.proto3_optional
         || contract_field.real_oneof.is_none()
@@ -3398,6 +3398,32 @@ fn lower_table_arm(
     }
     let mut field = contract_field.clone();
     field.real_oneof = None;
+    if contract_field.kind == FieldKind::Bytes {
+        if let Some(bits) = lower_bit_string(artifact, budget, &field, source, false)? {
+            if bits.octets.checked_mul(8).is_none() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ArithmeticOverflow,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            return Ok(TableArmSpec::Bits(bits));
+        }
+        return match lower_octets(artifact, budget, &field, source, false, None, &[])? {
+            OctetLowering::Fixed(spec) if spec.octets > 0 && spec.rest_reserve_bits.is_none() => {
+                Ok(TableArmSpec::Octets(spec))
+            }
+            _ => Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            )),
+        };
+    }
     let (spec, group_bits) = lower_primitive(artifact, budget, contract, &field, source, false)?;
     if group_bits.is_some() || spec.at_bit.is_some() {
         return Err(plan_error(
@@ -3408,7 +3434,7 @@ fn lower_table_arm(
             contract_field.full_name.clone(),
         ));
     }
-    Ok(spec)
+    Ok(TableArmSpec::Scalar(spec))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3586,7 +3612,7 @@ fn lower_table_choice(
             .unwrap_or_else(|| format!("{}.{}", contract_message.full_name, oneof.name));
         (selectors, selector_name, None)
     };
-    let mut arm_specs: BTreeMap<u32, PrimitiveSpec> = BTreeMap::new();
+    let mut arm_specs: BTreeMap<u32, TableArmSpec> = BTreeMap::new();
     let mut arm_width = None;
     let mut rows = Vec::new();
     for row in &table.rows {
@@ -3630,7 +3656,7 @@ fn lower_table_choice(
                 let spec =
                     lower_table_arm(artifact, budget, contract, contract_field, source_field)?;
                 if let Some(width) = arm_width {
-                    if width != spec.width {
+                    if width != spec.width() {
                         return Err(plan_error(
                             artifact,
                             budget,
@@ -3640,7 +3666,7 @@ fn lower_table_choice(
                         ));
                     }
                 } else {
-                    arm_width = Some(spec.width);
+                    arm_width = Some(spec.width());
                 }
                 arm_specs.insert(member, spec.clone());
                 Some(spec)
@@ -3649,13 +3675,14 @@ fn lower_table_choice(
             None
         };
         if let (Some(spec), Some(frame_bits)) = (&spec, row.frame_prefix_bits) {
-            let Some(octets) = spec.width.checked_div(8).filter(|_| spec.width % 8 == 0) else {
+            let width = spec.width();
+            let Some(octets) = width.checked_div(8).filter(|_| width % 8 == 0) else {
                 return Err(plan_error(
                     artifact,
                     budget,
                     Phase::Lower,
                     Code::UnsupportedRequiredConstruct,
-                    spec.name.clone(),
+                    spec.name().to_string(),
                 ));
             };
             if frame_bits < 64 && octets >= (1u64 << frame_bits) {
@@ -3664,7 +3691,7 @@ fn lower_table_choice(
                     budget,
                     Phase::Lower,
                     Code::InvalidSource,
-                    spec.name.clone(),
+                    spec.name().to_string(),
                 ));
             }
         }
@@ -3691,7 +3718,7 @@ fn lower_table_choice(
             oneof.name.clone(),
         ));
     }
-    let arm_fields = arm_specs.values().map(|spec| spec.field).collect();
+    let arm_fields = arm_specs.values().map(|spec| spec.field()).collect();
     Ok(CheckedNode::TableChoice(TableChoiceSpec {
         selectors,
         selector_name,

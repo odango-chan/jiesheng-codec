@@ -15,7 +15,7 @@ use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
     ArithmeticOp, BoolExpr, CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp,
     GuardExpr, PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint,
-    SequenceTail, TableSelector,
+    SequenceTail, TableArmSpec, TableSelector,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
 use crate::value::{FieldId, FieldMap, Presence, Value};
@@ -1401,6 +1401,40 @@ fn value_from_raw(spec: &crate::ir::PrimitiveSpec, raw: u64) -> Option<Value> {
     constraint_allows(spec, &value).then_some(value)
 }
 
+enum PreparedTableArm<'a> {
+    Scalar(u64),
+    Octets(&'a [u8]),
+    Bits(&'a [u8]),
+}
+
+fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<PreparedTableArm<'a>> {
+    match arm {
+        TableArmSpec::Scalar(spec) => Some(PreparedTableArm::Scalar(encode_raw(spec, value)?)),
+        TableArmSpec::Octets(spec) => match value {
+            Value::Bytes(bytes) if u64::try_from(bytes.len()).ok() == Some(spec.octets) => {
+                Some(PreparedTableArm::Octets(bytes))
+            }
+            _ => None,
+        },
+        TableArmSpec::Bits(spec) => match value {
+            Value::Bits { length, bytes }
+                if *length == spec.length_bits
+                    && u64::try_from(bytes.len()).ok() == Some(spec.octets) =>
+            {
+                let padding = spec.octets.checked_mul(8)?.checked_sub(spec.length_bits)?;
+                if padding > 0 {
+                    let mask = (1u8 << padding) - 1;
+                    if bytes.last().is_some_and(|byte| byte & mask != 0) {
+                        return None;
+                    }
+                }
+                Some(PreparedTableArm::Bits(bytes))
+            }
+            _ => None,
+        },
+    }
+}
+
 fn encode_raw(spec: &crate::ir::PrimitiveSpec, value: &Value) -> Option<u64> {
     if !constraint_allows(spec, value) {
         return None;
@@ -1523,8 +1557,8 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
                     continue;
                 };
                 let bits = match row.frame_prefix_bits {
-                    Some(frame_bits) => arm.width.checked_add(frame_bits)?,
-                    None => arm.width,
+                    Some(frame_bits) => arm.width().checked_add(frame_bits)?,
+                    None => arm.width(),
                 };
                 row_bits = Some(row_bits.map_or(bits, |current: u64| current.max(bits)));
             }
@@ -2402,7 +2436,7 @@ fn decode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                let expected = arm.width.checked_div(8).ok_or_else(|| {
+                let expected = arm.width().checked_div(8).ok_or_else(|| {
                     fail(
                         call,
                         &row_site,
@@ -2419,26 +2453,72 @@ fn decode_node<'p, 'root>(
                     ));
                 }
             }
-            let arm_site = field_site(plan, arm, next_event(event));
+            let arm_site = named_site(plan, arm.name(), next_event(event));
             if let Err(diagnostic) = call.charge_steps(arm_site, 1) {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
-            let scalar = Scalar {
-                width: arm.width,
-                bytes: arm.byte_order,
-                bits: arm.bit_order,
-            };
-            let raw = match call.read_scalar(frame, arm_site, scalar) {
-                Ok(raw) => raw,
-                Err(diagnostic) => {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
+            let value = match arm {
+                TableArmSpec::Scalar(spec) => {
+                    let scalar = Scalar {
+                        width: spec.width,
+                        bytes: spec.byte_order,
+                        bits: spec.bit_order,
+                    };
+                    let raw = match call.read_scalar(frame, arm_site, scalar) {
+                        Ok(raw) => raw,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    value_from_raw(spec, raw).ok_or_else(|| {
+                        fail(call, &arm_site, Code::InvalidStructuredValue, Some(start))
+                    })?
+                }
+                TableArmSpec::Octets(spec) => {
+                    let bytes = match call.read_octets(frame, arm_site, spec.octets) {
+                        Ok(bytes) => bytes,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    Value::Bytes(bytes)
+                }
+                TableArmSpec::Bits(spec) => {
+                    let bytes = match call.read_octets(frame, arm_site, spec.octets) {
+                        Ok(bytes) => bytes,
+                        Err(diagnostic) => {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                    };
+                    let padding = spec
+                        .octets
+                        .checked_mul(8)
+                        .and_then(|bits| bits.checked_sub(spec.length_bits))
+                        .ok_or_else(|| {
+                            fail(call, &arm_site, Code::ArithmeticOverflow, Some(start))
+                        })?;
+                    if padding > 0 {
+                        let mask = (1u8 << padding) - 1;
+                        if bytes.last().is_some_and(|byte| byte & mask != 0) {
+                            return Err(fail(
+                                call,
+                                &arm_site,
+                                Code::InvalidStructuredValue,
+                                Some(start),
+                            ));
+                        }
+                    }
+                    Value::Bits {
+                        length: spec.length_bits,
+                        bytes,
+                    }
                 }
             };
-            let value = value_from_raw(arm, raw)
-                .ok_or_else(|| fail(call, &arm_site, Code::InvalidStructuredValue, Some(start)))?;
-            fields.insert(arm.field, Presence::Present(value));
+            fields.insert(arm.field(), Presence::Present(value));
             Ok(())
         }
         PlanNode::GuardedNode { guard, child, .. } => {
@@ -4349,7 +4429,7 @@ fn encode_node<'p, 'root>(
                 let mut supplied = spec.rows.iter().filter(|row| {
                     row.spec
                         .as_ref()
-                        .is_some_and(|arm| values.contains_key(&arm.field))
+                        .is_some_and(|arm| values.contains_key(&arm.field()))
                 });
                 let Some(row) = supplied.next() else {
                     return Err(fail(
@@ -4465,7 +4545,7 @@ fn encode_node<'p, 'root>(
             if spec
                 .arm_fields
                 .iter()
-                .any(|field| *field != arm.field && values.contains_key(field))
+                .any(|field| *field != arm.field() && values.contains_key(field))
             {
                 return Err(fail(
                     call,
@@ -4474,7 +4554,7 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
-            let Some(value) = values.get(&arm.field) else {
+            let Some(value) = values.get(&arm.field()) else {
                 return Err(fail(
                     call,
                     &site,
@@ -4482,12 +4562,12 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             };
-            let arm_site = field_site(plan, arm, next_event(event));
+            let arm_site = named_site(plan, arm.name(), next_event(event));
             if let Err(diagnostic) = call.charge_steps(arm_site, 1) {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
-            let raw = encode_raw(arm, value).ok_or_else(|| {
+            let prepared = prepare_table_arm(arm, value).ok_or_else(|| {
                 fail(
                     call,
                     &arm_site,
@@ -4526,7 +4606,7 @@ fn encode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                let octets = arm.width.checked_div(8).ok_or_else(|| {
+                let octets = arm.width().checked_div(8).ok_or_else(|| {
                     fail(
                         call,
                         &row_site,
@@ -4556,19 +4636,39 @@ fn encode_node<'p, 'root>(
                     }
                 };
             }
-            let scalar = Scalar {
-                width: arm.width,
-                bytes: arm.byte_order,
-                bits: arm.bit_order,
-            };
-            if let Err(diagnostic) =
-                call.write_scalar(frame, arm_site, frame.relative(arm_start), scalar, raw)
-            {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
+            match prepared {
+                PreparedTableArm::Scalar(raw) => {
+                    let TableArmSpec::Scalar(spec) = arm else {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::InternalInvariantViolation,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    };
+                    let scalar = Scalar {
+                        width: spec.width,
+                        bytes: spec.byte_order,
+                        bits: spec.bit_order,
+                    };
+                    if let Err(diagnostic) =
+                        call.write_scalar(frame, arm_site, frame.relative(arm_start), scalar, raw)
+                    {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                }
+                PreparedTableArm::Octets(bytes) | PreparedTableArm::Bits(bytes) => {
+                    if let Err(diagnostic) =
+                        call.write_octets(frame, arm_site, frame.relative(arm_start), bytes)
+                    {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                }
             }
-            consumed.insert(arm.field);
-            *offset = match arm_start.checked_add(arm.width) {
+            consumed.insert(arm.field());
+            *offset = match arm_start.checked_add(arm.width()) {
                 Some(end) => end,
                 None => {
                     return Err(fail(

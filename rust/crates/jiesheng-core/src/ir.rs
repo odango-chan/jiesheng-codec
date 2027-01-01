@@ -136,10 +136,43 @@ pub struct InlineChoiceSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TableArmSpec {
+    Scalar(PrimitiveSpec),
+    Octets(OctetStringSpec),
+    Bits(BitStringSpec),
+}
+
+impl TableArmSpec {
+    pub fn field(&self) -> crate::value::FieldId {
+        match self {
+            Self::Scalar(spec) => spec.field,
+            Self::Octets(spec) => spec.field,
+            Self::Bits(spec) => spec.field,
+        }
+    }
+
+    pub fn width(&self) -> u64 {
+        match self {
+            Self::Scalar(spec) => spec.width,
+            Self::Octets(spec) => spec.octets * 8,
+            Self::Bits(spec) => spec.octets * 8,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Scalar(spec) => spec.name.as_str(),
+            Self::Octets(spec) => spec.name.as_str(),
+            Self::Bits(spec) => spec.name.as_str(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TableChoiceArm {
     pub case: u64,
     pub row_id: String,
-    pub spec: Option<PrimitiveSpec>,
+    pub spec: Option<TableArmSpec>,
     pub receive_only: bool,
     pub otherwise: bool,
     pub mask: u64,
