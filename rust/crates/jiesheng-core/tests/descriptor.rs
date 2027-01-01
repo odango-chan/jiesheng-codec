@@ -7822,7 +7822,7 @@ fn c4_unsupported_prefix_rows_return_unsupported_without_value_access() {
 }
 
 #[test]
-fn unsupported_rows_still_reject_member_or_frame_and_deny_is_unsupported_at_load() {
+fn unsupported_and_deny_rows_reject_invalid_targets_at_load() {
     let base = unsupported_row_table_source();
     let cases = [
         base.replace(
@@ -7833,10 +7833,21 @@ fn unsupported_rows_still_reject_member_or_frame_and_deny_is_unsupported_at_load
             "ROW: { ID: \"denied\" KEY: 1 ACTION: UNSUPPORTED }",
             "ROW: { ID: \"denied\" KEY: 1 FRAME: { PREFIX_BITS: 8 } ACTION: UNSUPPORTED }",
         ),
-        base.replace("ACTION: UNSUPPORTED", "ACTION: DENY"),
         base.replace(
             "ROW: { ID: \"other\" OTHERWISE: true ACTION: UNSUPPORTED }",
             "ROW: { ID: \"other\" OTHERWISE: true FRAME: { PREFIX_BITS: 8 } ACTION: UNSUPPORTED }",
+        ),
+        base.replace(
+            "ROW: { ID: \"denied\" KEY: 1 ACTION: UNSUPPORTED }",
+            "ROW: { ID: \"denied\" KEY: 1 MEMBER: 2 ACTION: DENY }",
+        ),
+        base.replace(
+            "ROW: { ID: \"denied\" KEY: 1 ACTION: UNSUPPORTED }",
+            "ROW: { ID: \"denied\" KEY: 1 FRAME: { PREFIX_BITS: 8 } ACTION: DENY }",
+        ),
+        base.replace(
+            "ROW: { ID: \"other\" OTHERWISE: true ACTION: UNSUPPORTED }",
+            "ROW: { ID: \"other\" OTHERWISE: true FRAME: { PREFIX_BITS: 8 } ACTION: DENY }",
         ),
     ];
     for source in cases {
@@ -9095,4 +9106,77 @@ fn c5_guarded_messages_can_use_length_framing() {
     assert_eq!(error.code, Code::InvalidLength);
     assert_eq!(error.bit, Some(BitOffset(16)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 26);
+}
+
+#[test]
+fn c4_deny_rows_reject_at_selector_entry_without_child_access() {
+    let source = unsupported_row_table_source().replace("ACTION: UNSUPPORTED", "ACTION: DENY");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pfu.UnsupportedKey").unwrap();
+    let (key, a) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+
+    for input in [[0x01u8], [0x02]] {
+        let error = decode_plan(&plan, &input, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidStructuredValue);
+        assert_eq!(error.bit, Some(BitOffset(8)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 16);
+    }
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 0).unwrap());
+    input.insert(a, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 26);
+
+    let mut denied = EncodeInput::new();
+    denied.insert(key, Value::uint(8, 1).unwrap());
+    let error = encode_plan(&plan, &denied, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+}
+
+#[test]
+fn c4_deny_prefix_rows_reject_without_value_access() {
+    let source = unsupported_row_prefix_source().replace("ACTION: UNSUPPORTED", "ACTION: DENY");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pfp.UnsupportedPrefix").unwrap();
+    let a = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x42], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 23);
+
+    for input in [[0x07u8], [0x09]] {
+        let error = decode_plan(&plan, &input, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidStructuredValue);
+        assert_eq!(error.bit, Some(BitOffset(0)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
+    }
+
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x42]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 24);
 }

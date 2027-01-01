@@ -133,6 +133,7 @@ pub struct TableChoiceArm {
     pub mask: u64,
     pub skip: bool,
     pub unsupported: bool,
+    pub denied: bool,
     pub frame_prefix_bits: Option<u64>,
 }
 

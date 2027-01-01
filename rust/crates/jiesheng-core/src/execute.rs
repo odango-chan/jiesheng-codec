@@ -1837,6 +1837,9 @@ fn decode_node<'p, 'root>(
             if row.unsupported {
                 return Err(fail(call, &site, Code::Unsupported, Some(start)));
             }
+            if row.denied {
+                return Err(fail(call, &site, Code::InvalidStructuredValue, Some(start)));
+            }
             if row.skip {
                 let prefix_bits = row.frame_prefix_bits.ok_or_else(|| {
                     fail(call, &site, Code::InternalInvariantViolation, Some(start))
@@ -3617,6 +3620,14 @@ fn encode_node<'p, 'root>(
             };
             if row.unsupported {
                 return Err(fail(call, &site, Code::Unsupported, Some(BitOffset(start))));
+            }
+            if row.denied {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
             }
             if row.skip {
                 return Err(fail(

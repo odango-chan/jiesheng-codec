@@ -37,6 +37,7 @@ struct TableRowSpec {
     priority: Option<u32>,
     skip: bool,
     unsupported: bool,
+    denied: bool,
     frame_prefix_bits: Option<u64>,
 }
 
@@ -51,6 +52,7 @@ struct RawTableRow {
     priority: Option<u32>,
     skip: bool,
     unsupported: bool,
+    denied: bool,
     frame_prefix_bits: Option<u64>,
 }
 
@@ -2436,6 +2438,7 @@ fn parse_table_row(
         match action {
             1 if frame_prefix_bits.is_none() => {}
             2 if frame_prefix_bits.is_some() => {}
+            3 if frame_prefix_bits.is_none() => {}
             4 if frame_prefix_bits.is_none() => {}
             _ => {
                 return Err(plan_error(
@@ -2488,6 +2491,16 @@ fn parse_table_row(
                 ));
             }
             2 => {}
+            3 if member.is_some() || frame_prefix_bits.is_some() => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.SET.{table_name}.ROW.ACTION"),
+                ));
+            }
+            3 => {}
             4 if member.is_some() || frame_prefix_bits.is_some() => {
                 return Err(plan_error(
                     artifact,
@@ -2519,6 +2532,7 @@ fn parse_table_row(
         priority,
         skip: action == 2,
         unsupported: action == 4,
+        denied: action == 3,
         frame_prefix_bits,
     })
 }
@@ -2643,6 +2657,7 @@ fn parse_profile_table(
                 priority: row.priority,
                 skip: row.skip,
                 unsupported: row.unsupported,
+                denied: row.denied,
                 frame_prefix_bits: row.frame_prefix_bits,
             });
             continue;
@@ -2704,6 +2719,7 @@ fn parse_profile_table(
             priority: row.priority,
             skip: row.skip,
             unsupported: row.unsupported,
+            denied: row.denied,
             frame_prefix_bits: row.frame_prefix_bits,
         });
     }
@@ -3151,6 +3167,7 @@ fn lower_table_choice(
             mask: row.mask.unwrap_or(0),
             skip: row.skip,
             unsupported: row.unsupported,
+            denied: row.denied,
             frame_prefix_bits: row.frame_prefix_bits,
         });
     }
