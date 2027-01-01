@@ -4,7 +4,7 @@ from itertools import product
 def limits(f,key='size'):
     return f.get(key,(0,'MAX'))
 
-def fragments(types,s):
+def fragments(types,s,prefix=''):
     def arms(t):
         return {a['tag']['number']:a for a in t['members'] if 'class' not in a.get('tag',{}) and 'tag' in a}
 
@@ -144,14 +144,16 @@ def fragments(types,s):
                 if tail[1] is not None:
                     holder.flow.segregation.value=bool(tail[1])
         msg=pb.QosRule.FromString(msg.SerializeToString())
-        assert not msg.HasField('length_of_qos_rule')
-        if 'rule_operation_code' in msg.DESCRIPTOR.fields_by_name:
-            assert not msg.HasField('rule_operation_code')
+        assert not msg.HasField(prefix+'length_of_qos_rule')
+        for key in ('rule_operation_code','b3_rule_operation_code'):
+            if key in msg.DESCRIPTOR.fields_by_name:
+                assert not msg.HasField(key)
         assert msg.dqr.HasField('value')
         choice=msg.WhichOneof('operation')
         body=getattr(msg,choice)
-        if 'count' in body.DESCRIPTOR.fields_by_name:
-            assert not body.HasField('count')
+        for key in ('count','b4_count','b4_v0_count'):
+            if key in body.DESCRIPTOR.fields_by_name:
+                assert not body.HasField(key)
         seq=getattr(body,'identifiers',getattr(body,'filters',()))
         if hasattr(body,'filters'):
             assert all(p.direction==3 and p.components[0].WhichOneof('component')=='match_all' for p in seq)
