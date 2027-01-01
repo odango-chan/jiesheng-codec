@@ -15214,3 +15214,86 @@ message Outer {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "pmlpbb.Outer.a.BIT_STRING");
 }
+
+#[test]
+fn c4_table_fixed_octet_arms_support_row_and_selector_prefixes() {
+    let row_source = r#"syntax = "proto3";
+package pmlpbor;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pmlpbor.Outer"
+  SET: {
+    NAME: "octrow" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "b" KEY: 2 MEMBER: 3 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "octrow" KEY: { REF: "key" } };
+    bytes a = 2 [(codec.OCTET_STRING).SIZE.FIXED = 2];
+    bytes b = 3 [(codec.OCTET_STRING).SIZE.FIXED = 2];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(row_source);
+    let outer = plan.contract.message("pmlpbor.Outer").unwrap();
+    let (key, a) = (outer.fields[0].id, outer.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0xAA, 0xBB], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::bytes_value(vec![0xAA, 0xBB])))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 28);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(a, Value::bytes_value(vec![0xAA, 0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0xAA, 0xBB]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 29);
+
+    let selector_source = r#"syntax = "proto3";
+package pmlpbos;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pmlpbos.Outer"
+  SET: {
+    NAME: "octsel" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 2 MEMBER: 3 }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "octsel" PREFIX_BITS: 8 };
+    bytes a = 2 [(codec.OCTET_STRING).SIZE.FIXED = 2];
+    bytes b = 3 [(codec.OCTET_STRING).SIZE.FIXED = 2];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(selector_source);
+    let outer = plan.contract.message("pmlpbos.Outer").unwrap();
+    let a = outer.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0xAA, 0xBB], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::bytes_value(vec![0xAA, 0xBB])))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 17);
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::bytes_value(vec![0xAA, 0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA, 0xBB]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 18);
+}
