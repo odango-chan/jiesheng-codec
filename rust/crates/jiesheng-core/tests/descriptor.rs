@@ -10636,3 +10636,90 @@ fn c2_c5_guarded_repeated_presence_is_visible_to_guards_and_checks() {
     assert_eq!(error.bit, Some(BitOffset(32)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 44);
 }
+
+fn singleton_boolean_ops_source() -> &'static str {
+    r#"syntax = "proto3";
+package psbo;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psbo.SingleOps" };
+message SingleOps {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "single-and" TEST_EXPR: { OP: AND ARG: { PRESENT: "flags" } } };
+  option (codec.CHECK) = { ID: "single-or" TEST_EXPR: { OP: OR ARG: { PRESENT: "flags" } } };
+  uint32 flags = 1 [(codec.BITS) = 8];
+  uint32 extra = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: OR ARG: { OP: AND ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } } } }
+    RECEIVE: { OP: OR ARG: { OP: AND ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 3 } } } }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c2_c5_single_argument_and_or_fold_to_their_operand() {
+    let (bytes, plan) = authoring_plan(singleton_boolean_ops_source());
+    let message = plan.contract.message("psbo.SingleOps").unwrap();
+    let (flags, extra, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0xAA, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(extra),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 36);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 3).unwrap());
+    input.insert(extra, Value::uint(8, 0xAA).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0xAA, 0x42]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 36);
+
+    let decoded = decode_plan(&plan, &[0x01, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(extra).is_none());
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_decode_steps, 27);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 1).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x42]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_encode_steps, 27);
+
+    for (expression, name) in [("{ OP: AND }", "empty-and"), ("{ OP: OR }", "empty-or")] {
+        let source = singleton_boolean_ops_source()
+            .replace("{ OP: AND ARG: { PRESENT: \"flags\" } }", expression);
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                &format!("singleton-{name}.pb"),
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::UnsupportedRequiredConstruct, "{name}");
+    }
+}

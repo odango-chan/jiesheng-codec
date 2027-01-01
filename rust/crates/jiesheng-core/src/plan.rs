@@ -4315,7 +4315,7 @@ fn parse_check_tree(
             scalar_fields,
             presence_fields,
         )?))),
-        2 if args.len() >= 2 => {
+        2 | 3 if !args.is_empty() => {
             let mut children = Vec::new();
             for arg in args {
                 children.push(parse_check_tree(
@@ -4327,21 +4327,13 @@ fn parse_check_tree(
                     presence_fields,
                 )?);
             }
-            Ok(ParsedCheckExpr::And(children))
-        }
-        3 if args.len() >= 2 => {
-            let mut children = Vec::new();
-            for arg in args {
-                children.push(parse_check_tree(
-                    artifact,
-                    budget,
-                    contract_message,
-                    arg,
-                    scalar_fields,
-                    presence_fields,
-                )?);
+            if children.len() == 1 {
+                Ok(children.remove(0))
+            } else if op == 2 {
+                Ok(ParsedCheckExpr::And(children))
+            } else {
+                Ok(ParsedCheckExpr::Or(children))
             }
-            Ok(ParsedCheckExpr::Or(children))
         }
         4 if args.len() == 1 => Ok(ParsedCheckExpr::Not(Box::new(parse_check_tree(
             artifact,
