@@ -4841,6 +4841,7 @@ fn lower_repeated_scalar(
     let mut marker_parent = None;
     let mut end = None;
     let mut allow_empty = false;
+    let mut integer = None;
     let mut size = None;
     let mut max_physical = None;
     for option in &source.options.decoded {
@@ -4857,6 +4858,26 @@ fn lower_repeated_scalar(
                     ));
                 }
             },
+            "INTEGER" => {
+                let Some(parsed) = parse_integer_constraint(&option.value) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("{}.INTEGER", contract_field.full_name),
+                    ));
+                };
+                if integer.replace(parsed).is_some() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.INTEGER", contract_field.full_name),
+                    ));
+                }
+            }
             "SEQUENCE_OF" => {
                 let DecodedValue::Message { fields, .. } = &option.value else {
                     return Err(plan_error(
@@ -5343,6 +5364,37 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         ));
     }
+    let constraint = match integer {
+        None => None,
+        Some(ParsedInteger::Unsigned(min, max)) => {
+            let type_max = if width == 64 {
+                u64::MAX
+            } else {
+                (1u64 << width) - 1
+            };
+            let min = min.unwrap_or(0);
+            let max = max.unwrap_or(type_max);
+            if min > max || max > type_max {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.INTEGER", contract_field.full_name),
+                ));
+            }
+            Some(ScalarConstraint::Unsigned { min, max })
+        }
+        Some(ParsedInteger::Signed(_, _)) => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.INTEGER", contract_field.full_name),
+            ));
+        }
+    };
     let body_bound = max_physical.checked_mul(width);
     let node_bound = match termination {
         RepeatTermination::CountPrefix { prefix_bits } => {
@@ -5380,7 +5432,7 @@ fn lower_repeated_scalar(
             byte_order: ByteOrder::Big,
             bit_order: BitOrder::MsbFirst,
             at_bit: None,
-            constraint: None,
+            constraint,
             enum_id: None,
             enum_values: Vec::new(),
         },
