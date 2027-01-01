@@ -27,6 +27,29 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03b expansion rerun (2027-01-01)
+
+Candidate `f27d9816` produces [load-58-03b-20270101.tsv](load-58-03b-20270101.tsv).
+This supersedes the 8-success run for current admission evidence:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 17 |
+| Load failure | 41 |
+| Not attempted | 0 |
+
+New Load-success roots are AuthenticationFailure, AuthenticationResult,
+FiveGmmStatus, FiveGsmStatus, RelayAuthenticationRequest,
+RelayAuthenticationResponse, RelayKeyReject and SecurityModeReject, in addition
+to the prior eight. AuthenticationFailure has a separate real round-trip test
+for mandatory V `FiveGmmCause`; AuthenticationReject and AuthenticationRequest
+retain their byte tests. The other 14 Load-success roots are Load-only evidence.
+The remaining 41 fail at specific fields, led by eap_message, five_gsm_cause,
+extended_protocol_configuration_options and five_gsm_congestion_re_attempt_indicator.
+General C formation, multi-field structures, repetitions, layouts and many IE
+forms remain unadmitted, so 03c is still partial and 03d is not batch 06 acceptance.
+
 ## 03c/03d rerun (2027-01-01)
 
 Candidate `6b2e5d4e` produces [load-58-03c-20270101.tsv](load-58-03c-20270101.tsv).
