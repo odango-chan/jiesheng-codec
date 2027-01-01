@@ -84,7 +84,19 @@ def py(root,k):
                 expr=line.split()[0]+'.'+f
                 queries.append(('field',len(lines),expr.index('.')+1,stub,f,names[f]))
                 lines.append(expr)
-    assert len(queries)==2390,len(queries)
+    shared=path/'common/types_pb2.pyi'
+    cache[shared]=shared.read_text().splitlines()
+    rows={obj.name:next(d.lineno-1 for d in obj.body if isinstance(d,ast.AnnAssign) and d.target.id=='value')
+          for obj in ast.parse(shared.read_text()).body if isinstance(obj,ast.ClassDef)}
+    for fd in files.values():
+        for msg in fd.message_type:
+            for f in msg.field:
+                wrapper=f.type_name.split('.')[-1]
+                if wrapper not in rows or f.name=='for': continue
+                expr=fd.name[:-6]+'_pb2.'+msg.name+'().'+f.name+'.value'
+                queries.append(('value',len(lines),expr.rindex('.')+1,shared,'value',rows[wrapper]))
+                lines.append(expr)
+    assert len(queries)==2390+463,len(queries)
     shim=path/'access.py'
     shim.write_text('from nas_5gmm_ies_pb2 import FiveGsRegistrationType\ndef get_for(x: FiveGsRegistrationType) -> bool:\n    return getattr(x, "for").value\n')
     cache[shim]=shim.read_text().splitlines()
@@ -106,17 +118,21 @@ def py(root,k):
         counts[typ+'-'+result]+=1
     c.close()
     print('LSP',k,'pyright',dict(counts),flush=True)
-    assert counts['class-hit']==461 and counts['field-hit']==1929 and counts['shim-hit']==1
+    assert counts['class-hit']==461 and counts['field-hit']==1929 and counts['shim-hit']==1 and counts['value-hit']==463
 
 def buf(root,k):
     path=root/'buf-work'
     shutil.copytree(root/'src',path)
     (path/'buf.yaml').write_text('version: v2\nmodules:\n  - path: .\n')
     types={}
+    enums=set()
     for p in path.rglob('*.proto'):
+        if str(p.relative_to(path)) not in files and p.name not in ('types.proto','nas_rc1.proto'):
+            continue
         cache[p]=p.read_text().splitlines()
         for i,line in enumerate(cache[p]):
-            m=re.match(r'message (\w+) \{',line)
+            m=re.match(r'\s*(?:message|enum) (\w+) \{',line)
+            if m and 'enum ' in line: enums.add(m[1])
             if m: types[m[1]]=(p,i)
     c=Client(path,['buf','lsp','serve'])
     counts=Counter()
@@ -128,15 +144,15 @@ def buf(root,k):
             result=c.check(p,i,col,tgt,sym,idx)
             counts[group+'-'+result]+=1
         for i,line in enumerate(cache[p]):
-            m=re.match(r'^\s+(?:optional |repeated )?(\w+) \w+ = \d+(?: \[|;)',line)
+            m=re.match(r'^\s+(?:optional |repeated )?(\w+) \w+ = \d+\b',line)
             if m and m[1] in types:
                 tgt,idx=types[m[1]]
-                test('wrapper' if tgt.parent.name == 'common' else 'type',m.start(1),m[1],tgt,idx)
+                test('wrapper' if tgt.parent.name == 'common' else 'enum' if m[1] in enums else 'type',m.start(1),m[1],tgt,idx)
             for ext in re.finditer(r'\((M|O|C|SEND|COMPONENT)\)',line):
                 test('extension',ext.start(1),ext[1])
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
-    assert counts['wrapper-hit']==464 and counts['type-hit']==737 and counts['extension-hit']>0
+    assert counts['wrapper-hit']==464 and counts['type-hit']==737 and counts['extension-hit']==1608 and counts['enum-hit']==257
     assert all(x.endswith('-hit') for x in counts)
 
 
