@@ -1892,6 +1892,7 @@ fn nested_structured_body_inner(
                 message: child_id,
                 name: contract_field.full_name.clone(),
                 element_bits,
+                max_physical: u64::MAX,
                 body: Box::new(body),
             }));
         }

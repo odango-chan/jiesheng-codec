@@ -71,6 +71,7 @@ pub struct RepeatedMessageSpec {
     pub message: crate::value::MessageId,
     pub name: String,
     pub element_bits: u64,
+    pub max_physical: u64,
     pub body: Box<CheckedNode>,
 }
 

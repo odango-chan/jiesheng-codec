@@ -17,7 +17,7 @@ use jiesheng_core::execute::{
 };
 use jiesheng_core::ir::{PrimitiveType, SequenceTail};
 use jiesheng_core::plan::{PlanNode, PlanStore};
-use jiesheng_core::value::{Presence, Value};
+use jiesheng_core::value::{FieldMap, Presence, Value};
 use jiesheng_core::wire::{BitPos, Region};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16211,6 +16211,116 @@ message ChildB {
     crossed.insert(b_payload, Value::Bytes(vec![0xAA, 0xBB]));
     let error = encode_plan(&plan, &crossed, limits).unwrap_err();
     assert_eq!(error.code, Code::InvalidStructuredValue);
+}
+
+#[test]
+fn c6_end_terminated_fixed_message_list_round_trips_with_item_isolation() {
+    let source = r#"syntax = "proto3";
+package prm;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prm.ItemList" };
+message ItemList {
+  option (codec.SEQUENCE) = true;
+    repeated Item items = 1 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { END: true MAX_PHYSICAL: 4 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prm.ItemList").unwrap();
+    let item = plan.contract.message("prm.Item").unwrap();
+    let list_field = list.fields[0].id;
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x11, 0x22, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: vec![make_item(0x11), make_item(0x22), make_item(0x33)]
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(0x11), make_item(0x22), make_item(0x33)],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x11, 0x22, 0x33]);
+
+    let mut too_many = EncodeInput::new();
+    too_many.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![
+                make_item(0x11),
+                make_item(0x22),
+                make_item(0x33),
+                make_item(0x44),
+                make_item(0x55),
+            ],
+        ),
+    );
+    let error = encode_plan(&plan, &too_many, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+
+    let mut empty = EncodeInput::new();
+    empty.insert(list_field, Value::repeated(list_field, Vec::new()));
+    let error = encode_plan(&plan, &empty, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+
+    let decode_empty = decode_plan(&plan, &[], limits).unwrap_err();
+    assert_eq!(decode_empty.code, Code::InvalidLength);
+
+    let allow_empty = source.replace("END: true", "END: true ALLOW_EMPTY: true");
+    let bytes = compile_authoring(&allow_empty);
+    let error = PlanStore::default()
+        .load(
+            "empty-message-list.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+
+    let missing_bound = source.replace(" MAX_PHYSICAL: 4", "");
+    let bytes = compile_authoring(&missing_bound);
+    let error = PlanStore::default()
+        .load(
+            "unbounded-message-list.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
 
 fn nas_entry_descriptor(name: &str) -> Vec<u8> {

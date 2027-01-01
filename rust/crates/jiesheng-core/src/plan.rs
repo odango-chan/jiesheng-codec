@@ -15,8 +15,8 @@ use crate::ir::{
     ArithmeticOp, BitStringSpec, BoolExpr, CheckOperand, CheckTest, CheckedIr, CheckedMessage,
     CheckedNode, ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec,
     InlineChoiceSpec, LengthOctetsSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec,
-    PrimitiveType, RepeatTermination, RepeatedScalarSpec, RestOctetsSpec, ScalarConstraint,
-    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
+    PrimitiveType, RepeatTermination, RepeatedMessageSpec, RepeatedScalarSpec, RestOctetsSpec,
+    ScalarConstraint, SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -128,6 +128,7 @@ pub enum PlanNode {
         message: crate::value::MessageId,
         name: String,
         element_bits: u64,
+        max_physical: u64,
         body: NodeId,
     },
     RepeatedPrefixedMessage {
@@ -5852,6 +5853,227 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
     }
 }
 
+fn lower_repeated_message(
+    artifact: &str,
+    budget: Budget,
+    contract: &SourceContract,
+    contract_field: &ContractField,
+    source: &crate::descriptor::FieldDescriptor,
+    tables: &BTreeMap<String, TableSpec>,
+) -> Result<Option<RepeatedMessageSpec>, DescriptorError> {
+    if contract_field.label != crate::descriptor::Label::Repeated
+        || contract_field.kind != FieldKind::Message
+    {
+        return Ok(None);
+    }
+    if contract_field.proto3_optional
+        || contract_field.real_oneof.is_some()
+        || contract_field.extendee.is_some()
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let Some(TypeRef::Message(message)) = contract_field.type_ref else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            contract_field.full_name.clone(),
+        ));
+    };
+    let mut saw_sequence = false;
+    let mut end = None;
+    let mut max_physical = None;
+    for option in codec_options(&source.options.decoded) {
+        match option_suffix(&option.extension) {
+            "FRAME" => {}
+            "SEQUENCE_OF" => {
+                if saw_sequence {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                saw_sequence = true;
+                let Some(fields) = option_message_fields(option) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        contract_field.full_name.clone(),
+                    ));
+                };
+                for field in fields {
+                    match field.name.as_str() {
+                        "END" => {
+                            let DecodedValue::Bool(value) = field.value else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            };
+                            if end.replace(value).is_some() {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            }
+                        }
+                        "ALLOW_EMPTY" => {
+                            let DecodedValue::Bool(value) = field.value else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            };
+                            if value {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::UnsupportedRequiredConstruct,
+                                    contract_field.full_name.clone(),
+                                ));
+                            }
+                        }
+                        "MAX_PHYSICAL" => {
+                            let DecodedValue::Uint64(value) = field.value else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            };
+                            if max_physical.replace(value).is_some() {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            }
+                        }
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                contract_field.full_name.clone(),
+                            ));
+                        }
+                    }
+                }
+            }
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+        }
+    }
+    if !saw_sequence || end != Some(true) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    let Some(max_physical) = max_physical.filter(|value| *value > 0) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    };
+    let mut element_field = contract_field.clone();
+    element_field.label = crate::descriptor::Label::Optional;
+    element_field.real_oneof = None;
+    let mut element_source = source.clone();
+    element_source
+        .options
+        .decoded
+        .retain(|option| option_suffix(&option.extension) != "SEQUENCE_OF");
+    let child = lower_message_call(
+        artifact,
+        budget,
+        contract,
+        &element_field,
+        &element_source,
+        tables,
+        false,
+        None,
+        None,
+        &[],
+    )?;
+    let CheckedNode::MessageCall { region_bits, .. } = &child else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    };
+    let element_bits = *region_bits;
+    if element_bits == 0 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
+    }
+    if max_physical.checked_mul(element_bits).is_none() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::ArithmeticOverflow,
+            contract_field.full_name.clone(),
+        ));
+    }
+    Ok(Some(RepeatedMessageSpec {
+        field: contract_field.id,
+        message,
+        name: contract_field.full_name.clone(),
+        element_bits,
+        max_physical,
+        body: Box::new(child),
+    }))
+}
+
 fn lower_repeated_scalar(
     artifact: &str,
     budget: Budget,
@@ -7231,6 +7453,52 @@ fn lower_sequence(
             field_index += 1;
             continue;
         }
+        if contract_field.label == crate::descriptor::Label::Repeated
+            && contract_field.kind == FieldKind::Message
+        {
+            if group.is_some() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            let repeated = lower_repeated_message(
+                artifact,
+                budget,
+                contract,
+                contract_field,
+                source_field,
+                tables,
+            )?
+            .ok_or_else(|| {
+                plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                )
+            })?;
+            if field_index.checked_add(1) != Some(contract_message.fields.len()) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            children.push(CheckedNode::RepeatedMessage(repeated));
+            presence_fields.insert(
+                short_field_name(&contract_field.name).to_string(),
+                contract_field.id,
+            );
+            field_index += 1;
+            continue;
+        }
         if let Some(repeated) = lower_repeated_scalar(
             artifact,
             budget,
@@ -8519,6 +8787,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 message: spec.message,
                 name: spec.name.clone(),
                 element_bits: spec.element_bits,
+                max_physical: spec.max_physical,
                 body,
             });
             id

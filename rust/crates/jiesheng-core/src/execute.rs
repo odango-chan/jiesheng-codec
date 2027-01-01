@@ -1700,7 +1700,12 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
         }
         PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
         PlanNode::GuardedNode { child, .. } => node_bits(plan, *child),
-        PlanNode::RepeatedMessage { .. } | PlanNode::RepeatedPrefixedMessage { .. } => None,
+        PlanNode::RepeatedMessage {
+            element_bits,
+            max_physical,
+            ..
+        } => max_physical.checked_mul(*element_bits),
+        PlanNode::RepeatedPrefixedMessage { .. } => None,
         PlanNode::RepeatedScalar(spec) => {
             let body = spec.max_physical.checked_mul(spec.element.width)?;
             match spec.termination {
@@ -2997,12 +3002,16 @@ fn decode_node<'p, 'root>(
             message,
             name,
             element_bits,
+            max_physical,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
             let mut items = Vec::new();
             while call.cursor_pos().0 < frame.region().end().0 {
                 let item_start = call.cursor_pos();
+                if items.len() as u64 >= *max_physical {
+                    return Err(fail(call, &site, Code::InvalidCount, Some(item_start)));
+                }
                 let remaining = frame
                     .region()
                     .end()
@@ -5862,6 +5871,7 @@ fn encode_node<'p, 'root>(
             message,
             name,
             element_bits,
+            max_physical,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -5882,6 +5892,14 @@ fn encode_node<'p, 'root>(
                     call,
                     &site,
                     Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                ));
+            }
+            if items.len() as u64 > *max_physical {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidCount,
                     Some(BitOffset(*offset)),
                 ));
             }
