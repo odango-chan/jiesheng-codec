@@ -1634,7 +1634,7 @@ message UrspRuleEnforcementReports {
 
 message UrspRuleEnforcementReport {
   uint32 number_of_connection_capability_identifiers = 1
-      [features.field_presence = IMPLICIT, (COMPONENT) = {bit_width: 8 value_source: "derived"}];
+      [features.field_presence = IMPLICIT, (COMPONENT) = {bit_width: 8 value_source: "derived" value_min: 1}];
   repeated ConnectionCapabilityIdentifier connection_capability_identifiers = 2
       [(COMPONENT) = {
         count_source_field: "number_of_connection_capability_identifiers"
@@ -2450,7 +2450,7 @@ message RemoteUeContextList {
 
   // Remote UE contexts: each starts with its own one-octet length so the list
   // can be walked without relying on the count alone.
-  repeated RemoteUeContext remote_ue_contexts = 2;
+  repeated RemoteUeContext remote_ue_contexts = 2 [(COMPONENT) = {count_source_field: "number_of_remote_ue_contexts"}];
 
   reserved 3 to 22;
 }
@@ -2886,7 +2886,7 @@ message MbsSecurityContainer {
         value_min: 0
         value_max: 255
       }];
-  repeated MbsSecurityKeysSet mbs_security_keys_sets = 2;
+  repeated MbsSecurityKeysSet mbs_security_keys_sets = 2 [(COMPONENT) = {count_source_field: "number_of_mbs_security_keys_sets"}];
   reserved 3 to 22;
 }
 
@@ -3350,7 +3350,7 @@ message N3qaiEntry {
       }];
 
   // QFI list: one octet per QoS flow identifier, each carrying a QFI value.
-  repeated N3qaiQosFlowIdentifier qfis = 2;
+  repeated N3qaiQosFlowIdentifier qfis = 2 [(COMPONENT) = {count_source_field: "number_of_qfis"}];
 
   // Octet after the QFI list: number of N3QAI parameters in the parameter list.
   uint32 number_of_n3qai_parameters = 3
@@ -3362,7 +3362,7 @@ message N3qaiEntry {
 
   // N3QAI parameter list: each parameter is an identifier octet, a length
   // octet and the parameter contents.
-  repeated N3qaiParameter parameters = 4;
+  repeated N3qaiParameter parameters = 4 [(COMPONENT) = {count_source_field: "number_of_n3qai_parameters"}];
 
   reserved 5 to 24;
 }
@@ -3661,7 +3661,7 @@ message RtpPayloadInformation {
         value_min: 0
         value_max: 255
       }];
-  repeated RtpPayloadType rtp_payload_types = 3;
+  repeated RtpPayloadType rtp_payload_types = 3 [(COMPONENT) = {count_source_field: "number_of_rtp_payload_types"}];
   reserved 4 to 23;
 }
 

@@ -129,7 +129,12 @@ totals = Counter()
 for name, m in after.items():
     prior = previous_types[name]
     assert list(fields(prior)) == list(fields(m))
-    assert prior.oneof_decl == m.oneof_decl and prior.enum_type == m.enum_type
+    choice = name == 'PayloadContainer'
+    if choice:
+        assert not prior.oneof_decl and [o.name for o in m.oneof_decl] == ['content']
+    else:
+        assert prior.oneof_decl == m.oneof_decl
+    assert prior.enum_type == m.enum_type
     assert prior.reserved_range == m.reserved_range and prior.reserved_name == m.reserved_name
     assert fixed(prior) == fixed(m)
     for f, d in zip(m.field, prior.field):
@@ -137,14 +142,23 @@ for name, m in after.items():
         a, b = deepcopy(f), deepcopy(d)
         a.ClearField('options')
         b.ClearField('options')
+        if choice:
+            assert a.HasField('oneof_index') and a.oneof_index == 0 and not b.HasField('oneof_index')
+            a.ClearField('oneof_index')
         assert a == b, k
         assert f.options.Extensions[nas.SEND] == d.options.Extensions[nas.SEND]
-        assert [f.options.HasExtension(r) for r in ROLES[:3]] == [d.options.HasExtension(r) for r in ROLES[:3]]
+        if choice:
+            assert d.options.HasExtension(nas.C) and not any(f.options.HasExtension(r) for r in ROLES)
+        else:
+            assert [f.options.HasExtension(r) for r in ROLES[:3]] == [d.options.HasExtension(r) for r in ROLES[:3]]
         p, q = opt(f), opt(d)
         for key in ('format', 'iei', 'wire_role', 'value_bits', 'value_min', 'value_max',
                     'value_min_octets', 'value_max_octets', 'bit_msb', 'bit_octet',
                     'discriminator', 'discriminator_kind', 'discriminator_source_field'):
-            assert getattr(p, key) == getattr(q, key), (k, key)
+            if key == 'value_min' and k == ('UrspRuleEnforcementReport', 'number_of_connection_capability_identifiers'):
+                assert p.value_min == 1 and not q.HasField(key)
+            else:
+                assert getattr(p, key) == getattr(q, key), (k, key)
         if p.bit_width != q.bit_width:
             assert not q.bit_width and p.bit_width
             replacements.append(['.'.join(k), p.bit_width])
@@ -340,6 +354,70 @@ for wrapped, catalog, owners, spans, codec in [
 # The baseline is only the oracle. Do not feed its branches into the draft.
 reg = {r.id: r for r in previous['nas_rules.proto'].options.Extensions[nas.MODULE].rules}
 assert len(reg) == 833
+# Compare at-most-one value states. PB assignment replaces a previous arm;
+# this does not validate the enclosing NAS selector or reject duplicated input.
+exclusion = reg['R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY'].consistency
+group = draft_classes['PayloadContainer'].DESCRIPTOR.oneofs_by_name['content']
+assert {f.name for f in group.fields} == {x.field for x in exclusion.fields}
+for mask in range(8):
+    obj = draft_classes['PayloadContainer']()
+    for i, field in enumerate(group.fields):
+        if mask & (1 << i):
+            if field.message_type:
+                getattr(obj, field.name).SetInParent()
+            else:
+                setattr(obj, field.name, b'')
+    restored = copy_pb(obj)
+    image = sum(1 << i for i, f in enumerate(group.fields) if restored.HasField(f.name))
+    assert (image == mask) == (mask.bit_count() <= 1)
+    cases['choice_masks'] += 1
+
+# Reconstruct a direct count domain without relying on property spelling.
+for rule in reg.values():
+    if not rule.HasField('count') or rule.count.cases:
+        continue
+    rel = rule.count
+    assert rel.list_field.message == rel.count_field.message
+    owner = after[rel.list_field.message.split('.')[-1]]
+    fs = fields(owner)
+    items = fs[rel.list_field.field]
+    source = opt(items).count_source_field
+    assert items.label == items.LABEL_REPEATED and source == rel.count_field.field
+    spec = opt(fs[source])
+    low = spec.value_min
+    high = spec.value_max if spec.HasField('value_max') else (1 << spec.bit_width)-1
+    assert (low, high) == (rel.min_count, rel.max_count), rule.id
+    cases['local_count_domains'] += 1
+assert cases['local_count_domains'] == 25
+
+# Flat NAS framing only. Body bytes are opaque. Check prefix construction
+# against dev and parse back with candidate options at each LV/TLV site.
+for owner, m in after.items():
+    if not m.options.HasExtension(nas.MESSAGE):
+        continue
+    for f in m.field:
+        orig = opt(fields(before[owner])[f.name])
+        form = orig.format
+        if form not in (nas.LV, nas.LV_E, nas.TLV, nas.TLV_E):
+            continue
+        p = opt(f)
+        tag = bytes([orig.iei]) if form in (nas.TLV, nas.TLV_E) else b''
+        size = 2 if form in (nas.LV_E, nas.TLV_E) else 1
+        cases['length_sites'] += 1
+        for n in (0, 1, 255) if size == 1 else (0, 1, 255, 256, 65535):
+            data = b'\xa5'*n
+            frame = tag + n.to_bytes(size, 'big') + data
+            offset = int(p.format in (nas.TLV, nas.TLV_E))
+            width = 1 + int(p.format in (nas.TLV_E, nas.LV_E))
+            if offset:
+                assert frame[0] == p.iei
+            length = int.from_bytes(frame[offset:offset+width], 'big')
+            body = frame[offset+width:offset+width+length]
+            assert length == n and body == data
+            prefix = bytes([p.iei]) if offset else b''
+            assert prefix + len(body).to_bytes(width, 'big') + body == frame
+            cases['framing_probes'] += 1
+
 witness = reg['R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI'].condition
 assert len(witness.bindings) == 2
 for flags in range(4):
@@ -382,7 +460,7 @@ for row in rule.cases:
                          expected=wire.hex(), fixed_width=encoded.hex(), read_length=observed_length))
 assert cases['epco_width_delta'] == 11 and cases['predicate_required'] == 12
 print('Registry-free finite tests, expected differences included', cases, flush=True)
-print('NON-EQUIVALENT: fixed ePCO width is direction-blind. PB alone does not enforce VLAN relations.')
+print('::warning::NON-EQUIVALENT: fixed ePCO width is direction-blind. PB alone does not enforce VLAN relations.')
 output = root/'comparison'
 output.mkdir(exist_ok=True)
 (output/'results.json').write_text(json.dumps(dict(

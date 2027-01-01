@@ -152,7 +152,7 @@ def buf(root,k):
                 test('extension',ext.start(1),ext[1])
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
-    assert counts['wrapper-hit']==464 and counts['type-hit']==737 and counts['extension-hit']==1496 and counts['enum-hit']==257
+    assert counts['wrapper-hit']==464 and counts['type-hit']==737 and counts['extension-hit']==1498 and counts['enum-hit']==257
     assert all(x.endswith('-hit') for x in counts)
 
 

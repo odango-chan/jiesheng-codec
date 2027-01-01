@@ -2307,9 +2307,13 @@ message PayloadContainer {
 
     notes: "The value part is the payload container contents (octet 4 to octet n). Its interpretation depends on the Payload container type IE (clause 9.11.3.40) of the same message: container type 10 (Event notification) is the event notification structure of figures 9.11.3.39.1A and 9.11.3.39.1B and container type 15 (Multiple payloads) is the entry structure of figures 9.11.3.39.2 to 9.11.3.39.4. Contents of the other container types are owned by their respective clauses and specifications and are carried as a delegated payload bounded by the type 6 length."
   };
-  PayloadContainerEventNotification event_notification = 1 [(C) = {}];
-  PayloadContainerMultiplePayloads multiple_payloads = 2 [(C) = {}];
-  bytes payload_content = 3 [(C) = {}];
+  // The enclosing payload type selects the interpretation. The oneof
+  // enforces mutual exclusion only, including the case of no selection.
+  oneof content {
+    PayloadContainerEventNotification event_notification = 1;
+    PayloadContainerMultiplePayloads multiple_payloads = 2;
+    bytes payload_content = 3;
+  }
   reserved 4 to 23;
 }
 
