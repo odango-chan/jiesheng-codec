@@ -4941,6 +4941,8 @@ fn lower_repeated_scalar(
     let mut marker_parent = None;
     let mut end = None;
     let mut allow_empty = false;
+    let mut little_endian = false;
+    let mut lsb_first = false;
     let mut integer = None;
     let mut boolean = None;
     let mut size = None;
@@ -4948,6 +4950,54 @@ fn lower_repeated_scalar(
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
+            "LAYOUT" => {
+                let DecodedValue::Message { fields, .. } = &option.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.LAYOUT", contract_field.full_name),
+                    ));
+                };
+                for field in fields {
+                    match field.name.as_str() {
+                        "LITTLE_ENDIAN" => match field.value {
+                            DecodedValue::Bool(value) => little_endian = value,
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.LITTLE_ENDIAN", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        "LSB_FIRST" => match field.value {
+                            DecodedValue::Bool(value) => lsb_first = value,
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.LSB_FIRST", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                format!("{}.LAYOUT.{}", contract_field.full_name, field.name),
+                            ));
+                        }
+                    }
+                }
+            }
             "BITS" => match option.value {
                 DecodedValue::Uint32(value) => width = Some(u64::from(value)),
                 _ => {
@@ -5539,12 +5589,30 @@ fn lower_repeated_scalar(
         }
     };
     let (enum_id, enum_values) = if primitive == PrimitiveType::Enum {
+        if little_endian || lsb_first {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
         let (enum_id, enum_values) =
             lower_enum_mapping(artifact, budget, contract, contract_field, width)?;
         (Some(enum_id), enum_values)
     } else {
         (None, Vec::new())
     };
+    if little_endian && (width % 8 != 0 || primitive == PrimitiveType::Boolean) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("{}.LAYOUT.LITTLE_ENDIAN", contract_field.full_name),
+        ));
+    }
     let body_bound = max_physical.checked_mul(width);
     let node_bound = match termination {
         RepeatTermination::CountPrefix { prefix_bits } => {
@@ -5579,8 +5647,16 @@ fn lower_repeated_scalar(
             name: contract_field.full_name.clone(),
             width,
             primitive,
-            byte_order: ByteOrder::Big,
-            bit_order: BitOrder::MsbFirst,
+            byte_order: if little_endian {
+                ByteOrder::Little
+            } else {
+                ByteOrder::Big
+            },
+            bit_order: if lsb_first {
+                BitOrder::LsbFirst
+            } else {
+                BitOrder::MsbFirst
+            },
             at_bit: None,
             constraint,
             enum_id,

@@ -10216,3 +10216,158 @@ fn c3_included_bits_rejects_non_suffix_sums_at_load() {
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
+
+fn repeated_layout_source() -> &'static str {
+    r#"syntax = "proto3";
+package prl;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prl.RepeatLayout" };
+message RepeatLayout {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 little = 1 [(codec.BITS) = 16, (codec.LAYOUT) = { LITTLE_ENDIAN: true }, (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }];
+  repeated uint32 lsb = 2 [(codec.BITS) = 8, (codec.LAYOUT) = { LSB_FIRST: true }, (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c6_repeated_scalar_elements_use_declared_byte_and_bit_order() {
+    let (bytes, plan) = authoring_plan(repeated_layout_source());
+    let message = plan.contract.message("prl.RepeatLayout").unwrap();
+    let (little, lsb, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let wire = [2, 0x34, 0x12, 0xCD, 0xAB, 2, 0x48, 0x44, 0x33];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(72));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(little),
+        Some(&Presence::Present(Value::Repeated {
+            field: little,
+            items: vec![
+                Value::uint(16, 0x1234).unwrap(),
+                Value::uint(16, 0xABCD).unwrap()
+            ]
+        }))
+    );
+    assert_eq!(
+        fields.get(lsb),
+        Some(&Presence::Present(Value::Repeated {
+            field: lsb,
+            items: vec![Value::uint(8, 0x12).unwrap(), Value::uint(8, 0x22).unwrap()]
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x33
+        }))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 83);
+    let mut input = EncodeInput::new();
+    input.insert(
+        little,
+        Value::repeated(
+            little,
+            vec![
+                Value::uint(16, 0x1234).unwrap(),
+                Value::uint(16, 0xABCD).unwrap(),
+            ],
+        ),
+    );
+    input.insert(
+        lsb,
+        Value::repeated(
+            lsb,
+            vec![Value::uint(8, 0x12).unwrap(), Value::uint(8, 0x22).unwrap()],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 83);
+}
+
+fn repeated_layout_reject_source(field: &str) -> String {
+    format!(
+        r#"syntax = "proto3";
+package prj;
+import "core/options.proto";
+option (codec.PROFILE) = {{ VERSION: "RC1" ROOT: ".prj.BadLayout" }};
+message BadLayout {{
+  option (codec.SEQUENCE) = true;
+  {field}
+}}
+"#
+    )
+}
+
+#[test]
+fn c6_repeated_scalar_layout_rejects_unsupported_or_invalid_elements_at_load() {
+    let cases = [
+        (
+            "repeated uint32 values = 1 [(codec.BITS) = 5, (codec.LAYOUT) = { LITTLE_ENDIAN: true }, (codec.SEQUENCE_OF) = { COUNT: { FIXED: 2 } }];",
+            Code::InvalidSource,
+        ),
+        (
+            "repeated bool values = 1 [(codec.BITS) = 1, (codec.LAYOUT) = { LITTLE_ENDIAN: true }, (codec.SEQUENCE_OF) = { COUNT: { FIXED: 1 } }];",
+            Code::InvalidSource,
+        ),
+        (
+            "repeated uint32 values = 1 [(codec.BITS) = 8, (codec.LAYOUT) = { GROUP_BITS: 8 }, (codec.SEQUENCE_OF) = { COUNT: { FIXED: 1 } }];",
+            Code::UnsupportedRequiredConstruct,
+        ),
+        (
+            "repeated uint32 values = 1 [(codec.BITS) = 8, (codec.LAYOUT) = { AT_BIT: 8 }, (codec.SEQUENCE_OF) = { COUNT: { FIXED: 1 } }];",
+            Code::UnsupportedRequiredConstruct,
+        ),
+    ];
+    for (field, expected) in cases {
+        let source = repeated_layout_reject_source(field);
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "repeated-layout.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, expected, "field: {field}");
+    }
+
+    let enum_source = r#"syntax = "proto3";
+package prj;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prj.BadEnumLayout" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+}
+message BadEnumLayout {
+  option (codec.SEQUENCE) = true;
+  repeated Color values = 1 [(codec.BITS) = 4, (codec.LAYOUT) = { LSB_FIRST: true }, (codec.SEQUENCE_OF) = { COUNT: { FIXED: 1 } }];
+}
+"#;
+    let bytes = compile_authoring(enum_source);
+    let error = PlanStore::default()
+        .load(
+            "repeated-enum-layout.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
