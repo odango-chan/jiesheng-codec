@@ -1654,6 +1654,7 @@ The source denotes the existing relations of that unique interpretation with pro
 
 A member with an unbound selector or extent has no such completion. Even when a local member has a unique interpretation, a complete unsupported profile stays unsupported. An in-memory erasure experiment or successful PB round trip proves neither whole-profile admission nor plan equivalence.
 
+<a id="correspondence-for-proposed-value-shorthand"></a>
 ### Correspondence for proposed value shorthand
 
 For a [single-value wrapper](type-system.md#sized-values), relate absent to absent and a present scalar x to exactly a present wrapper containing a present value x in the same abstract domain. Lift pointwise through ordered members, selected alternatives and list positions. This mapping is partial on PB objects. Reject an empty wrapper and retain the original distinction between a missing required value and a present invalid one. A bit vector and an integer with the same wire image do not establish a cross-domain correspondence.

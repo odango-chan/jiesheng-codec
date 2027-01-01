@@ -358,6 +358,55 @@ def lists(types,remaining,cost):
     return rows,prefixes
 
 
+
+def final_bytes(types,labels,cost):
+    # Hypothesis only: the penultimate derived value prefixes exactly the
+    # final bytes. Do not infer the target from an identifier or comment.
+    reports = []
+    for k,m in types.items():
+        if len(m.field)<2:
+            continue
+        f,g = m.field[-2:]
+        if labels.get((k,f.name))!='other-derived' or g.type!=g.TYPE_BYTES:
+            continue
+        if any(x.HasField('oneof_index') or x.label==x.LABEL_REPEATED or
+               x.options.HasExtension(nas.C) or x.options.HasExtension(nas.O) for x in (f,g)):
+            continue
+        p,q = options(f),options(g)
+        if set(facts(q))-{'value_min','value_max'}:
+            continue
+        n = p.bit_width
+        assert n in (8,16)
+        lo = max(p.value_min,q.value_min)
+        hi = min([2**n-1]+[a.value_max for a in (p,q) if a.HasField('value_max')])
+        assert lo<=hi
+        for length in range((1<<n)+1):
+            ref = length<1<<n and all(a.value_min<=length and
+                    (not a.HasField('value_max') or length<=a.value_max) for a in (p,q))
+            assert ref==(lo<=length<=hi)
+            cost['length_domain_checks'] += 1
+        for length in sorted({lo,hi,(lo+hi)//2}):
+            payload = bytes([69])*length
+            old = length.to_bytes(n//8,'big')+payload
+            prefix = image('uint',n,len(payload))
+            assert int(prefix,2).to_bytes(n//8,'big')+payload==old
+            # End is independent of the valid bytes that follow.
+            def split(stream,end):
+                if end<n//8:
+                    return None
+                size = int.from_bytes(stream[:n//8],'big')
+                if not lo<=size<=hi or size>end-n//8:
+                    return None
+                return stream[n//8:n//8+size],n//8+size
+            full = old+b'\xff\xaa'
+            assert split(full,len(full))==(payload,len(old))
+            assert split(full,len(old)-1) is None
+            cost['length_frames'] += 1
+        reports.append(dict(owner=k,source=f.name,target=g.name,width=n,low=lo,high=hi,
+                            status='requires independent target and octet unit'))
+    cost['terminal_bytes'] = len(reports)
+    return reports
+
 def audit(out,dest,entries):
     baseline = FileDescriptorSet.FromString((out/'candidate/gen/all.pb').read_bytes())
     with (dest/'components-all.csv').open() as fh:
@@ -462,6 +511,11 @@ def audit(out,dest,entries):
     assert paths['trial']==sum(int(rows[key]['expanded']) for key in chosen)
     refined = rerun(out,baseline,chosen,Counter(),rows,reach)
     print('Residual refined',dict(refined['validation']),flush=True)
+    save(dest,'residual-lengths',final_bytes(original,labels,cost))
+    rest = Counter(labels[key] for key,r in rows.items() if not r['refined_trial'])
+    assert sum(rest.values())+refined['validation']['trial_sites']==521
+    refined['outstanding'] = rest
+    print('Residual outstanding',dict(rest),flush=True)
     save(dest,'residual-521',list(rows.values()))
     save(dest,'residual-reach',reach)
     cost['trial_roots'] = sum(r['trial']>0 for r in reach)
