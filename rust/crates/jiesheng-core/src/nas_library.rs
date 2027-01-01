@@ -2324,6 +2324,8 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                         children.push(CheckedNode::PrefixedMessageCall {
                             message: message_id,
                             full_name: field.full_name.clone(),
+                            field: contract_field.id,
+                            scoped: false,
                             prefix_bits: if field.component.format == Some(4) {
                                 8
                             } else {

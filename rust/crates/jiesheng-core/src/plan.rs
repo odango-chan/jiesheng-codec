@@ -89,6 +89,8 @@ pub enum PlanNode {
     LengthMessageCall {
         message: crate::value::MessageId,
         full_name: String,
+        field: crate::value::FieldId,
+        scoped: bool,
         region_bits: Option<u64>,
         length_field: crate::value::FieldId,
         length_width: u64,
@@ -100,6 +102,8 @@ pub enum PlanNode {
     PrefixedMessageCall {
         message: crate::value::MessageId,
         full_name: String,
+        field: crate::value::FieldId,
+        scoped: bool,
         prefix_bits: u64,
         unit_bits: u64,
         included_bits: u64,
@@ -2196,6 +2200,8 @@ fn lower_message_call(
                 return Ok(CheckedNode::LengthMessageCall {
                     message: message_id,
                     full_name: child.full_name.clone(),
+                    field: contract_field.id,
+                    scoped: false,
                     region_bits: Some(body_bits),
                     length_field: length.field,
                     length_width: length.width,
@@ -2227,6 +2233,8 @@ fn lower_message_call(
                 return Ok(CheckedNode::LengthMessageCall {
                     message: message_id,
                     full_name: child.full_name.clone(),
+                    field: contract_field.id,
+                    scoped: false,
                     region_bits: None,
                     length_field: length.field,
                     length_width: length.width,
@@ -2277,6 +2285,8 @@ fn lower_message_call(
                 return Ok(CheckedNode::PrefixedMessageCall {
                     message: message_id,
                     full_name: child.full_name.clone(),
+                    field: contract_field.id,
+                    scoped: false,
                     prefix_bits,
                     unit_bits,
                     included_bits,
@@ -2323,6 +2333,8 @@ fn lower_message_call(
                 return Ok(CheckedNode::PrefixedMessageCall {
                     message: message_id,
                     full_name: child.full_name.clone(),
+                    field: contract_field.id,
+                    scoped: false,
                     prefix_bits,
                     unit_bits,
                     included_bits,
@@ -6151,14 +6163,32 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
             field,
             scoped: true,
             ..
+        }
+        | CheckedNode::LengthMessageCall {
+            field,
+            scoped: true,
+            ..
+        }
+        | CheckedNode::PrefixedMessageCall {
+            field,
+            scoped: true,
+            ..
         } => push_field(out, *field),
         CheckedNode::MessageCall {
             body,
             scoped: false,
             ..
         }
-        | CheckedNode::LengthMessageCall { body, .. }
-        | CheckedNode::PrefixedMessageCall { body, .. } => collect_checked_fields(body, out),
+        | CheckedNode::LengthMessageCall {
+            body,
+            scoped: false,
+            ..
+        }
+        | CheckedNode::PrefixedMessageCall {
+            body,
+            scoped: false,
+            ..
+        } => collect_checked_fields(body, out),
         CheckedNode::SpanAssert { carrier, body } => {
             push_field(out, carrier.field);
             push_field(out, body.field);
@@ -8012,14 +8042,24 @@ fn collect_unconditional_scalar_specs(node: &CheckedNode, out: &mut Vec<Primitiv
     match node {
         CheckedNode::Primitive(spec) => out.push(spec.clone()),
         CheckedNode::AtomicGroup { members, .. } => out.extend(members.iter().cloned()),
-        CheckedNode::MessageCall { scoped: true, .. } => {}
+        CheckedNode::MessageCall { scoped: true, .. }
+        | CheckedNode::LengthMessageCall { scoped: true, .. }
+        | CheckedNode::PrefixedMessageCall { scoped: true, .. } => {}
         CheckedNode::MessageCall {
             body,
             scoped: false,
             ..
         }
-        | CheckedNode::LengthMessageCall { body, .. }
-        | CheckedNode::PrefixedMessageCall { body, .. } => {
+        | CheckedNode::LengthMessageCall {
+            body,
+            scoped: false,
+            ..
+        }
+        | CheckedNode::PrefixedMessageCall {
+            body,
+            scoped: false,
+            ..
+        } => {
             collect_unconditional_scalar_specs(body, out);
         }
         CheckedNode::ScalarSpanAssert { carrier, body, .. } => {
@@ -8375,7 +8415,9 @@ fn lower_sequence(
                 )?;
                 if scoped_message_fields[field_index] {
                     match &mut child {
-                        CheckedNode::MessageCall { field, scoped, .. } => {
+                        CheckedNode::MessageCall { field, scoped, .. }
+                        | CheckedNode::LengthMessageCall { field, scoped, .. }
+                        | CheckedNode::PrefixedMessageCall { field, scoped, .. } => {
                             *field = contract_field.id;
                             *scoped = true;
                         }
@@ -8783,7 +8825,9 @@ fn lower_sequence(
             )?;
             if scoped_message_fields[field_index] {
                 match &mut child {
-                    CheckedNode::MessageCall { field, scoped, .. } => {
+                    CheckedNode::MessageCall { field, scoped, .. }
+                    | CheckedNode::LengthMessageCall { field, scoped, .. }
+                    | CheckedNode::PrefixedMessageCall { field, scoped, .. } => {
                         *field = contract_field.id;
                         *scoped = true;
                     }
@@ -9806,6 +9850,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::LengthMessageCall {
             message,
             full_name,
+            field,
+            scoped,
             region_bits,
             length_field,
             length_width,
@@ -9819,6 +9865,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             nodes.push(PlanNode::LengthMessageCall {
                 message: *message,
                 full_name: full_name.clone(),
+                field: *field,
+                scoped: *scoped,
                 region_bits: *region_bits,
                 length_field: *length_field,
                 length_width: *length_width,
@@ -9832,6 +9880,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::PrefixedMessageCall {
             message,
             full_name,
+            field,
+            scoped,
             prefix_bits,
             unit_bits,
             included_bits,
@@ -9846,6 +9896,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             nodes.push(PlanNode::PrefixedMessageCall {
                 message: *message,
                 full_name: full_name.clone(),
+                field: *field,
+                scoped: *scoped,
                 prefix_bits: *prefix_bits,
                 unit_bits: *unit_bits,
                 included_bits: *included_bits,

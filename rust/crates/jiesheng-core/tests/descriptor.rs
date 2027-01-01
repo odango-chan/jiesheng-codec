@@ -14570,6 +14570,137 @@ message Child {
 }
 
 #[test]
+fn c8_scoped_duplicate_message_instances_with_prefix_frames() {
+    let source = r#"syntax = "proto3";
+package pmp;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmp.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Child first = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+  Child second = 2 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+message Child {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmp.Outer").unwrap();
+    let child = plan.contract.message("pmp.Child").unwrap();
+    let (first, second) = (outer.fields[0].id, outer.fields[1].id);
+    let child_value = child.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_child = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            child_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: child.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x01, 0x11, 0x01, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(first),
+        Some(&Presence::Present(make_child(0x11)))
+    );
+    assert_eq!(
+        fields.get(second),
+        Some(&Presence::Present(make_child(0x22)))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(first, make_child(0x11));
+    input.insert(second, make_child(0x22));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x11, 0x01, 0x22]);
+
+    let mut missing = EncodeInput::new();
+    missing.insert(first, make_child(0x11));
+    let error = encode_plan(&plan, &missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+}
+
+#[test]
+fn c8_scoped_duplicate_message_instances_with_length_frames() {
+    let source = r#"syntax = "proto3";
+package pml;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pml.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 length_one = 1 [(codec.BITS) = 8];
+  Child first = 2 [(codec.FRAME) = { LENGTH: { REF: "length_one" } }];
+  uint32 length_two = 3 [(codec.BITS) = 8];
+  Child second = 4 [(codec.FRAME) = { LENGTH: { REF: "length_two" } }];
+}
+message Child {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pml.Outer").unwrap();
+    let child = plan.contract.message("pml.Child").unwrap();
+    let (length_one, first, length_two, second) = (
+        outer.fields[0].id,
+        outer.fields[1].id,
+        outer.fields[2].id,
+        outer.fields[3].id,
+    );
+    let child_value = child.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_child = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            child_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: child.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x01, 0x11, 0x01, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(first),
+        Some(&Presence::Present(make_child(0x11)))
+    );
+    assert_eq!(
+        fields.get(second),
+        Some(&Presence::Present(make_child(0x22)))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(length_one, Value::uint(8, 1).unwrap());
+    input.insert(first, make_child(0x11));
+    input.insert(length_two, Value::uint(8, 1).unwrap());
+    input.insert(second, make_child(0x22));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x11, 0x01, 0x22]);
+
+    let mut missing = EncodeInput::new();
+    missing.insert(length_one, Value::uint(8, 1).unwrap());
+    missing.insert(first, make_child(0x11));
+    missing.insert(length_two, Value::uint(8, 1).unwrap());
+    let error = encode_plan(&plan, &missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+}
+
+#[test]
 fn c8_guarded_duplicate_message_instances_use_scoped_values() {
     let source = r#"syntax = "proto3";
 package pmg;

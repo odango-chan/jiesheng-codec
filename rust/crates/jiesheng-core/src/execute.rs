@@ -1894,7 +1894,10 @@ fn decode_node<'p, 'root>(
 ) -> Result<(), ExecError> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::PrefixedMessageCall {
+            message,
             full_name,
+            field,
+            scoped,
             prefix_bits,
             unit_bits,
             included_bits,
@@ -1962,13 +1965,35 @@ fn decode_node<'p, 'root>(
                 return Err(fail(call, &boundary_site, Code::InvalidSource, Some(start)));
             };
             let call_site = named_site(plan, full_name, next_event(event));
-            call.with_child_exec(
-                frame,
-                region,
-                call_site,
-                |state, child_frame| decode_node(plan, *body, state, child_frame, event, fields),
-                |diagnostic, budget| exec_error(diagnostic, budget),
-            )?;
+            if *scoped {
+                let mut local = FieldMap::default();
+                call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        decode_node(plan, *body, state, child_frame, event, &mut local)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+                fields.insert(
+                    *field,
+                    Presence::Present(Value::Message {
+                        message_id: *message,
+                        fields: local,
+                    }),
+                );
+            } else {
+                call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        decode_node(plan, *body, state, child_frame, event, fields)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+            }
             Ok(())
         }
         PlanNode::MessageCall {
@@ -2026,7 +2051,10 @@ fn decode_node<'p, 'root>(
             Ok(())
         }
         PlanNode::LengthMessageCall {
+            message,
             full_name,
+            field,
+            scoped,
             region_bits,
             length_field,
             length_width,
@@ -2087,13 +2115,35 @@ fn decode_node<'p, 'root>(
                 return Err(fail(call, &site, Code::InvalidSource, Some(start)));
             };
             let call_site = named_site(plan, full_name, next_event(event));
-            call.with_child_exec(
-                frame,
-                region,
-                call_site,
-                |state, child_frame| decode_node(plan, *body, state, child_frame, event, fields),
-                |diagnostic, budget| exec_error(diagnostic, budget),
-            )?;
+            if *scoped {
+                let mut local = FieldMap::default();
+                call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        decode_node(plan, *body, state, child_frame, event, &mut local)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+                fields.insert(
+                    *field,
+                    Presence::Present(Value::Message {
+                        message_id: *message,
+                        fields: local,
+                    }),
+                );
+            } else {
+                call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        decode_node(plan, *body, state, child_frame, event, fields)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+            }
             Ok(())
         }
         PlanNode::ScalarSpanAssert {
@@ -3982,7 +4032,10 @@ fn encode_node<'p, 'root>(
 ) -> Result<(), ExecError> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::PrefixedMessageCall {
+            message,
             full_name,
+            field,
+            scoped,
             prefix_bits,
             unit_bits,
             included_bits,
@@ -3994,6 +4047,39 @@ fn encode_node<'p, 'root>(
             ..
         } => {
             let start = *offset;
+            let scoped_values = if *scoped {
+                let site = named_site(plan, full_name, next_event(event));
+                let Some(Value::Message {
+                    message_id,
+                    fields: child_fields,
+                }) = values.get(field)
+                else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::MissingRequiredField,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                if message_id != message {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                let mut map = BTreeMap::new();
+                for (id, presence) in child_fields.iter() {
+                    if let Presence::Present(value) = presence {
+                        map.insert(*id, value.clone());
+                    }
+                }
+                Some(map)
+            } else {
+                None
+            };
+            let child_values = scoped_values.as_ref().unwrap_or(values);
             if *unit_bits == 0 {
                 let site = named_site(plan, full_name, next_event(event));
                 return Err(fail(
@@ -4084,7 +4170,7 @@ fn encode_node<'p, 'root>(
                             child_frame,
                             event,
                             &mut local,
-                            values,
+                            child_values,
                             consumed,
                         )?;
                         if local != region_bits {
@@ -4141,7 +4227,7 @@ fn encode_node<'p, 'root>(
                             child_frame,
                             event,
                             &mut local,
-                            values,
+                            child_values,
                             consumed,
                         )?;
                         Ok::<u64, ExecError>(local)
@@ -4201,6 +4287,9 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(start)),
                     )
                 })?;
+            }
+            if *scoped {
+                consumed.insert(*field);
             }
             Ok(())
         }
@@ -4320,7 +4409,10 @@ fn encode_node<'p, 'root>(
             Ok(())
         }
         PlanNode::LengthMessageCall {
+            message,
             full_name,
+            field,
+            scoped,
             region_bits,
             length_field,
             length_width,
@@ -4332,6 +4424,38 @@ fn encode_node<'p, 'root>(
         } => {
             let site = named_site(plan, full_name, next_event(event));
             let start = *offset;
+            let scoped_values = if *scoped {
+                let Some(Value::Message {
+                    message_id,
+                    fields: child_fields,
+                }) = values.get(field)
+                else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::MissingRequiredField,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                if message_id != message {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                let mut map = BTreeMap::new();
+                for (id, presence) in child_fields.iter() {
+                    if let Presence::Present(value) = presence {
+                        map.insert(*id, value.clone());
+                    }
+                }
+                Some(map)
+            } else {
+                None
+            };
+            let child_values = scoped_values.as_ref().unwrap_or(values);
             let effective_values = encode_effective_values(plan, values);
             let declared = match effective_values
                 .as_ref()
@@ -4432,7 +4556,7 @@ fn encode_node<'p, 'root>(
                         child_frame,
                         event,
                         &mut local,
-                        values,
+                        child_values,
                         consumed,
                     )?;
                     if local != region_bits {
@@ -4451,6 +4575,9 @@ fn encode_node<'p, 'root>(
                 },
                 |diagnostic, budget| exec_error(diagnostic, budget),
             )?;
+            if *scoped {
+                consumed.insert(*field);
+            }
             *offset = end;
             Ok(())
         }

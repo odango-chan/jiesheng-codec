@@ -447,6 +447,8 @@ pub enum CheckedNode {
     LengthMessageCall {
         message: MessageId,
         full_name: String,
+        field: crate::value::FieldId,
+        scoped: bool,
         region_bits: Option<u64>,
         length_field: crate::value::FieldId,
         length_width: u64,
@@ -458,6 +460,8 @@ pub enum CheckedNode {
     PrefixedMessageCall {
         message: MessageId,
         full_name: String,
+        field: crate::value::FieldId,
+        scoped: bool,
         prefix_bits: u64,
         unit_bits: u64,
         included_bits: u64,
