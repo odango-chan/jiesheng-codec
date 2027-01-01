@@ -1,0 +1,106 @@
+edition = "2023";
+
+package nas.study;
+
+import "google/protobuf/descriptor.proto";
+
+// Existing occurrence vocabulary, restricted to the subset used here.
+enum NasIeFormat {
+  NAS_IE_FORMAT_UNSPECIFIED = 0;
+  V = 1;      // value only (imperative part)
+  T = 2;      // type only
+  TV = 3;     // type and value
+  LV = 4;     // length and value
+  TLV = 5;    // type, length and value
+  LV_E = 6;   // length and value, 2-octet length
+  TLV_E = 7;  // type, length and value, 2-octet length
+}
+
+enum NasWireRole {
+  NAS_WIRE_ROLE_UNSPECIFIED = 0;
+  HEADER = 1;
+  SPARE = 2;
+  NAS_WIRE_ROLE_MANDATORY_IE = 3;
+  NAS_WIRE_ROLE_OPTIONAL_IE = 4;
+  EPD = 5;
+  MESSAGE_CODE = 6;
+  PLAIN = 7;
+}
+
+enum NasIeRepetition {
+  NAS_IE_REPETITION_UNSPECIFIED = 0;
+  NAS_IE_REPETITION_NOT_REPEATED = 1;
+  NAS_IE_REPETITION_REPEATED_OPTIONAL = 2;
+  NAS_IE_REPETITION_REPEATED_REQUIRED = 3;
+}
+
+message NasAlternateIei {
+  uint32 iei = 1 [features.field_presence = IMPLICIT];
+  uint32 iei_width_bits = 2 [features.field_presence = IMPLICIT];
+  string spec_ref = 4 [features.field_presence = IMPLICIT];
+}
+
+message NasIeMetadata {
+  string name = 1 [features.field_presence = IMPLICIT];
+  string specification = 2 [features.field_presence = IMPLICIT];
+  string clause = 3 [features.field_presence = IMPLICIT];
+  string table = 4;
+  uint32 value_min_octets = 5;
+  uint32 value_max_octets = 6;
+}
+
+message NasMessageMetadata {
+  string name = 1 [features.field_presence = IMPLICIT];
+  string specification = 2 [features.field_presence = IMPLICIT];
+  string clause = 3 [features.field_presence = IMPLICIT];
+  string table = 4;
+  uint32 message_type_code = 5;
+  uint32 extended_protocol_discriminator = 6 [features.field_presence = IMPLICIT];
+  string direction = 7 [features.field_presence = IMPLICIT];
+  string significance = 8 [features.field_presence = IMPLICIT];
+}
+
+message Occurrence {
+  // NAS occurrence refinements. Lengths count V only, after list measurement.
+  uint32 send_min_octets = 42;
+  uint32 send_max_octets = 43;
+  uint32 receive_prefix_octets = 44;
+  string list_member = 45;
+  uint32 send_max_items = 46;
+  uint32 receive_keep_items = 47;
+  uint32 iei = 1;
+  NasIeFormat format = 3;
+  reserved 5;
+  uint32 encoding_order = 6;
+  uint32 value_min_octets = 8;
+  uint32 value_max_octets = 9;
+  NasIeRepetition repetition = 17;
+  uint32 value_bits = 29;
+  repeated NasAlternateIei alternate_iei = 31;
+  bool decoder_only = 39;
+  NasWireRole wire_role = 40;
+}
+
+message SendCondition {
+  repeated string present = 1;
+  repeated string absent = 2;
+  string selector = 3;
+  uint32 code = 4;
+  string clear = 5;
+  string member = 6;
+  uint32 min_size = 7;
+  uint32 max_size = 8;
+  uint32 first_octet = 9;
+}
+
+extend google.protobuf.MessageOptions {
+  NasIeMetadata IE = 53211;
+  NasMessageMetadata MESSAGE = 53212;
+}
+
+extend google.protobuf.FieldOptions {
+  Occurrence M = 53216;
+  Occurrence O = 53217;
+  Occurrence C = 53218;
+  repeated SendCondition SEND = 53220;
+}

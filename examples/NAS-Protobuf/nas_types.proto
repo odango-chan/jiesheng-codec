@@ -1,0 +1,86 @@
+edition = "2023";
+
+package nas.study;
+
+// Widths refer to NAS. The inner member retains explicit zero and false.
+// UIntN = INTEGER (0..2^N-1), BitN = BIT STRING (SIZE (N)), MSB first.
+message Boolean { bool value = 1; }
+message UInt1 { uint32 value = 1; }
+message UInt2 { uint32 value = 1; }
+message UInt3 { uint32 value = 1; }
+message UInt4 { uint32 value = 1; }
+message UInt5 { uint32 value = 1; }
+message UInt6 { uint32 value = 1; }
+message UInt7 { uint32 value = 1; }
+message UInt8 { uint32 value = 1; }
+message UInt10 { uint32 value = 1; }
+message UInt11 { uint32 value = 1; }
+message UInt12 { uint32 value = 1; }
+message UInt16 { uint32 value = 1; }
+message UInt20 { uint32 value = 1; }
+message UInt24 { uint32 value = 1; }
+message UInt32 { uint32 value = 1; }
+message UInt36 { uint64 value = 1; }
+message UInt64 { uint64 value = 1; }
+message Bit1 { bytes value = 1; }
+message Bit2 { bytes value = 1; }
+message Bit3 { bytes value = 1; }
+message Bit4 { bytes value = 1; }
+message Bit5 { bytes value = 1; }
+message Bit6 { bytes value = 1; }
+message Bit7 { bytes value = 1; }
+message Bit8 { bytes value = 1; }
+message Bit32 { bytes value = 1; }
+message Bit64 { bytes value = 1; }
+
+// Fixed size octet strings. Digit is decimal in four bits.
+message Octets1 { bytes value = 1; }
+message Octets2 { bytes value = 1; }
+message Octets3 { bytes value = 1; }
+message Octets4 { bytes value = 1; }
+message Octets5 { bytes value = 1; }
+message Octets6 { bytes value = 1; }
+message PositiveUInt6 { uint32 value = 1; }
+message Octets7 { bytes value = 1; }
+message Octets8 { bytes value = 1; }
+message PositiveUInt8 { uint32 value = 1; }
+message Octets10 { bytes value = 1; }
+message Octets12 { bytes value = 1; }
+message Octets13 { bytes value = 1; }
+message Octets14 { bytes value = 1; }
+message Octets16 { bytes value = 1; }
+message Octets17 { bytes value = 1; }
+message Octets32 { bytes value = 1; }
+message Digit { uint32 value = 1; }
+
+// Singleton slots. No length, count or tag value is supplied by the caller.
+// Size measures one slot. Length measures a local suffix. Count measures items.
+message Count4 {}
+message Count6 {}
+message Count8 {}
+message Fixed30 {}
+message Length16 {}
+message Length24 {}
+message Length4 {}
+message Length8 {}
+message Min3Count4 {}
+message One1 {}
+message Ones4 {}
+message PositiveCount16 {}
+message PositiveCount4 {}
+message PositiveCount8 {}
+message Selector16 {}
+message Selector3 {}
+message Selector4 {}
+message Selector8 {}
+message Size16 {}
+message Size8 {}
+message Spare1 {}
+message Spare2 {}
+message Spare3 {}
+message Spare4 {}
+message Spare5 {}
+message Spare6 {}
+message Spare7 {}
+message Spare8 {}
+message Zero4 {}

@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [dev]
     paths:
-      - 'examples/NAS-ASN1/**'
+      - 'examples/NAS-Protobuf/**'
       - 'examples/NAS/**'
       - 'examples/NAS-Authoring/**'
       - '.github/workflows/nas-authoring-34.yml'
@@ -12,10 +12,10 @@ on:
 permissions:
   contents: read
 jobs:
-  asn1:
+  protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
-      OUT: ${{ github.workspace }}/out-asn1
+      OUT: ${{ github.workspace }}/out-pb
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -32,11 +32,16 @@ jobs:
           unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
           echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
           python -m pip install -r experiments/poc/nas-rc1/requirements.txt
-      - name: Compile native definitions and project independent PB classes
+      - name: Compile the five authored PB files in isolation
         run: |
-          python -m pip install asn1tools==0.167.0
-          mkdir -p "$OUT"
-          python -B "$TESTS/native.py" "$OUT"
+          mkdir -p "$OUT"/{source,bindings,review}
+          cp examples/NAS-Protobuf/*.proto "$OUT/source/"
+          cd "$OUT/source"
+          test "$(find . -name '*.proto' | wc -l)" -eq 5
+          protoc --version
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --python_out=../bindings --pyi_out=../bindings --descriptor_set_out=../bindings/nas.pb --include_imports *.proto
+          cd "$GITHUB_WORKSPACE"
+          PYTHONPATH="$OUT/bindings" python -c 'import nas_pb2, nas_ies_pb2, nas_types_pb2, nas_numbers_pb2'
       - name: Compile historical authoring source for comparison only
         run: |
           mkdir -p "$OUT"/{previous,src/core}
@@ -46,15 +51,15 @@ jobs:
           cd "$OUT/src"
           protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=../previous/all.pb --python_out=../previous $(find . -name '*.proto' | sort)
           cd "$GITHUB_WORKSPACE"
-          python -B "$TESTS/native.py" "$OUT" --compare
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: nas-asn1-review
+          name: nas-protobuf-review
           path: |
-            examples/NAS-ASN1/
-            out-asn1/bindings/
-            out-asn1/review/
+            examples/NAS-Protobuf/
+            out-pb/bindings/
+            out-pb/review/
           if-no-files-found: error
   authoring:
     env:
