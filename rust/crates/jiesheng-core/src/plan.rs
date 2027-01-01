@@ -2389,6 +2389,8 @@ fn lower_scalar_span_body(
     let mut width = None;
     let mut prefix_bits = None;
     let mut ignore_suffix = None;
+    let mut little_endian = false;
+    let mut lsb_first = false;
     for option in &source.options.decoded {
         match option_suffix(&option.extension) {
             "BITS" => match option.value {
@@ -2403,6 +2405,63 @@ fn lower_scalar_span_body(
                     ));
                 }
             },
+            "LAYOUT" => {
+                let DecodedValue::Message { fields, .. } = &option.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.LAYOUT", contract_field.full_name),
+                    ));
+                };
+                for field in fields {
+                    match field.name.as_str() {
+                        "LITTLE_ENDIAN" => match field.value {
+                            DecodedValue::Bool(value) => little_endian = value,
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.LITTLE_ENDIAN", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        "LSB_FIRST" => match field.value {
+                            DecodedValue::Bool(value) => lsb_first = value,
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!("{}.LAYOUT.LSB_FIRST", contract_field.full_name),
+                                ));
+                            }
+                        },
+                        "GROUP_BITS" | "AT_BIT" => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                format!("{}.LAYOUT.{}", contract_field.full_name, field.name),
+                            ));
+                        }
+                        other => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                format!("{}.LAYOUT.{other}", contract_field.full_name),
+                            ));
+                        }
+                    }
+                }
+            }
             "FRAME" => {
                 let Some(fields) = option_message_fields(option) else {
                     return Err(plan_error(
@@ -2515,8 +2574,16 @@ fn lower_scalar_span_body(
             name: contract_field.full_name.clone(),
             width,
             primitive,
-            byte_order: ByteOrder::Big,
-            bit_order: BitOrder::MsbFirst,
+            byte_order: if little_endian {
+                ByteOrder::Little
+            } else {
+                ByteOrder::Big
+            },
+            bit_order: if lsb_first {
+                BitOrder::LsbFirst
+            } else {
+                BitOrder::MsbFirst
+            },
             at_bit: None,
             constraint: None,
             enum_id,

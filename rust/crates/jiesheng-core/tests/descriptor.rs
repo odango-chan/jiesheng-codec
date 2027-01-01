@@ -13919,3 +13919,34 @@ message Mixed {
     let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(encode_steps, 16);
 }
+
+#[test]
+fn af2_scalar_span_bodies_accept_layout_order_options() {
+    let source = span_case_source().replace(
+        "uint32 body = 2 [(codec.BITS) = 8, (codec.FRAME)",
+        "uint32 body = 2 [(codec.BITS) = 8, (codec.LAYOUT) = { LITTLE_ENDIAN: true LSB_FIRST: true }, (codec.FRAME)",
+    );
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("psc.SpanCase").unwrap();
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x80, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(body),
+        Some(&Presence::Present(Value::uint(8, 1).unwrap()))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 32);
+
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::uint(8, 1).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x80]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 31);
+}

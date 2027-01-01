@@ -1645,7 +1645,12 @@ fn decode_node<'p, 'root>(
                 return Err(exec_error(&diagnostic, budget));
             }
             let body_site = field_site(plan, body, next_event(event));
-            let body_raw = match call.read_bits(frame, body_site, body.width) {
+            let body_scalar = Scalar {
+                width: body.width,
+                bytes: body.byte_order,
+                bits: body.bit_order,
+            };
+            let body_raw = match call.read_scalar(frame, body_site, body_scalar) {
                 Ok(value) => value,
                 Err(diagnostic) => {
                     let budget = call.budget();
@@ -3173,11 +3178,16 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(body_start)),
                 )
             })?;
-            if let Err(diagnostic) = call.write_bits(
+            let body_scalar = Scalar {
+                width: body.width,
+                bytes: body.byte_order,
+                bits: body.bit_order,
+            };
+            if let Err(diagnostic) = call.write_scalar(
                 frame,
                 body_site,
                 frame.relative(content_start),
-                body.width,
+                body_scalar,
                 body_raw,
             ) {
                 let budget = call.budget();
