@@ -12300,3 +12300,74 @@ message EnumTable {
         assert_eq!(encode_steps, expected_encode);
     }
 }
+
+#[test]
+fn c4_fact_key_tables_select_through_boolean_values() {
+    let source = r#"syntax = "proto3";
+package pbt;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pbt.BooleanTable"
+  SET: {
+    NAME: "booltable" WIDTH: 1
+    ROW: { ID: "off" KEY: 0 MEMBER: 2 }
+    ROW: { ID: "on" KEY: 1 MEMBER: 3 }
+  }
+};
+message BooleanTable {
+  option (codec.SEQUENCE) = true;
+  bool flag = 1 [(codec.BITS) = 1];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "booltable" KEY: { REF: "flag" } };
+    uint32 a = 2 [(codec.BITS) = 1];
+    uint32 b = 3 [(codec.BITS) = 1];
+  }
+  uint32 tail = 4 [(codec.BITS) = 6];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pbt.BooleanTable").unwrap();
+    let (flag, a, b, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+        message.fields[3].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    for (wire, flag_value, member, expected_decode, expected_encode) in
+        [(0x6Au8, false, a, 18, 19), (0xEAu8, true, b, 19, 20)]
+    {
+        let decoded = decode_plan(&plan, &[wire], limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(8));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(flag),
+            Some(&Presence::Present(Value::Bool(flag_value)))
+        );
+        assert_eq!(
+            fields.get(member),
+            Some(&Presence::Present(Value::UInt { width: 1, value: 1 }))
+        );
+        assert_eq!(
+            fields.get(tail),
+            Some(&Presence::Present(Value::UInt {
+                width: 6,
+                value: 0x2A
+            }))
+        );
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, expected_decode);
+
+        let mut input = EncodeInput::new();
+        input.insert(flag, Value::Bool(flag_value));
+        input.insert(member, Value::uint(1, 1).unwrap());
+        input.insert(tail, Value::uint(6, 0x2A).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, vec![wire]);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, expected_encode);
+    }
+}

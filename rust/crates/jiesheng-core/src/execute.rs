@@ -949,7 +949,9 @@ fn table_selector_steps(selectors: &[TableSelector]) -> u64 {
         .filter(|selector| {
             matches!(
                 selector,
-                TableSelector::Field(_) | TableSelector::EnumField(_)
+                TableSelector::Field(_)
+                    | TableSelector::EnumField(_)
+                    | TableSelector::BooleanField(_)
             )
         })
         .count() as u64
@@ -980,6 +982,13 @@ fn decode_table_selector(selectors: &[TableSelector], fields: &FieldMap) -> Opti
                             .find(|entry| entry.number == *number)?
                             .code
                     }
+                    _ => return None,
+                };
+                (value, spec.width)
+            }
+            TableSelector::BooleanField(spec) => {
+                let value = match fields.get(spec.field) {
+                    Some(Presence::Present(Value::Bool(value))) => u64::from(*value),
                     _ => return None,
                 };
                 (value, spec.width)
@@ -1017,6 +1026,13 @@ fn encode_table_selector(
                             .find(|entry| entry.number == *number)?
                             .code
                     }
+                    _ => return None,
+                };
+                (value, spec.width)
+            }
+            TableSelector::BooleanField(spec) => {
+                let value = match values.get(&spec.field) {
+                    Some(Value::Bool(value)) => u64::from(*value),
                     _ => return None,
                 };
                 (value, spec.width)

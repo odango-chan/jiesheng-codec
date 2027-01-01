@@ -3328,6 +3328,9 @@ fn lower_table_choice(
                         PrimitiveType::Enum => {
                             selectors.push(TableSelector::EnumField(spec.clone()));
                         }
+                        PrimitiveType::Boolean => {
+                            selectors.push(TableSelector::BooleanField(spec.clone()));
+                        }
                         _ => {
                             return Err(plan_error(
                                 artifact,
@@ -3359,9 +3362,9 @@ fn lower_table_choice(
         let selector_name = selectors
             .iter()
             .find_map(|selector| match selector {
-                TableSelector::Field(spec) | TableSelector::EnumField(spec) => {
-                    Some(spec.name.clone())
-                }
+                TableSelector::Field(spec)
+                | TableSelector::EnumField(spec)
+                | TableSelector::BooleanField(spec) => Some(spec.name.clone()),
                 TableSelector::Constant { .. } => None,
             })
             .unwrap_or_else(|| format!("{}.{}", contract_message.full_name, oneof.name));
