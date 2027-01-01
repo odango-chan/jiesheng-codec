@@ -5422,7 +5422,7 @@ fn lower_checks(
                     scalar_fields,
                     presence_fields,
                 )?;
-                if parsed_check_has_peek(&tree) || parsed_check_has_remaining(&tree) {
+                if parsed_check_has_peek(&tree) || (send && parsed_check_has_remaining(&tree)) {
                     return Err(plan_error(
                         artifact,
                         budget,

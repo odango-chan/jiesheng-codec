@@ -15679,3 +15679,37 @@ message Outer {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "pmltpl.Outer.a");
 }
+
+#[test]
+fn c2_receive_phase_check_can_read_remaining_bits_after_exact_tail() {
+    let source = r#"syntax = "proto3";
+package pmlrbc2;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlrbc2.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "remaining" PHASE: RECEIVE TEST_EXPR: { OP: EQ ARG: { REMAINING_BITS: true } ARG: { U: 0 } } };
+  uint32 flags = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmlrbc2.Outer").unwrap();
+    let flags = outer.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 15);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 13);
+
+    let wrong = source.replace("ARG: { U: 0 }", "ARG: { U: 8 }");
+    let (bytes, plan) = authoring_plan(&wrong);
+    let error = decode_plan(&plan, &[0x01], roomy_call(bytes.len())).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+}
