@@ -14523,3 +14523,113 @@ message Inner {
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
+
+#[test]
+fn c2_c3_c5_c6_direct_message_scalar_leaves_feed_guards_counts_and_lengths() {
+    let guard_source = r#"syntax = "proto3";
+package pmlg2;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlg2.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Inner child = 1 [(codec.FRAME).FIXED = 8];
+  uint32 extra = 2 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "value" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "value" } ARG: { U: 1 } }
+  }];
+}
+message Inner { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 8]; }
+"#
+    .replace(
+        "(codec.FRAME).FIXED = 8",
+        "(codec.FRAME) = { FIXED: 8 UNIT: BITS }",
+    );
+    let (bytes, plan) = authoring_plan(&guard_source);
+    let inner = plan.contract.message("pmlg2.Inner").unwrap();
+    let outer = plan.contract.message("pmlg2.Outer").unwrap();
+    let (value, extra) = (inner.fields[0].id, outer.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0x42], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 30);
+    let decoded = decode_plan(&plan, &[0x02], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 21);
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::uint(8, 1).unwrap());
+    input.insert(extra, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x42]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 30);
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::uint(8, 2).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 21);
+
+    let count_source = r#"syntax = "proto3";
+package pmlc2;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlc2.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Inner child = 1 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+  repeated uint32 xs = 2 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = { COUNT: { FIELD_REF: "value" } MAX_PHYSICAL: 4 }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+message Inner { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 8]; }
+"#;
+    let (bytes, plan) = authoring_plan(count_source);
+    let inner = plan.contract.message("pmlc2.Inner").unwrap();
+    let outer = plan.contract.message("pmlc2.Outer").unwrap();
+    let (value, values, tail) = (inner.fields[0].id, outer.fields[1].id, outer.fields[2].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02, 0xAA, 0xBB, 0xCC], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 46);
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::uint(8, 2).unwrap());
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![Value::uint(8, 0xAA).unwrap(), Value::uint(8, 0xBB).unwrap()],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0xCC).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xAA, 0xBB, 0xCC]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 46);
+
+    let length_source = r#"syntax = "proto3";
+package pmll2;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmll2.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Inner child = 1 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { LENGTH: { REF: "value" } }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+message Inner { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 8]; }
+"#;
+    let (bytes, plan) = authoring_plan(length_source);
+    let inner = plan.contract.message("pmll2.Inner").unwrap();
+    let outer = plan.contract.message("pmll2.Outer").unwrap();
+    let (value, data, tail) = (inner.fields[0].id, outer.fields[1].id, outer.fields[2].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02, 0xBB, 0xCC, 0x44], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 31);
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::uint(8, 2).unwrap());
+    input.insert(data, Value::bytes_value(vec![0xBB, 0xCC]));
+    input.insert(tail, Value::uint(8, 0x44).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xBB, 0xCC, 0x44]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 31);
+}
