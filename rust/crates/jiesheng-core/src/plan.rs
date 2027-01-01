@@ -955,6 +955,7 @@ fn lower_bit_string(
     budget: Budget,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
+    allow_guard: bool,
 ) -> Result<Option<BitStringSpec>, DescriptorError> {
     if !source
         .options
@@ -980,7 +981,11 @@ fn lower_bit_string(
     }
     let mut fixed = None;
     for option in &source.options.decoded {
-        if option_suffix(&option.extension) != "BIT_STRING" {
+        let suffix = option_suffix(&option.extension);
+        if suffix == "WHEN" && allow_guard {
+            continue;
+        }
+        if suffix != "BIT_STRING" {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -5811,18 +5816,24 @@ fn lower_sequence(
                 continue;
             }
             if contract_field.kind == FieldKind::Bytes {
-                let child = match lower_octets(
-                    artifact,
-                    budget,
-                    contract_field,
-                    source_field,
-                    true,
-                    Some(&scalar_fields),
-                    &contiguous_preceding_suffixes(&children),
-                )? {
-                    OctetLowering::Fixed(spec) => CheckedNode::Octets(spec),
-                    OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
-                    OctetLowering::Length(spec) => CheckedNode::LengthOctets(spec),
+                let child = if let Some(bits) =
+                    lower_bit_string(artifact, budget, contract_field, source_field, true)?
+                {
+                    CheckedNode::Bits(bits)
+                } else {
+                    match lower_octets(
+                        artifact,
+                        budget,
+                        contract_field,
+                        source_field,
+                        true,
+                        Some(&scalar_fields),
+                        &contiguous_preceding_suffixes(&children),
+                    )? {
+                        OctetLowering::Fixed(spec) => CheckedNode::Octets(spec),
+                        OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
+                        OctetLowering::Length(spec) => CheckedNode::LengthOctets(spec),
+                    }
                 };
                 children.push(CheckedNode::GuardedNode {
                     guard,
@@ -6080,7 +6091,9 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
-            if let Some(bits) = lower_bit_string(artifact, budget, contract_field, source_field)? {
+            if let Some(bits) =
+                lower_bit_string(artifact, budget, contract_field, source_field, false)?
+            {
                 children.push(CheckedNode::Bits(bits));
                 presence_fields.insert(
                     short_field_name(&contract_field.name).to_string(),

@@ -10995,3 +10995,103 @@ fn c2_c5_direct_repeated_presence_is_true_even_when_empty() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
 }
+
+fn guarded_bit_string_source() -> &'static str {
+    r#"syntax = "proto3";
+package pgbs;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pgbs.GuardedBits" };
+message GuardedBits {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "present-bits" TEST_EXPR: { OP: OR ARG: { PRESENT: "bits" } ARG: { OP: EQ ARG: { REF: "flags" } ARG: { U: 0 } } } };
+  uint32 flags = 1 [(codec.BITS) = 8];
+  bytes bits = 2 [(codec.BIT_STRING).SIZE.FIXED = 3, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c5_guarded_bit_string_fields_use_the_bits_executor() {
+    let (bytes, plan) = authoring_plan(guarded_bit_string_source());
+    let message = plan.contract.message("pgbs.GuardedBits").unwrap();
+    let (flags, bits, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xA0, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(bits),
+        Some(&Presence::Present(Value::Bits {
+            length: 3,
+            bytes: vec![0xA0]
+        }))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 28);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(
+        bits,
+        Value::Bits {
+            length: 3,
+            bytes: vec![0xA0],
+        },
+    );
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xA0, 0x42]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 28);
+
+    let decoded = decode_plan(&plan, &[0x00, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert!(fields.get(bits).is_none());
+    let absent_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_decode_steps, 28);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 0).unwrap());
+    absent.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x42]);
+    let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(absent_encode_steps, 28);
+
+    let mut false_supply = EncodeInput::new();
+    false_supply.insert(flags, Value::uint(8, 0).unwrap());
+    false_supply.insert(
+        bits,
+        Value::Bits {
+            length: 3,
+            bytes: vec![0xA0],
+        },
+    );
+    false_supply.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &false_supply, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+
+    let mut true_missing = EncodeInput::new();
+    true_missing.insert(flags, Value::uint(8, 1).unwrap());
+    true_missing.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &true_missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
+}
