@@ -266,7 +266,9 @@ def fixed_width(m):
     valid(not m.oneofs and m.fields)
     bits=0
     for f in m.fields:
-        valid(not f.is_repeated and not f.GetOptions().ListFields())
+        # Value checks do not make a mandatory scalar conditional.
+        valid(not f.is_repeated and not f.GetOptions().HasExtension(opt.C)
+              and not f.GetOptions().HasExtension(opt.O))
         bits+=fixed_width(f.message_type) if kind(f) in b.all_types else b.basic(f)['bits']
     return bits
 
@@ -367,6 +369,7 @@ def worker(mode,base):
     from parameter_trials import type_check
     report.mkdir(exist_ok=True)
     print('Carrier',mode,flush=True)
+    b.probe_values()
     dump('exchange',exchange())
     (report/'business.pb').write_bytes(snapshot(mode))
     files=sorted((root/'source').glob('*.proto'))
@@ -378,6 +381,10 @@ def worker(mode,base):
     if mode!='control':
         row['invalid_controls']=controls()
         found,ie_sizes,sends=extract(mode,base)
+        from option_wire import run
+        stats=run(base,found,ie_sizes,sends)
+        print('Carrier wire',mode,stats,flush=True)
+        dump('option-wire',stats)
     type_check()
     hits=navigate(root)
     assert all(hits[:12]) and hits[12:]==[mode not in moved]*2,hits
@@ -387,31 +394,41 @@ def worker(mode,base):
 
 
 def main():
+    from option_wire import reference
+    reference(report)
     base=root.resolve()
     tmp=base/'trials'/'native-options'
     summary=[]
-    normalized=None
+    failures=[]
     for mode in modes:
-        dst=base if mode=='control' else tmp/mode
-        if dst!=base:
-            for name in ('bindings','source','review'):
-                (dst/name).mkdir(parents=True,exist_ok=True)
-            build(dst,mode,sys.argv[2])
-        subprocess.run([sys.executable,'-B',str(Path(__file__).resolve()),str(dst),
-                        'worker',mode,str(base)],check=True,timeout=120)
-        result=dst/'review'
-        for name in ('exchange.json','business.pb'):
-            assert (result/name).read_bytes()==(report/name).read_bytes(),(mode,name)
-        if mode!='control':
-            raw=(result/'normalized.json').read_bytes()
-            normalized=normalized or raw
-            assert raw==normalized
-        row=json.loads((result/'carrier.json').read_text())
-        row['changed_stubs']=' '.join(p.name for p in sorted((dst/'bindings').glob('*.pyi'))
-                                    if p.read_bytes()!=(base/'bindings'/p.name).read_bytes())
-        print('Compared',row,flush=True)
-        summary.append(row)
+        try:
+            compare_one(mode,base,tmp,summary)
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            failures.append(mode)
+    assert not failures,failures
+    for name in ('normalized.json','option-wire.json'):
+        assert len({(tmp/m/'review'/name).read_bytes() for m in modes[1:]})==1
     b.save('option-results',summary)
+
+
+def compare_one(mode,base,tmp,summary):
+    dst=base if mode=='control' else tmp/mode
+    if dst!=base:
+        for name in ('bindings','source','review'):
+            (dst/name).mkdir(parents=True,exist_ok=True)
+        build(dst,mode,sys.argv[2])
+    subprocess.run([sys.executable,'-B',str(Path(__file__).resolve()),str(dst),
+                    'worker',mode,str(base)],check=True,timeout=120)
+    result=dst/'review'
+    for name in ('exchange.json','business.pb'):
+        assert (result/name).read_bytes()==(report/name).read_bytes(),(mode,name)
+    row=json.loads((result/'carrier.json').read_text())
+    row['changed_stubs']=' '.join(p.name for p in sorted((dst/'bindings').glob('*.pyi'))
+                                if p.read_bytes()!=(base/'bindings'/p.name).read_bytes())
+    print('Compared',row,flush=True)
+    summary.append(row)
 
 
 if __name__=='__main__':
