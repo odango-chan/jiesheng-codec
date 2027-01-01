@@ -937,6 +937,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
         PlanNode::Octets(spec) => named_site(plan, &spec.name, event),
         PlanNode::Bits(spec) => named_site(plan, &spec.name, event),
         PlanNode::PrefixedOctets(spec) => named_site(plan, &spec.name, event),
+        PlanNode::LengthOctets(spec) => named_site(plan, &spec.name, event),
         PlanNode::MessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::PrefixedMessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::SpanAssert { carrier, .. } => field_site(plan, carrier, event),
@@ -1071,6 +1072,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .max_octets
             .checked_mul(8)
             .and_then(|bits| spec.prefix_bits.checked_add(bits)),
+        PlanNode::LengthOctets(spec) => spec.max_octets.checked_mul(8),
         PlanNode::MessageCall { region_bits, .. } => Some(*region_bits),
         PlanNode::PrefixedMessageCall {
             prefix_bits,
@@ -1522,6 +1524,41 @@ fn decode_node<'p, 'root>(
             }
             let child_site = named_site(plan, &spec.name, next_event(event));
             let bytes = match call.read_octets(frame, child_site, prefix) {
+                Ok(bytes) => bytes,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            fields.insert(spec.field, Presence::Present(Value::Bytes(bytes)));
+            Ok(())
+        }
+        PlanNode::LengthOctets(spec) => {
+            let site = named_site(plan, &spec.name, next_event(event));
+            let field_start = call.cursor_pos();
+            let length = match fields.get(spec.length_field) {
+                Some(Presence::Present(Value::UInt { width, value }))
+                    if u64::from(*width) == spec.length_width =>
+                {
+                    *value
+                }
+                _ => {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(field_start),
+                    ));
+                }
+            };
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            if length < spec.min_octets || length > spec.max_octets {
+                return Err(fail(call, &site, Code::InvalidLength, Some(field_start)));
+            }
+            let bytes = match call.read_octets(frame, site, length) {
                 Ok(bytes) => bytes,
                 Err(diagnostic) => {
                     let budget = call.budget();
@@ -2894,6 +2931,90 @@ fn encode_node<'p, 'root>(
                     ));
                 }
             };
+            Ok(())
+        }
+        PlanNode::LengthOctets(spec) => {
+            let site = named_site(plan, &spec.name, next_event(event));
+            let start = *offset;
+            let Some(value) = values.get(&spec.field) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(start)),
+                ));
+            };
+            let Value::Bytes(bytes) = value else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
+            };
+            let length = u64::try_from(bytes.len()).map_err(|_| {
+                fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            if length < spec.min_octets || length > spec.max_octets {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
+            }
+            let supplied = match values.get(&spec.length_field) {
+                Some(Value::UInt { width, value }) if u64::from(*width) == spec.length_width => {
+                    *value
+                }
+                _ => {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            };
+            if supplied != length {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidLength,
+                    Some(BitOffset(start)),
+                ));
+            }
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            if let Err(diagnostic) = call.write_octets(frame, site, frame.relative(start), bytes) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            consumed.insert(spec.field);
+            *offset = start
+                .checked_add(length.checked_mul(8).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?)
+                .ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    )
+                })?;
             Ok(())
         }
         PlanNode::PrefixedOctets(spec) => {

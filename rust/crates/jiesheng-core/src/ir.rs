@@ -99,6 +99,16 @@ pub struct PrefixedOctetsSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LengthOctetsSpec {
+    pub field: FieldId,
+    pub name: String,
+    pub length_field: FieldId,
+    pub length_width: u64,
+    pub min_octets: u64,
+    pub max_octets: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChoiceArm {
     pub case: u64,
     pub spec: PrimitiveSpec,
@@ -255,6 +265,7 @@ pub enum CheckedNode {
     Octets(OctetStringSpec),
     Bits(BitStringSpec),
     PrefixedOctets(PrefixedOctetsSpec),
+    LengthOctets(LengthOctetsSpec),
     MessageCall {
         message: MessageId,
         full_name: String,
