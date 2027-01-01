@@ -16229,3 +16229,70 @@ fn nas_real_authentication_request_loads_and_round_trips_all_ie_forms() {
     let encoded = encode_plan(&plan, &input, limits).unwrap();
     assert_eq!(encoded.bytes, full);
 }
+
+#[test]
+fn nas_real_authentication_failure_round_trips_mandatory_scalar_structure() {
+    let bytes = nas_entry_descriptor("AuthenticationFailure");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "AuthenticationFailure.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let root = plan
+        .contract
+        .message("ca.protocol.nas.v1.AuthenticationFailure")
+        .unwrap();
+    let epd = root.fields[0].id;
+    let security = root.fields[1].id;
+    let spare = root.fields[2].id;
+    let code = root.fields[3].id;
+    let cause = plan
+        .contract
+        .message("ca.protocol.nas.v1.FiveGmmCause")
+        .unwrap()
+        .fields[0]
+        .id;
+    let epd_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.ExtendedProtocolDiscriminator")
+        .unwrap()
+        .id;
+    let security_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.SecurityHeaderType")
+        .unwrap()
+        .id;
+    let message_type_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.Nas5gmmMessageType")
+        .unwrap()
+        .id;
+    let cause_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.FiveGmmCauseValue")
+        .unwrap()
+        .id;
+    let limits = roomy_call(bytes.len());
+    let wire = [0x7E, 0x00, 0x59, 0x03];
+
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(cause),
+        Some(&Presence::Present(Value::enum_number(cause_enum, 3)))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(epd, Value::enum_number(epd_enum, 126));
+    input.insert(security, Value::enum_number(security_enum, 0));
+    input.insert(spare, Value::uint(4, 0).unwrap());
+    input.insert(code, Value::enum_number(message_type_enum, 89));
+    input.insert(cause, Value::enum_number(cause_enum, 3));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+}

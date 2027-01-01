@@ -485,6 +485,43 @@ fn ie_bounds(
     ))
 }
 
+fn single_leaf_v(contract: &SourceContract, field: &ContractField) -> Option<PrimitiveSpec> {
+    let TypeRef::Message(message_id) = field.type_ref? else {
+        return None;
+    };
+    let nested = contract.message_by_id(message_id)?;
+    let file = contract
+        .descriptor
+        .files
+        .iter()
+        .find(|file| file.name == nested.file)?;
+    let source = find_message(&file.messages, &nested.full_name)?;
+    let mut leaves = source.fields.iter().filter(|candidate| {
+        candidate.extendee.is_none()
+            && candidate.real_oneof.is_none()
+            && candidate.label != crate::descriptor::Label::Repeated
+    });
+    let leaf = leaves.next()?;
+    if leaves.next().is_some() {
+        return None;
+    }
+    let component_option = option(&leaf.options, "ca.protocol.nas.COMPONENT")?;
+    let component = parse_component(component_option).ok()?;
+    let width = component.bit_width?;
+    if width == 0
+        || width % 8 != 0
+        || component.bit_octet != Some(width / 8)
+        || component.bit_msb != Some(width)
+    {
+        return None;
+    }
+    let contract_leaf = nested
+        .fields
+        .iter()
+        .find(|candidate| candidate.number == leaf.number)?;
+    primitive(contract, contract_leaf, width, None)
+}
+
 /// Lower one native root through the shared checked IR. This first supported
 /// expansion is the common fixed header plus optional type-6 tagged IE shape.
 /// It is selected from wire roles and typed parameters, never a message name.
@@ -498,6 +535,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
     let mut epd = None;
     let mut code = None;
     let mut shared: Vec<SharedHeaderFields> = Vec::new();
+    let mut pre_code: Vec<(&NasField, &ContractField)> = Vec::new();
     let mut tail_fields: Vec<(&NasField, &ContractField)> = Vec::new();
     for field in &message.fields {
         let contract_field = contract_field(contract_message, field)
@@ -505,6 +543,14 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
         match field.component.wire_role {
             Some(5) => epd = Some((field, contract_field)),
             Some(6) => code = Some((field, contract_field)),
+            Some(1)
+                if field.family == NasFieldFamily::M
+                    && field.component.format == Some(1)
+                    && field.component.bit_width.is_none()
+                    && field.component.iei.is_none() =>
+            {
+                pre_code.push((field, contract_field));
+            }
             role if matches!(role, Some(7 | 2))
                 || (role.is_none()
                     && field.family == NasFieldFamily::M
@@ -528,7 +574,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
             _ => {
                 if field.family == NasFieldFamily::O
                     || (field.family == NasFieldFamily::M
-                        && field.component.format == Some(4)
+                        && matches!(field.component.format, Some(1 | 4 | 6))
                         && field.component.iei.is_none())
                 {
                     tail_fields.push((field, contract_field));
@@ -553,6 +599,18 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
         )
         .ok_or_else(|| lower_error("missing_epd_enumeration", root))?,
     )];
+    for (field, contract_field) in pre_code {
+        if field.kind == FieldKind::Message {
+            return Err(lower_error(
+                "unsupported_header_structure",
+                &field.full_name,
+            ));
+        }
+        children.push(CheckedNode::Primitive(
+            primitive(contract, contract_field, 8, None)
+                .ok_or_else(|| lower_error("unsupported_header_field", &field.full_name))?,
+        ));
+    }
     shared.sort_by_key(|(octet, _)| *octet);
     let mut code_inserted = false;
     for (octet, mut members) in shared {
@@ -608,20 +666,30 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
             .value_max_octets
             .or(nested_maximum)
             .ok_or_else(|| lower_error("missing_ie_maximum", &field.full_name))?;
-        let leaf = optional_leaf(contract, contract_field)
-            .ok_or_else(|| lower_error("unsupported_nested_ie", &field.full_name))?;
+        let leaf = optional_leaf(contract, contract_field);
         if field.family == NasFieldFamily::M {
-            if field.component.format != Some(4) {
-                return Err(lower_error("unsupported_mandatory_ie", &field.full_name));
+            match field.component.format {
+                Some(4 | 6) => children.push(CheckedNode::PrefixedOctets(PrefixedOctetsSpec {
+                    field: leaf
+                        .ok_or_else(|| lower_error("unsupported_nested_ie", &field.full_name))?,
+                    name: field.full_name.clone(),
+                    prefix_bits: if field.component.format == Some(4) {
+                        8
+                    } else {
+                        16
+                    },
+                    included_bits: 0,
+                    min_octets: minimum,
+                    max_octets: maximum,
+                })),
+                Some(1) if contract_field.kind == FieldKind::Message => {
+                    let spec = single_leaf_v(contract, contract_field).ok_or_else(|| {
+                        lower_error("unsupported_mandatory_structure", &field.full_name)
+                    })?;
+                    children.push(CheckedNode::Primitive(spec));
+                }
+                _ => return Err(lower_error("unsupported_mandatory_ie", &field.full_name)),
             }
-            children.push(CheckedNode::PrefixedOctets(PrefixedOctetsSpec {
-                field: leaf,
-                name: field.full_name.clone(),
-                prefix_bits: 8,
-                included_bits: 0,
-                min_octets: minimum,
-                max_octets: maximum,
-            }));
             continue;
         }
         let format = field
@@ -636,30 +704,39 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
             return Err(lower_error("unsupported_iei_width", &field.full_name));
         }
         let arm = match format {
-            3 if minimum == maximum => TableArmSpec::Octets(OctetStringSpec {
-                field: leaf,
-                name: field.full_name.clone(),
-                octets: maximum,
-                rest_reserve_bits: None,
-            }),
-            5 => TableArmSpec::PrefixedOctets(PrefixedOctetsSpec {
-                field: leaf,
-                name: field.full_name.clone(),
-                prefix_bits: 8,
-                included_bits: 0,
-                min_octets: minimum,
-                max_octets: maximum,
-            }),
-            7 => TableArmSpec::PrefixedOctets(PrefixedOctetsSpec {
-                field: leaf,
-                name: field.full_name.clone(),
-                prefix_bits: 16,
-                included_bits: 0,
-                min_octets: minimum,
-                max_octets: maximum,
-            }),
+            3 if minimum == maximum => {
+                if let Some(leaf) = leaf {
+                    TableArmSpec::Octets(OctetStringSpec {
+                        field: leaf,
+                        name: field.full_name.clone(),
+                        octets: maximum,
+                        rest_reserve_bits: None,
+                    })
+                } else {
+                    let spec = single_leaf_v(contract, contract_field).ok_or_else(|| {
+                        lower_error("unsupported_optional_structure", &field.full_name)
+                    })?;
+                    if maximum.checked_mul(8) != Some(spec.width) {
+                        return Err(lower_error("unsupported_ie_length", &field.full_name));
+                    }
+                    TableArmSpec::Scalar(spec)
+                }
+            }
+            5 | 7 => {
+                let leaf =
+                    leaf.ok_or_else(|| lower_error("unsupported_nested_ie", &field.full_name))?;
+                TableArmSpec::PrefixedOctets(PrefixedOctetsSpec {
+                    field: leaf,
+                    name: field.full_name.clone(),
+                    prefix_bits: if format == 5 { 8 } else { 16 },
+                    included_bits: 0,
+                    min_octets: minimum,
+                    max_octets: maximum,
+                })
+            }
             _ => return Err(lower_error("unsupported_optional_ie", &field.full_name)),
         };
+        let arm_field = arm.field();
         children.push(CheckedNode::TableChoice(TableChoiceSpec {
             selectors: Vec::new(),
             selector_name: field.full_name.clone(),
@@ -669,7 +746,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                     case: iei,
                     row_id: format!("iei_{iei:02x}"),
                     spec: Some(arm),
-                    body_fields: vec![leaf],
+                    body_fields: vec![arm_field],
                     receive_only: false,
                     otherwise: false,
                     mask: 0xff,
@@ -692,7 +769,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                     frame_prefix_bits: None,
                 },
             ],
-            arm_fields: vec![leaf],
+            arm_fields: vec![arm_field],
         }));
     }
     if children.is_empty() {
