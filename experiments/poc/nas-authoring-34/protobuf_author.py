@@ -95,7 +95,7 @@ def basic(f):
     return a
 
 
-def study():
+def study(trial=False):
     ds=descriptor_pb2.FileDescriptorSet.FromString((root/'bindings/nas.pb').read_bytes())
     local=[fd for fd in ds.file if fd.package=='nas.study']
     assert len(local)==5
@@ -173,6 +173,8 @@ def study():
     assert sum(m.GetOptions().Extensions[opt.MESSAGE].message_type_code>0
                for k,m in products.items() if k in roots)==57
     print('PB graph',dict(s),flush=True)
+    if trial:
+        return types
     assert (len(products),len(roots),s['ies'],s['lists'],s['choices'],s['arms'],s['bindings'])==(474,58,178,100,39,183,32)
     return types
 
@@ -474,13 +476,14 @@ def compare(types):
     print('PB evidence',dict(s),flush=True)
     (report/'comparison.json').write_text(json.dumps(s,indent=2,sort_keys=True))
 
-types=study()
-if '--compare' in sys.argv:
-    compare(types)
-else:
-    from pb_witnesses import fragments
-    probe_values()
-    sensitivity()
-    fragments(types,s)
-    print('PB witnesses',dict(s),flush=True)
-    (report/'witnesses.json').write_text(json.dumps(s,indent=2,sort_keys=True))
+if __name__=='__main__':
+    types=study()
+    if '--compare' in sys.argv:
+        compare(types)
+    else:
+        from pb_witnesses import fragments
+        probe_values()
+        sensitivity()
+        fragments(types,s)
+        print('PB witnesses',dict(s),flush=True)
+        (report/'witnesses.json').write_text(json.dumps(s,indent=2,sort_keys=True))
