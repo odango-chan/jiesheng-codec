@@ -6180,6 +6180,10 @@ fn lower_sequence(
                 short_field_name(&contract_field.name).to_string(),
                 carrier.field,
             );
+            scalar_fields.insert(
+                short_field_name(&contract_field.name).to_string(),
+                carrier.clone(),
+            );
             if next_field.kind == FieldKind::Bytes {
                 let body = match lower_octets(
                     artifact,

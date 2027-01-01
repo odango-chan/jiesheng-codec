@@ -164,24 +164,51 @@ fn encode_presence_values(
     plan: &ProfilePlan,
     values: &BTreeMap<FieldId, Value>,
 ) -> Option<BTreeMap<FieldId, Value>> {
-    let missing: Vec<FieldId> =
-        plan.nodes
-            .iter()
-            .filter_map(|node| match node {
-                PlanNode::SpanAssert { carrier, .. }
-                | PlanNode::ScalarSpanAssert { carrier, .. } => Some(carrier.field),
-                _ => None,
-            })
-            .filter(|field| !values.contains_key(field))
-            .collect();
-    if missing.is_empty() {
-        return None;
+    let mut effective: Option<BTreeMap<FieldId, Value>> = None;
+    for node in &plan.nodes {
+        let (carrier, measured) = match node {
+            PlanNode::SpanAssert { carrier, body } => {
+                if values.contains_key(&carrier.field) {
+                    continue;
+                }
+                let Some(Value::Bytes(bytes)) = values.get(&body.field) else {
+                    continue;
+                };
+                let Some(measured) = body
+                    .prefix_bits
+                    .checked_div(8)
+                    .and_then(|prefix| prefix.checked_add(u64::try_from(bytes.len()).ok()?))
+                else {
+                    continue;
+                };
+                (carrier, measured)
+            }
+            PlanNode::ScalarSpanAssert {
+                carrier,
+                prefix_bits,
+                ..
+            } => {
+                if values.contains_key(&carrier.field) {
+                    continue;
+                }
+                let Some(measured) = prefix_bits
+                    .checked_div(8)
+                    .and_then(|prefix| prefix.checked_add(1))
+                else {
+                    continue;
+                };
+                (carrier, measured)
+            }
+            _ => continue,
+        };
+        let Some(value) = value_from_raw(carrier, measured) else {
+            continue;
+        };
+        effective
+            .get_or_insert_with(|| values.clone())
+            .insert(carrier.field, value);
     }
-    let mut effective = values.clone();
-    for field in missing {
-        effective.insert(field, Value::boolean(true));
-    }
-    Some(effective)
+    effective
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -4386,9 +4413,11 @@ fn encode_node<'p, 'root>(
                 }
                 let site = check_site(plan, check, next_event(event));
                 let bit = BitOffset(*offset);
+                let presence_values = encode_presence_values(plan, values);
+                let effective_values = presence_values.as_ref().unwrap_or(values);
                 match &check.op {
                     ExitCheckOp::Comparison(test) => {
-                        let passed = eval_encode_test(call, site, test, values, bit)?;
+                        let passed = eval_encode_test(call, site, test, effective_values, bit)?;
                         if !passed {
                             return Err(fail(
                                 call,
@@ -4401,7 +4430,7 @@ fn encode_node<'p, 'root>(
                     ExitCheckOp::Or(tests) => {
                         let mut satisfied = false;
                         for test in tests {
-                            let passed = eval_encode_test(call, site, test, values, bit)?;
+                            let passed = eval_encode_test(call, site, test, effective_values, bit)?;
                             if passed {
                                 satisfied = true;
                                 break;
@@ -4419,7 +4448,7 @@ fn encode_node<'p, 'root>(
                     ExitCheckOp::And(tests) => {
                         let mut satisfied = true;
                         for test in tests {
-                            let passed = eval_encode_test(call, site, test, values, bit)?;
+                            let passed = eval_encode_test(call, site, test, effective_values, bit)?;
                             if !passed {
                                 satisfied = false;
                                 break;
@@ -4435,7 +4464,7 @@ fn encode_node<'p, 'root>(
                         }
                     }
                     ExitCheckOp::Not(test) => {
-                        let passed = eval_encode_test(call, site, test, values, bit)?;
+                        let passed = eval_encode_test(call, site, test, effective_values, bit)?;
                         if passed {
                             return Err(fail(
                                 call,
@@ -4447,14 +4476,7 @@ fn encode_node<'p, 'root>(
                     }
                     ExitCheckOp::General(expr) => {
                         let bit = BitOffset(*offset);
-                        let presence_values = encode_presence_values(plan, values);
-                        if !encode_bool_expr(
-                            call,
-                            site,
-                            expr,
-                            presence_values.as_ref().unwrap_or(values),
-                            bit,
-                        )? {
+                        if !encode_bool_expr(call, site, expr, effective_values, bit)? {
                             return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
                         }
                     }
@@ -4471,15 +4493,9 @@ fn encode_node<'p, 'root>(
                             let budget = call.budget();
                             return Err(exec_error(&diagnostic, budget));
                         }
-                        let presence_values = encode_presence_values(plan, values);
                         let present = slots
                             .iter()
-                            .filter(|field| {
-                                encode_check_present(
-                                    **field,
-                                    presence_values.as_ref().unwrap_or(values),
-                                )
-                            })
+                            .filter(|field| encode_check_present(**field, effective_values))
                             .count();
                         if present > 1 {
                             return Err(fail(

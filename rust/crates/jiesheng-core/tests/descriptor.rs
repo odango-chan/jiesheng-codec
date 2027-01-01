@@ -12971,3 +12971,106 @@ message SpanCase {
     let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(encode_steps, 32);
 }
+
+#[test]
+fn c2_value_refs_read_derived_span_carriers() {
+    let with_check = |source: &str, value: u64| {
+        source.replace(
+            "  option (codec.SEQUENCE) = true;",
+            &format!(
+                "  option (codec.SEQUENCE) = true;\n  option (codec.CHECK) = {{ ID: \"carrier\" TEST_EXPR: {{ OP: EQ ARG: {{ REF: \"n\" }} ARG: {{ U: {value} }} }} }};"
+            ),
+        )
+    };
+
+    let source = with_check(span_subset_source(), 3);
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("ps.Span").unwrap();
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x12, 0x34], limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 27);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::Bytes(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0x12, 0x34]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 27);
+
+    let source = with_check(span_subset_source(), 4);
+    let (bytes, plan) = authoring_plan(&source);
+    let limits = roomy_call(bytes.len());
+    let error = decode_plan(&plan, &[0x03, 0x02, 0x12, 0x34], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(32)));
+    assert_eq!(error.path, "ps.Span.CHECK[carrier]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 27);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::Bytes(vec![0x12, 0x34]));
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(32)));
+    assert_eq!(error.path, "ps.Span.CHECK[carrier]");
+    let encode_reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_reject_steps, 27);
+
+    let source = with_check(span_case_source(), 2);
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("psc.SpanCase").unwrap();
+    let body = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0x07], limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 33);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::uint(8, 7).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 33);
+
+    let source = with_check(span_case_source(), 3);
+    let (bytes, plan) = authoring_plan(&source);
+    let limits = roomy_call(bytes.len());
+    let error = decode_plan(&plan, &[0x02, 0x01, 0x07], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.path, "psc.SpanCase.CHECK[carrier]");
+    let scalar_reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(scalar_reject_steps, 33);
+
+    let parent_source = r#"syntax = "proto3";
+package ppc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".ppc.Parent" };
+message Parent {
+  option (codec.SEQUENCE) = true;
+  optional uint32 n = 1 [(codec.BITS) = 8, (codec.DERIVE).MEASURE_OCTETS = "body"];
+  bytes body = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+  Child child = 3 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+}
+message Child {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "parent-carrier" TEST_EXPR: { OP: EQ ARG: { REF: "../n" } ARG: { U: 3 } } };
+  uint32 payload = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(parent_source);
+    let parent = plan.contract.message("ppc.Parent").unwrap();
+    let child = plan.contract.message("ppc.Child").unwrap();
+    let body = parent.fields[1].id;
+    let payload = child.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x12, 0x34, 0xAA], limits).unwrap();
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 41);
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::Bytes(vec![0x12, 0x34]));
+    input.insert(payload, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0x12, 0x34, 0xAA]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 41);
+}
