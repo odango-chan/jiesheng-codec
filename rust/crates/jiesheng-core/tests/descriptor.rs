@@ -13244,3 +13244,130 @@ message Ordered {
     let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(encode_steps, 18);
 }
+
+#[test]
+fn c2_ordered_list_checks_accept_signed_repeated_elements() {
+    let followed_source = r#"syntax = "proto3";
+package psord;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psord.Ordered" };
+message Ordered {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "follow" KIND: FOLLOWED_BY SLOT: "xs" A: 1 B: 2 };
+  repeated sint32 xs = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { FIXED: 3 } MAX_PHYSICAL: 3
+  }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(followed_source);
+    let message = plan.contract.message("psord.Ordered").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 36);
+
+    let error = decode_plan(&plan, &[0x01, 0x03, 0xFF], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.path, "psord.Ordered.CHECK[follow]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 35);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::sint(8, 1).unwrap(),
+                Value::sint(8, 2).unwrap(),
+                Value::sint(8, -1).unwrap(),
+            ],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0xFF]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 36);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::sint(8, 1).unwrap(),
+                Value::sint(8, 1).unwrap(),
+                Value::sint(8, -1).unwrap(),
+            ],
+        ),
+    );
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.path, "psord.Ordered.CHECK[follow]");
+    let encode_reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_reject_steps, 35);
+
+    let adjacent_source = r#"syntax = "proto3";
+package psord;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psord.Ordered" };
+message Ordered {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "adjacent" KIND: ADJACENT_PAIRS SLOT: "xs" A: 1 B: 2 PHYSICAL: true
+  };
+  repeated sint32 xs = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { FIXED: 3 } MAX_PHYSICAL: 3
+  }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(adjacent_source);
+    let message = plan.contract.message("psord.Ordered").unwrap();
+    let values = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 36);
+
+    let error = decode_plan(&plan, &[0x02, 0x01, 0xFF], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.path, "psord.Ordered.CHECK[adjacent]");
+    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(reject_steps, 34);
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::sint(8, 1).unwrap(),
+                Value::sint(8, 2).unwrap(),
+                Value::sint(8, -1).unwrap(),
+            ],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0xFF]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 36);
+
+    let bad_source = followed_source.replace("A: 1 B: 2", "A: 128 B: 2");
+    let bytes = compile_authoring(&bad_source);
+    let error = PlanStore::default()
+        .load(
+            "signed-ordered.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+}

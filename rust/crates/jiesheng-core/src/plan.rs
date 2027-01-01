@@ -4929,15 +4929,28 @@ fn lower_checks(
                 };
                 let width = repeated.element.width;
                 let ordered_key_supported = match repeated.element.primitive {
-                    PrimitiveType::Unsigned | PrimitiveType::Enum => true,
+                    PrimitiveType::Unsigned | PrimitiveType::Enum | PrimitiveType::Signed => true,
                     PrimitiveType::Boolean => width == 1,
-                    PrimitiveType::Signed => false,
                 };
-                if width == 0
-                    || width > 64
-                    || !ordered_key_supported
-                    || (width < 64 && (a >= (1u64 << width) || b >= (1u64 << width)))
-                {
+                if width == 0 || width > 64 || !ordered_key_supported {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        path,
+                    ));
+                }
+                let key_limit = match repeated.element.primitive {
+                    PrimitiveType::Signed => Some(if width == 64 {
+                        1u64 << 63
+                    } else {
+                        1u64 << (width - 1)
+                    }),
+                    _ if width < 64 => Some(1u64 << width),
+                    _ => None,
+                };
+                if key_limit.is_some_and(|limit| a >= limit || b >= limit) {
                     return Err(plan_error(
                         artifact,
                         budget,

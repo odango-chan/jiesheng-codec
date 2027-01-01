@@ -1149,11 +1149,15 @@ fn check_ordered_keys<'root, 'p>(
             Value::UInt {
                 width: actual,
                 value,
-            } if u64::from(*actual) == width => *value,
-            Value::Bool(value) if width == 1 => u64::from(*value),
+            } if u64::from(*actual) == width => Some(*value),
+            Value::SInt {
+                width: actual,
+                value,
+            } if u64::from(*actual) == width => u64::try_from(*value).ok(),
+            Value::Bool(value) if width == 1 => Some(u64::from(*value)),
             Value::Enum { number, .. } => {
                 match enum_values.iter().find(|entry| entry.number == *number) {
-                    Some(entry) => entry.code,
+                    Some(entry) => Some(entry.code),
                     None => return Err(fail(call, &site, Code::InvalidConditionState, Some(bit))),
                 }
             }
@@ -1161,23 +1165,23 @@ fn check_ordered_keys<'root, 'p>(
         };
         if adjacent {
             if pending {
-                if key == b {
+                if key == Some(b) {
                     pending = false;
                 } else {
                     return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
                 }
-            } else if key == b {
+            } else if key == Some(b) {
                 return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
-            } else if key == a {
+            } else if key == Some(a) {
                 pending = true;
             }
         } else if pending {
-            if key == b {
+            if key == Some(b) {
                 pending = false;
             } else {
                 return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
             }
-        } else if key == a {
+        } else if key == Some(a) {
             pending = true;
         }
     }
