@@ -2361,7 +2361,15 @@ fn lower_scalar_span_body(
         || contract_field.real_oneof.is_some()
         || contract_field.extendee.is_some()
         || contract_field.type_ref.is_some()
-        || !matches!(contract_field.kind, FieldKind::Uint32 | FieldKind::Uint64)
+        || !matches!(
+            contract_field.kind,
+            FieldKind::Uint32
+                | FieldKind::Uint64
+                | FieldKind::Int32
+                | FieldKind::Int64
+                | FieldKind::Sint32
+                | FieldKind::Sint64
+        )
     {
         return Err(plan_error(
             artifact,
@@ -2479,12 +2487,20 @@ fn lower_scalar_span_body(
         ));
     }
     let ignore_suffix = ignore_suffix.unwrap_or(false);
+    let primitive = if matches!(
+        contract_field.kind,
+        FieldKind::Int32 | FieldKind::Int64 | FieldKind::Sint32 | FieldKind::Sint64
+    ) {
+        PrimitiveType::Signed
+    } else {
+        PrimitiveType::Unsigned
+    };
     Ok((
         PrimitiveSpec {
             field: contract_field.id,
             name: contract_field.full_name.clone(),
             width,
-            primitive: PrimitiveType::Unsigned,
+            primitive,
             byte_order: ByteOrder::Big,
             bit_order: BitOrder::MsbFirst,
             at_bit: None,
@@ -6273,7 +6289,15 @@ fn lower_sequence(
                 }
                 presence_fields.insert(short_field_name(&next_field.name).to_string(), body.field);
                 children.push(CheckedNode::SpanAssert { carrier, body });
-            } else if matches!(next_field.kind, FieldKind::Uint32 | FieldKind::Uint64) {
+            } else if matches!(
+                next_field.kind,
+                FieldKind::Uint32
+                    | FieldKind::Uint64
+                    | FieldKind::Int32
+                    | FieldKind::Int64
+                    | FieldKind::Sint32
+                    | FieldKind::Sint64
+            ) {
                 let (body, prefix_bits, ignore_suffix) =
                     lower_scalar_span_body(artifact, budget, next_field, next_source)?;
                 presence_fields.insert(short_field_name(&next_field.name).to_string(), body.field);
