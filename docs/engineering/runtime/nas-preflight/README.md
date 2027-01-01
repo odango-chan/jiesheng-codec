@@ -1,0 +1,131 @@
+# NAS admission preflight · 2027-01-01 baseline
+
+Status: **diagnostic preflight only**. This is authorized by Issue #65 §19 before
+batch 05 is complete. It is not batch 06 formal engineering validation and does
+not pass batch 05 or 06, the Owner review, A5–A8, or any language/design gate.
+The current handover Presence wording remains **691 explicit additions / 406
+retained implicit exceptions**; this preflight does not recompute that audit.
+
+Candidate: `d3de5920` on `impl/rust-engine-overnight-20261231`, Draft PR #66.
+Software used: Rust 1.101.0, pinned protoc 37.1, existing generated NAS RC1
+snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
+`docs/engineering/profiles/nas/`.
+
+## Inputs and method
+
+- All 58 real roots were taken from `examples/NAS/entry/*.proto`; the six
+  standalone IE seeds are not included in the denominator.
+- Each entry was compiled separately with
+  `protoc -Iexamples/NAS -I<protoc include> --include_imports
+  --descriptor_set_out=... entry/<Name>.proto`.
+- The resulting real DescriptorSet bytes were passed to `PlanStore::load` with
+  roomy resource limits and default descriptor limits by the non-public
+  diagnostic example `rust/crates/jiesheng-core/examples/nas_preflight.rs`.
+- The generated message closure was checked independently: 58 roots reach 435
+  message types, matching the frozen NAS audit. The existing generated schema
+  uses NAS native metadata (`MESSAGE`, `M`, `O`, `C`, `COMPONENT`, rules) and
+  only the entry files carry `codec.PROFILE`.
+- No owner-schema, generated-schema or source-snapshot file was modified.
+
+## Actual Load result
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 0 |
+| Load failure | 58 |
+| Not attempted | 0 |
+| Decode attempted/succeeded | 0 / 0 |
+| Encode attempted/succeeded | 0 / 0 |
+
+All 58 first failures have the same classification:
+
+- phase: `Lower`
+- code: `UnsupportedRequiredConstruct`
+- origin: `Source`
+- path: `ca.protocol.nas.v1.<Entry>` (the root message itself)
+- artifact: `<Entry>.pb`
+
+The earlier metadata blockers were removed generically: the Profile
+`RESTRICTED` boolean is now recorded, and non-`codec.*` descriptors are retained
+but not interpreted as Codec language options. The next first failure is that
+the generated NAS message has no Codec-language message projection (in
+particular no root `codec.SEQUENCE` and no Codec field annotations). NAS wire
+semantics remain in the native NAS options and Registry rather than in the
+generic Codec language.
+
+This is **not a C1–C11 execution failure**: the DescriptorSet was read and
+source contracts were built, but no message plan could be built, so no decode or
+encode could be attempted. The missing NAS→Codec profile projection is a
+pre-construction prerequisite outside the protocol-neutral Rust core. Adding
+NAS message-name branches or interpreting NAS metadata in the core would violate
+the freeze and is not proposed.
+
+Minimal reproduction:
+
+```sh
+export PROTOC=/path/to/protoc37.1
+export PROTOC_INCLUDE=/path/to/protoc37.1/include
+cargo run --locked -p jiesheng-core --example nas_preflight
+```
+
+Raw output: [load-58-20270101.tsv](load-58-20270101.tsv). It is the unedited
+58-root diagnostic output. Because Load fails, every Decode and Encode row is
+`UNEXECUTED_LOAD_FAILED`, not a passing or expected-recovery result.
+
+## Static C1–C11 potential matrix
+
+The wide matrix is [matrix-58x11-20270101.csv](matrix-58x11-20270101.csv):
+58 roots expanded to **61 entry-direction rows** (29 `UE to network`, 32
+`network to UE`; FiveGmmStatus, FiveGsmStatus and SecurityProtected5gsNasMessage
+are both-direction roots). It records direct audited field counts and raw
+`constructor_candidate` labels, plus conservative C1–C11 potential flags. The
+long evidence file [evidence-20270101.csv](evidence-20270101.csv) has 561 rows,
+one for each true flag, with the actual field or use-site example.
+
+| Feature | Roots affected (deduplicated) | Entry-direction rows | Static basis |
+|---|---:|---:|---|
+| C1 scalar/bit access | 58 | 61 | every root has scalar/header fields |
+| C2 sequence/order | 58 | 61 | every root is a generated message sequence |
+| C3 frames/length/rest | 58 | 61 | every root has framed content |
+| C4 choice/table | 32 | 32 | a real `oneof` occurs in the closure |
+| C5 guards/complex conditions | 46 | 46 | condition metadata or optional `(O)/(C)` sites occur |
+| C6 repeats | 29 | 29 | a `repeated` field occurs in the closure |
+| C7 layout/bit regions | 57 | 60 | `bit_octet`/`bit_msb` layout occurs |
+| C8 message calls | 53 | 55 | a message-typed field occurs |
+| C9 byte spans | 48 | 49 | a `bytes` field occurs |
+| C10 delegates | 46 | 46 | `delegation_rule_id` occurs |
+| C11 entry binding/dispatch | 58 | 61 | every entry has a `codec.PROFILE` ROOT file |
+
+These flags are **static potential only**:
+
+- C1/C2/C3/C11 are conservatively true for every root; C4–C10 are inferred from
+  actual generated source tokens in the reachable type closure.
+- Structural flags are closure-wide and are repeated on both direction rows for
+  a both-direction root. They are not per-occurrence or per-direction measured
+  dependencies and must not be read as "failed capability counts".
+- Direct audited message-field rows total 669; direction expansion yields 685
+  because 16 `both` fields appear in both direction rows. `constructor_candidate`
+  is retained verbatim; its compound labels (for example `C11`, `C81`) are audit
+  shorthand, not silently normalized into this table's C1–C11 columns.
+- The evidence path is an actual generated field/use-site path where available
+  (`Type.field` or `Type.field->CalledType`) or the entry profile file. A row's
+  `first_blocker` column is the actual root Load blocker, not the static feature.
+
+## Priority adjustment from this baseline
+
+1. **First unblock the profile projection.** All 58 roots are stopped before a
+   C1–C11 plan exists because the generated NAS sources do not carry the Codec
+   language projection. Reuse the existing NAS fields/rules/audit to create an
+   external projection or adapter; do not add NAS branches to the core. Until
+   this exists, no further scalar-variant work can claim NAS admission progress.
+2. **Then re-run the same 58-root Load baseline after every complete functional
+   group.** The static exposure indicates that the next generic work with the
+   broadest potential reach is C8 calls/instances, C5 guards/conditions, C10
+   delegates, C9 byte spans, C4 choice/table/VALUE and C6 repeats. Those are
+   priorities for measurement, not claims about the first post-projection error.
+3. AuthenticationReject and AuthenticationRequest remain the first two named
+   entry checks. Their current real first failure is the same root projection
+   gap as every other entry, not a completed end-to-end example.
+4. Keep the batch 05a/05b/05c exit conditions and the formal batch 06 gates
+   unchanged. Do not count this diagnostic as batch completion or Owner review.
