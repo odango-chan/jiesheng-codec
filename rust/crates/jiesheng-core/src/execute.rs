@@ -14,7 +14,7 @@ use crate::call::{CallStart, CallState, EventSite};
 use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
     ArithmeticOp, BoolExpr, CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp,
-    GuardExpr, PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint,
+    GuardExpr, MatchStep, PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint,
     SequenceTail, TableArmSpec, TableSelector,
 };
 use crate::plan::{NodeId, PlanNode, ProfilePlan};
@@ -219,13 +219,16 @@ enum CheckEvalError {
 
 fn decode_match_items<'a>(
     fields: &'a FieldMap,
-    path: &[FieldId],
+    path: &[MatchStep],
     absent_empty: bool,
     out: &mut Vec<&'a FieldMap>,
 ) -> Result<(), CheckEvalError> {
-    let Some((field, rest)) = path.split_first() else {
+    let Some((step, rest)) = path.split_first() else {
         out.push(fields);
         return Ok(());
+    };
+    let MatchStep::Repeated(field) = step else {
+        return decode_match_items(fields, rest, absent_empty, out);
     };
     let items = match fields.get(*field) {
         Some(Presence::Present(Value::Repeated { items, .. })) => items,

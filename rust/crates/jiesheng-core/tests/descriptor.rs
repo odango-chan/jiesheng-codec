@@ -17118,6 +17118,124 @@ fn c2_match_traverses_nested_repeated_message_paths() {
 }
 
 #[test]
+fn c2_match_traverses_singular_intermediate_message_paths() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let source = r#"syntax = "proto3";
+package prsing;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prsing.Root" };
+message Root {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "two_items"
+    TEST_EXPR: {
+      OP: EQ
+      ARG: {
+        MATCH: {
+          PATH: "container.items[]"
+          TEST: { OP: EQ ARG: { REF: "value" } ARG: { U: 1 } }
+          CAP: 2
+        }
+      }
+      ARG: { U: 2 }
+    }
+  };
+  Container container = 1 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }];
+}
+message Container {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { COUNT: { FIXED: 2 } MAX_PHYSICAL: 2 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+            let (bytes, plan) = authoring_plan(source);
+            let container = plan.contract.message("prsing.Container").unwrap();
+            let item = plan.contract.message("prsing.Item").unwrap();
+            let items_field = container.fields[0].id;
+            let item_value = item.fields[0].id;
+            let limits = roomy_call(bytes.len());
+            let make_item = |value: u64| {
+                let mut fields = FieldMap::default();
+                fields.insert(
+                    item_value,
+                    Presence::Present(Value::UInt { width: 8, value }),
+                );
+                Value::Message {
+                    message_id: item.id,
+                    fields,
+                }
+            };
+
+            let decoded = decode_plan(&plan, &[0x01, 0x01], limits).unwrap();
+            assert_eq!(decoded.end, BitOffset(16));
+            let Value::Message { fields, .. } = &decoded.value else {
+                panic!("message expected");
+            };
+            assert_eq!(
+                fields.get(items_field),
+                Some(&Presence::Present(Value::Repeated {
+                    field: items_field,
+                    items: vec![make_item(1), make_item(1)]
+                }))
+            );
+            let error = decode_plan(&plan, &[0x01, 0x02], limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+            assert_eq!(error.bit, Some(BitOffset(16)));
+
+            let mut input = EncodeInput::new();
+            input.insert(
+                items_field,
+                Value::repeated(items_field, vec![make_item(1), make_item(1)]),
+            );
+            let encoded = encode_plan(&plan, &input, limits).unwrap();
+            assert_eq!(encoded.bytes, vec![0x01, 0x01]);
+
+            let mut short = EncodeInput::new();
+            short.insert(
+                items_field,
+                Value::repeated(items_field, vec![make_item(1), make_item(2)]),
+            );
+            let error = encode_plan(&plan, &short, limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+
+            let missing = source.replace("container.items[]", "container.missing[]");
+            let bytes = compile_authoring(&missing);
+            let error = PlanStore::default()
+                .load(
+                    "missing-singular-match-child.pb",
+                    &bytes,
+                    roomy_limits(bytes.len()),
+                    DescriptorLimits::default(),
+                )
+                .unwrap_err();
+            assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+
+            let not_repeated = source.replace("container.items[]", "container");
+            let bytes = compile_authoring(&not_repeated);
+            let error = PlanStore::default()
+                .load(
+                    "singular-match-end.pb",
+                    &bytes,
+                    roomy_limits(bytes.len()),
+                    DescriptorLimits::default(),
+                )
+                .unwrap_err();
+            assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
 fn c5_guarded_repeated_message_list_is_absent_or_executed_by_direction_guard() {
     let source = r#"syntax = "proto3";
 package prg;

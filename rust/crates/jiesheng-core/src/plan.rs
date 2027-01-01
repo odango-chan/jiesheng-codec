@@ -14,7 +14,7 @@ use crate::error::{Code, Phase};
 use crate::ir::{
     ArithmeticOp, BitStringSpec, BoolExpr, CheckOperand, CheckTest, CheckedIr, CheckedMessage,
     CheckedNode, ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec,
-    InlineChoiceSpec, LengthOctetsSpec, MatchSpec, OctetStringSpec, PrefixedOctetsSpec,
+    InlineChoiceSpec, LengthOctetsSpec, MatchSpec, MatchStep, OctetStringSpec, PrefixedOctetsSpec,
     PrimitiveSpec, PrimitiveType, RepeatTermination, RepeatedMessageSpec,
     RepeatedPrefixedMessageSpec, RepeatedScalarSpec, RestOctetsSpec, ScalarConstraint,
     SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
@@ -4443,6 +4443,7 @@ fn lower_guard(
 #[derive(Clone)]
 struct MatchTarget {
     field: crate::value::FieldId,
+    repeated: bool,
     scalar_fields: BTreeMap<String, PrimitiveSpec>,
     presence_fields: BTreeMap<String, crate::value::FieldId>,
     children: MatchTargets,
@@ -4450,82 +4451,69 @@ struct MatchTarget {
 
 type MatchTargets = BTreeMap<String, MatchTarget>;
 
-fn collect_match_fields(
-    node: &CheckedNode,
-    scalar_fields: &mut BTreeMap<String, PrimitiveSpec>,
-    presence_fields: &mut BTreeMap<String, crate::value::FieldId>,
-) {
-    match node {
-        CheckedNode::MessageCall { body, .. }
-        | CheckedNode::LengthMessageCall { body, .. }
-        | CheckedNode::PrefixedMessageCall { body, .. } => {
-            collect_match_fields(body, scalar_fields, presence_fields);
-        }
-        CheckedNode::Sequence { children, .. } => {
-            for child in children {
-                match child {
-                    CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => {
-                        let name = short_field_name(&spec.name).to_string();
-                        scalar_fields.insert(name.clone(), spec.clone());
-                        presence_fields.insert(name, spec.field);
-                    }
-                    CheckedNode::AtomicGroup { members, .. } => {
-                        for spec in members {
-                            let name = short_field_name(&spec.name).to_string();
-                            scalar_fields.insert(name.clone(), spec.clone());
-                            presence_fields.insert(name, spec.field);
-                        }
-                    }
-                    CheckedNode::InlineChoice(spec) => {
-                        for arm in &spec.arms {
-                            let name = short_field_name(&arm.spec.name).to_string();
-                            scalar_fields.insert(name.clone(), arm.spec.clone());
-                            presence_fields.insert(name, arm.spec.field);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
-fn collect_nested_match_targets(node: &CheckedNode) -> MatchTargets {
+fn build_match_targets(
+    artifact: &str,
+    budget: Budget,
+    contract: &SourceContract,
+    contract_message: &ContractMessage,
+    source: &MessageDescriptor,
+    depth: usize,
+) -> MatchTargets {
     let mut targets = MatchTargets::new();
-    let children = match node {
-        CheckedNode::MessageCall { body, .. }
-        | CheckedNode::LengthMessageCall { body, .. }
-        | CheckedNode::PrefixedMessageCall { body, .. } => {
-            return collect_nested_match_targets(body);
+    if depth == 0 {
+        return targets;
+    }
+    for (contract_field, _source_field) in contract_message.fields.iter().zip(&source.fields) {
+        if contract_field.kind != FieldKind::Message {
+            continue;
         }
-        CheckedNode::Sequence { children, .. } => children,
-        _ => return targets,
-    };
-    for child in children {
-        let (name, field, body) = match child {
-            CheckedNode::RepeatedMessage(spec) => (
-                short_field_name(&spec.name).to_string(),
-                spec.field,
-                &*spec.body,
-            ),
-            CheckedNode::RepeatedPrefixedMessage(spec) => (
-                short_field_name(&spec.name).to_string(),
-                spec.field,
-                &*spec.body,
-            ),
-            _ => continue,
+        let Some(TypeRef::Message(child_id)) = contract_field.type_ref else {
+            continue;
+        };
+        let Some(child_contract) = contract.message_by_id(child_id) else {
+            continue;
+        };
+        let Some(child_source) = find_message(contract, &child_contract.full_name) else {
+            continue;
         };
         let mut scalar_fields = BTreeMap::new();
         let mut presence_fields = BTreeMap::new();
-        collect_match_fields(body, &mut scalar_fields, &mut presence_fields);
+        for (child_field, child_source_field) in
+            child_contract.fields.iter().zip(&child_source.fields)
+        {
+            if child_field.kind == FieldKind::Message {
+                continue;
+            }
+            let Ok((spec, None)) = lower_primitive(
+                artifact,
+                budget,
+                contract,
+                child_field,
+                child_source_field,
+                true,
+            ) else {
+                continue;
+            };
+            let name = short_field_name(&child_field.name).to_string();
+            scalar_fields.insert(name.clone(), spec);
+            presence_fields.insert(name, child_field.id);
+        }
+        let children = build_match_targets(
+            artifact,
+            budget,
+            contract,
+            child_contract,
+            child_source,
+            depth - 1,
+        );
         targets.insert(
-            name,
+            short_field_name(&contract_field.name).to_string(),
             MatchTarget {
-                field,
+                field: contract_field.id,
+                repeated: contract_field.label == crate::descriptor::Label::Repeated,
                 scalar_fields,
                 presence_fields,
-                children: collect_nested_match_targets(body),
+                children,
             },
         );
     }
@@ -4944,17 +4932,12 @@ fn parse_check_operand(
                 ));
             };
             let mut current = match_targets;
-            let mut path_fields = Vec::new();
+            let mut path_steps = Vec::new();
             let mut target = None;
             for segment in path.split('.') {
-                let Some(name) = segment.strip_suffix("[]") else {
-                    return Err(plan_error(
-                        artifact,
-                        budget,
-                        Phase::Lower,
-                        Code::UnsupportedRequiredConstruct,
-                        contract_message.full_name.clone(),
-                    ));
+                let (name, repeated) = match segment.strip_suffix("[]") {
+                    Some(name) => (name, true),
+                    None => (segment, false),
                 };
                 if name.is_empty() || name.contains('[') || name.contains(']') {
                     return Err(plan_error(
@@ -4974,7 +4957,20 @@ fn parse_check_operand(
                         contract_message.full_name.clone(),
                     ));
                 };
-                path_fields.push(next.field);
+                if next.repeated != repeated {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_message.full_name.clone(),
+                    ));
+                }
+                path_steps.push(if repeated {
+                    MatchStep::Repeated(next.field)
+                } else {
+                    MatchStep::Singular(next.field)
+                });
                 target = Some(next);
                 current = &next.children;
             }
@@ -4987,6 +4983,15 @@ fn parse_check_operand(
                     contract_message.full_name.clone(),
                 ));
             };
+            if !target.repeated {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            }
             let Some(test) = test else {
                 return Err(plan_error(
                     artifact,
@@ -5025,7 +5030,7 @@ fn parse_check_operand(
             }
             Ok((
                 CheckOperand::Match(Box::new(MatchSpec {
-                    path: path_fields,
+                    path: path_steps,
                     test: Box::new(parsed_bool_expr(test_tree)),
                     cap,
                     absent_empty,
@@ -8839,34 +8844,11 @@ fn lower_sequence(
             ));
         }
     }
-    let mut match_targets = MatchTargets::new();
-    for child in &children {
-        let (name, field, body) = match child {
-            CheckedNode::RepeatedMessage(spec) => (
-                short_field_name(&spec.name).to_string(),
-                spec.field,
-                &*spec.body,
-            ),
-            CheckedNode::RepeatedPrefixedMessage(spec) => (
-                short_field_name(&spec.name).to_string(),
-                spec.field,
-                &*spec.body,
-            ),
-            _ => continue,
-        };
-        let mut scalar_fields = BTreeMap::new();
-        let mut presence_fields = BTreeMap::new();
-        collect_match_fields(body, &mut scalar_fields, &mut presence_fields);
-        match_targets.insert(
-            name,
-            MatchTarget {
-                field,
-                scalar_fields,
-                presence_fields,
-                children: collect_nested_match_targets(body),
-            },
-        );
-    }
+    let match_targets = if check_values.is_empty() {
+        MatchTargets::new()
+    } else {
+        build_match_targets(artifact, budget, contract, contract_message, source, 8)
+    };
     let mut repeated_fields = BTreeMap::new();
     for child in &children {
         if let CheckedNode::RepeatedScalar(repeated) = child {

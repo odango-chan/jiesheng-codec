@@ -321,8 +321,14 @@ pub enum ArithmeticOp {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MatchStep {
+    Singular(crate::value::FieldId),
+    Repeated(crate::value::FieldId),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MatchSpec {
-    pub path: Vec<crate::value::FieldId>,
+    pub path: Vec<MatchStep>,
     pub test: Box<BoolExpr>,
     pub cap: u64,
     pub absent_empty: bool,
