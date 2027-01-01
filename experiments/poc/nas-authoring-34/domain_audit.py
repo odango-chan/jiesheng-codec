@@ -481,6 +481,121 @@ def policy():
         assert len(body)-pos==max(0,size-8)*2
     show('receive controls',stats)
 
+def verify_domains():
+    # Intervals projected onto the SAME axis. Compare against independent
+    # conjunctions at both sides of every cut. Between cuts both predicates
+    # are constant. Do not fold in SEND guards or receive retention rules.
+    stats, strides = Counter(),[]
+    fixed={r['ie'] for r in rows('boundary-ie') if r['bounds']=='exact'}
+    def compare(base, parts, label):
+        candidate = [base]
+        for p in parts:
+            candidate = intersect(candidate,[p])
+        assert candidate, (base,parts)
+        points = {y for pair in [base]+parts for x in pair for y in (x-1,x,x+1) if y>=0}
+        for n in points:
+            assert all(a<=n<=z for a,z in [base]+parts)==belongs(candidate,n)
+        stats[label]+=1
+        stats['cuts']+=len(points)
+    for k,m in types.items():
+        if m.GetOptions().HasExtension(opt.IE):
+            ie=m.GetOptions().Extensions[opt.IE]
+            a,z=ie.value_min_octets,ie.value_max_octets
+            compare((0,65535),[(a,z)],'ie')
+            # Test the compact pair/exact notation in memory. Only the
+            # previously proved fixed products are eligible for omission.
+            bits=shape(k)
+            if bits=={8*a} and a==z and k in fixed:
+                token=''
+                restored=(min(bits)//8,)*2
+            elif a==z:
+                token=f' SIZE: {{exact: {a}}}'
+                restored=(int(re.fullmatch(r' SIZE: \{exact: (\d+)\}',token)[1]),)*2
+            else:
+                token=f' SIZE: {{min: {a} max: {z}}}'
+                restored=tuple(map(int,re.fullmatch(r' SIZE: \{min: (\d+) max: (\d+)\}',token).groups()))
+            stats['token_bytes']+=len(token)
+            assert restored==(a,z)
+            assert ie.HasField('value_min_octets') and ie.HasField('value_max_octets')
+            if a==0:
+                stats['zero']+=1
+            if len(m.fields)==1 and m.fields[0].is_repeated:
+                f=m.fields[0]
+                item = shape(kind(f))
+                stats['list_only']+=1
+                if item and len(item)==1 and next(iter(item))%8==0:
+                    step=next(iter(item))//8
+                    check(step>0)
+                    low,high=(a+step-1)//step,z//step
+                    sizes={step*n for n in range(low,high+1)}
+                    assert sizes=={n for n in range(a,z+1) if n%step==0}
+                    strides.append(dict(ie=k,stride=step,min_items=low,max_items=high,
+                                        removed=z-a+1-len(sizes)))
+        if k not in b.roots:
+            continue
+        for f in m.fields:
+            tag,fmt=occurrence(f)
+            o=f.GetOptions().Extensions[getattr(opt,tag)]
+            # Only sites with explicit refinements. For V the audit
+            # ceiling is not a separately inferred physical length.
+            if not any(o.HasField(s) for s in ('value_min_octets','value_max_octets',
+                                                'send_min_octets','send_max_octets')):
+                continue
+            base=(0,65535)
+            if f.message_type and f.message_type.GetOptions().HasExtension(opt.IE):
+                meta=f.message_type.GetOptions().Extensions[opt.IE]
+                base=(meta.value_min_octets,meta.value_max_octets)
+            elif kind(f).startswith('Octets'):
+                base=(int(kind(f)[6:]),)*2
+            parts=[(0,255 if fmt in ('LV','TLV') else 65535)]
+            for side in ('value','send'):
+                attrs=(side+'_min_octets',side+'_max_octets')
+                parts.append(tuple(getattr(o,t) if o.HasField(t) else fallback
+                                   for t,fallback in zip(attrs,(0,65535))))
+                compare(base,parts,side)
+    for r in rows('scalar-controls'):
+        compare((0,(1<<int(r['width']))-1),[(int(r['lower']),int(r['upper']))],'scalar')
+    assert stats['token_bytes']==2673 and stats['ie']==178
+    assert stats['zero']==13
+    save('domain-strides',strides)
+    show('domain cuts', stats)
+    show('single list stride',strides)
+    # Align counted and physical byte domains without changing the counter.
+    ns='SnssaiLocationValidityNsAos.nr_cgis'
+    assert tuple(domains[ns])==(1,300)
+    assert shape('SnssaiLocationValidityNrCgi')=={64}
+    allowed_sizes={2+8*n for n in range(1,301)}
+    assert len(allowed_sizes)==300 and max(allowed_sizes)==2402
+    assert sum(n not in allowed_sizes for n in range(10,2403))==2093
+    # Text SIZE in characters cannot stand in for UTF-8 octets.
+    y=ies.ServiceLevelDeviceId(device_id='é'*128)
+    assert len(y.device_id)==128 and len(y.device_id.encode('utf-8'))==256
+    assert ies.ServiceLevelDeviceId.FromString(y.SerializeToString())==y
+
+    # NSSRG: length belongs to this entry. Retain only the first 16 values
+    # but always advance to the independent physical end of this entry.
+    assert shape('NssrgValue')=={8}
+    for n in (15,16,17):
+        prefix=normalized_encode((1,None,None,None))
+        wire=frame('LV',prefix+bytes(range(1,n+1)))+frame('LV',prefix+b'Z')
+        body,next_start=take('LV',wire,0,len(wire))
+        _,start=take('LV',body,0,len(body))
+        kept=body[start:start+16]
+        assert len(kept)==min(16,n) and next_start==3+n
+        following,end=take('LV',wire,next_start,len(wire))
+        assert following==prefix+b'Z' and end==len(wire)
+        if n>16:
+            assert accept(take,'LV',wire,1+start+len(kept),len(wire)) is None
+    # Uniqueness of a legal content size does not identify the presence
+    # pattern when only the structural octet sum survives.
+    for left,right in [((1,0,None,None),(1,None,None,0)),
+                       ((1,0,2,None),(1,None,0,2))]:
+        def unchecked(x):
+            return b''.join(v.to_bytes(w,'big') for v,w in zip(x,widths) if v is not None)
+        assert unchecked(left)==unchecked(right)
+        assert normalized_encode(left)==frame('LV',unchecked(right))
+        assert accept(normalized_encode,right) is None
+
 
 if __name__=='__main__':
     fields()
@@ -490,3 +605,4 @@ if __name__=='__main__':
     discrete()
     totals()
     policy()
+    verify_domains()
