@@ -209,6 +209,34 @@ theorem specsOf_length (a : Authority) (site : Operands.Site) (n : Nat)
     (specsOf (X := X) a site n keys xs t ht L).length = t.ordered.length := by
   simp [specsOf]
 
+theorem specsOf_source (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t) :
+    ∀ r ∈ specsOf (X := X) a site n keys xs t ht L, r.row ∈ t.source := by
+  intro r hr
+  have hrowmem : r.row ∈ t.ordered := by
+    have hmem : r.row ∈ (specsOf (X := X) a site n keys xs t ht L).map RowSpec.row :=
+      List.mem_map.mpr ⟨r,hr,rfl⟩
+    simpa [specsOf_rows (X := X) a site n keys xs t ht L] using hmem
+  have adm := ObjectSets.table_admission a site n keys xs t ht
+  have perm := adm.2.2.2.1
+  exact (List.mem_filter.mp ((perm.mem_iff).mp hrowmem)).1
+
+theorem specsOf_fallback_mem (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (_ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    {r : RowOptions.Row} (h : L.fallbackSource = some r) : r ∈ t.otherwiseRows := by
+  have hhead : t.otherwiseRows.head? = some r := by
+    rw [← L.fallbackSourceEq]
+    exact h
+  cases rows : t.otherwiseRows with
+  | nil => simp [rows] at hhead
+  | cons x xs =>
+      simp only [rows,List.head?] at hhead
+      have eq : x = r := Option.some.inj hhead
+      rw [eq]
+      exact List.mem_cons_self
+
 theorem compiled_send_admitted (specs : List (RowSpec ws X))
     (dom : List ObjectRows.Key) (arm : Inverse.Arm)
     (evidence : ObjectRows.Key → Bool)
