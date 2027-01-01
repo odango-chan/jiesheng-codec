@@ -81,6 +81,8 @@ pub enum PlanNode {
     MessageCall {
         message: crate::value::MessageId,
         full_name: String,
+        field: crate::value::FieldId,
+        scoped: bool,
         region_bits: u64,
         body: NodeId,
     },
@@ -2107,6 +2109,8 @@ fn lower_message_call(
         return Ok(CheckedNode::MessageCall {
             message: message_id,
             full_name: child.full_name.clone(),
+            field: contract_field.id,
+            scoped: false,
             region_bits: body_bits,
             rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
             body: Box::new(body),
@@ -2370,6 +2374,8 @@ fn lower_message_call(
     Ok(CheckedNode::MessageCall {
         message: message_id,
         full_name: child.full_name.clone(),
+        field: contract_field.id,
+        scoped: false,
         region_bits,
         rest_reserve_bits: None,
         body: Box::new(body),
@@ -3509,6 +3515,8 @@ fn lower_table_arm(
             CheckedNode::MessageCall {
                 message,
                 full_name,
+                field: _,
+                scoped: _,
                 region_bits,
                 rest_reserve_bits,
                 body,
@@ -3519,6 +3527,8 @@ fn lower_table_arm(
                 body: Box::new(CheckedNode::MessageCall {
                     message,
                     full_name,
+                    field: contract_field.id,
+                    scoped: false,
                     region_bits,
                     rest_reserve_bits,
                     body,
@@ -6137,7 +6147,16 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
         CheckedNode::Bits(spec) => push_field(out, spec.field),
         CheckedNode::PrefixedOctets(spec) => push_field(out, spec.field),
         CheckedNode::LengthOctets(spec) => push_field(out, spec.field),
-        CheckedNode::MessageCall { body, .. }
+        CheckedNode::MessageCall {
+            field,
+            scoped: true,
+            ..
+        } => push_field(out, *field),
+        CheckedNode::MessageCall {
+            body,
+            scoped: false,
+            ..
+        }
         | CheckedNode::LengthMessageCall { body, .. }
         | CheckedNode::PrefixedMessageCall { body, .. } => collect_checked_fields(body, out),
         CheckedNode::SpanAssert { carrier, body } => {
@@ -6886,6 +6905,8 @@ fn lower_repeated_message(
         CheckedNode::MessageCall {
             message: call_message,
             full_name,
+            field: _,
+            scoped: _,
             region_bits,
             rest_reserve_bits,
             body,
@@ -6925,6 +6946,8 @@ fn lower_repeated_message(
                 body: Box::new(CheckedNode::MessageCall {
                     message: call_message,
                     full_name,
+                    field: contract_field.id,
+                    scoped: false,
                     region_bits,
                     rest_reserve_bits,
                     body,
@@ -7989,7 +8012,12 @@ fn collect_unconditional_scalar_specs(node: &CheckedNode, out: &mut Vec<Primitiv
     match node {
         CheckedNode::Primitive(spec) => out.push(spec.clone()),
         CheckedNode::AtomicGroup { members, .. } => out.extend(members.iter().cloned()),
-        CheckedNode::MessageCall { body, .. }
+        CheckedNode::MessageCall { scoped: true, .. } => {}
+        CheckedNode::MessageCall {
+            body,
+            scoped: false,
+            ..
+        }
         | CheckedNode::LengthMessageCall { body, .. }
         | CheckedNode::PrefixedMessageCall { body, .. } => {
             collect_unconditional_scalar_specs(body, out);
@@ -8150,6 +8178,35 @@ fn lower_sequence(
     }
     let mut group: Option<(Vec<PrimitiveSpec>, u64, u64)> = None;
     let mut message_leaf_fields: Vec<crate::value::FieldId> = Vec::new();
+    let mut scoped_message_fields = vec![false; contract_message.fields.len()];
+    let mut message_type_instances: BTreeMap<MessageId, Vec<usize>> = BTreeMap::new();
+    for (index, contract_field) in contract_message.fields.iter().enumerate() {
+        if contract_field.label != crate::descriptor::Label::Optional
+            || contract_field.kind != FieldKind::Message
+            || contract_field.real_oneof.is_some()
+        {
+            continue;
+        }
+        let Some(TypeRef::Message(message_id)) = contract_field.type_ref else {
+            continue;
+        };
+        if codec_options(&source.fields[index].options.decoded)
+            .any(|option| option_suffix(&option.extension) == "WHEN")
+        {
+            continue;
+        }
+        message_type_instances
+            .entry(message_id)
+            .or_default()
+            .push(index);
+    }
+    for indices in message_type_instances.values() {
+        if indices.len() > 1 {
+            for index in indices {
+                scoped_message_fields[*index] = true;
+            }
+        }
+    }
     let mut field_index = 0usize;
     while field_index < contract_message.fields.len() {
         let contract_field = &contract_message.fields[field_index];
@@ -8687,7 +8744,7 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
-            let child = lower_message_call(
+            let mut child = lower_message_call(
                 artifact,
                 budget,
                 contract,
@@ -8699,6 +8756,30 @@ fn lower_sequence(
                 Some(&presence_fields),
                 &contiguous_preceding_suffixes(&children),
             )?;
+            if scoped_message_fields[field_index] {
+                match &mut child {
+                    CheckedNode::MessageCall { field, scoped, .. } => {
+                        *field = contract_field.id;
+                        *scoped = true;
+                    }
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            contract_field.full_name.clone(),
+                        ));
+                    }
+                }
+                presence_fields.insert(
+                    short_field_name(&contract_field.name).to_string(),
+                    contract_field.id,
+                );
+                children.push(child);
+                field_index += 1;
+                continue;
+            }
             let mut body_fields = Vec::new();
             collect_checked_fields(&child, &mut body_fields);
             if body_fields
@@ -9679,6 +9760,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::MessageCall {
             message,
             full_name,
+            field,
+            scoped,
             region_bits,
             body,
             ..
@@ -9688,6 +9771,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             nodes.push(PlanNode::MessageCall {
                 message: *message,
                 full_name: full_name.clone(),
+                field: *field,
+                scoped: *scoped,
                 region_bits: *region_bits,
                 body,
             });

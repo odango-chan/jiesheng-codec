@@ -14510,7 +14510,7 @@ message Inner {
 }
 
 #[test]
-fn c8_duplicate_message_leaf_instances_are_rejected_at_load() {
+fn c8_duplicate_message_instances_use_scoped_values() {
     let source = r#"syntax = "proto3";
 package pmi;
 import "core/options.proto";
@@ -14525,17 +14525,48 @@ message Child {
   uint32 value = 1 [(codec.BITS) = 8];
 }
 "#;
-    let bytes = compile_authoring(source);
-    let error = PlanStore::default()
-        .load(
-            "duplicate-message.pb",
-            &bytes,
-            roomy_limits(bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
-    assert_eq!(error.path, "pmi.Outer");
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmi.Outer").unwrap();
+    let child = plan.contract.message("pmi.Child").unwrap();
+    let (first, second) = (outer.fields[0].id, outer.fields[1].id);
+    let child_value = child.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_child = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            child_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: child.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(first),
+        Some(&Presence::Present(make_child(0x11)))
+    );
+    assert_eq!(
+        fields.get(second),
+        Some(&Presence::Present(make_child(0x22)))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(first, make_child(0x11));
+    input.insert(second, make_child(0x22));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x11, 0x22]);
+
+    let mut missing = EncodeInput::new();
+    missing.insert(first, make_child(0x11));
+    let error = encode_plan(&plan, &missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
 }
 
 #[test]

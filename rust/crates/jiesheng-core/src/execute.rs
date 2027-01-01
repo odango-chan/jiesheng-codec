@@ -1972,7 +1972,10 @@ fn decode_node<'p, 'root>(
             Ok(())
         }
         PlanNode::MessageCall {
+            message,
             full_name,
+            field,
+            scoped,
             region_bits,
             body,
             ..
@@ -1991,13 +1994,35 @@ fn decode_node<'p, 'root>(
                 return Err(exec_error(&diagnostic, budget));
             }
             let call_site = named_site(plan, full_name, next_event(event));
-            call.with_child_exec(
-                frame,
-                region,
-                call_site,
-                |state, child_frame| decode_node(plan, *body, state, child_frame, event, fields),
-                |diagnostic, budget| exec_error(diagnostic, budget),
-            )?;
+            if *scoped {
+                let mut local = FieldMap::default();
+                call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        decode_node(plan, *body, state, child_frame, event, &mut local)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+                fields.insert(
+                    *field,
+                    Presence::Present(Value::Message {
+                        message_id: *message,
+                        fields: local,
+                    }),
+                );
+            } else {
+                call.with_child_exec(
+                    frame,
+                    region,
+                    call_site,
+                    |state, child_frame| {
+                        decode_node(plan, *body, state, child_frame, event, fields)
+                    },
+                    |diagnostic, budget| exec_error(diagnostic, budget),
+                )?;
+            }
             Ok(())
         }
         PlanNode::LengthMessageCall {
@@ -4180,13 +4205,48 @@ fn encode_node<'p, 'root>(
             Ok(())
         }
         PlanNode::MessageCall {
+            message,
             full_name,
+            field,
+            scoped,
             region_bits,
             body,
             ..
         } => {
             let site = named_site(plan, full_name, next_event(event));
             let start = *offset;
+            let scoped_values = if *scoped {
+                let Some(Value::Message {
+                    message_id,
+                    fields: child_fields,
+                }) = values.get(field)
+                else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::MissingRequiredField,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                if message_id != message {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                let mut map = BTreeMap::new();
+                for (id, presence) in child_fields.iter() {
+                    if let Presence::Present(value) = presence {
+                        map.insert(*id, value.clone());
+                    }
+                }
+                Some(map)
+            } else {
+                None
+            };
+            let child_values = scoped_values.as_ref().unwrap_or(values);
             let end = start.checked_add(*region_bits).ok_or_else(|| {
                 fail(
                     call,
@@ -4238,7 +4298,7 @@ fn encode_node<'p, 'root>(
                         child_frame,
                         event,
                         &mut local,
-                        values,
+                        child_values,
                         consumed,
                     )?;
                     if local != *region_bits {
@@ -4253,6 +4313,9 @@ fn encode_node<'p, 'root>(
                 },
                 |diagnostic, budget| exec_error(diagnostic, budget),
             )?;
+            if *scoped {
+                consumed.insert(*field);
+            }
             *offset = end;
             Ok(())
         }

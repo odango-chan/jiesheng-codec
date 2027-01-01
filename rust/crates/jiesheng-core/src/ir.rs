@@ -438,6 +438,8 @@ pub enum CheckedNode {
     MessageCall {
         message: MessageId,
         full_name: String,
+        field: crate::value::FieldId,
+        scoped: bool,
         region_bits: u64,
         rest_reserve_bits: Option<u64>,
         body: Box<CheckedNode>,
