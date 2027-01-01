@@ -53,15 +53,15 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 | C8 | partial | Fixed and variable-body prefix/LENGTH nested message calls including proven preceding INCLUDED_BITS on variable bodies, with C8 step/depth/128-byte accounting; child frames restore parent scope and cursor. Multiple message instances in one sequence that would share leaf FieldIds reject at Load (instance isolation remains absent); general receiver recovery and arbitrary message dispatch are absent. |
 | C9 | partial | Fixed octet spans and octet spans inside a prefixed/ignore body; length in octets, unaligned byte order, coverage and first-touch accounting. General borrow/retention/replay rights and variable byte constraints are not complete. |
 | C10 | not implemented | No delegate contract, reservation/settlement handoff or 7/8-step case. |
-| C11 | partial | Profile DISPATCH with static U-constant KEY and table masks/OTHERWISE binds one unique ENTRY root; multiple matching rows or ROOT+DISPATCH reject static ambiguity, MEMBER rows are rejected, receive-only/cut roots cannot bind, and runtime PEEK/REF dispatch, inverse tables and entry prefixes remain unimplemented. The C4 inline selector is not an entry dispatch table. |
+| C11 | partial | Profile DISPATCH with static U-constant KEY and table masks plus a writable OTHERWISE ENTRY fallback binds one unique ENTRY root; multiple matching rows or ROOT+DISPATCH reject static ambiguity, MEMBER rows are rejected, receive-only/cut roots cannot bind, and runtime PEEK/REF dispatch, inverse tables and entry prefixes remain unimplemented. The C4 inline selector is not an entry dispatch table. |
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `034b60d0`: 280 tests in debug and 280 in release.
+- Local Rust 1.101.0 on code candidate `29068350`: 280 tests in debug and 280 in release.
   - `budget` 10, `call` 12, `descriptor` 230, `error` 7, `records` 13, `value` 8.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `034b60d0`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `29068350`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -166,7 +166,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 Real upstream and authoring NAS descriptors are read and typed options are retained. Batch 06 NAS execution is not admitted: constructor coverage is still partial. Admitted execution currently includes C1 constraints/enums/bitstrings, C3 prefix/fixed frames, REF-backed LENGTH octets (OCTETS/BITS, including guarded bytes), fixed-body message LENGTH, fixed-length REST octets and fixed-body REST message calls with fixed suffix reserves, C4 inline CASE and fact/prefix tables with masks/policy/EMPTY/RECEIVE_ONLY/framed-SKIP, static VALUE row frames, multi-column REF fact keys and prefix Unique masks, C5 directional/mixed Boolean EQ/LT guards, C6 repeated scalar lists with fixed/prefix/FIELD_REF/marker/END termination, SIZE, ALLOW_EMPTY, enum WIRE_VALUE mappings, matching INTEGER/BOOLEAN element constraints and admitted element LAYOUT byte/bit order, C7 atomic groups, C8 fixed/prefixed calls, C9 fixed octets and A-F2 scalar span asserts, plus C2 recursive/mixed EQ/LT checks and scalar-list FOLLOWED_BY/ADJACENT_PAIRS. Section 9 lists the remaining gaps. The current Presence audit wording is 691 explicit additions and 406 retained implicit exceptions (raw descriptor statistics are separate); the Rust profile projection has not been recomputed. Earlier 638/459 projections remain historical evidence only. Diagnostic preflight on the 58 generated entries is recorded in [nas-preflight/README.md](nas-preflight/README.md): on candidate `d3de5920`, all 58 fail Load at the root because the generated NAS messages carry NAS native metadata and no Codec-language projection; 0 Decode/Encode attempts. The linked matrix gives the static C1–C11 potential. This is not batch 06 validation.
 
-- 05 C11 static dispatch: constant key1 over ENTRY A/B binds root .pdstat.A and round-trips AA in13/13 steps; two matching priority rows reject InvalidSource at profile.DISPATCH.TABLE; ROOT+DISPATCH rejects at profile.ROOT; MEMBER rows reject profile.DISPATCH.ENTRY; PEEK keys and no-match constants reject.
+- 05 C11 static dispatch: constant key1 over ENTRY A/B binds root .pdstat.A and round-trips AA in13/13 steps; two matching priority rows reject InvalidSource at profile.DISPATCH.TABLE; ROOT+DISPATCH rejects at profile.ROOT; MEMBER rows reject profile.DISPATCH.ENTRY; PEEK keys and no-match constants reject. Key9 with OTHERWISE ENTRY A binds root .pdstat.A.
 
 ## 8. Dependencies, provenance and proof
 
