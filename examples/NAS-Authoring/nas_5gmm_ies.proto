@@ -1,4 +1,4 @@
-// #34 authoring draft. Use a separate descriptor pool and generated bindings.
+// #34 structural draft. Isolated bindings only. Protocol validation is incomplete.
 // CA 5GS NAS 5GMM information element value-part structures (TS 24.501 V19.6.2, clause 9.11.3).
 //
 // Layout follows the reviewed bit diagrams. Retain explicit anchors for exceptions.
@@ -17,7 +17,7 @@ option java_package = "dev.connectionagent.protocol.nas.v1";
 option java_multiple_files = true;
 
 option (MODULE) = {
-  schema_version: "2.4.0-authoring.34"
+  schema_version: "2.4.0-authoring.34-sequence"
   specification: "3GPP TS 24.501 V19.6.2"
   schema_identity: "ca.protocol.nas.v1.nas_5gmm_ies"
   field_number_policy: "Draft numbering follows declaration order and skips reserved numbers. Keep descriptor sets isolated from the original snapshot."
@@ -306,26 +306,21 @@ message FiveGsMobileIdentity {
   // No identity has no further octets and therefore selects the empty
   // NoIdentity member.
   oneof identity {
-    FiveGsGutiIdentity five_g_guti = 12
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+    FiveGsGutiIdentity five_g_guti = 12 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
 
     ImeiOrImeisvIdentity imei_or_imeisv = 13
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
 
-    SuciIdentity suci = 14
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+    SuciIdentity suci = 14 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
 
     FiveGsSTmsiIdentity five_g_s_tmsi = 15
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
 
-    MacAddressIdentity mac_address = 16
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+    MacAddressIdentity mac_address = 16 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
 
-    Eui64Identity eui64 = 17
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+    Eui64Identity eui64 = 17 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
 
-    NoIdentity no_identity = 18
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
+    NoIdentity no_identity = 18 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_identity"}];
   }
 
   reserved 19 to 40;
@@ -397,7 +392,7 @@ message SuciIdentity {
 // output. Value octets 2 to 8 are the variant octets 1 to 7.
 message SuciImsiContent {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-MOBILE-IDENTITY-SUCI-IMSI-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 6
       bit_msb: 8
@@ -606,8 +601,8 @@ message FiveGsTrackingAreaIdentity {
 // bit 1 of octet 3 (24 bits total).
 message TrackingAreaCode {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-TAI-LIST-TAC-ELEMENT"
-    notes: "Single 3-octet TAC field; the element layout is R-5GMM-TAI-LIST-TAC-ELEMENT."
+
+    notes: "Single 3-octet TAC field."
   };
   uint32 tac = 1 [(COMPONENT) = {bit_width: 24}];
   reserved 2 to 21;
@@ -632,15 +627,10 @@ message FiveGsTrackingAreaIdentityList {
     table: "9.11.3.9.1"
     value_min_octets: 7
     value_max_octets: 112
-    value_layout_rule_id: "R-5GMM-TAI-LIST-LAYOUT"
+
     notes: "The value part is one or more partial tracking area identity lists (one or two octets per list at the header, then the list body). The IE can carry at most 16 tracking area identities; when more than 16 are included the UE stores the first 16 and ignores the remaining octets. The length of each partial list follows from its type-of-list and number-of-elements octet."
   };
-  repeated PartialTrackingAreaIdentityList partial_tracking_area_identity_lists = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-TAI-LIST-PARTIAL-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated PartialTrackingAreaIdentityList partial_tracking_area_identity_lists = 1;
 
   reserved 2 to 21;
 }
@@ -650,7 +640,7 @@ message FiveGsTrackingAreaIdentityList {
 // 5-bit number of elements. The type of list selects the body variant.
 message PartialTrackingAreaIdentityList {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-TAI-LIST-PARTIAL-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 8
@@ -682,16 +672,11 @@ message PartialTrackingAreaIdentityList {
 // partial list plus one (0 encodes 1 element, 15 encodes 16 elements).
 message NonConsecutiveTacList {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-TAI-LIST-NON-CONSECUTIVE-LAYOUT"
+
     notes: "PLMN identity at body octets 1 to 3, then the TAC elements concatenated to the end of the partial list. The number of TAC elements follows the number_of_elements field of the enclosing partial list."
   };
   PlmnIdentity plmn = 1;
-  repeated TrackingAreaCode tacs = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-TAI-LIST-TAC-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated TrackingAreaCode tacs = 2;
 
   reserved 3 to 22;
 }
@@ -701,7 +686,7 @@ message NonConsecutiveTacList {
 // wire whatever the number of elements.
 message ConsecutiveTacList {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-TAI-LIST-CONSECUTIVE-LAYOUT"
+
     notes: "PLMN identity at body octets 1 to 3, then one 3-octet TAC at body octets 4 to 6."
   };
   PlmnIdentity plmn = 1;
@@ -715,15 +700,10 @@ message ConsecutiveTacList {
 // area identity IE (clause 9.11.3.8).
 message DifferentPlmnTaiList {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-TAI-LIST-DIFFERENT-PLMN-LAYOUT"
+
     notes: "Concatenated 6-octet tracking area identities to the end of the partial list; the number of elements follows the number_of_elements field of the enclosing partial list."
   };
-  repeated FiveGsTrackingAreaIdentity tai_entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-TAI-LIST-TAI-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated FiveGsTrackingAreaIdentity tai_entries = 1;
 
   reserved 2 to 21;
 }
@@ -770,7 +750,7 @@ message Abba {
     definition_source: "3GPP TS 33.501 Release 19 (non-specific reference [24]; exact version not established; clause not cited by TS 24.501 V19.6.2)"
     notes: "ABBA contents framed by the type 4 length; security-feature coding is delegated to TS 33.501."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-ABBA"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1117,7 +1097,7 @@ message AuthenticationFailureParameter {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.2.2"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.2.2; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-AUTHENTICATION_FAILURE_PARAMETER"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1134,7 +1114,7 @@ message AuthenticationParameterAutn {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.1.1"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.1.1; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-AUTHENTICATION_PARAMETER_AUTN"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1151,7 +1131,7 @@ message AuthenticationParameterRand {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.1"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.1; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-AUTHENTICATION_PARAMETER_RAND"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1168,8 +1148,7 @@ message AuthenticationResponseParameter {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.4"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.4; only the NAS framing is modelled here."
   };
-  bytes value = 1
-      [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-AUTHENTICATION_RESPONSE_PARAMETER"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1211,7 +1190,7 @@ message CagInformationList {
     table: "9.11.3.18A.1"
     value_min_octets: 0
     value_max_octets: 65535
-    value_layout_rule_id: "R-5GMM-CAG-INFORMATION-LIST-LAYOUT"
+
     notes: "The value part is zero or more entries (figure 9.11.3.18A.1); each entry starts with a one-octet length of the entry contents (figure 9.11.3.18A.2). A zero-length value part means no subscription data for the CAG information list exists. At most one entry carries a given PLMN identity."
     spec_conflicts {
       id: "C-9.11.3.18A-CAG-ONLY-OCTET-SPARE-BIT-2"
@@ -1223,12 +1202,7 @@ message CagInformationList {
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
     }
   };
-  repeated CagInformationListEntry entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-CAG-ENTRY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated CagInformationListEntry entries = 1;
 
   reserved 2 to 21;
 }
@@ -1239,7 +1213,7 @@ message CagInformationList {
 // octets 6 onward are the 4-octet CAG-IDs.
 message CagInformationListEntry {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-CAG-ENTRY-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 5
       bit_msb: 8
@@ -1254,7 +1228,7 @@ message CagInformationListEntry {
         value_source: "derived"
         value_min: 4
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-CAG-ENTRY-LENGTH"
+        bit_width: 8
       }];
   UInt4 mcc_digit_2 = 2;
   UInt4 mcc_digit_1 = 3;
@@ -1264,12 +1238,7 @@ message CagInformationListEntry {
   UInt4 mnc_digit_1 = 7;
   uint32 spare_bit_2 = 8 [(COMPONENT) = {bit_width: 1 value_min: 0 value_max: 1}];
   Boolean cag_only = 9;
-  repeated CagId cag_ids = 10
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-CAG-ID-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated CagId cag_ids = 10;
 
   reserved 11 to 30;
 }
@@ -1278,8 +1247,8 @@ message CagInformationListEntry {
 // 32-bit CAG-ID; its value coding is the CAG-Identifier of 3GPP TS 23.003.
 message CagId {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-CAG-ID-ELEMENT"
-    notes: "Single 32-bit CAG-ID; the element layout is R-5GMM-CAG-ID-ELEMENT."
+
+    notes: "Single 32-bit CAG-ID."
   };
   uint32 cag_id = 1 [(COMPONENT) = {bit_width: 32}];
   reserved 2 to 21;
@@ -1330,7 +1299,7 @@ message CiotSmallDataContainer {
     table: "9.11.3.18B.1"
     value_min_octets: 2
     value_max_octets: 255
-    value_layout_rule_id: "R-5GMM-CIOT-CONTAINER-LAYOUT"
+
     notes: "The value part starts with one octet carrying the data type in bits 8 to 6 and the data-type-specific bits in bits 5 to 1; the data type selects how the remaining octets are laid out (figures 9.11.3.18B.2 to 9.11.3.18B.4). The contained user data, SMS or location services message is upper-layer content framed by this IE."
     spec_conflicts {
       id: "C-9.11.3.18B-DDX-PDU-SESSION-IDENTITY-BIT-RANGES"
@@ -1348,8 +1317,7 @@ message CiotSmallDataContainer {
     CiotControlPlaneUserData control_plane_user_data = 2
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_type"}];
 
-    CiotSmsData sms_data = 3
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_type"}];
+    CiotSmsData sms_data = 3 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_type"}];
 
     CiotLocationServicesMessage location_services_message = 4
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_type"}];
@@ -1362,12 +1330,11 @@ message CiotSmallDataContainer {
 // (figure 9.11.3.18B.2): DDX, PDU session identity and the user data.
 message CiotControlPlaneUserData {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-CIOT-CONTROL-PLANE-USER-DATA-LAYOUT"
+
     notes: "DDX and PDU session identity occupy bits 5 to 1 of the first value octet; the control plane user data occupies the remaining value octets."
   };
   CiotDownlinkDataExpected ddx = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 2}];
-  CiotPduSessionIdentity pdu_session_identity = 2
-      [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
+  CiotPduSessionIdentity pdu_session_identity = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3}];
   bytes control_plane_user_data = 3 [(COMPONENT) = {value_min: 1 value_max: 254}];
 
   reserved 4 to 23;
@@ -1377,11 +1344,10 @@ message CiotControlPlaneUserData {
 // bits 5 to 1 of the first value octet are spare zero, then the SMS message.
 message CiotSmsData {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-CIOT-SMS-DATA-LAYOUT"
+
     notes: "Bits 5 to 1 of the first value octet are spare zero; the SMS message occupies the remaining value octets."
   };
-  uint32 spare_bits = 1
-      [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 0}];
+  uint32 spare_bits = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 0}];
   bytes sms_message = 2 [(COMPONENT) = {value_min: 1 value_max: 254}];
 
   reserved 3 to 22;
@@ -1392,19 +1358,18 @@ message CiotSmsData {
 // additional information, the additional information and the message payload.
 message CiotLocationServicesMessage {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-CIOT-LOCATION-SERVICES-LAYOUT"
+
     notes: "DDX in bits 5 and 4 and spare zero bits 3 to 1 of the first value octet, then the one-octet length of the additional information, the additional information and the location services message payload."
   };
   CiotDownlinkDataExpected ddx = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 5 bit_width: 2}];
-  uint32 spare_bits = 2
-      [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3 value_min: 0 value_max: 0}];
+  uint32 spare_bits = 2 [(COMPONENT) = {bit_octet: 1 bit_msb: 3 bit_width: 3 value_min: 0 value_max: 0}];
   uint32 length_of_additional_information = 3
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_octet: 2
         value_source: "derived"
         value_min: 0
         value_max: 253
-        length_derivation_rule_id: "R-5GMM-CIOT-ADDITIONAL-INFORMATION-LENGTH"
+        bit_width: 8
       }];
   bytes additional_information = 4 [(COMPONENT) = {value_min: 0 value_max: 253}];
   bytes location_services_message = 5 [(COMPONENT) = {value_min: 0 value_max: 253}];
@@ -1423,7 +1388,7 @@ message CipheringKeyData {
     table: "9.11.3.18C.1"
     value_min_octets: 30
     value_max_octets: 65535
-    value_layout_rule_id: "R-5GMM-CIPHERING-KEY-DATA-LAYOUT"
+
     notes: "The value part is one or more ciphering data sets (figure 9.11.3.18C.1); each data set is a variable-length block whose framing follows from its own length fields (figure 9.11.3.18C.2). The list can contain at most 16 data sets; when more than 16 are included the UE stores the first 16 and ignores the remaining octets. The clause minimum total length of 34 octets corresponds to one data set with both the E-UTRA and the NR posSIB applicability masks present; the NOTE to table 9.11.3.18C.1 only requires at least one of the two masks to be non-empty, so a shorter conforming data set is not excluded by the figure. The recorded value bounds follow the occurrence table (see the conflict record)."
     spec_conflicts {
       id: "C-9.11.3.18C-CIPHERING-KEY-DATA-MAX-LENGTH"
@@ -1444,12 +1409,7 @@ message CipheringKeyData {
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
     }
   };
-  repeated CipheringDataSet ciphering_data_sets = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-CIPHERING-DATA-SET-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated CipheringDataSet ciphering_data_sets = 1;
 
   reserved 2 to 21;
 }
@@ -1460,7 +1420,7 @@ message CipheringKeyData {
 // 1 at the ciphering set ID.
 message CipheringDataSet {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-CIPHERING-DATA-SET-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 19
       bit_msb: 8
@@ -1472,90 +1432,43 @@ message CipheringDataSet {
   };
   uint32 ciphering_set_id = 1 [(COMPONENT) = {bit_width: 16 value_min: 0 value_max: 65535}];
   bytes ciphering_key = 2;
-  uint32 c0_length = 3
-      [(COMPONENT) = {bit_octet: 19 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 16}];
+  uint32 c0_length = 3 [(COMPONENT) = {bit_octet: 19 bit_msb: 5 bit_width: 5 value_min: 0 value_max: 16}];
   bytes c0 = 4 [(COMPONENT) = {value_min: 0 value_max: 16}];
 
-  // The remainder of the data set follows the c0 counter. Its segments are
-  // declared by the placement rule R-5GMM-CIPHERING-DATA-SET-TRAILER and its
-  // field order by the element layout rule.
+
+  // The remaining segments follow c0 in wire order.
   uint32 eutra_pos_sib_length_spare_bits = 5
       [(COMPONENT) = {
         bit_octet: 1
         bit_width: 4
         variable_position: true
-        placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"
         value_min: 0
         value_max: 0
       }];
-  UInt4 eutra_pos_sib_length = 6
-      [(COMPONENT) = {
-        bit_octet: 1
-        bit_msb: 4
-        variable_position: true
-        placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"
-        value_min: 0
-        value_max: 15
-      }];
-  bytes eutra_pos_sib_applicability = 7
-      [(COMPONENT) = {
-        variable_position: true
-        placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"
-        value_min: 0
-        value_max: 15
-      }];
+  UInt4 eutra_pos_sib_length = 6 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 variable_position: true value_min: 0 value_max: 15}];
+  bytes eutra_pos_sib_applicability = 7 [(COMPONENT) = {variable_position: true value_min: 0 value_max: 15}];
   uint32 nr_pos_sib_length_spare_bits = 8
       [(COMPONENT) = {
         bit_octet: 1
         bit_width: 4
         variable_position: true
-        placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"
         value_min: 0
         value_max: 0
       }];
-  UInt4 nr_pos_sib_length = 9
-      [(COMPONENT) = {
-        bit_octet: 1
-        bit_msb: 4
-        variable_position: true
-        placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"
-        value_min: 0
-        value_max: 15
-      }];
-  bytes nr_pos_sib_applicability = 10
-      [(COMPONENT) = {
-        variable_position: true
-        placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"
-        value_min: 0
-        value_max: 15
-      }];
-  bytes validity_start_time = 11
-      [(COMPONENT) = {
-        variable_position: true
-        placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"
-        delegation_rule_id: "R-5GMM-CIPHERING-DATA-SET-VALIDITY-START-TIME"
-      }];
-  uint32 validity_duration = 12
-      [(COMPONENT) = {
-        bit_octet: 1
-        bit_width: 16
-        variable_position: true
-        placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"
-        value_min: 0
-        value_max: 65535
-      }];
+  UInt4 nr_pos_sib_length = 9 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 variable_position: true value_min: 0 value_max: 15}];
+  bytes nr_pos_sib_applicability = 10 [(COMPONENT) = {variable_position: true value_min: 0 value_max: 15}];
+  bytes validity_start_time = 11 [(COMPONENT) = {variable_position: true bit_width: 40}];
+  uint32 validity_duration = 12 [(COMPONENT) = {bit_octet: 1 bit_width: 16 variable_position: true value_min: 0 value_max: 65535}];
   uint32 length_of_tais_list = 13
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_octet: 1
         value_source: "derived"
         variable_position: true
-        placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"
         value_min: 0
         value_max: 112
-        length_derivation_rule_id: "R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-LENGTH"
+        bit_width: 8
       }];
-  FiveGsTrackingAreaIdentityList tais_list = 14
-      [(C) = {variable_position: true placement_rule_id: "R-5GMM-CIPHERING-DATA-SET-TRAILER"}];
+  FiveGsTrackingAreaIdentityList tais_list = 14 [(C) = {variable_position: true}];
 
   reserved 15 to 34;
 }
@@ -1599,7 +1512,7 @@ message DaylightSavingTime {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.12"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.12; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-DAYLIGHT_SAVING_TIME"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1634,7 +1547,7 @@ message EmergencyNumberList {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.13"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.13; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-EMERGENCY_NUMBER_LIST"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1651,7 +1564,7 @@ message EpsBearerContextStatus {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.2.1"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.2.1; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-EPS_BEARER_CONTEXT_STATUS"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1668,7 +1581,7 @@ message EpsNasMessageContainer {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established; clause not cited by TS 24.501 V19.6.2)"
     notes: "Encapsulated EPS NAS message framed by the type 6 length; the payload is owned by TS 24.301."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-EPS-NAS-MESSAGE-CONTAINER"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1685,7 +1598,7 @@ message EpsNasSecurityAlgorithms {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.23"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.23; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-EPS_NAS_SECURITY_ALGORITHMS"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1702,7 +1615,7 @@ message ExtendedEmergencyNumberList {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.37A"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.37A; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-EXTENDED_EMERGENCY_NUMBER_LIST"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1719,7 +1632,7 @@ message ExtendedDrxParameters {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.5.32"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.5.32; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-EXTENDED_DRX_PARAMETERS"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1736,7 +1649,7 @@ message ImeisvRequest {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.5.10"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.5.10; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-IMEISV_REQUEST"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1750,15 +1663,10 @@ message LadnIndication {
     table: "9.11.3.29.1"
     value_min_octets: 0
     value_max_octets: 808
-    value_layout_rule_id: "R-5GMM-LADN-INDICATION-LAYOUT"
+
     notes: "The value part is zero to eight LADN DNN values concatenated (figure 9.11.3.29.1); each value is the one-octet length followed by the DNN value, coded as the length and value part of the DNN IE (clause 9.11.2.1B) starting with its second octet. If more than eight LADN DNN values are conveyed, the network considers the first eight and ignores the remaining octets."
   };
-  repeated LadnDnnValue ladn_dnn_values = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-LADN-DNN-VALUE-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated LadnDnnValue ladn_dnn_values = 1;
 
   reserved 2 to 21;
 }
@@ -1768,7 +1676,7 @@ message LadnIndication {
 // octet; clause 9.11.2.1B).
 message LadnDnnValue {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-LADN-DNN-VALUE-LAYOUT"
+
     notes: "One-octet length of the DNN value followed by that many DNN value octets."
   };
   uint32 length_of_dnn_value = 1
@@ -1776,7 +1684,7 @@ message LadnDnnValue {
         value_source: "derived"
         value_min: 1
         value_max: 100
-        length_derivation_rule_id: "R-5GMM-LADN-DNN-VALUE-LENGTH"
+        bit_width: 8
       }];
   bytes dnn_value = 2 [(COMPONENT) = {value_min: 1 value_max: 100}];
 
@@ -1794,7 +1702,7 @@ message LadnInformation {
     table: "9.11.3.30.1"
     value_min_octets: 0
     value_max_octets: 1712
-    value_layout_rule_id: "R-5GMM-LADN-INFORMATION-LAYOUT"
+
     notes: "The value part is zero to eight LADNs concatenated (figure 9.11.3.30.1); each LADN (figure 9.11.3.30.2) is a one-octet length of the DNN value, the DNN value, and the 5GS tracking area identity list coded as its one-octet length followed by the list value part. If more than eight LADNs are included, the UE stores the first eight and ignores the remaining octets."
     spec_conflicts {
       id: "C-9.11.3.30-LADN-INFORMATION-EMPTY-VALUE"
@@ -1806,12 +1714,7 @@ message LadnInformation {
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
     }
   };
-  repeated LadnInformationEntry entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-LADN-INFORMATION-ENTRY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated LadnInformationEntry entries = 1;
 
   reserved 2 to 21;
 }
@@ -1820,7 +1723,7 @@ message LadnInformation {
 // value of the DNN followed by the 5GS tracking area identity list.
 message LadnInformationEntry {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-LADN-INFORMATION-ENTRY-LAYOUT"
+
     notes: "One-octet length of the DNN value, the DNN value, a one-octet length of the tracking area identity list value part, and that list value part. The lengths of the two variable fields determine the LADN boundary."
   };
   uint32 length_of_dnn_value = 1
@@ -1828,7 +1731,7 @@ message LadnInformationEntry {
         value_source: "derived"
         value_min: 1
         value_max: 100
-        length_derivation_rule_id: "R-5GMM-LADN-INFORMATION-DNN-LENGTH"
+        bit_width: 8
       }];
   bytes dnn_value = 2 [(COMPONENT) = {value_min: 1 value_max: 100}];
   uint32 length_of_tracking_area_identity_list = 3
@@ -1836,13 +1739,11 @@ message LadnInformationEntry {
         bit_octet: 1
         value_source: "derived"
         variable_position: true
-        placement_rule_id: "R-5GMM-LADN-INFORMATION-TAI-TRAILER"
         value_min: 7
         value_max: 112
-        length_derivation_rule_id: "R-5GMM-LADN-INFORMATION-TAI-LENGTH"
+        bit_width: 8
       }];
-  FiveGsTrackingAreaIdentityList tracking_area_identity_list = 4
-      [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-LADN-INFORMATION-TAI-TRAILER"}];
+  FiveGsTrackingAreaIdentityList tracking_area_identity_list = 4 [(COMPONENT) = {variable_position: true}];
 
   reserved 5 to 24;
 }
@@ -1901,7 +1802,7 @@ message MappedNssai {
     table: "9.11.3.31B.1"
     value_min_octets: 1
     value_max_octets: 40
-    value_layout_rule_id: "R-5GMM-MAPPED-NSSAI-LAYOUT"
+
     notes: "The value part is one or more mapped S-NSSAI contents concatenated (figure 9.11.3.31B.1); each content (figure 9.11.3.31B.2) starts with a one-octet length of the mapped S-NSSAI content, then the mapped HPLMN SST and the optional mapped HPLMN SD. The total number of S-NSSAI values in a requested mapped NSSAI cannot exceed eight."
     spec_conflicts {
       id: "C-9.11.3.31B-MAPPED-NSSAI-MIN-LENGTH"
@@ -1913,12 +1814,7 @@ message MappedNssai {
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
     }
   };
-  repeated MappedSnssaiContent mapped_snssai_contents = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-MAPPED-NSSAI-CONTENT-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated MappedSnssaiContent mapped_snssai_contents = 1;
 
   reserved 2 to 21;
 }
@@ -1928,7 +1824,7 @@ message MappedNssai {
 // 24-bit mapped HPLMN SD.
 message MappedSnssaiContent {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-MAPPED-NSSAI-CONTENT-LAYOUT"
+
     notes: "One-octet length of the mapped S-NSSAI content, the 8-bit mapped HPLMN SST and, when the length is 4, the 24-bit mapped HPLMN SD."
   };
   uint32 length_of_mapped_snssai_content = 1
@@ -1936,7 +1832,7 @@ message MappedSnssaiContent {
         value_source: "derived"
         value_min: 1
         value_max: 4
-        length_derivation_rule_id: "R-5GMM-MAPPED-NSSAI-CONTENT-LENGTH"
+        bit_width: 8
       }];
   UInt8 mapped_hplmn_sst = 2 [(COMPONENT) = {value_min: 0 value_max: 255}];
   uint32 mapped_hplmn_sd = 3 [(C) = {bit_octet: 3 bit_width: 24 value_min: 0 value_max: 16777215}];
@@ -1957,7 +1853,7 @@ message MobileStationClassmark2 {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.1.6"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.1.6; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-MOBILE_STATION_CLASSMARK2"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -1991,7 +1887,7 @@ message NasMessageContainer {
     definition_source: "3GPP TS 24.501 V19.6.2 clauses 5.5.1, 5.5.2.2.1 and 5.6.1 (encapsulated 5GS NAS messages)"
     notes: "Encapsulated 5GS NAS message framed by the type 6 length; the contents are defined by the cited TS 24.501 clauses."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-NAS-MESSAGE-CONTAINER"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -2007,8 +1903,7 @@ message NasSecurityAlgorithms {
     value_max_octets: 1
   };
   FiveGCipheringAlgorithm type_of_ciphering_algorithm = 1 [(COMPONENT) = {bit_width: 4}];
-  FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 2
-      [(COMPONENT) = {bit_width: 4}];
+  FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 2 [(COMPONENT) = {bit_width: 4}];
 
   reserved 3 to 22;
 }
@@ -2026,7 +1921,7 @@ message NetworkName {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.5a"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.5a; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-NETWORK_NAME"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -2070,7 +1965,7 @@ message Non3gppNwProvidedPolicies {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.5.37"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.5.37; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-NON3GPP_NW_PROVIDED_POLICIES"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -2084,15 +1979,10 @@ message Nssai {
     table: "9.11.3.37.1"
     value_min_octets: 2
     value_max_octets: 144
-    value_layout_rule_id: "R-5GMM-NSSAI-LAYOUT"
+
     notes: "The value part is one or more S-NSSAI values concatenated (figure 9.11.3.37.1); each value is the one-octet length followed by the S-NSSAI value part, coded as the length and value part of the S-NSSAI IE (clause 9.11.2.8) starting with its second octet. The number of S-NSSAI values depends on the carrying message: an allowed or requested NSSAI carries at most eight values and a configured or pending NSSAI at most sixteen; values beyond the limit are ignored. The IE does not itself identify which list it carries."
   };
-  repeated SnssaiValue snssai_values = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-NSSAI-VALUE-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SnssaiValue snssai_values = 1;
 
   reserved 2 to 21;
 }
@@ -2102,7 +1992,7 @@ message Nssai {
 // the value part of the S-NSSAI IE of clause 9.11.2.8.
 message SnssaiValue {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-NSSAI-VALUE-LAYOUT"
+
     notes: "One-octet length of the S-NSSAI value part followed by that S-NSSAI value part."
   };
   uint32 length_of_snssai_value = 1
@@ -2110,7 +2000,7 @@ message SnssaiValue {
         value_source: "derived"
         value_min: 1
         value_max: 8
-        length_derivation_rule_id: "R-5GMM-NSSAI-VALUE-LENGTH"
+        bit_width: 8
       }];
   Snssai snssai = 2;
 
@@ -2180,15 +2070,10 @@ message OperatorDefinedAccessCategoryDefinitions {
     table: "9.11.3.38.1"
     value_min_octets: 0
     value_max_octets: 8320
-    value_layout_rule_id: "R-5GMM-ODACD-LAYOUT"
+
     notes: "The value part is a concatenation of zero to 32 operator-defined access category definitions with no outer count; each definition is self-delimiting through its one-octet length of contents (table 9.11.3.38.1)."
   };
-  repeated OperatorDefinedAccessCategoryDefinition definitions = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-ODACD-DEFINITION-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated OperatorDefinedAccessCategoryDefinition definitions = 1;
   reserved 2 to 21;
 }
 
@@ -2199,7 +2084,7 @@ message OperatorDefinedAccessCategoryDefinitions {
 // access category octet.
 message OperatorDefinedAccessCategoryDefinition {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-DEFINITION-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 3
       bit_msb: 7
@@ -2215,19 +2100,16 @@ message OperatorDefinedAccessCategoryDefinition {
         value_source: "derived"
         value_min: 3
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-ODACD-DEFINITION-LENGTH"
       }];
   UInt8 precedence_value = 2 [(COMPONENT) = {value_min: 0 value_max: 255}];
   Boolean psac = 3;
-  uint32 operator_defined_access_category_number = 4
-      [(COMPONENT) = {bit_width: 5 value_min: 0 value_max: 31}];
+  uint32 operator_defined_access_category_number = 4 [(COMPONENT) = {bit_width: 5 value_min: 0 value_max: 31}];
   uint32 length_of_criteria = 5
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 0
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-ODACD-CRITERIA-LENGTH"
       }];
   OperatorDefinedAccessCategoryCriteria criteria = 6;
   OperatorDefinedStandardizedAccessCategoryOctet standardized_access_category_octet = 7 [(C) = {}];
@@ -2238,7 +2120,7 @@ message OperatorDefinedAccessCategoryDefinition {
 // spare zero and bits 5 to 1 carry the standardized access category.
 message OperatorDefinedStandardizedAccessCategoryOctet {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-STANDARDIZED-CATEGORY-OCTET-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 8
@@ -2248,8 +2130,7 @@ message OperatorDefinedStandardizedAccessCategoryOctet {
       notes: "three spare bits (bits 8 to 6 of octet a) are coded as zero"
     }
   };
-  OperatorDefinedStandardizedAccessCategory standardized_access_category = 1
-      [(COMPONENT) = {bit_width: 5}];
+  OperatorDefinedStandardizedAccessCategory standardized_access_category = 1 [(COMPONENT) = {bit_width: 5}];
   reserved 2 to 21;
 }
 
@@ -2257,14 +2138,12 @@ message OperatorDefinedStandardizedAccessCategoryOctet {
 // of criteria components, bounded by the enclosing length of criteria octet.
 message OperatorDefinedAccessCategoryCriteria {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-CRITERIA-LAYOUT"
+
     notes: "The criteria field is a concatenation of criteria components; its octet length is given by the length of criteria field of the enclosing definition."
   };
   repeated OperatorDefinedAccessCategoryCriteriaComponent components = 1
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-ODACD-CRITERIA-COMPONENT-LAYOUT"
-        value_source: "inherit"
       }];
   reserved 2 to 21;
 }
@@ -2273,14 +2152,13 @@ message OperatorDefinedAccessCategoryCriteria {
 // value whose structure is selected by the type.
 message OperatorDefinedAccessCategoryCriteriaComponent {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-CRITERIA-COMPONENT-LAYOUT"
+
     notes: "One-octet criteria type followed by the criteria value selected by that type."
   };
   OperatorDefinedAccessCategoryCriteriaType criteria_type = 1 [(COMPONENT) = {bit_width: 8}];
 
   oneof criteria_value {
-    OperatorDefinedDnnCriteria dnn = 2
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "criteria_type"}];
+    OperatorDefinedDnnCriteria dnn = 2 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "criteria_type"}];
 
     OperatorDefinedOsAppCriteria os_app = 3
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "criteria_type"}];
@@ -2294,39 +2172,29 @@ message OperatorDefinedAccessCategoryCriteriaComponent {
 // DNN type criteria value: an 8-bit DNN length-value pair count followed by the
 // DNN length-value pairs.
 message OperatorDefinedDnnCriteria {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-DNN-CRITERIA-LAYOUT"
-  };
   uint32 number_of_dnn_pairs = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 1
         value_max: 255
-        count_rule_id: "R-5GMM-ODACD-DNN-PAIR-COUNT"
       }];
   repeated OperatorDefinedDnnValue dnn_pairs = 2
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-ODACD-DNN-VALUE-LAYOUT"
         count_source_field: "number_of_dnn_pairs"
-        value_source: "inherit"
       }];
   reserved 3 to 22;
 }
 
 // One DNN length-value pair: a one-octet DNN value length and the DNN value.
 message OperatorDefinedDnnValue {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-DNN-VALUE-LAYOUT"
-  };
   uint32 dnn_value_length = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 0
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-ODACD-DNN-VALUE-LENGTH"
       }];
   bytes dnn_value = 2;
   reserved 3 to 22;
@@ -2335,23 +2203,17 @@ message OperatorDefinedDnnValue {
 // OS id + OS App Id type criteria value: an 8-bit app id value count followed
 // by the app id values.
 message OperatorDefinedOsAppCriteria {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-OS-APP-CRITERIA-LAYOUT"
-  };
   uint32 number_of_app_ids = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 1
         value_max: 255
-        count_rule_id: "R-5GMM-ODACD-APP-ID-COUNT"
       }];
   repeated OperatorDefinedOsAppId app_ids = 2
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-ODACD-OS-APP-ID-LAYOUT"
         count_source_field: "number_of_app_ids"
-        value_source: "inherit"
       }];
   reserved 3 to 22;
 }
@@ -2359,10 +2221,7 @@ message OperatorDefinedOsAppCriteria {
 // One app id value: a sixteen-octet OS id, a one-octet OS app id length and the
 // OS app id value.
 message OperatorDefinedOsAppId {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-OS-APP-ID-LAYOUT"
-  };
-  bytes os_id = 1 [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-ODACD-OS-ID-VALUE"}];
+  bytes os_id = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
   uint32 os_app_id_length = 2
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_octet: 17
@@ -2370,32 +2229,25 @@ message OperatorDefinedOsAppId {
         value_source: "derived"
         value_min: 0
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-ODACD-OS-APP-ID-LENGTH"
       }];
-  bytes os_app_id_value = 3 [(COMPONENT) = {delegation_rule_id: "R-5GMM-ODACD-OS-APP-ID-VALUE"}];
+  bytes os_app_id_value = 3;
   reserved 4 to 23;
 }
 
 // S-NSSAI type criteria value: an 8-bit S-NSSAI length-value pair count followed
 // by the S-NSSAI length-value pairs.
 message OperatorDefinedSnssaiCriteria {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-SNSSAI-CRITERIA-LAYOUT"
-  };
   uint32 number_of_snssai_pairs = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 1
         value_max: 255
-        count_rule_id: "R-5GMM-ODACD-SNSSAI-PAIR-COUNT"
       }];
   repeated OperatorDefinedSnssaiValue snssai_pairs = 2
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-ODACD-SNSSAI-VALUE-LAYOUT"
         count_source_field: "number_of_snssai_pairs"
-        value_source: "inherit"
       }];
   reserved 3 to 22;
 }
@@ -2403,16 +2255,12 @@ message OperatorDefinedSnssaiCriteria {
 // One S-NSSAI length-value pair: a one-octet S-NSSAI value length and the
 // S-NSSAI value (a one-octet SST and an optional three-octet SD).
 message OperatorDefinedSnssaiValue {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-ODACD-SNSSAI-VALUE-LAYOUT"
-  };
   uint32 snssai_value_length = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 1
         value_max: 4
-        length_derivation_rule_id: "R-5GMM-ODACD-SNSSAI-VALUE-LENGTH"
       }];
   UInt8 sst = 2 [(COMPONENT) = {value_min: 0 value_max: 255}];
   uint32 sd = 3 [(C) = {bit_octet: 3 bit_width: 24 value_min: 0 value_max: 16777215}];
@@ -2456,18 +2304,12 @@ message PayloadContainer {
     table: "9.11.3.39.1"
     value_min_octets: 1
     value_max_octets: 65535
-    value_layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-LAYOUT"
+
     notes: "The value part is the payload container contents (octet 4 to octet n). Its interpretation depends on the Payload container type IE (clause 9.11.3.40) of the same message: container type 10 (Event notification) is the event notification structure of figures 9.11.3.39.1A and 9.11.3.39.1B and container type 15 (Multiple payloads) is the entry structure of figures 9.11.3.39.2 to 9.11.3.39.4. Contents of the other container types are owned by their respective clauses and specifications and are carried as a delegated payload bounded by the type 6 length."
   };
-  PayloadContainerEventNotification event_notification = 1
-      [(C) = {consistency_rule_id: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY"}];
-  PayloadContainerMultiplePayloads multiple_payloads = 2
-      [(C) = {consistency_rule_id: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY"}];
-  bytes payload_content = 3
-      [(C) = {
-        delegation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-DELEGATED-CONTENT"
-        consistency_rule_id: "R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY"
-      }];
+  PayloadContainerEventNotification event_notification = 1 [(C) = {}];
+  PayloadContainerMultiplePayloads multiple_payloads = 2 [(C) = {}];
+  bytes payload_content = 3 [(C) = {}];
   reserved 4 to 23;
 }
 
@@ -2475,23 +2317,17 @@ message PayloadContainer {
 // (figures 9.11.3.39.1A and 9.11.3.39.1B): a one-octet number of event
 // notification indicators followed by that many event notification indicators.
 message PayloadContainerEventNotification {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-LAYOUT"
-  };
   uint32 number_of_event_notification_indicators = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 1
         value_max: 255
-        count_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT"
       }];
   repeated PayloadContainerEventNotificationIndicator indicators = 2
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT"
         count_source_field: "number_of_event_notification_indicators"
-        value_source: "inherit"
       }];
   reserved 3 to 22;
 }
@@ -2499,18 +2335,13 @@ message PayloadContainerEventNotification {
 // One event notification indicator (figure 9.11.3.39.1B): a one-octet type, a
 // one-octet length and the value octets.
 message PayloadContainerEventNotificationIndicator {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT"
-  };
-  PayloadContainerEventNotificationIndicatorType type_of_event_notification_indicator = 1
-      [(COMPONENT) = {bit_width: 8}];
+  PayloadContainerEventNotificationIndicatorType type_of_event_notification_indicator = 1 [(COMPONENT) = {bit_width: 8}];
   uint32 length_of_event_notification_indicator = 2
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 0
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH"
       }];
   bytes indicator_value = 3;
   reserved 4 to 23;
@@ -2520,23 +2351,17 @@ message PayloadContainerEventNotificationIndicator {
 // (figure 9.11.3.39.2): a one-octet number of entries followed by that many
 // payload container entries.
 message PayloadContainerMultiplePayloads {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-MULTIPLE-LAYOUT"
-  };
   uint32 number_of_entries = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 1
         value_max: 255
-        count_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-COUNT"
       }];
   repeated PayloadContainerEntry entries = 2
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-LAYOUT"
         count_source_field: "number_of_entries"
-        value_source: "inherit"
       }];
   reserved 3 to 22;
 }
@@ -2546,16 +2371,12 @@ message PayloadContainerMultiplePayloads {
 // 5) and the payload container type (bits 4 to 1), the optional IEs and the
 // payload container entry contents.
 message PayloadContainerEntry {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-LAYOUT"
-  };
   uint32 length_of_entry = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 16
         value_source: "derived"
         value_min: 1
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-LENGTH"
       }];
   uint32 number_of_optional_ies = 2
       [features.field_presence = IMPLICIT, (COMPONENT) = {
@@ -2563,18 +2384,10 @@ message PayloadContainerEntry {
         value_source: "derived"
         value_min: 0
         value_max: 15
-        count_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-COUNT"
       }];
   PayloadContainerTypeValue payload_container_type = 3 [(COMPONENT) = {bit_width: 4}];
-  repeated PayloadContainerOptionalIe optional_ies = 4
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LAYOUT"
-        count_source_field: "number_of_optional_ies"
-        value_source: "inherit"
-      }];
-  bytes payload_container_entry_contents = 5
-      [(COMPONENT) = {delegation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-ENTRY-CONTENTS"}];
+  repeated PayloadContainerOptionalIe optional_ies = 4 [(COMPONENT) = {count_source_field: "number_of_optional_ies"}];
+  bytes payload_container_entry_contents = 5;
   reserved 6 to 25;
 }
 
@@ -2582,9 +2395,6 @@ message PayloadContainerEntry {
 // one-octet type of optional IE (the IEI of the referred IE), a one-octet
 // length and the value part of the referred IE.
 message PayloadContainerOptionalIe {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LAYOUT"
-  };
   PayloadContainerOptionalIeType type_of_optional_ie = 1 [(COMPONENT) = {bit_width: 8}];
   uint32 length_of_optional_ie = 2
       [features.field_presence = IMPLICIT, (COMPONENT) = {
@@ -2592,10 +2402,8 @@ message PayloadContainerOptionalIe {
         value_source: "derived"
         value_min: 0
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LENGTH"
       }];
-  bytes ie_value = 3
-      [(COMPONENT) = {delegation_rule_id: "R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-VALUE"}];
+  bytes ie_value = 3;
   reserved 4 to 23;
 }
 
@@ -2627,14 +2435,7 @@ message PduSessionIdentity2 {
     value_max_octets: 1
     definition_source: "3GPP TS 24.007 V19.5.0 clause 11.2.3.1b (PDU session identity)"
   };
-  uint32 pdu_session_identity_2_value = 1
-      [(COMPONENT) = {
-        bit_octet: 1
-        value_source: "wire"
-        value_min: 0
-        value_max: 15
-        delegation_rule_id: "R-DELEGATED-PDU-SESSION-IDENTITY-2"
-      }];
+  uint32 pdu_session_identity_2_value = 1 [(COMPONENT) = {bit_octet: 1 value_min: 0 value_max: 15 bit_width: 8}];
 
   reserved 2 to 21;
 }
@@ -2926,14 +2727,12 @@ message PduSessionReactivationResultErrorCause {
     table: "9.11.3.43.1"
     value_min_octets: 2
     value_max_octets: 512
-    value_layout_rule_id: "R-5GMM-REACTIVATION-ERROR-CAUSE-LAYOUT"
+
     notes: "The value part is a concatenation of two-octet (PDU session ID, cause value) pairs with no count and no per-pair length; figure 9.11.3.43.1 draws only the first and the last pair. The 512-octet maximum allows up to 256 pairs. The IE is a type 6 element, so the value ends at the length given in octets 2 and 3."
   };
   repeated PduSessionReactivationResultErrorCauseEntry entries = 1
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-REACTIVATION-ERROR-CAUSE-ENTRY-LAYOUT"
-        value_source: "inherit"
       }];
   reserved 2 to 21;
 }
@@ -3245,7 +3044,7 @@ message PlmnList {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.1.13"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.1.13; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-PLMN_LIST"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -3268,15 +3067,10 @@ message RejectedNssai {
     table: "9.11.3.46.1"
     value_min_octets: 2
     value_max_octets: 40
-    value_layout_rule_id: "R-5GMM-REJECTED-NSSAI-LAYOUT"
+
     notes: "The value part is one or more rejected S-NSSAI entries concatenated with no count; the IE length bounds the list. Table 9.11.3.46.1 NOTE 0 limits the list to eight rejected S-NSSAIs; a receiver stores the first eight and ignores the remaining octets."
   };
-  repeated RejectedNssaiEntry rejected_snssais = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-REJECTED-NSSAI-ENTRY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated RejectedNssaiEntry rejected_snssais = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 2 to 21;
 }
 
@@ -3291,7 +3085,6 @@ message RejectedNssaiEntry {
         value_source: "derived"
         value_min: 1
         value_max: 4
-        length_derivation_rule_id: "R-5GMM-REJECTED-NSSAI-LENGTH"
       }];
   RejectedNssaiCauseValue cause_value = 2 [(COMPONENT) = {bit_width: 4}];
   UInt8 sst = 3 [(COMPONENT) = {value_min: 0 value_max: 255}];
@@ -3312,7 +3105,7 @@ message ReleaseAssistanceIndication {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.4.25"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.4.25; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-RELEASE_ASSISTANCE_INDICATION"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -3355,7 +3148,7 @@ message S1UeNetworkCapability {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.34"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.34; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-S1_UE_NETWORK_CAPABILITY"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -3372,7 +3165,7 @@ message S1UeSecurityCapability {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.36"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.36; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-S1_UE_SECURITY_CAPABILITY"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -3395,15 +3188,10 @@ message ServiceAreaList {
     table: "9.11.3.49.1"
     value_min_octets: 4
     value_max_octets: 112
-    value_layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-LAYOUT"
+
     notes: "The value part is one or several partial service area lists concatenated with no count; each partial list is self-delimiting through its type of list and number of elements octet. The IE can contain at most 16 tracking area identities. Table 9.11.3.49.1 requires the allowed type fields of all partial lists to have the same value; the closed rule vocabulary cannot express that cross-element equality, so it is stated here."
   };
-  repeated ServiceAreaListPartialList partial_lists = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-PARTIAL-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated ServiceAreaListPartialList partial_lists = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 2 to 21;
 }
 
@@ -3412,9 +3200,6 @@ message ServiceAreaList {
 // and 6) and the 5-bit number of elements (bits 5 to 1). The type of list
 // selects the list body.
 message ServiceAreaListPartialList {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-PARTIAL-LAYOUT"
-  };
   Boolean allowed_type = 1;
   ServiceAreaListTypeOfList type_of_list = 2 [(COMPONENT) = {bit_width: 2}];
   uint32 number_of_elements = 3 [(COMPONENT) = {bit_width: 5 value_min: 0 value_max: 31}];
@@ -3429,8 +3214,7 @@ message ServiceAreaListPartialList {
     ServiceAreaListDifferentPlmnTais different_plmn_tai_list = 6
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_list"}];
 
-    ServiceAreaListAllTais all_tais = 7
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_list"}];
+    ServiceAreaListAllTais all_tais = 7 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "type_of_list"}];
   }
   reserved 8 to 27;
 }
@@ -3439,9 +3223,6 @@ message ServiceAreaListPartialList {
 // The digit layout is the same as octets 2 to 4 of the partial service area list
 // figures: MNC digit 3 is coded 1111 when the MNC has only two digits.
 message ServiceAreaListPlmn {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-PLMN-LAYOUT"
-  };
   UInt4 mcc_digit_2 = 1;
   UInt4 mcc_digit_1 = 2;
   UInt4 mnc_digit_3 = 3;
@@ -3454,9 +3235,6 @@ message ServiceAreaListPlmn {
 // A 3-octet tracking area code inside a partial service area list, read
 // MSB-first from bit 8 of the first octet down to bit 1 of the third.
 message ServiceAreaListTac {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-TAC-LAYOUT"
-  };
   uint32 tac = 1 [(COMPONENT) = {bit_width: 24 value_min: 0 value_max: 16777215}];
   reserved 2 to 21;
 }
@@ -3467,16 +3245,11 @@ message ServiceAreaListTac {
 // element, 15 encodes 16 elements).
 message ServiceAreaListPlmnTacs {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-NON-CONSECUTIVE-LAYOUT"
+
     notes: "PLMN identity at body octets 1 to 3, then the 3-octet TAC elements concatenated to the end of the partial list."
   };
   ServiceAreaListPlmn plmn = 1;
-  repeated ServiceAreaListTac tacs = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-TAC-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated ServiceAreaListTac tacs = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 3 to 22;
 }
 
@@ -3485,7 +3258,7 @@ message ServiceAreaListPlmnTacs {
 // the number of elements. The body is always 6 octets.
 message ServiceAreaListConsecutiveTacList {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-CONSECUTIVE-LAYOUT"
+
     notes: "Fixed body: the 3-octet PLMN identity followed by the 3-octet TAC of the first TAI; the remaining TACs are derived by incrementing the first TAC."
   };
   ServiceAreaListPlmn plmn = 1;
@@ -3495,9 +3268,6 @@ message ServiceAreaListConsecutiveTacList {
 
 // One TAI (PLMN identity and TAC) of a type of list 10 body.
 message ServiceAreaListTai {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-TAI-LAYOUT"
-  };
   ServiceAreaListPlmn plmn = 1;
   ServiceAreaListTac tac = 2;
   reserved 3 to 22;
@@ -3509,15 +3279,10 @@ message ServiceAreaListTai {
 // 16 elements).
 message ServiceAreaListDifferentPlmnTais {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-DIFFERENT-PLMNS-LAYOUT"
+
     notes: "A concatenation of 6-octet TAI elements (3-octet PLMN identity and 3-octet TAC) running to the end of the partial list; the count is the number_of_elements field of the enclosing partial list plus one."
   };
-  repeated ServiceAreaListTai tais = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-TAI-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated ServiceAreaListTai tais = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 2 to 21;
 }
 
@@ -3526,7 +3291,7 @@ message ServiceAreaListDifferentPlmnTais {
 // elements shall be ignored, and the MCC/MNC octets can be ignored.
 message ServiceAreaListAllTais {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-ALL-TAIS-LAYOUT"
+
     notes: "Fixed body: the 3-octet MCC/MNC of octets 2 to 4; all TAIs belonging to the PLMNs in the registration area are in the allowed area."
   };
   ServiceAreaListPlmn plmn = 1;
@@ -3586,21 +3351,20 @@ message SorTransparentContainer {
     table: "9.11.3.51.1"
     value_min_octets: 17
     value_max_octets: 65535
-    value_layout_rule_id: "R-5GMM-SOR-CONTAINER-LAYOUT"
-    notes: "The value part starts with a one-octet SOR header. Bit 1 is the SOR data type: 0 selects the update body of figure 9.11.3.51.1/51.2/51.2A (SOR-MAC-IAUSF, CounterSOR, then a secured packet, a PLMN ID and access technology list, or the additional parameters with SOR-CMCI, SOR-SNPN-SI and SOR-SNPN-SI-LS) and 1 selects the acknowledgement body of figure 9.11.3.51.4 (SOR-MAC-IUE). The remaining header bits are read differently per SOR data type (figures 9.11.3.51.5 and 9.11.3.51.6). The clause minimum of 20 octets corresponds to the 17-octet value part of the acknowledgement form. The geographical area descriptions payload has an unknown NAS boundary; that gap is recorded as a spec conflict and the shape description rule is classified INCOMPLETE."
+
+    notes: "The value part starts with a one-octet SOR header. Bit 1 is the SOR data type: 0 selects the update body of figure 9.11.3.51.1/51.2/51.2A (SOR-MAC-IAUSF, CounterSOR, then a secured packet, a PLMN ID and access technology list, or the additional parameters with SOR-CMCI, SOR-SNPN-SI and SOR-SNPN-SI-LS) and 1 selects the acknowledgement body of figure 9.11.3.51.4 (SOR-MAC-IUE). The remaining header bits are read differently per SOR data type (figures 9.11.3.51.5 and 9.11.3.51.6). The clause minimum of 20 octets corresponds to the 17-octet value part of the acknowledgement form. The geographical area descriptions payload has an unknown NAS boundary; this draft does not supply the external shape table."
     spec_conflicts {
       id: "C-9.11.3.51-SOR-GAD-SHAPE-DESCRIPTION-BOUNDARY"
       clause: "3GPP TS 24.501 V19.6.2 clause 9.11.3.51"
       clause_assertion: "The shape description is coded as specified in clause 7.3 in 3GPP TS 23.032, and the type of shape is coded as specified in table 2a in 3GPP TS 23.032."
       table: "3GPP TS 24.501 V19.6.2 figure 9.11.3.51.11C"
       table_assertion: "The geographical area descriptions field is a count followed by type of shape and shape description pairs; the figure gives no NAS length or count that delimits each shape description."
-      schema_resolution: "The shape description is carried as a typed delegated payload whose start is fixed after the type of shape. The NAS descriptor cannot compute its end because the width follows the external TS 23.032 shape type table and at least one shape type is variable; rule R-5GMM-SOR-GAD-SHAPE-DESCRIPTION is classified INCOMPLETE so a strict engine fails closed on the geographical area descriptions until the external shape widths are supplied."
+      schema_resolution: "The shape description is carried as a typed delegated payload whose start is fixed after the type of shape. The NAS descriptor cannot compute its end because the width follows the external TS 23.032 shape type table and at least one shape type is variable; this draft cannot delimit the shape without independent size information."
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
-      rule_ids: "R-5GMM-SOR-GAD-SHAPE-DESCRIPTION"
     }
   };
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-CONTAINER-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 8
@@ -3665,8 +3429,7 @@ message SorTransparentContainer {
   }
 
   oneof payload {
-    SorUpdateData update_data = 9
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "sor_data_type"}];
+    SorUpdateData update_data = 9 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "sor_data_type"}];
     SorAcknowledgementData acknowledgement_data = 10
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "sor_data_type"}];
   }
@@ -3702,12 +3465,9 @@ enum SorCmciCriterionType {
 // parameters (list type 1 with AP 1). The PLMN list carries a one-octet length
 // only when the AP bit is 1.
 message SorUpdateData {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-UPDATE-DATA-LAYOUT"
-  };
-  bytes sor_mac_iausf = 1 [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-SOR-MAC-IAUSF"}];
-  bytes counter_sor = 2 [(COMPONENT) = {bit_octet: 17 delegation_rule_id: "R-5GMM-SOR-COUNTER"}];
-  bytes secured_packet = 3 [(C) = {delegation_rule_id: "R-5GMM-SOR-SECURED-PACKET"}];
+  bytes sor_mac_iausf = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
+  bytes counter_sor = 2 [(COMPONENT) = {bit_octet: 17 bit_width: 16}];
+  bytes secured_packet = 3 [(C) = {}];
   SorPlmnAccessTechnologyList plmn_id_and_access_technology_list = 4 [(C) = {}];
   SorAdditionalParameters additional_parameters = 5 [(C) = {}];
   reserved 6 to 25;
@@ -3715,10 +3475,7 @@ message SorUpdateData {
 
 // Acknowledgement body for SOR data type 1 (figure 9.11.3.51.4).
 message SorAcknowledgementData {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-ACK-DATA-LAYOUT"
-  };
-  bytes sor_mac_iue = 1 [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-SOR-MAC-IUE"}];
+  bytes sor_mac_iue = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
   reserved 2 to 21;
 }
 
@@ -3728,7 +3485,7 @@ message SorAcknowledgementData {
 // is 1; without it the list runs to the end of the container.
 message SorPlmnAccessTechnologyList {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-PLMN-LIST-LAYOUT"
+
     notes: "One-octet length prefix when the AP bit is 1, then zero to 16 five-octet entries; without the prefix the entries run to the end of the enclosing container."
   };
   uint32 length_of_plmn_id_and_access_technology_list = 1
@@ -3738,26 +3495,16 @@ message SorPlmnAccessTechnologyList {
         value_source: "derived"
         value_min: 0
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-SOR-PLMN-LIST-LENGTH"
       }];
-  repeated SorPlmnAccessTechnologyEntry entries = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-SOR-PLMN-ACCESS-TECH-ENTRY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SorPlmnAccessTechnologyEntry entries = 2;
   reserved 3 to 22;
 }
 
 // One entry of the PLMN ID and access technology list (figure 9.11.3.51.3): a
 // three-octet PLMN ID followed by a two-octet access technology identifier.
 message SorPlmnAccessTechnologyEntry {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-PLMN-ACCESS-TECH-ENTRY-LAYOUT"
-  };
-  bytes plmn_id = 1 [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-SOR-PLMN-ID"}];
-  bytes access_technology_identifier = 2
-      [(COMPONENT) = {bit_octet: 4 delegation_rule_id: "R-5GMM-SOR-ACCESS-TECH-ID"}];
+  bytes plmn_id = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 24}];
+  bytes access_technology_identifier = 2 [(COMPONENT) = {bit_octet: 4 bit_width: 16}];
   reserved 3 to 22;
 }
 
@@ -3767,7 +3514,7 @@ message SorPlmnAccessTechnologyEntry {
 // matching flag bit is 1.
 message SorAdditionalParameters {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-ADDITIONAL-PARAMETERS-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 8
@@ -3790,23 +3537,14 @@ message SorAdditionalParameters {
 // SOR-CMCI (figures 9.11.3.51.7 and 9.11.3.51.8): a 2-octet length of the
 // SOR-CMCI contents followed by a sequence of SOR-CMCI rules.
 message SorCmci {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-CMCI-LAYOUT"
-  };
   uint32 length_of_sor_cmci_contents = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 16
         value_source: "derived"
         value_min: 0
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-SOR-CMCI-LENGTH"
       }];
-  repeated SorCmciRule rules = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SOR-CMCI-RULE-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SorCmciRule rules = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 3 to 22;
 }
 
@@ -3817,7 +3555,7 @@ message SorCmci {
 // ignores the superfluous octets at the end of the rule.
 message SorCmciRule {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-CMCI-RULE-LAYOUT"
+
     notes: "The criterion value is present only for criterion types DNN (a DNN length and value), S-NSSAI SST (one octet) and S-NSSAI SST and SD (one octet plus three octets). Octets after the criterion value up to the declared rule length are ignored."
   };
   uint32 length_of_sor_cmci_rule_contents = 1
@@ -3826,16 +3564,12 @@ message SorCmciRule {
         value_source: "derived"
         value_min: 2
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-SOR-CMCI-RULE-LENGTH"
       }];
-  uint32 tsor_cm_timer_value = 2
-      [(COMPONENT) = {bit_octet: 3 delegation_rule_id: "R-5GMM-SOR-CMCI-TIMER-VALUE"}];
+  uint32 tsor_cm_timer_value = 2 [(COMPONENT) = {bit_octet: 3 bit_width: 8}];
   SorCmciCriterionType criterion_type = 3 [(COMPONENT) = {bit_octet: 4 bit_width: 8}];
   oneof criterion_value {
-    SorCmciDnnCriterion dnn = 4
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "criterion_type"}];
-    uint32 snssai_sst = 5
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "criterion_type"}];
+    SorCmciDnnCriterion dnn = 4 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "criterion_type"}];
+    uint32 snssai_sst = 5 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "criterion_type"}];
     SorCmciSnssaiSstSd snssai_sst_and_sd = 6
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "criterion_type"}];
   }
@@ -3845,16 +3579,12 @@ message SorCmciRule {
 // DNN criterion value of a SOR-CMCI rule: a one-octet DNN length followed by
 // the DNN value.
 message SorCmciDnnCriterion {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-CMCI-DNN-LAYOUT"
-  };
   uint32 dnn_length = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 0
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-SOR-CMCI-DNN-LENGTH"
       }];
   bytes dnn_value = 2;
   reserved 3 to 22;
@@ -3874,7 +3604,7 @@ message SorCmciSnssaiSstSd {
 // GINs.
 message SorSnpnSi {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-SNPN-SI-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 3
       bit_msb: 8
@@ -3890,7 +3620,6 @@ message SorSnpnSi {
         value_source: "derived"
         value_min: 1
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-SOR-SNPN-SI-LENGTH"
       }];
   Boolean clgi = 2;
   Boolean clsi = 3;
@@ -3902,23 +3631,14 @@ message SorSnpnSi {
 // CH controlled prioritized list of preferred SNPNs (figure 9.11.3.51.10): a
 // 2-octet length of the list contents followed by the SNPN identities.
 message SorSnpnList {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-SNPN-LIST-LAYOUT"
-  };
   uint32 length_of_list_contents = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 16
         value_source: "derived"
         value_min: 9
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-SOR-SNPN-LIST-LENGTH"
       }];
-  repeated SorSnpnIdentity snpn_identities = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SOR-SNPN-IDENTITY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SorSnpnIdentity snpn_identities = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 3 to 22;
 }
 
@@ -3926,23 +3646,14 @@ message SorSnpnList {
 // length of the list contents followed by the GINs. Each GIN has the same
 // 9-octet PLMN + NID layout as an SNPN identity (figure 9.11.3.51.13).
 message SorGinList {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-GIN-LIST-LAYOUT"
-  };
   uint32 length_of_list_contents = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 16
         value_source: "derived"
         value_min: 9
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-SOR-GIN-LIST-LENGTH"
       }];
-  repeated SorSnpnIdentity gins = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SOR-SNPN-IDENTITY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SorSnpnIdentity gins = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 3 to 22;
 }
 
@@ -3951,7 +3662,7 @@ message SorGinList {
 // the fourth octet (bits 8 to 5 spare zero) and a 5-octet NID value.
 message SorSnpnIdentity {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-SNPN-IDENTITY-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 4
       bit_msb: 8
@@ -3963,7 +3674,7 @@ message SorSnpnIdentity {
   };
   ServiceAreaListPlmn plmn = 1;
   UInt4 nid_assignment_mode = 2 [(COMPONENT) = {bit_octet: 4 bit_msb: 4 value_min: 0 value_max: 15}];
-  bytes nid_value = 3 [(COMPONENT) = {bit_octet: 5 delegation_rule_id: "R-5GMM-SOR-NID-VALUE"}];
+  bytes nid_value = 3 [(COMPONENT) = {bit_octet: 5 bit_width: 40}];
   reserved 4 to 23;
 }
 
@@ -3973,7 +3684,7 @@ message SorSnpnIdentity {
 // services in SNPN.
 message SorSnpnSiLs {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-SNPN-SI-LS-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 3
       bit_msb: 8
@@ -3989,14 +3700,11 @@ message SorSnpnSiLs {
         value_source: "derived"
         value_min: 1
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-SOR-SNPN-SI-LS-LENGTH"
       }];
   Boolean clglsi = 2;
   Boolean clslsi = 3;
-  SorSnpnInfoList ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services = 4
-      [(C) = {}];
-  SorGinInfoList ch_controlled_prioritized_list_of_preferred_gins_for_localized_services = 5
-      [(C) = {}];
+  SorSnpnInfoList ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services = 4 [(C) = {}];
+  SorGinInfoList ch_controlled_prioritized_list_of_preferred_gins_for_localized_services = 5 [(C) = {}];
   reserved 6 to 25;
 }
 
@@ -4004,23 +3712,14 @@ message SorSnpnSiLs {
 // services in SNPN (figure 9.11.3.51.10A): a 2-octet length of the list
 // contents followed by the SNPN info entries.
 message SorSnpnInfoList {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-SNPN-INFO-LIST-LAYOUT"
-  };
   uint32 length_of_list_contents = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 16
         value_source: "derived"
         value_min: 9
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-SOR-SNPN-INFO-LIST-LENGTH"
       }];
-  repeated SorSnpnInfo snpn_infos = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SOR-SNPN-INFO-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SorSnpnInfo snpn_infos = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 3 to 22;
 }
 
@@ -4032,23 +3731,14 @@ message SorSnpnInfoList {
 // drawn in figure 9.11.3.51.12B but table 9.11.3.51.6 places it between the
 // time validity and the location validity information.
 message SorGinInfoList {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-GIN-INFO-LIST-LAYOUT"
-  };
   uint32 length_of_list_contents = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 16
         value_source: "derived"
         value_min: 9
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-SOR-GIN-INFO-LIST-LENGTH"
       }];
-  repeated SorSnpnInfo gin_infos = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SOR-SNPN-INFO-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SorSnpnInfo gin_infos = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 3 to 22;
 }
 
@@ -4059,7 +3749,7 @@ message SorGinInfoList {
 // information.
 message SorSnpnInfo {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-SNPN-INFO-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 3
       bit_msb: 8
@@ -4075,7 +3765,6 @@ message SorSnpnInfo {
         value_source: "derived"
         value_min: 10
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-SOR-SNPN-INFO-LENGTH"
       }];
   Boolean lvii = 2;
   Boolean laii = 3;
@@ -4090,24 +3779,14 @@ message SorSnpnInfo {
 // Time validity information (figure 9.11.3.51.11A): a one-octet number of time
 // periods followed by that many 16-octet time periods.
 message SorTimeValidityInformation {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-TIME-VALIDITY-LAYOUT"
-  };
   uint32 number_of_time_periods = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 0
         value_max: 255
-        count_rule_id: "R-5GMM-SOR-TIME-PERIOD-COUNT"
       }];
-  repeated SorTimePeriod time_periods = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-SOR-TIME-PERIOD-LAYOUT"
-        count_source_field: "number_of_time_periods"
-        value_source: "inherit"
-      }];
+  repeated SorTimePeriod time_periods = 2 [(COMPONENT) = {count_source_field: "number_of_time_periods"}];
   reserved 3 to 22;
 }
 
@@ -4115,10 +3794,7 @@ message SorTimeValidityInformation {
 // period is coded as the route selection descriptor component value field for
 // the time window type in 3GPP TS 24.526 table 5.2.1.
 message SorTimePeriod {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-TIME-PERIOD-LAYOUT"
-  };
-  bytes time_period = 1 [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-SOR-TIME-PERIOD"}];
+  bytes time_period = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
   reserved 2 to 21;
 }
 
@@ -4128,7 +3804,7 @@ message SorTimePeriod {
 // PLMNs and tracking area information of SNPNs.
 message SorLocationAssistanceInformation {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-LOCATION-ASSISTANCE-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 8
@@ -4151,23 +3827,16 @@ message SorLocationAssistanceInformation {
 // geographical area descriptions followed by that many type of shape and shape
 // description pairs.
 message SorGeographicalAreaDescriptions {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-GAD-LAYOUT"
-  };
   uint32 number_of_geographical_area_descriptions = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 0
         value_max: 255
-        count_rule_id: "R-5GMM-SOR-GAD-COUNT"
       }];
   repeated SorGeographicalAreaDescription descriptions = 2
       [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-SOR-GAD-ENTRY-LAYOUT"
         count_source_field: "number_of_geographical_area_descriptions"
-        value_source: "inherit"
       }];
   reserved 3 to 22;
 }
@@ -4175,11 +3844,8 @@ message SorGeographicalAreaDescriptions {
 // One geographical area description: a one-octet type of shape and a shape
 // description whose coding and width are defined by 3GPP TS 23.032.
 message SorGeographicalAreaDescription {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-GAD-ENTRY-LAYOUT"
-  };
   UInt8 type_of_shape = 1 [(COMPONENT) = {value_min: 0 value_max: 255}];
-  bytes shape_description = 2 [(COMPONENT) = {delegation_rule_id: "R-5GMM-SOR-GAD-SHAPE-DESCRIPTION"}];
+  bytes shape_description = 2;
   reserved 3 to 22;
 }
 
@@ -4187,33 +3853,20 @@ message SorGeographicalAreaDescription {
 // number of tracking area information of PLMN entries followed by that many
 // entries.
 message SorTaiOfPlmnList {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-TAI-PLMN-LIST-LAYOUT"
-  };
   uint32 number_of_tai_of_plmns = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 0
         value_max: 255
-        count_rule_id: "R-5GMM-SOR-TAI-PLMN-COUNT"
       }];
-  repeated SorTaiOfPlmn tais = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-SOR-TAI-OF-PLMN-LAYOUT"
-        count_source_field: "number_of_tai_of_plmns"
-        value_source: "inherit"
-      }];
+  repeated SorTaiOfPlmn tais = 2 [(COMPONENT) = {count_source_field: "number_of_tai_of_plmns"}];
   reserved 3 to 22;
 }
 
 // Tracking area information of PLMN (figure 9.11.3.51.11E): an MCC and MNC of
 // a PLMN identity and a TAC list.
 message SorTaiOfPlmn {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-TAI-OF-PLMN-LAYOUT"
-  };
   ServiceAreaListPlmn plmn = 1;
   SorTacList tac_list = 2;
   reserved 3 to 22;
@@ -4223,33 +3876,20 @@ message SorTaiOfPlmn {
 // number of tracking area information of SNPN entries followed by that many
 // entries.
 message SorTaiOfSnpnList {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-TAI-SNPN-LIST-LAYOUT"
-  };
   uint32 number_of_tai_of_snpns = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 0
         value_max: 255
-        count_rule_id: "R-5GMM-SOR-TAI-SNPN-COUNT"
       }];
-  repeated SorTaiOfSnpn tais = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-SOR-TAI-OF-SNPN-LAYOUT"
-        count_source_field: "number_of_tai_of_snpns"
-        value_source: "inherit"
-      }];
+  repeated SorTaiOfSnpn tais = 2 [(COMPONENT) = {count_source_field: "number_of_tai_of_snpns"}];
   reserved 3 to 22;
 }
 
 // Tracking area information of SNPN (figure 9.11.3.51.11H): an SNPN identity
 // and a TAC list.
 message SorTaiOfSnpn {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-TAI-OF-SNPN-LAYOUT"
-  };
   SorSnpnIdentity snpn_identity = 1;
   SorTacList tac_list = 2;
   reserved 3 to 22;
@@ -4258,23 +3898,17 @@ message SorTaiOfSnpn {
 // TAC list (figure 9.11.3.51.11F): a one-octet number of TACs followed by that
 // many 3-octet tracking area codes.
 message SorTacList {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-TAC-LIST-LAYOUT"
-  };
   uint32 number_of_tacs = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 8
         value_source: "derived"
         value_min: 1
         value_max: 255
-        count_rule_id: "R-5GMM-SOR-TAC-COUNT"
       }];
   repeated ServiceAreaListTac tacs = 2
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SERVICE-AREA-LIST-TAC-LAYOUT"
         count_source_field: "number_of_tacs"
-        value_source: "inherit"
       }];
   reserved 3 to 22;
 }
@@ -4283,7 +3917,7 @@ message SorTacList {
 // field (bits 8 to 2 spare, TACI bit 1) followed by the optional TAC list.
 message SorLocationValidityInformation {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 8
@@ -4311,7 +3945,7 @@ message SupportedCodecList {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.4.32"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.4.32; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-SUPPORTED_CODEC_LIST"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -4328,7 +3962,7 @@ message TimeZone {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.8"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.8; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-TIME_ZONE"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -4345,7 +3979,7 @@ message TimeZoneAndTime {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.3.9"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.3.9; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-TIME_ZONE_AND_TIME"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -4359,7 +3993,7 @@ message UeParametersUpdateTransparentContainer {
     table: "9.11.3.53A.1"
     value_min_octets: 17
     value_max_octets: 65535
-    value_layout_rule_id: "R-5GMM-UPU-CONTAINER-LAYOUT"
+
     notes: "The value part starts with a one-octet UE parameters update header. For UPU data type 0 (octet 4 bit 1 = 0) the header is followed by the 16-octet UPU-MAC-IAUSF, the 2-octet CounterUPU and the optional UE parameters update list; for UPU data type 1 the header is followed by the 16-octet UPU-MAC-IUE (figure 9.11.3.53A.5). The clause minimum of 20 octets corresponds to the 17-octet value part of the data type 1 form. The clause states no maximum; 65535 is the type 6 value-part cap."
   };
   option (STRUCTURE) = {
@@ -4397,8 +4031,7 @@ message UeParametersUpdateTransparentContainer {
     UeParametersUpdateListData list_data = 5
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "upu_data_type"}];
 
-    UeParametersUpdateAckData ack_data = 6
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "upu_data_type"}];
+    UeParametersUpdateAckData ack_data = 6 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "upu_data_type"}];
   }
   reserved 7 to 26;
 }
@@ -4424,33 +4057,22 @@ enum UeParametersUpdateDataSetType {
 
 // Body of the container for UPU data type 0 (figure 9.11.3.53A.1).
 message UeParametersUpdateListData {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-UPU-LIST-DATA-LAYOUT"
-  };
-  bytes upu_mac_iausf = 1 [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-UPU-MAC-IAUSF"}];
-  bytes counter_upu = 2 [(COMPONENT) = {bit_octet: 17 delegation_rule_id: "R-5GMM-UPU-COUNTER"}];
-  repeated UeParametersUpdateDataSet update_data_sets = 3
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-UPU-DATA-SET-LAYOUT"
-        value_source: "inherit"
-      }];
+  bytes upu_mac_iausf = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
+  bytes counter_upu = 2 [(COMPONENT) = {bit_octet: 17 bit_width: 16}];
+  repeated UeParametersUpdateDataSet update_data_sets = 3;
   reserved 4 to 23;
 }
 
 // Body of the container for UPU data type 1 (figure 9.11.3.53A.5).
 message UeParametersUpdateAckData {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-UPU-ACK-DATA-LAYOUT"
-  };
-  bytes upu_mac_iue = 1 [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-UPU-MAC-IUE"}];
+  bytes upu_mac_iue = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
   reserved 2 to 21;
 }
 
 // One UE parameters update data set (figure 9.11.3.53A.2).
 message UeParametersUpdateDataSet {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-UPU-DATA-SET-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 8
@@ -4467,18 +4089,11 @@ message UeParametersUpdateDataSet {
         value_source: "derived"
         value_min: 1
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-UPU-DATA-SET-LENGTH"
       }];
   oneof data_set {
-    bytes secured_packet = 3
-        [(C) = {
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "data_set_type"
-          delegation_rule_id: "R-5GMM-UPU-SECURED-PACKET"
-        }];
+    bytes secured_packet = 3 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_set_type"}];
 
-    Nssai default_configured_nssai = 4
-        [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_set_type"}];
+    Nssai default_configured_nssai = 4 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_set_type"}];
 
     UeParametersUpdateDisasterRoamingInformation disaster_roaming_information = 5
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "data_set_type"}];
@@ -4977,7 +4592,7 @@ message UeRadioCapabilityId {
     definition_source: "3GPP TS 23.003 V19.8.0 clause 29.2 (UE radio capability ID)"
     notes: "UE radio capability ID framed by the type 4 length; value structure is delegated to TS 23.003 clause 29.2."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-UE-RADIO-CAPABILITY-ID"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -5037,7 +4652,7 @@ message WusAssistanceInformation {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.62"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.62; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-WUS_ASSISTANCE_INFORMATION"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -5147,15 +4762,10 @@ message ExtendedRejectedNssai {
     table: "9.11.3.75.1"
     value_min_octets: 3
     value_max_octets: 88
-    value_layout_rule_id: "R-5GMM-EXTENDED-REJECTED-NSSAI-LAYOUT"
+
     notes: "The value part is one or more partial extended rejected NSSAI lists concatenated with no count; the IE length bounds the list. Table 9.11.3.75.1 NOTE 0 limits the list to eight rejected S-NSSAIs; a receiver stores the first eight and ignores the remaining octets."
   };
-  repeated ExtendedRejectedNssaiPartialList partial_lists = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-EXTENDED-REJECTED-NSSAI-PARTIAL-LIST-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated ExtendedRejectedNssaiPartialList partial_lists = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 2 to 21;
 }
 
@@ -5164,7 +4774,7 @@ message ExtendedRejectedNssai {
 // bits 7 to 5 and the 4-bit number of elements in bits 4 to 1.
 message ExtendedRejectedNssaiPartialList {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-EXTENDED-REJECTED-NSSAI-PARTIAL-LIST-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 8
@@ -5180,8 +4790,6 @@ message ExtendedRejectedNssaiPartialList {
   repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 4
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LAYOUT"
-        value_source: "inherit"
       }];
   reserved 5 to 24;
 }
@@ -5198,7 +4806,6 @@ message ExtendedRejectedNssaiRejectedSnssai {
         value_source: "derived"
         value_min: 1
         value_max: 8
-        length_derivation_rule_id: "R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LENGTH"
       }];
   ExtendedRejectedNssaiCauseValue cause_value = 2 [(COMPONENT) = {bit_width: 4}];
   UInt8 sst = 3 [(COMPONENT) = {value_min: 0 value_max: 255}];
@@ -5221,7 +4828,7 @@ message UeRequestType {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.65"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.65; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-UE_REQUEST_TYPE"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -5246,7 +4853,7 @@ message PagingRestriction {
     table: "9.11.3.77.1"
     value_min_octets: 1
     value_max_octets: 33
-    value_layout_rule_id: "R-5GMM-PAGING-RESTRICTION-LAYOUT"
+
     notes: "Figure 9.11.3.77.1 (types 1 and 2) ends after the type octet; figure 9.11.3.77.2 (types 3 and 4) adds the 16-bit PSI bitmap in octets 4 and 5 and up to 30 trailing spare octets in octets 6 to 35."
   };
   option (STRUCTURE) = {
@@ -5271,7 +4878,7 @@ message PagingRestriction {
 // session, 1 means it is not restricted.
 message PagingRestrictionPduSessionMasks {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-PAGING-RESTRICTION-MASK-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 1
@@ -5316,7 +4923,7 @@ message Nid {
     definition_source: "3GPP TS 24.502 Release 19 (non-specific reference [18]; exact version not established) clause 9.2.7"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.502 clause 9.2.7; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-NID"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -5367,7 +4974,7 @@ message PeipsAssistanceInformation {
     table: "9.11.3.80.1"
     value_min_octets: 1
     value_max_octets: 1
-    value_layout_rule_id: "R-5GMM-PEIPS-VALUE-LAYOUT"
+
     notes: "The value part is one PEIPS assistance information type parameter (octet 3). Figure 9.11.3.80.1 draws the parameter as one 8-bit field; figures 9.11.3.80.2 and 9.11.3.80.3 decompose it into a 3-bit type of information and a 5-bit value whose interpretation is selected by the type. The decomposition is carried by the PeipsAssistanceInformationTypeParameter message."
   };
   PeipsAssistanceInformationTypeParameter type_parameter = 1;
@@ -5378,9 +4985,6 @@ message PeipsAssistanceInformation {
 // and 9.11.3.80.3): a 3-bit type of information in bits 8 to 6 and a 5-bit
 // value in bits 5 to 1 whose interpretation is selected by the type.
 message PeipsAssistanceInformationTypeParameter {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-PEIPS-PARAMETER-LAYOUT"
-  };
   PeipsAssistanceInformationType type_of_information = 1 [(COMPONENT) = {bit_width: 3}];
 
   oneof information_value {
@@ -5445,19 +5049,14 @@ message NssrgInformation {
     value_max_octets: 4096
     notes: "The value part is a concatenation of 'NSSRG values for S-NSSAI' blocks (figure 9.11.3.82.2). Each block starts with a one-octet length, then the S-NSSAI coded as the length and value part of the S-NSSAI IE (clause 9.11.2.8) from its second octet, then one or more 8-bit NSSRG values. The clause prose does not state whether the block length octet also counts the S-NSSAI octets; the schema reads it as the length of the whole block contents (the reading used by the analogous 'Length of NSAG' block in clause 9.11.3.87), which is what delimits the otherwise unbounded NSSRG value list. NOTE 3: a receiver retains only the first 16 NSSRG values per S-NSSAI and ignores later ones."
   };
-  repeated NssrgValuesForSnssai nssrg_values_for_snssai = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-NSSRG-VALUES-FOR-SNSSAI-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated NssrgValuesForSnssai nssrg_values_for_snssai = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
 
   reserved 2 to 21;
 }
 
 message NssrgValuesForSnssai {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-NSSRG-VALUES-FOR-SNSSAI-ELEMENT"
+
     notes: "One 'NSSRG values for S-NSSAI' block: a one-octet length of the block contents, the S-NSSAI as the S-NSSAI IE length octet and value part, then the 8-bit NSSRG values."
   };
 
@@ -5469,7 +5068,7 @@ message NssrgValuesForSnssai {
         value_source: "derived"
         value_min: 3
         value_max: 255
-        length_derivation_rule_id: "R-5GMM-NSSRG-BLOCK-LENGTH"
+        bit_width: 8
       }];
 
   // Value octet 2: the S-NSSAI length octet (the S-NSSAI IE octet 2).
@@ -5478,7 +5077,7 @@ message NssrgValuesForSnssai {
         value_source: "derived"
         value_min: 1
         value_max: 8
-        length_derivation_rule_id: "R-5GMM-NSSRG-SNSSAI-LENGTH"
+        bit_width: 8
       }];
 
   // Value octets 3 to w: S-NSSAI value (SST, optional SD, optional mapped HPLMN
@@ -5487,14 +5086,7 @@ message NssrgValuesForSnssai {
 
   // One or more 8-bit NSSRG values, immediately after the variable-length
   // S-NSSAI value; the block length and the S-NSSAI length determine how many.
-  repeated NssrgValue nssrg_values = 4
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-NSSRG-VALUE-ELEMENT"
-        value_source: "inherit"
-        variable_position: true
-        placement_rule_id: "R-5GMM-NSSRG-BLOCK-TRAILER"
-      }];
+  repeated NssrgValue nssrg_values = 4 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED variable_position: true}];
 
   reserved 5 to 24;
 }
@@ -5517,12 +5109,7 @@ message ListOfPlmnsToBeUsedInDisasterCondition {
     value_max_octets: 255
     notes: "The value part is a sequence of 3-octet PLMN IDs, each coded as the PLMN identity contents of clause 9.11.3.85 (MCC and MNC digits, figure 9.11.3.83.2). PLMN ID 1 is optional in figure 9.11.3.83.1 and the clause minimum length of 2 octets leaves the value part empty, so zero PLMN IDs are allowed. The PLMN IDs are provided in decreasing order of priority."
   };
-  repeated PlmnIdentity plmn_ids = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-DISASTER-PLMN-LIST-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated PlmnIdentity plmn_ids = 1;
 
   reserved 2 to 21;
 }
@@ -5539,18 +5126,8 @@ message RegistrationWaitRange {
     value_max_octets: 2
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.7.3 (GPRS timer octet 2 coding)"
   };
-  uint32 minimum_registration_wait_time = 1
-      [(COMPONENT) = {
-        bit_octet: 1
-        value_source: "wire"
-        delegation_rule_id: "R-DELEGATED-REGISTRATION-WAIT-RANGE"
-      }];
-  uint32 maximum_registration_wait_time = 2
-      [(COMPONENT) = {
-        bit_octet: 2
-        value_source: "wire"
-        delegation_rule_id: "R-DELEGATED-REGISTRATION-WAIT-RANGE"
-      }];
+  uint32 minimum_registration_wait_time = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 8}];
+  uint32 maximum_registration_wait_time = 2 [(COMPONENT) = {bit_octet: 2 bit_width: 8}];
 
   reserved 3 to 22;
 }
@@ -5567,51 +5144,12 @@ message PlmnIdentity {
     value_max_octets: 3
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.6.13, figure 10.5.154 (MCC and MNC digits of the TMGI IE)"
   };
-  uint32 mcc_digit_1 = 1
-      [(COMPONENT) = {
-        bit_octet: 1
-        bit_msb: 4
-        bit_width: 4
-        value_source: "wire"
-        delegation_rule_id: "R-DELEGATED-PLMN-IDENTITY"
-      }];
-  uint32 mcc_digit_2 = 2
-      [(COMPONENT) = {
-        bit_octet: 1
-        bit_width: 4
-        value_source: "wire"
-        delegation_rule_id: "R-DELEGATED-PLMN-IDENTITY"
-      }];
-  uint32 mcc_digit_3 = 3
-      [(COMPONENT) = {
-        bit_octet: 2
-        bit_msb: 4
-        bit_width: 4
-        value_source: "wire"
-        delegation_rule_id: "R-DELEGATED-PLMN-IDENTITY"
-      }];
-  uint32 mnc_digit_3 = 4
-      [(COMPONENT) = {
-        bit_octet: 2
-        bit_width: 4
-        value_source: "wire"
-        delegation_rule_id: "R-DELEGATED-PLMN-IDENTITY"
-      }];
-  uint32 mnc_digit_1 = 5
-      [(COMPONENT) = {
-        bit_octet: 3
-        bit_msb: 4
-        bit_width: 4
-        value_source: "wire"
-        delegation_rule_id: "R-DELEGATED-PLMN-IDENTITY"
-      }];
-  uint32 mnc_digit_2 = 6
-      [(COMPONENT) = {
-        bit_octet: 3
-        bit_width: 4
-        value_source: "wire"
-        delegation_rule_id: "R-DELEGATED-PLMN-IDENTITY"
-      }];
+  uint32 mcc_digit_1 = 1 [(COMPONENT) = {bit_octet: 1 bit_msb: 4 bit_width: 4}];
+  uint32 mcc_digit_2 = 2 [(COMPONENT) = {bit_octet: 1 bit_width: 4}];
+  uint32 mcc_digit_3 = 3 [(COMPONENT) = {bit_octet: 2 bit_msb: 4 bit_width: 4}];
+  uint32 mnc_digit_3 = 4 [(COMPONENT) = {bit_octet: 2 bit_width: 4}];
+  uint32 mnc_digit_1 = 5 [(COMPONENT) = {bit_octet: 3 bit_msb: 4 bit_width: 4}];
+  uint32 mnc_digit_2 = 6 [(COMPONENT) = {bit_octet: 3 bit_width: 4}];
 
   reserved 7 to 26;
 }
@@ -5636,23 +5174,16 @@ message ExtendedCagInformationList {
       table_assertion: "Figure 9.11.3.86.5 codes the time validity information as a one-octet number of time periods at octet x+8 followed by 16-octet time periods starting at octet x+9, so a block with one time period occupies 17 octets (octets x+8 to x+24)."
       schema_resolution: "The schema models the time validity information as a number-of-time-periods octet followed by that many 16-octet time periods (figure 9.11.3.86.5); the 16-octet extent drawn in figure 9.11.3.86.4 is recorded as an editorial inconsistency."
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_SCHEMA_FOLLOWS_TABLE
-      rule_ids: "R-5GMM-EXT-CAG-TIME-VALIDITY-ELEMENT"
-      rule_ids: "R-5GMM-EXT-CAG-COUNT-TIME-PERIODS"
     }
   };
-  repeated ExtendedCagInformationListEntry entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-EXT-CAG-ENTRY-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated ExtendedCagInformationListEntry entries = 1;
 
   reserved 2 to 21;
 }
 
 message ExtendedCagInformationListEntry {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-EXT-CAG-ENTRY-ELEMENT"
+
     fixed_bit_regions {
       bit_octet: 6
       bit_msb: 8
@@ -5678,7 +5209,7 @@ message ExtendedCagInformationListEntry {
         value_source: "derived"
         value_min: 4
         value_max: 65533
-        length_derivation_rule_id: "R-5GMM-EXT-CAG-ENTRY-LENGTH"
+        bit_width: 16
       }];
 
   // Value octets 3 to 5: MCC and MNC, coded as the PLMN identity value part.
@@ -5690,42 +5221,25 @@ message ExtendedCagInformationListEntry {
   Boolean caili = 5 [(COMPONENT) = {bit_octet: 6 bit_msb: 4}];
 
   // Value octets 7 and 8 (LCI = 1): 16-bit length of the CAG-ID list.
-  uint32 length_of_cag_id_list = 6
-      [(C) = {
-        bit_octet: 7
-        bit_width: 16
-        value_source: "derived"
-        value_min: 4
-        value_max: 65532
-        length_derivation_rule_id: "R-5GMM-EXT-CAG-LCI-LENGTH"
-      }];
+  uint32 length_of_cag_id_list = 6 [(C) = {bit_octet: 7 bit_width: 16 value_source: "derived" value_min: 4 value_max: 65532}];
 
   // CAG-ID fields without additional information. NOTE 4 allows them whether
   // LCI is 0 or 1; when LCI=1 their length is the length field above.
-  repeated ExtendedCagId cag_ids = 7
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-EXT-CAG-CAG-ID-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated ExtendedCagId cag_ids = 7;
 
   // Length of the CAG-ID with additional information list contents (CAILI=1).
   uint32 length_of_additional_info_list = 8
       [(C) = {
         value_source: "derived"
         variable_position: true
-        placement_rule_id: "R-5GMM-EXT-CAG-ENTRY-TRAILERS"
         value_min: 7
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-EXT-CAG-ADDITIONAL-INFO-LIST-LENGTH"
+        bit_width: 16
       }];
   repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 9
       [(C) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT"
-        value_source: "inherit"
         variable_position: true
-        placement_rule_id: "R-5GMM-EXT-CAG-ENTRY-TRAILERS"
       }];
 
   reserved 10 to 29;
@@ -5734,8 +5248,7 @@ message ExtendedCagInformationListEntry {
 // 32-bit CAG-ID. The coding of the CAG-Identifier is owned by 3GPP TS 23.003;
 // the 4-octet boundary is fixed by figure 9.11.3.86.2 and table 9.11.3.86.1.
 message ExtendedCagId {
-  bytes cag_id = 1
-      [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-EXT-CAG-CAG-ID-DELEGATED"}];
+  bytes cag_id = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 32}];
 
   reserved 2 to 21;
 }
@@ -5743,7 +5256,7 @@ message ExtendedCagId {
 // CAG-ID with additional information, figure 9.11.3.86.4.
 message ExtendedCagIdWithAdditionalInfo {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT"
+
     fixed_bit_regions {
       bit_octet: 7
       bit_msb: 8
@@ -5759,13 +5272,12 @@ message ExtendedCagIdWithAdditionalInfo {
         value_source: "derived"
         value_min: 5
         value_max: 65533
-        length_derivation_rule_id: "R-5GMM-EXT-CAG-ADDITIONAL-INFO-CONTENTS-LENGTH"
+        bit_width: 16
       }];
   ExtendedCagId cag_id = 2;
 
   // Value octet 7: bits 7..2 carry SVII, bit 1 carries TVII, bit 8 is spare.
-  ExtendedCagValidityInformationIndicator svii = 3
-      [(COMPONENT) = {bit_octet: 7 bit_msb: 7 bit_width: 6}];
+  ExtendedCagValidityInformationIndicator svii = 3 [(COMPONENT) = {bit_octet: 7 bit_msb: 7 bit_width: 6}];
   Boolean tvii = 4 [(COMPONENT) = {bit_octet: 7 bit_msb: 1}];
   ExtendedCagTimeValidityInformation time_validity_information = 5 [(C) = {}];
 
@@ -5785,7 +5297,7 @@ enum ExtendedCagValidityInformationIndicator {
 // periods followed by that many 16-octet time periods.
 message ExtendedCagTimeValidityInformation {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-EXT-CAG-TIME-VALIDITY-ELEMENT"
+
     notes: "Time validity information: a one-octet number of time periods followed by that many 16-octet time periods."
   };
   uint32 number_of_time_periods = 1
@@ -5794,14 +5306,11 @@ message ExtendedCagTimeValidityInformation {
         value_source: "derived"
         value_min: 1
         value_max: 255
-        count_rule_id: "R-5GMM-EXT-CAG-COUNT-TIME-PERIODS"
       }];
   repeated ExtendedCagTimePeriod time_periods = 2
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-EXT-CAG-TIME-PERIOD-ELEMENT"
         count_source_field: "number_of_time_periods"
-        value_source: "inherit"
       }];
 
   reserved 3 to 22;
@@ -5809,11 +5318,10 @@ message ExtendedCagTimeValidityInformation {
 
 message ExtendedCagTimePeriod {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-EXT-CAG-TIME-PERIOD-ELEMENT"
+
     notes: "One 16-octet time period, coded as the route selection descriptor component value for time window type in 3GPP TS 24.526 table 5.2.1."
   };
-  bytes time_period = 1
-      [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-EXT-CAG-TIME-PERIOD-DELEGATED"}];
+  bytes time_period = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 128}];
 
   reserved 2 to 21;
 }
@@ -5830,19 +5338,14 @@ message NsagInformation {
     value_max_octets: 3140
     notes: "The value part is a sequence of NSAG blocks (figure 9.11.3.87.2). At most 32 NSAG entries may be present and at most 4 entries may carry a TAI list; those count limits have no count field on the wire and are recorded here rather than as a COUNT rule. The 3140-octet maximum is consistent with 28 entries of 84 octets and 4 entries of 197 octets: each entry is a one-octet length, a one-octet NSAG identifier, an 81-octet S-NSSAI list (one-octet length plus 80 content octets) and a one-octet NSAG priority, plus a 113-octet TAI list block (one-octet length plus 112 content octets) where present (28*84 + 4*197 = 3140)."
   };
-  repeated NsagEntry nsag_entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-NSAG-ENTRY-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated NsagEntry nsag_entries = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
 
   reserved 2 to 21;
 }
 
 message NsagEntry {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-NSAG-ENTRY-ELEMENT"
+
     notes: "One NSAG block: a one-octet length of the NSAG contents, the NSAG identifier, the S-NSSAI list of NSAG block, the NSAG priority octet and, when present, the TAI list block."
   };
   uint32 length_of_nsag = 1
@@ -5850,23 +5353,16 @@ message NsagEntry {
         value_source: "derived"
         value_min: 5
         value_max: 196
-        length_derivation_rule_id: "R-5GMM-NSAG-ENTRY-LENGTH"
+        bit_width: 8
       }];
   UInt8 nsag_identifier = 2 [(COMPONENT) = {value_min: 0 value_max: 255}];
   NsagSnssaiList snssai_list = 3;
 
   // Octet j+1: after the variable-length S-NSSAI list.
-  uint32 nsag_priority = 4
-      [(COMPONENT) = {
-        variable_position: true
-        placement_rule_id: "R-5GMM-NSAG-ENTRY-TRAILERS"
-        value_min: 0
-        value_max: 255
-      }];
+  uint32 nsag_priority = 4 [(COMPONENT) = {variable_position: true value_min: 0 value_max: 255}];
 
   // Octets j+2 to m: optional TAI list block.
-  NsagTaiList tai_list = 5
-      [(O) = {variable_position: true placement_rule_id: "R-5GMM-NSAG-ENTRY-TRAILERS"}];
+  NsagTaiList tai_list = 5 [(O) = {variable_position: true}];
 
   reserved 6 to 25;
 }
@@ -5874,7 +5370,7 @@ message NsagEntry {
 // S-NSSAI list of NSAG, figure 9.11.3.87.3.
 message NsagSnssaiList {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-NSAG-SNSSAI-LIST-ELEMENT"
+
     notes: "S-NSSAI list of NSAG: a one-octet length of the list contents followed by one or more S-NSSAIs, each coded as its one-octet length and the S-NSSAI value part."
   };
   uint32 length = 1
@@ -5882,14 +5378,9 @@ message NsagSnssaiList {
         value_source: "derived"
         value_min: 2
         value_max: 80
-        length_derivation_rule_id: "R-5GMM-NSAG-SNSSAI-LIST-LENGTH"
+        bit_width: 8
       }];
-  repeated NsagSnssai snssais = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-NSAG-SNSSAI-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated NsagSnssai snssais = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
 
   reserved 3 to 22;
 }
@@ -5898,7 +5389,7 @@ message NsagSnssaiList {
 // from its second octet, without the mapped HPLMN SST and mapped HPLMN SD.
 message NsagSnssai {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-NSAG-SNSSAI-ELEMENT"
+
     notes: "One S-NSSAI of the NSAG list: a one-octet length and the S-NSSAI value part without the mapped HPLMN SST and mapped HPLMN SD fields."
   };
   uint32 length = 1
@@ -5906,7 +5397,7 @@ message NsagSnssai {
         value_source: "derived"
         value_min: 1
         value_max: 4
-        length_derivation_rule_id: "R-5GMM-NSAG-SNSSAI-LENGTH"
+        bit_width: 8
       }];
   UInt8 sst = 2;
   uint32 sd = 3 [(C) = {bit_octet: 3 bit_width: 24}];
@@ -5917,7 +5408,7 @@ message NsagSnssai {
 // Optional TAI list block of an NSAG entry.
 message NsagTaiList {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-NSAG-TAI-LIST-ELEMENT"
+
     notes: "Optional TAI list of an NSAG entry: a one-octet length and the 5GS tracking area identity list value part (clause 9.11.3.9)."
   };
   uint32 length = 1
@@ -5925,7 +5416,7 @@ message NsagTaiList {
         value_source: "derived"
         value_min: 7
         value_max: 112
-        length_derivation_rule_id: "R-5GMM-NSAG-TAI-LIST-LENGTH"
+        bit_width: 8
       }];
   FiveGsTrackingAreaIdentityList tai_list = 2;
 
@@ -5966,7 +5457,7 @@ message RelayKeyRequestParameters {
     table: "9.11.3.89.1"
     value_min_octets: 21
     value_max_octets: 65535
-    value_layout_rule_id: "R-5GMM-RELAYKEY-REQUEST-LAYOUT"
+
     notes: "The value part is the 3-octet relay service code, the 16-octet Nonce_1, one octet carrying seven spare bits and the UE ID type (UIT), and the UE ID selected by UIT: a SUCI coded as the 5GS mobile identity IE from its octet 2, or a CP-PRUK ID. The bounds follow the occurrence row in table 8.2.34.1 (LV 22-65537, i.e. value 21..65536); clause 9.11.3.89 calls the IE type 6, which contradicts the LV occurrence and makes a 65536-octet maximum unencodable with a one-octet length. The conflict is recorded in spec_conflicts and the table-following bounds are kept."
     spec_conflicts {
       id: "C-9.11.3.89-RELAY-KEY-REQUEST-FORMAT"
@@ -5976,8 +5467,6 @@ message RelayKeyRequestParameters {
       table_assertion: "The RELAY KEY REQUEST message table gives the mandatory occurrence as format LV with a length range of 22 to 65537. A one-octet length cannot encode a value above 255 octets, so the 65537 maximum is not encodable in LV. The 22-octet minimum counts the one-octet length plus a 21-octet value; clause 9.11.3.89 does not further explain the minimum composition and delegates the CP-PRUK ID length to TS 33.503."
       schema_resolution: "The schema keeps the occurrence as LV with a one-octet length and records the table-derived value bounds 21..65536 (22..65537 less the one-octet length) in both the IE and the occurrence metadata. The clause type 6 statement, the 65537 maximum and the 22-octet minimum as a universal lower bound are recorded here; a strict validator must not treat 65536 as an unconditional maximum pending review."
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
-      rule_ids: "R-5GMM-RELAYKEY-REQUEST-CP-PRUK-ID-DELEGATED"
-      rule_ids: "R-5GMM-RELAYKEY-REQUEST-LAYOUT"
     }
   };
   option (STRUCTURE) = {
@@ -5990,28 +5479,16 @@ message RelayKeyRequestParameters {
       notes: "bits 8..2 of octet 23 (value octet 20) are spare and coded as zero"
     }
   };
-  bytes relay_service_code = 1
-      [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-RELAYKEY-REQUEST-RELAY-SERVICE-CODE-DELEGATED"}];
-  bytes nonce_1 = 2
-      [(COMPONENT) = {bit_octet: 4 delegation_rule_id: "R-5GMM-RELAYKEY-REQUEST-NONCE-1-DELEGATED"}];
+  bytes relay_service_code = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 24}];
+  bytes nonce_1 = 2 [(COMPONENT) = {bit_octet: 4 bit_width: 128}];
   RelayKeyUeIdType ue_id_type = 3 [(COMPONENT) = {bit_octet: 20 bit_msb: 1 bit_width: 1}];
 
   // UE ID selected by UIT; the selected member occupies the octets after the
   // UIT octet (octet 23+1 to n).
   oneof ue_id {
-    RelayKeySuciUeId suci = 4
-        [(C) = {
-          value_source: "inherit"
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "ue_id_type"
-        }];
+    RelayKeySuciUeId suci = 4 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "ue_id_type"}];
 
-    bytes cp_pruk_id = 5
-        [(C) = {
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "ue_id_type"
-          delegation_rule_id: "R-5GMM-RELAYKEY-REQUEST-CP-PRUK-ID-DELEGATED"
-        }];
+    bytes cp_pruk_id = 5 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "ue_id_type"}];
   }
 
   reserved 6 to 25;
@@ -6022,7 +5499,7 @@ message RelayKeyRequestParameters {
 // value part with Type of identity set to SUCI).
 message RelayKeySuciUeId {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-RELAYKEY-REQUEST-SUCI-ELEMENT"
+
     notes: "SUCI UE ID: a two-octet length of the 5GS mobile identity contents followed by the 5GS mobile identity value part with Type of identity set to SUCI."
   };
   uint32 length = 1
@@ -6030,7 +5507,7 @@ message RelayKeySuciUeId {
         value_source: "derived"
         value_min: 1
         value_max: 65535
-        length_derivation_rule_id: "R-5GMM-RELAYKEY-REQUEST-SUCI-LENGTH"
+        bit_width: 16
       }];
   FiveGsMobileIdentity mobile_identity = 2;
 
@@ -6048,7 +5525,7 @@ message RelayKeyResponseParameters {
     table: "9.11.3.90.1"
     value_min_octets: 49
     value_max_octets: 65535
-    value_layout_rule_id: "R-5GMM-RELAYKEY-RESPONSE-LAYOUT"
+
     notes: "The value part is the 32-octet Key KNR_ProSe, the 16-octet Nonce_2 and the variable-length CP-PRUK ID. Bounds follow the occurrence row in table 8.2.35.1 (LV-E 51-65537, i.e. value 49..65535) and the 49-octet minimum in table 9.11.3.90.1; the maximum is the two-octet length limit. Table 9.11.3.90.1 lists Key KNR_ProSe as octets 5 to 35, whereas figure 9.11.3.90.1 places it in octets 4 to 35 and the table calls it a 256-bit key; the schema follows the figure octets 4 to 35 and records the conflict."
     spec_conflicts {
       id: "C-9.11.3.90-KEY-KNR-PROSE-OCTETS"
@@ -6058,18 +5535,14 @@ message RelayKeyResponseParameters {
       table_assertion: "The figure places Key KNR_ProSe in octets 4 to 35 and the same table describes it as a 256-bit root key, i.e. 32 octets, so it starts at octet 4 and ends at octet 35."
       schema_resolution: "The schema follows the figure octet range and the 256-bit width: Key KNR_ProSe is the 32-octet field at value octets 1 to 32 (IE octets 4 to 35), and Nonce_2 starts at value octet 33 (IE octet 36). The 'octet 5 to 35' text is recorded as an editorial inconsistency."
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_SCHEMA_FOLLOWS_TABLE
-      rule_ids: "R-5GMM-RELAYKEY-RESPONSE-KEY-DELEGATED"
     }
   };
   option (STRUCTURE) = {
     notes: "Key KNR_ProSe at value octets 1..32, Nonce_2 at value octets 33..48, CP-PRUK ID from value octet 49 to the end of the value part."
   };
-  bytes key_knr_prose = 1
-      [(COMPONENT) = {bit_octet: 1 delegation_rule_id: "R-5GMM-RELAYKEY-RESPONSE-KEY-DELEGATED"}];
-  bytes nonce_2 = 2
-      [(COMPONENT) = {bit_octet: 33 delegation_rule_id: "R-5GMM-RELAYKEY-RESPONSE-NONCE-2-DELEGATED"}];
-  bytes cp_pruk_id = 3
-      [(COMPONENT) = {delegation_rule_id: "R-5GMM-RELAYKEY-RESPONSE-CP-PRUK-ID-DELEGATED"}];
+  bytes key_knr_prose = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 256}];
+  bytes nonce_2 = 2 [(COMPONENT) = {bit_octet: 33 bit_width: 128}];
+  bytes cp_pruk_id = 3;
 
   reserved 4 to 23;
 }
@@ -6113,12 +5586,7 @@ message SnpnList {
     value_max_octets: 135
     notes: "The value part is 1 to 15 SNPN identities of 9 octets each: a 3-octet MCC/MNC (PLMN identity contents) followed by the 6-octet NID. The clause bounds (type 4, 11 to 137 octets total, i.e. 9 to 135 octets of value) correspond to one and fifteen identities. Each SNPN identity is coded per figure 9.11.3.92.2 and table 9.11.3.92.2."
   };
-  repeated SnpnIdentity snpn_identities = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-5GMM-SNPN-LIST-IDENTITY-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated SnpnIdentity snpn_identities = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
 
   reserved 2 to 21;
 }
@@ -6126,11 +5594,11 @@ message SnpnList {
 // SNPN identity i, figure 9.11.3.92.2: MCC/MNC then the 6-octet NID.
 message SnpnIdentity {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-SNPN-LIST-IDENTITY-ELEMENT"
+
     notes: "One SNPN identity: the 3-octet MCC/MNC (PLMN identity contents) followed by the 6-octet NID."
   };
   PlmnIdentity plmn_identity = 1;
-  bytes nid = 2 [(COMPONENT) = {bit_octet: 4 delegation_rule_id: "R-5GMM-SNPN-LIST-NID-DELEGATED"}];
+  bytes nid = 2 [(COMPONENT) = {bit_octet: 4 bit_width: 48}];
 
   reserved 3 to 22;
 }
@@ -6157,7 +5625,7 @@ message N3iwfIdentifier {
     table: "9.11.3.93.1"
     value_min_octets: 5
     value_max_octets: 255
-    value_layout_rule_id: "R-5GMM-N3IWF-IDENTIFIER-LAYOUT"
+
     notes: "The value part is a one-octet N3IWF identifier type followed by the identifier entry selected by that type: a 4-octet IPv4 address, a 16-octet IPv6 address, an IPv4 address followed by an IPv6 address (20 octets), or an FQDN coded per 3GPP TS 23.003. The table marks all other type values reserved. The 5-octet minimum corresponds to the type octet plus the 4-octet IPv4 address."
   };
   N3iwfIdentifierType n3iwf_identifier_type = 1 [(COMPONENT) = {bit_width: 8}];
@@ -6182,12 +5650,7 @@ message N3iwfIdentifier {
     N3iwfIpv4v6Address ipv4v6_address = 4
         [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "n3iwf_identifier_type"}];
 
-    bytes fqdn = 5
-        [(C) = {
-          discriminator_source_kind: SIBLING
-          discriminator_source_field: "n3iwf_identifier_type"
-          delegation_rule_id: "R-5GMM-N3IWF-FQDN-DELEGATED"
-        }];
+    bytes fqdn = 5 [(C) = {discriminator_source_kind: SIBLING discriminator_source_field: "n3iwf_identifier_type"}];
   }
 
   reserved 6 to 25;
@@ -6196,7 +5659,7 @@ message N3iwfIdentifier {
 // IPv4v6 address entry, figure 9.11.3.93.2 and table 9.11.3.93.1.
 message N3iwfIpv4v6Address {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-N3IWF-IPV4V6-ADDRESS-ELEMENT"
+
     notes: "IPv4 address followed by IPv6 address; the two addresses are contiguous."
   };
   bytes ipv4_address = 1 [(COMPONENT) = {bit_width: 32}];
@@ -6215,7 +5678,7 @@ message TnanInformation {
     table: "9.11.3.94.1"
     value_min_octets: 1
     value_max_octets: 255
-    value_layout_rule_id: "R-5GMM-TNAN-INFORMATION-LAYOUT"
+
     notes: "The value part starts with one octet carrying the six spare bits and the SSID ind and TNGF ID ind indicators. When TNGF ID ind is 1, the one-octet TNGF ID length and the TNGF ID octet string follow; when SSID ind is 1, the one-octet SSID length and the SSID octet string follow after the TNGF ID block. The SSID is at most 32 octets. The clause minimum of 3 octets total gives a 1-octet value part (the flags octet alone); the occurrence row in table 8.2.9.1.1 is TLV 3-n, so the value maximum is the one-octet length limit."
   };
   option (STRUCTURE) = {
@@ -6230,24 +5693,10 @@ message TnanInformation {
   };
   Boolean ssid_ind = 1;
   Boolean tngf_id_ind = 2;
-  uint32 tngf_id_length = 3
-      [(C) = {
-        bit_octet: 2
-        bit_width: 8
-        value_source: "derived"
-        value_min: 0
-        value_max: 255
-        length_derivation_rule_id: "R-5GMM-TNAN-TNGF-ID-LENGTH"
-      }];
+  uint32 tngf_id_length = 3 [(C) = {bit_octet: 2 bit_width: 8 value_source: "derived" value_min: 0 value_max: 255}];
   bytes tngf_id = 4 [(C) = {}];
-  uint32 ssid_length = 5
-      [(C) = {
-        value_source: "derived"
-        value_min: 0
-        value_max: 32
-        length_derivation_rule_id: "R-5GMM-TNAN-SSID-LENGTH"
-      }];
-  bytes ssid = 6 [(C) = {delegation_rule_id: "R-5GMM-TNAN-SSID-DELEGATED"}];
+  uint32 ssid_length = 5 [(C) = {value_source: "derived" value_min: 0 value_max: 32 bit_width: 8}];
+  bytes ssid = 6 [(C) = {}];
 
   reserved 7 to 26;
 }
@@ -6290,12 +5739,7 @@ message ExtendedLadnInformation {
     value_max_octets: 1784
     notes: "The value part is 0 to 8 LADN entries (figure 9.11.3.96.2). Each entry carries a length-prefixed DNN value (1 to 100 octets), the S-NSSAI coded as the length and value part of the S-NSSAI IE (clause 9.11.2.8) from its second octet, and the 5GS tracking area identity list coded as the length and value part of clause 9.11.3.9 from its second octet. The 1784-octet maximum equals 8 entries of 223 octets: a one-octet length plus 100-octet DNN value, a one-octet length plus 8-octet S-NSSAI value, and a one-octet length plus 112-octet TAI list value. If more than 8 LADNs are present the UE stores the first 8 and ignores the remaining octets."
   };
-  repeated ExtendedLadnEntry ladns = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-5GMM-EXT-LADN-ENTRY-ELEMENT"
-        value_source: "inherit"
-      }];
+  repeated ExtendedLadnEntry ladns = 1;
 
   reserved 2 to 21;
 }
@@ -6303,7 +5747,7 @@ message ExtendedLadnInformation {
 // One LADN entry, figure 9.11.3.96.2.
 message ExtendedLadnEntry {
   option (STRUCTURE) = {
-    layout_rule_id: "R-5GMM-EXT-LADN-ENTRY-ELEMENT"
+
     notes: "One LADN: a one-octet length of the DNN value and the DNN value, the S-NSSAI length and value, and the 5GS tracking area identity list length and value."
   };
   uint32 length_of_dnn_value = 1
@@ -6311,31 +5755,27 @@ message ExtendedLadnEntry {
         value_source: "derived"
         value_min: 1
         value_max: 100
-        length_derivation_rule_id: "R-5GMM-EXT-LADN-DNN-VALUE-LENGTH"
+        bit_width: 8
       }];
   bytes dnn_value = 2;
   uint32 snssai_length = 3
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         value_source: "derived"
         variable_position: true
-        placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS"
         value_min: 1
         value_max: 8
-        length_derivation_rule_id: "R-5GMM-EXT-LADN-SNSSAI-LENGTH"
+        bit_width: 8
       }];
-  Snssai snssai = 4
-      [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS"}];
+  Snssai snssai = 4 [(COMPONENT) = {variable_position: true}];
   uint32 tai_list_length = 5
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         value_source: "derived"
         variable_position: true
-        placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS"
         value_min: 7
         value_max: 112
-        length_derivation_rule_id: "R-5GMM-EXT-LADN-TAI-LIST-LENGTH"
+        bit_width: 8
       }];
-  FiveGsTrackingAreaIdentityList tai_list = 6
-      [(COMPONENT) = {variable_position: true placement_rule_id: "R-5GMM-EXT-LADN-ENTRY-TRAILERS"}];
+  FiveGsTrackingAreaIdentityList tai_list = 6 [(COMPONENT) = {variable_position: true}];
 
   reserved 7 to 26;
 }
@@ -6351,7 +5791,7 @@ message AlternativeNssai {
     table: "9.11.3.97.1"
     value_min_octets: 0
     value_max_octets: 144
-    value_layout_rule_id: "R-ALTERNATIVE-NSSAI-LAYOUT"
+
     notes: "The value part is one or more entries, each an S-NSSAI to be replaced followed by one alternative S-NSSAI; the number of entries shall not exceed eight. Both S-NSSAIs are coded as the length and value part of the S-NSSAI information element starting with its second octet, so a one-octet length delimits each S-NSSAI and the entries are concatenated. The recorded 0..144 value bounds follow clause 9.11.3.97 and the occurrence row (TLV 2-146). A strict validator must also enforce the one-or-more-entries layout; the shorter 2-octet minimum is recorded as C-9.11.3.97-ALTERNATIVE-NSSAI-MIN-LENGTH."
     spec_conflicts {
       id: "C-9.11.3.97-ALTERNATIVE-NSSAI-MIN-LENGTH"
@@ -6359,18 +5799,11 @@ message AlternativeNssai {
       clause_assertion: "The clause states that the Alternative NSSAI is a type 4 information element with a minimum length of 2 octets and a maximum length of 146 octets."
       table: "3GPP TS 24.501 V19.6.2 table 9.11.3.97.1 and figure 9.11.3.97.2"
       table_assertion: "The table states that the value part consists of one or more entries, each entry being one S-NSSAI to be replaced and one alternative S-NSSAI, and that each S-NSSAI is coded as the length and value part of the S-NSSAI information element starting with its second octet; one entry therefore needs at least 4 value octets (two 1-octet lengths plus two 1-octet SST values), i.e. 6 octets including the IEI and the length octet."
-      schema_resolution: "The schema keeps the clause and occurrence value bounds (value_min_octets 0, value_max_octets 144) and models the entry list with the one-or-more-entries layout R-ALTERNATIVE-NSSAI-LAYOUT. A strict validator must not treat the 2-octet minimum as an unconditional acceptance bound for an empty value part."
+      schema_resolution: "The schema keeps the clause and occurrence value bounds (value_min_octets 0, value_max_octets 144) and models the entry list as a sequence of entries. A strict validator must not treat the 2-octet minimum as an unconditional acceptance bound for an empty value part."
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
-      rule_ids: "R-ALTERNATIVE-NSSAI-LAYOUT"
-      rule_ids: "R-ALTERNATIVE-NSSAI-ENTRY-LAYOUT"
     }
   };
-  repeated AlternativeNssaiEntry entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-ALTERNATIVE-NSSAI-ENTRY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated AlternativeNssaiEntry entries = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 2 to 20;
 }
 
@@ -6378,9 +5811,6 @@ message AlternativeNssai {
 // followed by the alternative S-NSSAI. Each S-NSSAI is the length and value
 // part of the S-NSSAI information element starting with its second octet.
 message AlternativeNssaiEntry {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-ALTERNATIVE-NSSAI-ENTRY-LAYOUT"
-  };
   EmbeddedSnssai snssai_to_be_replaced = 1;
   EmbeddedSnssai alternative_snssai = 2;
 }
@@ -6391,15 +5821,12 @@ message AlternativeNssaiEntry {
 // Used by the Alternative NSSAI, Partial NSSAI, S-NSSAI location validity,
 // S-NSSAI time validity and On-demand NSSAI information elements.
 message EmbeddedSnssai {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-EMBEDDED-SNSSAI-LAYOUT"
-  };
   uint32 length_of_snssai_contents = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         value_source: "derived"
         value_min: 1
         value_max: 8
-        length_derivation_rule_id: "R-LENGTH-EMBEDDED-SNSSAI"
+        bit_width: 8
       }];
   Snssai snssai = 2;
 }
@@ -6414,15 +5841,10 @@ message Type6IeContainer {
     table: "9.11.3.98.1"
     value_min_octets: 3
     value_max_octets: 65535
-    value_layout_rule_id: "R-TYPE-6-IE-CONTAINER-LAYOUT"
+
     notes: "The value part is a concatenation of type 6 IEs, each encoded in TLV-E form: a 1-octet embedded IEI, a 2-octet length and the value. The embedded IEI namespace is independent of the message IEI namespace and may take any value 00..FF. The only message occurrence is the Registration accept type 6 IE container (clause 8.2.7.54), whose table 8.2.7.54.1.1 lists the embedded IEs: IEI 01 Extended LADN information, 02 S-NSSAI location validity information, 03 Partially allowed NSSAI, 04 Partially rejected NSSAI; any other embedded IEI is unknown in the container and ignored per clause 7.6.4.1. The 3-octet minimum is one entry with an empty value; the 65535-octet maximum is the limit of the two-octet length field of the enclosing type 6 IE, which no clause maximum overrides."
   };
-  repeated Type6IeContainerEntry entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-TYPE-6-IE-CONTAINER-ENTRY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated Type6IeContainerEntry entries = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 2 to 20;
 }
 
@@ -6430,9 +5852,6 @@ message Type6IeContainer {
 // 1-octet embedded IEI, 2-octet length, value. The value is the value part of
 // the embedded type 6 IE, selected by the embedded IEI.
 message Type6IeContainerEntry {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-TYPE-6-IE-CONTAINER-ENTRY-LAYOUT"
-  };
 
   // Embedded IEIs defined for the Registration accept type 6 IE container,
   // TS 24.501 table 8.2.7.54.1.1. The container IEI namespace is independent
@@ -6451,11 +5870,7 @@ message Type6IeContainerEntry {
   }
 
   Type6IeContainerIei iei = 1 [(COMPONENT) = {bit_width: 8}];
-  uint32 length = 2
-      [features.field_presence = IMPLICIT, (COMPONENT) = {
-        value_source: "derived"
-        length_derivation_rule_id: "R-LENGTH-TYPE-6-IE-CONTAINER-ENTRY"
-      }];
+  uint32 length = 2 [features.field_presence = IMPLICIT, (COMPONENT) = {value_source: "derived" bit_width: 16}];
 
   // The value part of the embedded type 6 IE, selected by the embedded IEI.
   // The unknown member preserves a value whose embedded IEI this schema does
@@ -6505,7 +5920,7 @@ message Type6IeContainerEntry {
 // type. The payload is ignored by the receiver (TS 24.501 clause 7.6.4.1) and
 // is preserved as typed octets delimited by the entry length.
 message UnknownType6Ie {
-  bytes contents = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-UNKNOWN-TYPE-6-IE"}];
+  bytes contents = 1;
 }
 
 // ==========================================================================
@@ -6544,15 +5959,10 @@ message SnssaiLocationValidityInformation {
     table: "9.11.3.100.1"
     value_min_octets: 14
     value_max_octets: 38608
-    value_layout_rule_id: "R-SNSSAI-LOCATION-VALIDITY-LAYOUT"
+
     notes: "The value part is one or more per-S-NSSAI location validity entries (maximum 16 entries); the clause allows up to 16 S-NSSAIs. Each entry starts with a 2-octet length of the per-S-NSSAI information that delimits the entry, followed by the S-NSSAI and the NS-AoS (number of NR CGIs and the NR CGI list). The 14-octet minimum is one entry with the shortest S-NSSAI (SST only, 2 octets) and one NR CGI (2-octet count plus 8-octet NR CGI); the 38608-octet maximum is 16 entries of the largest entry (2-octet length, 9-octet S-NSSAI and 300 NR CGIs)."
   };
-  repeated SnssaiLocationValidityEntry entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-SNSSAI-LOCATION-VALIDITY-ENTRY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SnssaiLocationValidityEntry entries = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 2 to 20;
 }
 
@@ -6561,14 +5971,7 @@ message SnssaiLocationValidityInformation {
 // list). The 2-octet length counts the octets after it and therefore delimits
 // the entry even when another entry follows.
 message SnssaiLocationValidityEntry {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-SNSSAI-LOCATION-VALIDITY-ENTRY-LAYOUT"
-  };
-  uint32 length = 1
-      [features.field_presence = IMPLICIT, (COMPONENT) = {
-        value_source: "derived"
-        length_derivation_rule_id: "R-LENGTH-SNSSAI-LOCATION-VALIDITY-ENTRY"
-      }];
+  uint32 length = 1 [features.field_presence = IMPLICIT, (COMPONENT) = {value_source: "derived" bit_width: 16}];
   EmbeddedSnssai snssai = 2;
   SnssaiLocationValidityNsAos ns_aos = 3;
 
@@ -6578,23 +5981,17 @@ message SnssaiLocationValidityEntry {
 // NS-AoS field of a per-S-NSSAI location validity entry: a 2-octet number of
 // NR CGIs followed by that many 8-octet NR CGIs.
 message SnssaiLocationValidityNsAos {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-SNSSAI-LOCATION-VALIDITY-NS-AOS-LAYOUT"
-  };
   uint32 number_of_nr_cgis = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         bit_width: 16
         value_source: "derived"
         value_min: 1
         value_max: 300
-        count_rule_id: "R-COUNT-SNSSAI-LOCATION-VALIDITY-NR-CGIS"
       }];
   repeated SnssaiLocationValidityNrCgi nr_cgis = 2
       [(COMPONENT) = {
         repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-SNSSAI-LOCATION-VALIDITY-NR-CGI-LAYOUT"
         count_source_field: "number_of_nr_cgis"
-        value_source: "inherit"
       }];
 }
 
@@ -6602,7 +5999,7 @@ message SnssaiLocationValidityNsAos {
 // Bits 1..4 of the fifth octet are spare and coded as zero.
 message SnssaiLocationValidityNrCgi {
   option (STRUCTURE) = {
-    layout_rule_id: "R-SNSSAI-LOCATION-VALIDITY-NR-CGI-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 5
       bit_msb: 4
@@ -6640,7 +6037,7 @@ message SnssaiTimeValidityInformation {
     table: "9.11.3.101.1"
     value_min_octets: 21
     value_max_octets: 255
-    value_layout_rule_id: "R-SNSSAI-TIME-VALIDITY-LAYOUT"
+
     notes: "The value part is one or more per-S-NSSAI time validity entries (maximum 16 S-NSSAIs). Each entry starts with a 1-octet length of the per-S-NSSAI information, then the S-NSSAI, then a 1-octet-length block of 1..m time windows. Each time window starts with a 1-octet length and carries the 8-octet start time, the 8-octet stop time and, when its length reaches them, the recurrence octet and the optional 8-octet recurrence end time. The 21-octet minimum is one entry whose S-NSSAI is SST only (2 octets) and whose one time window has no recurrence data (1-octet length, 8+8 octets); the 255-octet maximum is the type 4 limit, tighter than the 16-entry structural maximum of the note. Table 9.11.3.101.1 places the S-NSSAI at octets 6 to e, contradicting figures 9.11.3.101.1/9.11.3.101.2 (S-NSSAI at octets 4 to e after a 1-octet length at octet 3); the figure is followed and the conflict is recorded as C-9.11.3.101-SNSSAI-OCTET-REFERENCE."
     spec_conflicts {
       id: "C-9.11.3.101-SNSSAI-OCTET-REFERENCE"
@@ -6650,15 +6047,9 @@ message SnssaiTimeValidityInformation {
       table_assertion: "Figure 9.11.3.101.2 places a 1-octet length of the per-S-NSSAI time validity information at octet 3 and the S-NSSAI at octets 4 to e; figures 9.11.3.101.1 and 9.11.3.101.2 start the per-S-NSSAI entries at octet 3. A 1-octet length is also the only form consistent with the clause minimum of 23 octets (1-octet IEI, 1-octet length and 21-octet value part); a 2-octet entry length such as clause 9.11.3.100 would give a different minimum."
       schema_resolution: "The schema follows the figures and the clause length bound: the per-S-NSSAI time validity entry starts with a 1-octet length and the S-NSSAI immediately follows at value octet 2 (IE octet 4). The table octets 6..e are treated as an editorial reference copied from clause 9.11.3.100."
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_SCHEMA_FOLLOWS_TABLE
-      rule_ids: "R-SNSSAI-TIME-VALIDITY-ENTRY-LAYOUT"
     }
   };
-  repeated SnssaiTimeValidityEntry entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-SNSSAI-TIME-VALIDITY-ENTRY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SnssaiTimeValidityEntry entries = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 2 to 20;
 }
 
@@ -6666,15 +6057,12 @@ message SnssaiTimeValidityInformation {
 // time validity information for the S-NSSAI, the S-NSSAI, and the
 // per-S-NSSAI time validity block of time windows.
 message SnssaiTimeValidityEntry {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-SNSSAI-TIME-VALIDITY-ENTRY-LAYOUT"
-  };
   uint32 length = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         value_source: "derived"
         value_min: 20
         value_max: 255
-        length_derivation_rule_id: "R-LENGTH-SNSSAI-TIME-VALIDITY-ENTRY"
+        bit_width: 8
       }];
   EmbeddedSnssai snssai = 2;
   SnssaiTimeValidityBlock time_validity = 3;
@@ -6686,22 +6074,14 @@ message SnssaiTimeValidityEntry {
 // followed by the concatenation of 1..m time windows. The length counts the
 // time windows and therefore delimits the block even when another entry follows.
 message SnssaiTimeValidityBlock {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-SNSSAI-TIME-VALIDITY-BLOCK-LAYOUT"
-  };
   uint32 length = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         value_source: "derived"
         value_min: 17
         value_max: 255
-        length_derivation_rule_id: "R-LENGTH-SNSSAI-TIME-VALIDITY-BLOCK"
+        bit_width: 8
       }];
-  repeated SnssaiTimeValidityWindow time_windows = 2
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated SnssaiTimeValidityWindow time_windows = 2 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
 
   reserved 3 to 22;
 }
@@ -6710,15 +6090,12 @@ message SnssaiTimeValidityBlock {
 // time, the 8-octet stop time and, when the length reaches them, the
 // recurrence octet and the optional 8-octet recurrence end time.
 message SnssaiTimeValidityWindow {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT"
-  };
   uint32 length_of_time_window = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         value_source: "derived"
         value_min: 16
         value_max: 25
-        length_derivation_rule_id: "R-LENGTH-SNSSAI-TIME-VALIDITY-WINDOW"
+        bit_width: 8
       }];
   uint64 start_time = 2 [(COMPONENT) = {bit_width: 64}];
   uint64 stop_time = 3 [(COMPONENT) = {bit_width: 64}];
@@ -6732,7 +6109,7 @@ message SnssaiTimeValidityWindow {
 // recurrence end time.
 message SnssaiTimeValidityRecurrence {
   option (STRUCTURE) = {
-    layout_rule_id: "R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT"
+
     fixed_bit_regions {
       bit_octet: 1
       bit_msb: 8
@@ -6799,15 +6176,10 @@ message PartialNssai {
     table: "9.11.3.103.1"
     value_min_octets: 0
     value_max_octets: 805
-    value_layout_rule_id: "R-PARTIAL-NSSAI-LAYOUT"
+
     notes: "The value part is zero or more entries, each one S-NSSAI value followed by one partial tracking area identity list. Both subfields are length-delimited: the S-NSSAI value is the length and value part of the S-NSSAI IE starting with its second octet, and the partial tracking area identity list is the length and value part of the 5GS tracking area identity list IE (clause 9.11.3.9) starting with its second octet. NOTE 3 of table 9.11.3.103.1 allows the length of the partial NSSAI contents to be 0 when there are no S-NSSAIs to deliver (the UE then deletes the stored partial NSSAI), which is why the value minimum is 0. NOTE 1 limits the number of S-NSSAIs to seven; NOTE 2 limits the partial tracking area identity list to at most 15 tracking area identities because a registration area contains at most 16 tracking areas. The 805-octet value maximum follows the clause maximum total length of 808 octets."
   };
-  repeated PartialNssaiEntry entries = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        element_layout_rule_id: "R-PARTIAL-NSSAI-ENTRY-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated PartialNssaiEntry entries = 1;
   reserved 2 to 20;
 }
 
@@ -6816,9 +6188,6 @@ message PartialNssai {
 // is valid. Each subfield carries its own length octet, so the entry boundary
 // is the concatenation of the two length-delimited subfields.
 message PartialNssaiEntry {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-PARTIAL-NSSAI-ENTRY-LAYOUT"
-  };
   EmbeddedSnssai snssai = 1;
   PartialNssaiTrackingAreaIdentityList tracking_area_identity_list = 2;
 
@@ -6829,15 +6198,12 @@ message PartialNssaiEntry {
 // 1-octet length of the 5GS tracking area identity list contents followed by
 // the 5GS tracking area identity list value part (clause 9.11.3.9).
 message PartialNssaiTrackingAreaIdentityList {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-PARTIAL-NSSAI-TAI-LIST-LAYOUT"
-  };
   uint32 length = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         value_source: "derived"
         value_min: 7
         value_max: 112
-        length_derivation_rule_id: "R-LENGTH-PARTIAL-NSSAI-TAI-LIST"
+        bit_width: 8
       }];
   FiveGsTrackingAreaIdentityList tracking_area_identity_list = 2;
 
@@ -6880,7 +6246,7 @@ message FeatureAuthorizationIndication {
     table: "9.11.3.105.1"
     value_min_octets: 1
     value_max_octets: 255
-    value_layout_rule_id: "R-FEATURE-AUTHORIZATION-INDICATION-LAYOUT"
+
     notes: "The first value octet (IE octet 3) carries the 2-bit MBSR authorization indication in bits 2..1, the HPASE flag in bit 3 and five spare bits in bits 8..4. The figure draws octets 4..n as Spare, so the value part may extend beyond the first octet up to the 255-octet type 4 maximum with all trailing octets coded as zero; the 1-octet minimum is the flags octet alone."
   };
   option (STRUCTURE) = {
@@ -6949,8 +6315,8 @@ message Aun3DeviceSecurityKey {
     table: "9.11.3.107.1"
     value_min_octets: 34
     value_max_octets: 255
-    value_layout_rule_id: "R-AUN3-DEVICE-SECURITY-KEY-LAYOUT"
-    notes: "The first value octet (IE octet 3) carries the 2-bit AUN3 device security key type (ASKT) in bits 2..1 and six spare bits in bits 8..3. The second value octet (IE octet 4) is the 1-octet length of the key content; the key content follows. The 34-octet value minimum is the 2-octet header plus the 32-octet minimum key content implied by the 36-octet IE minimum of the clause; the 255-octet value maximum is the type 4 limit. The key value itself is defined in 3GPP TS 33.501, so only the NAS framing is modelled here (R-DELEGATED-AUN3-DEVICE-SECURITY-KEY-CONTENT)."
+
+    notes: "The first value octet (IE octet 3) carries the 2-bit AUN3 device security key type (ASKT) in bits 2..1 and six spare bits in bits 8..3. The second value octet (IE octet 4) is the 1-octet length of the key content; the key content follows. The 34-octet value minimum is the 2-octet header plus the 32-octet minimum key content implied by the 36-octet IE minimum of the clause; the 255-octet value maximum is the type 4 limit. The key value itself is defined in 3GPP TS 33.501, so only the NAS framing is modelled here."
   };
   option (STRUCTURE) = {
     fixed_bit_regions {
@@ -6977,10 +6343,9 @@ message Aun3DeviceSecurityKey {
         value_source: "derived"
         value_min: 32
         value_max: 253
-        length_derivation_rule_id: "R-LENGTH-AUN3-KEY-CONTENT"
+        bit_width: 8
       }];
-  bytes key_content = 3
-      [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-AUN3-DEVICE-SECURITY-KEY-CONTENT"}];
+  bytes key_content = 3;
   reserved 4 to 23;
 }
 
@@ -6994,15 +6359,10 @@ message OnDemandNssai {
     table: "9.11.3.108.1"
     value_min_octets: 3
     value_max_octets: 208
-    value_layout_rule_id: "R-ON-DEMAND-NSSAI-LAYOUT"
-    notes: "The value part is one or more Information of on-demand S-NSSAI entries; the clause limits the number of entries to sixteen. Each entry starts with a 1-octet length of the entry contents, then the on-demand S-NSSAI (coded as the length and value part of the S-NSSAI IE starting with its second octet) and optionally a 3-octet slice deregistration inactivity timer. The entry length delimits the entry; the timer is present exactly when the entry length is three octets longer than the embedded S-NSSAI. The 3-octet minimum is one entry with an SST-only S-NSSAI and no timer; the 208-octet maximum is 16 entries of the largest entry (1-octet length, 9-octet S-NSSAI and 3-octet timer). The timer value is the Time duration value part of 3GPP TS 24.301 clause 9.9.3.68, so its value domain is delegated (R-DELEGATED-SLICE-DEREGISTRATION-INACTIVITY-TIMER)."
+
+    notes: "The value part is one or more Information of on-demand S-NSSAI entries; the clause limits the number of entries to sixteen. Each entry starts with a 1-octet length of the entry contents, then the on-demand S-NSSAI (coded as the length and value part of the S-NSSAI IE starting with its second octet) and optionally a 3-octet slice deregistration inactivity timer. The entry length delimits the entry; the timer is present exactly when the entry length is three octets longer than the embedded S-NSSAI. The 3-octet minimum is one entry with an SST-only S-NSSAI and no timer; the 208-octet maximum is 16 entries of the largest entry (1-octet length, 9-octet S-NSSAI and 3-octet timer). The timer value is the Time duration value part of 3GPP TS 24.301 clause 9.9.3.68, so its value domain is delegated."
   };
-  repeated OnDemandNssaiInformation information = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
-        element_layout_rule_id: "R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT"
-        value_source: "inherit"
-      }];
+  repeated OnDemandNssaiInformation information = 1 [(COMPONENT) = {repetition: NAS_IE_REPETITION_REPEATED_REQUIRED}];
   reserved 2 to 20;
 }
 
@@ -7011,15 +6371,12 @@ message OnDemandNssai {
 // deregistration inactivity timer. The entry length counts the octets after
 // it and therefore delimits the entry.
 message OnDemandNssaiInformation {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT"
-  };
   uint32 length_of_information = 1
       [features.field_presence = IMPLICIT, (COMPONENT) = {
         value_source: "derived"
         value_min: 2
         value_max: 12
-        length_derivation_rule_id: "R-LENGTH-ON-DEMAND-NSSAI-INFORMATION"
+        bit_width: 8
       }];
   EmbeddedSnssai on_demand_snssai = 2;
 
@@ -7028,11 +6385,9 @@ message OnDemandNssaiInformation {
   // present if and only if the entry length is three octets longer than the
   // embedded S-NSSAI. That residual-length arithmetic is not expressible in
   // the condition expression vocabulary, so the field is marked optional and
-  // its position is stated by R-ON-DEMAND-NSSAI-INFORMATION-TRAILER and the
-  // entry length derivation; a strict decoder must accept the timer only when
+  // a strict decoder must accept the timer only when
   // the entry length leaves three octets after the S-NSSAI.
-  SliceDeregistrationInactivityTimer slice_deregistration_inactivity_timer = 3
-      [(O) = {variable_position: true placement_rule_id: "R-ON-DEMAND-NSSAI-INFORMATION-TRAILER"}];
+  SliceDeregistrationInactivityTimer slice_deregistration_inactivity_timer = 3 [(O) = {variable_position: true}];
 
   reserved 4 to 23;
 }
@@ -7042,11 +6397,7 @@ message OnDemandNssaiInformation {
 // clause 9.9.3.68 (starting with its third octet). TS 24.501 fixes the
 // 3-octet width; the value domain is owned by TS 24.301.
 message SliceDeregistrationInactivityTimer {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-SLICE-DEREGISTRATION-INACTIVITY-TIMER-LAYOUT"
-  };
-  bytes value = 1
-      [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-SLICE-DEREGISTRATION-INACTIVITY-TIMER"}];
+  bytes value = 1 [(COMPONENT) = {bit_width: 24}];
 
   reserved 2 to 21;
 }
@@ -7090,8 +6441,7 @@ message AccessTechnologyUtilizationControl {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.3A"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.3A; only the NAS framing is modelled here."
   };
-  bytes value = 1
-      [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-ACCESS_TECHNOLOGY_UTILIZATION_CONTROL"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -7105,7 +6455,7 @@ message LpWuspsAssistanceInformation {
     table: "9.11.3.111.1"
     value_min_octets: 0
     value_max_octets: 1
-    value_layout_rule_id: "R-LP-WUSPS-ASSISTANCE-INFORMATION-LAYOUT"
+
     notes: "The value part is zero or one octet. Figure 9.11.3.111.1 marks octet 3 (the LP-WUSPS assistance information type parameter) as optional, and the clause minimum total length of 2 octets corresponds to an empty value part; the message occurrences allow total lengths 2 to 3 octets (value 0..1). The parameter octet carries a 3-bit type of information in bits 8..6 and a 5-bit value in bits 5..1 whose interpretation is selected by the type (figures 9.11.3.111.2 and 9.11.3.111.3)."
   };
   LpWuspsAssistanceInformationType assistance_information_type = 1 [(O) = {}];
@@ -7116,9 +6466,6 @@ message LpWuspsAssistanceInformation {
 // type of information in bits 8..6 and a 5-bit value in bits 5..1 whose
 // meaning is selected by the type of information.
 message LpWuspsAssistanceInformationType {
-  option (STRUCTURE) = {
-    layout_rule_id: "R-LP-WUSPS-ASSISTANCE-INFORMATION-TYPE-LAYOUT"
-  };
 
   // Type of information, bits 6 to 8 of octet 3 (bits 8..6). Values other
   // than 0 and 1 are reserved.

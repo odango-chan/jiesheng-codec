@@ -3,5 +3,5 @@ package ca.protocol.nas.v1;
 import "core/options.proto";
 import public "nas_5gmm.proto";
 import public "nas_5gsm.proto";
-import public "nas_rules.proto";
 option (codec.PROFILE) = {VERSION:"RC1" ROOT:".ca.protocol.nas.v1.AuthenticationFailure" RESTRICTED:true};
+

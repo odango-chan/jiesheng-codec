@@ -1,4 +1,4 @@
-// #34 authoring draft. Use a separate descriptor pool and generated bindings.
+// #34 structural draft. Isolated bindings only. Protocol validation is incomplete.
 // CA 5GS NAS 5GSM messages (TS 24.501 V19.6.2, clause 8.3).
 //
 // This file defines all 20 5GSM messages (clauses 8.3.1 to 8.3.20), including
@@ -21,11 +21,13 @@ import "nas_5gsm_common.proto";
 import "nas_common_ies.proto";
 import "nas_5gsm_ies.proto";
 
+option features.field_presence = IMPLICIT;
+
 option java_package = "dev.connectionagent.protocol.nas.v1";
 option java_multiple_files = true;
 
 option (MODULE) = {
-  schema_version: "2.4.0-authoring.34"
+  schema_version: "2.4.0-authoring.34-sequence"
   specification: "3GPP TS 24.501 V19.6.2"
   schema_identity: "ca.protocol.nas.v1.nas_5gsm"
   field_number_policy: "Draft numbering follows declaration order and skips reserved numbers. Keep descriptor sets isolated from the original snapshot."
@@ -42,40 +44,32 @@ message PduSessionModificationRequest {
     extended_protocol_discriminator: 0x2E
     direction: "UE to network"
     significance: "dual"
-    notes: "21 information elements of table 8.3.7.1.1: 4 mandatory header fields and 17 optional IEs. Table note: UEs compliant with version 15.2.1 or earlier may encode Mapped EPS bearer contexts with IEI 7F in this message; that legacy codepoint is structured as (nascodec.v1.nas).alternate_iei on the mapped_eps_bearer_contexts field and explained by rule R-MAPPED-EPS-LEGACY-IEI-7F (kind alternate-iei). Scope: this schema models the content of a plain 5GSM message; the security-protected 5GS NAS wrapper (EPD + security header type + MAC + sequence number, TS 24.007 clause 11.2.3.1) is out of scope for this round."
+    notes: "21 information elements of table 8.3.7.1.1: 4 mandatory header fields and 17 optional IEs. Table note: UEs compliant with version 15.2.1 or earlier may encode Mapped EPS bearer contexts with IEI 7F in this message; that legacy codepoint is structured as (nascodec.v1.nas).alternate_iei on the mapped_eps_bearer_contexts field. Scope: this schema models the content of a plain 5GSM message; the security-protected 5GS NAS wrapper (EPD + security header type + MAC + sequence number, TS 24.007 clause 11.2.3.1) is out of scope for this round."
   };
 
   // ---------------------------------------------------------------- header --
   ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: EPD}];
+      [(M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: EPD}];
   uint32 pdu_session_identity = 2
-      [(M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: HEADER}];
+      [features.field_presence = EXPLICIT, (M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: HEADER}];
   uint32 procedure_transaction_identity = 3
-      [(M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: MESSAGE_CODE}];
+      [features.field_presence = EXPLICIT, (M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V repetition: NAS_IE_REPETITION_UNSPECIFIED wire_role: MESSAGE_CODE}];
 
   // -------------------------------------------------- optional IEs, ordered --
   FiveGsmCapability five_gsm_capability = 5 [(O) = {iei: 0x28 format: TLV}];
   FiveGsmCause five_gsm_cause = 6 [(O) = {iei: 0x59 format: TV}];
-  MaxNumberOfSupportedPacketFilters maximum_number_of_supported_packet_filters = 7
-      [(O) = {iei: 0x55 format: TV}];
-  AlwaysOnPduSessionRequested always_on_pdu_session_requested = 8
-      [(O) = {iei: 0x0B format: TV value_bits: 4}];
-  IntegrityProtectionMaximumDataRate integrity_protection_maximum_data_rate = 9
-      [(O) = {iei: 0x13 format: TV}];
+  MaxNumberOfSupportedPacketFilters maximum_number_of_supported_packet_filters = 7 [(O) = {iei: 0x55 format: TV}];
+  AlwaysOnPduSessionRequested always_on_pdu_session_requested = 8 [(O) = {iei: 0x0B format: TV value_bits: 4}];
+  IntegrityProtectionMaximumDataRate integrity_protection_maximum_data_rate = 9 [(O) = {iei: 0x13 format: TV}];
   RequestedQosRules requested_qos_rules = 10 [(O) = {iei: 0x7A format: TLV_E}];
   RequestedQosFlowDescriptions requested_qos_flow_descriptions = 11 [(O) = {iei: 0x79 format: TLV_E}];
   MappedEpsBearerContexts mapped_eps_bearer_contexts = 12
-      [(O) = {iei: 0x75 format: TLV_E alternate_iei { iei: 0x7F iei_width_bits: 8 condition_rule_id: "R-MAPPED-EPS-LEGACY-IEI-7F" spec_ref: "3GPP TS 24.501 V19.6.2 table 8.3.7.1.1 NOTE" }}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 13
-      [(O) = {iei: 0x7B format: TLV_E}];
-  PortManagementInformationContainer port_management_information_container = 14
-      [(O) = {iei: 0x74 format: TLV_E}];
-  IpHeaderCompressionConfiguration ip_header_compression_configuration = 15
-      [(O) = {iei: 0x66 format: TLV}];
-  EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 16
-      [(O) = {iei: 0x1F format: TLV}];
+      [(O) = {iei: 0x75 format: TLV_E alternate_iei {iei: 0x7F iei_width_bits: 8 spec_ref: "3GPP TS 24.501 V19.6.2 table 8.3.7.1.1 NOTE"}}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 13 [(O) = {iei: 0x7B format: TLV_E}];
+  PortManagementInformationContainer port_management_information_container = 14 [(O) = {iei: 0x74 format: TLV_E}];
+  IpHeaderCompressionConfiguration ip_header_compression_configuration = 15 [(O) = {iei: 0x66 format: TLV}];
+  EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 16 [(O) = {iei: 0x1F format: TLV}];
   RequestedMbsContainer requested_mbs_container = 17 [(O) = {iei: 0x70 format: TLV_E}];
   ServiceLevelAaContainer service_level_aa_container = 18 [(O) = {iei: 0x72 format: TLV_E}];
   Non3gppDelayBudget non_3gpp_delay_budget = 19 [(O) = {iei: 0x73 format: TLV_E send_min_octets: 5}];
@@ -91,7 +85,6 @@ message PduSessionModificationRequest {
       [(O) = {
         encoding_order: 100
         repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        value_source: "inherit"
         decoder_only: true
       }];
 
@@ -104,25 +97,20 @@ message PduSessionModificationRequest {
 }
 
 message UnknownInformationElement {
-  uint32 iei = 1 [features.field_presence = IMPLICIT];
-  uint32 iei_width_bits = 2 [features.field_presence = IMPLICIT];
-  nascodec.v1.NasIeFormat format = 3 [features.field_presence = IMPLICIT];
-  uint32 length = 4 [features.field_presence = IMPLICIT];
-  bytes value = 5 [features.field_presence = IMPLICIT];
+  uint32 iei = 1;
+  uint32 iei_width_bits = 2;
+  nascodec.v1.NasIeFormat format = 3;
+  uint32 length = 4;
+  bytes value = 5;
   // For a 4-bit IEI (type 1 IE) the IEI occupies one half octet and the value
   // part occupies the other half. value_bit_offset records which half carries
   // the value so that a future decoder can preserve the original position.
-  uint32 value_bit_offset = 6 [features.field_presence = IMPLICIT];
-  uint32 wire_position = 7 [features.field_presence = IMPLICIT];
+  uint32 value_bit_offset = 6;
+  uint32 wire_position = 7;
 }
 
 message UnknownInformationElements {
-  repeated UnknownInformationElement elements = 1
-      [(COMPONENT) = {
-        repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
-        value_source: "inherit"
-        decoder_only: true
-      }];
+  repeated UnknownInformationElement elements = 1 [(COMPONENT) = {decoder_only: true}];
 }
 
 // ==== NEW 5GSM messages (full-schema round) ====
@@ -140,31 +128,24 @@ message PduSessionEstablishmentRequest {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   IntegrityProtectionMaximumDataRate integrity_protection_maximum_data_rate = 5 [(M) = {format: V}];
   PduSessionType pdu_session_type = 6 [(O) = {iei: 0x09 format: TV value_bits: 4}];
   SscMode ssc_mode = 7 [(O) = {iei: 0x0A format: TV value_bits: 4}];
   FiveGsmCapability five_gsm_capability = 8 [(O) = {iei: 0x28 format: TLV}];
-  MaxNumberOfSupportedPacketFilters maximum_number_of_supported_packet_filters = 9
-      [(O) = {iei: 0x55 format: TV}];
-  AlwaysOnPduSessionRequested always_on_pdu_session_requested = 10
-      [(O) = {iei: 0x0B format: TV value_bits: 4}];
+  MaxNumberOfSupportedPacketFilters maximum_number_of_supported_packet_filters = 9 [(O) = {iei: 0x55 format: TV}];
+  AlwaysOnPduSessionRequested always_on_pdu_session_requested = 10 [(O) = {iei: 0x0B format: TV value_bits: 4}];
   SmPduDnRequestContainer sm_pdu_dn_request_container = 11 [(O) = {iei: 0x39 format: TLV}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 12
-      [(O) = {iei: 0x7B format: TLV_E}];
-  IpHeaderCompressionConfiguration ip_header_compression_configuration = 13
-      [(O) = {iei: 0x66 format: TLV}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 12 [(O) = {iei: 0x7B format: TLV_E}];
+  IpHeaderCompressionConfiguration ip_header_compression_configuration = 13 [(O) = {iei: 0x66 format: TLV}];
   DsTtEthernetPortMacAddress ds_tt_ethernet_port_mac_address = 14 [(O) = {iei: 0x6E format: TLV}];
   UeDsTtResidenceTime ue_ds_tt_residence_time = 15 [(O) = {iei: 0x6F format: TLV}];
   PortManagementInformationContainer port_management_information_container = 16
       [(O) = {iei: 0x74 format: TLV_E value_min_octets: 5}];
-  EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 17
-      [(O) = {iei: 0x1F format: TLV}];
+  EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 17 [(O) = {iei: 0x1F format: TLV}];
   PduAddress suggested_interface_identifier = 18
       [(O) = {iei: 0x29 format: TLV value_min_octets: 9 value_max_octets: 9},
        (SEND) = {
@@ -197,12 +178,10 @@ message PduSessionEstablishmentAccept {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   PduSessionType selected_pdu_session_type = 5 [(M) = {format: V}];
   SscMode selected_ssc_mode = 6 [(M) = {format: V}];
   RequestedQosRules authorized_qos_rules = 7 [(M) = {format: LV_E}];
@@ -211,23 +190,18 @@ message PduSessionEstablishmentAccept {
   PduAddress pdu_address = 10 [(O) = {iei: 0x29 format: TLV}];
   GprsTimer rq_timer_value = 11 [(O) = {iei: 0x56 format: TV}];
   Snssai s_nssai = 12 [(O) = {iei: 0x22 format: TLV}];
-  AlwaysOnPduSessionIndication always_on_pdu_session_indication = 13
-      [(O) = {iei: 0x08 format: TV value_bits: 4}];
+  AlwaysOnPduSessionIndication always_on_pdu_session_indication = 13 [(O) = {iei: 0x08 format: TV value_bits: 4}];
   MappedEpsBearerContexts mapped_eps_bearer_contexts = 14 [(O) = {iei: 0x75 format: TLV_E}];
   EapMessage eap_message = 15 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
   RequestedQosFlowDescriptions authorized_qos_flow_descriptions = 16 [(O) = {iei: 0x79 format: TLV_E}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 17
-      [(O) = {iei: 0x7B format: TLV_E}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 17 [(O) = {iei: 0x7B format: TLV_E}];
   Dnn dnn = 18 [(O) = {iei: 0x25 format: TLV}];
   FiveGsmNetworkFeatureSupport five_gsm_network_feature_support = 19 [(O) = {iei: 0x17 format: TLV}];
   ServingPlmnRateControl serving_plmn_rate_control = 20 [(O) = {iei: 0x18 format: TLV}];
   AtsssContainer atsss_container = 21 [(O) = {iei: 0x77 format: TLV_E}];
-  ControlPlaneOnlyIndication control_plane_only_indication = 22
-      [(O) = {iei: 0x0C format: TV value_bits: 4}];
-  IpHeaderCompressionConfiguration ip_header_compression_configuration = 23
-      [(O) = {iei: 0x66 format: TLV}];
-  EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 24
-      [(O) = {iei: 0x1F format: TLV}];
+  ControlPlaneOnlyIndication control_plane_only_indication = 22 [(O) = {iei: 0x0C format: TV value_bits: 4}];
+  IpHeaderCompressionConfiguration ip_header_compression_configuration = 23 [(O) = {iei: 0x66 format: TLV}];
+  EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 24 [(O) = {iei: 0x1F format: TLV}];
   ServiceLevelAaContainer service_level_aa_container = 25 [(O) = {iei: 0x72 format: TLV_E}];
   ReceivedMbsContainer received_mbs_container = 26 [(O) = {iei: 0x71 format: TLV_E}];
   N3qai n3qai = 27 [(O) = {iei: 0x70 format: TLV_E}];
@@ -251,20 +225,16 @@ message PduSessionEstablishmentReject {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsmCause five_gsm_cause = 5 [(M) = {format: V}];
   GprsTimer3 back_off_timer_value = 6 [(O) = {iei: 0x37 format: TLV}];
   AllowedSscMode allowed_ssc_mode = 7 [(O) = {iei: 0x0F format: TV value_bits: 4}];
   EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
-  FiveGsmCongestionReattemptIndicator five_gsm_congestion_re_attempt_indicator = 9
-      [(O) = {iei: 0x61 format: TLV}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 10
-      [(O) = {iei: 0x7B format: TLV_E}];
+  FiveGsmCongestionReattemptIndicator five_gsm_congestion_re_attempt_indicator = 9 [(O) = {iei: 0x61 format: TLV}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 10 [(O) = {iei: 0x7B format: TLV_E}];
   ReattemptIndicator re_attempt_indicator = 11 [(O) = {iei: 0x1D format: TLV}];
   ServiceLevelAaContainer service_level_aa_container = 12 [(O) = {iei: 0x72 format: TLV_E}];
   AtsssContainer atsss_container = 13 [(O) = {iei: 0x77 format: TLV_E}];
@@ -286,15 +256,12 @@ message PduSessionAuthenticationCommand {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   EapMessage eap_message = 5 [(M) = {format: LV_E value_max_octets: 1500}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6
-      [(O) = {iei: 0x7B format: TLV_E}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [(O) = {iei: 0x7B format: TLV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -313,15 +280,12 @@ message PduSessionAuthenticationComplete {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   EapMessage eap_message = 5 [(M) = {format: LV_E value_max_octets: 1500}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6
-      [(O) = {iei: 0x7B format: TLV_E}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [(O) = {iei: 0x7B format: TLV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -340,15 +304,12 @@ message PduSessionAuthenticationResult {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   EapMessage eap_message = 5 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6
-      [(O) = {iei: 0x7B format: TLV_E}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [(O) = {iei: 0x7B format: TLV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -367,18 +328,14 @@ message PduSessionModificationReject {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsmCause five_gsm_cause = 5 [(M) = {format: V}];
   GprsTimer3 back_off_timer_value = 6 [(O) = {iei: 0x37 format: TLV}];
-  FiveGsmCongestionReattemptIndicator five_gsm_congestion_re_attempt_indicator = 7
-      [(O) = {iei: 0x61 format: TLV}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 8
-      [(O) = {iei: 0x7B format: TLV_E}];
+  FiveGsmCongestionReattemptIndicator five_gsm_congestion_re_attempt_indicator = 7 [(O) = {iei: 0x61 format: TLV}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 8 [(O) = {iei: 0x7B format: TLV_E}];
   ReattemptIndicator re_attempt_indicator = 9 [(O) = {iei: 0x1D format: TLV}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -399,31 +356,24 @@ message PduSessionModificationCommand {
     significance: "dual"
     notes: "Legacy codepoint 7F: a network compliant with version 15.2.1 or earlier may send the Mapped EPS bearer contexts IE with IEI 7F in this message; structured as alternate_iei."
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsmCause five_gsm_cause = 5 [(O) = {iei: 0x59 format: TV}];
   SessionAmbr session_ambr = 6 [(O) = {iei: 0x2A format: TLV}];
   GprsTimer rq_timer_value = 7 [(O) = {iei: 0x56 format: TV}];
-  AlwaysOnPduSessionIndication always_on_pdu_session_indication = 8
-      [(O) = {iei: 0x08 format: TV value_bits: 4}];
+  AlwaysOnPduSessionIndication always_on_pdu_session_indication = 8 [(O) = {iei: 0x08 format: TV value_bits: 4}];
   RequestedQosRules authorized_qos_rules = 9 [(O) = {iei: 0x7A format: TLV_E}];
   MappedEpsBearerContexts mapped_eps_bearer_contexts = 10
-      [(O) = {iei: 0x75 format: TLV_E alternate_iei { iei: 0x7F iei_width_bits: 8 condition_rule_id: "R-MODCMD-MAPPED-EPS-LEGACY-IEI-7F" spec_ref: "3GPP TS 24.501 V19.6.2 table 8.3.9.1.1 NOTE" }}];
+      [(O) = {iei: 0x75 format: TLV_E alternate_iei {iei: 0x7F iei_width_bits: 8 spec_ref: "3GPP TS 24.501 V19.6.2 table 8.3.9.1.1 NOTE"}}];
   RequestedQosFlowDescriptions authorized_qos_flow_descriptions = 11 [(O) = {iei: 0x79 format: TLV_E}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 12
-      [(O) = {iei: 0x7B format: TLV_E}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 12 [(O) = {iei: 0x7B format: TLV_E}];
   AtsssContainer atsss_container = 13 [(O) = {iei: 0x77 format: TLV_E}];
-  IpHeaderCompressionConfiguration ip_header_compression_configuration = 14
-      [(O) = {iei: 0x66 format: TLV}];
-  PortManagementInformationContainer port_management_information_container = 15
-      [(O) = {iei: 0x74 format: TLV_E}];
+  IpHeaderCompressionConfiguration ip_header_compression_configuration = 14 [(O) = {iei: 0x66 format: TLV}];
+  PortManagementInformationContainer port_management_information_container = 15 [(O) = {iei: 0x74 format: TLV_E}];
   ServingPlmnRateControl serving_plmn_rate_control = 16 [(O) = {iei: 0x1E format: TLV}];
-  EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 17
-      [(O) = {iei: 0x1F format: TLV}];
+  EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 17 [(O) = {iei: 0x1F format: TLV}];
   ReceivedMbsContainer received_mbs_container = 18 [(O) = {iei: 0x71 format: TLV_E}];
   ServiceLevelAaContainer service_level_aa_container = 19 [(O) = {iei: 0x72 format: TLV_E}];
   Snssai alternative_s_nssai = 20 [(O) = {iei: 0x5A format: TLV}];
@@ -449,16 +399,12 @@ message PduSessionModificationComplete {
     significance: "dual"
     notes: "IEI 59 is reserved for the 5GSM cause IE in this message: a UE compliant with version 15.3.0 may include that IE there even though the content table has no 5GSM cause row; the decoder keeps it as an unknown IE (IEI 59 is not attached to any field of this message)."
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 5
-      [(O) = {iei: 0x7B format: TLV_E}];
-  PortManagementInformationContainer port_management_information_container = 6
-      [(O) = {iei: 0x74 format: TLV_E}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 5 [(O) = {iei: 0x7B format: TLV_E}];
+  PortManagementInformationContainer port_management_information_container = 6 [(O) = {iei: 0x74 format: TLV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -477,15 +423,12 @@ message PduSessionModificationCommandReject {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsmCause five_gsm_cause = 5 [(M) = {format: V}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6
-      [(O) = {iei: 0x7B format: TLV_E}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [(O) = {iei: 0x7B format: TLV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -504,15 +447,12 @@ message PduSessionReleaseRequest {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsmCause five_gsm_cause = 5 [(O) = {iei: 0x59 format: TV}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6
-      [(O) = {iei: 0x7B format: TLV_E}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [(O) = {iei: 0x7B format: TLV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -531,15 +471,12 @@ message PduSessionReleaseReject {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsmCause five_gsm_cause = 5 [(M) = {format: V}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6
-      [(O) = {iei: 0x7B format: TLV_E}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [(O) = {iei: 0x7B format: TLV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -558,19 +495,15 @@ message PduSessionReleaseCommand {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsmCause five_gsm_cause = 5 [(M) = {format: V}];
   GprsTimer3 back_off_timer_value = 6 [(O) = {iei: 0x37 format: TLV}];
   EapMessage eap_message = 7 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
-  FiveGsmCongestionReattemptIndicator five_gsm_congestion_re_attempt_indicator = 8
-      [(O) = {iei: 0x61 format: TLV}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 9
-      [(O) = {iei: 0x7B format: TLV_E}];
+  FiveGsmCongestionReattemptIndicator five_gsm_congestion_re_attempt_indicator = 8 [(O) = {iei: 0x61 format: TLV}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 9 [(O) = {iei: 0x7B format: TLV_E}];
   AccessType access_type = 10 [(O) = {iei: 0x0D format: TV value_bits: 4}];
   ServiceLevelAaContainer service_level_aa_container = 11 [(O) = {iei: 0x72 format: TLV_E}];
   Snssai alternative_s_nssai = 12 [(O) = {iei: 0x5A format: TLV}];
@@ -592,15 +525,12 @@ message PduSessionReleaseComplete {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsmCause five_gsm_cause = 5 [(O) = {iei: 0x59 format: TV}];
-  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6
-      [(O) = {iei: 0x7B format: TLV_E}];
+  ExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [(O) = {iei: 0x7B format: TLV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -619,12 +549,10 @@ message FiveGsmStatus {
     direction: "both"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsmCause five_gsm_cause = 5 [(M) = {format: V}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -644,12 +572,10 @@ message ServiceLevelAuthenticationCommand {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   ServiceLevelAaContainer service_level_aa_container = 5 [(M) = {format: LV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -669,12 +595,10 @@ message ServiceLevelAuthenticationComplete {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   ServiceLevelAaContainer service_level_aa_container = 5 [(M) = {format: LV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -694,12 +618,10 @@ message RemoteUeReport {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   RemoteUeContextList remote_ue_context_connected = 5 [(O) = {iei: 0x76 format: TLV_E}];
   RemoteUeContextList remote_ue_context_disconnected = 6 [(O) = {iei: 0x70 format: TLV_E}];
 
@@ -720,12 +642,10 @@ message RemoteUeReportResponse {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  uint32 pdu_session_identity = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 procedure_transaction_identity = 3 [(M) = {format: V wire_role: HEADER}];
-  NasMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  uint32 pdu_session_identity = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 procedure_transaction_identity = 3 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  NasMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;

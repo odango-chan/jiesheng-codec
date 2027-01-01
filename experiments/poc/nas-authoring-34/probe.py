@@ -18,9 +18,19 @@ def catalog(path):
 
 
 files = catalog(root/'gen/all.pb')
-rules = files['nas_rules.proto'].options.Extensions[lib.MODULE].rules
-assert len(rules) == 833
-check.closed(list(files.values()), lib, rules)
+native = root.name == 'native'
+if native:
+    assert 'nas_rules.proto' not in files
+    assert len(list((root/'src').rglob('*.proto'))) == 69
+    for fd in files.values():
+        if fd.options.HasExtension(lib.MODULE):
+            module = fd.options.Extensions[lib.MODULE]
+            assert not module.rules and not module.rules_registry_version
+            assert module.schema_version == '2.4.0-authoring.34-sequence'
+else:
+    rules = files['nas_rules.proto'].options.Extensions[lib.MODULE].rules
+    assert len(rules) == 833
+    check.closed(list(files.values()), lib, rules)
 entries = sorted((root/'entries').glob('*.pb'))
 assert len(entries) == 58
 for path in entries:
@@ -30,8 +40,13 @@ for path in entries:
     assert profile.RESTRICTED and profile.VERSION == 'RC1'
     assert profile.ROOT == '.ca.protocol.nas.v1.' + path.stem
     assert all(f == files[k] for k, f in unit.items())
-    check.closed(list(unit.values()), lib, rules)
-print(root.name, '58 entry closures, 833 rules, 489 bindings, 784 references, 205 layouts', flush=True)
+    if native:
+        assert 'nas_rules.proto' not in unit
+        assert {n for n in files if not n.startswith('entry/')} <= set(unit)
+        assert sum(len(f.message_type) for f in unit.values() if f.options.HasExtension(lib.MODULE)) == 461
+    else:
+        check.closed(list(unit.values()), lib, rules)
+print(root.name, '58 entry closures;', 0 if native else len(rules), 'registry rows', flush=True)
 
 stats = Counter()
 result = {}
@@ -99,7 +114,7 @@ for path, f in files.items():
         defaults[path] = dict(counts)
 print(root.name, stats, defaults, flush=True)
 assert (stats['classes'], len(result), stats['implicit'], stats['repeated']) == (461, 1930, 303, 94)
-if root.name == 'draft':
+if native:
     assert [stats[x] for x in ('Boolean', 'UInt3', 'UInt4', 'UInt8')] == [362, 7, 58, 37]
     assert json.loads((root.parent/'base/presence.json').read_text()) == result
 (root/'presence.json').write_text(json.dumps(result, indent=2, sort_keys=True))

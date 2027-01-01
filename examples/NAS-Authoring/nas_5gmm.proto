@@ -1,4 +1,4 @@
-// #34 authoring draft. Use a separate descriptor pool and generated bindings.
+// #34 structural draft. Isolated bindings only. Protocol validation is incomplete.
 // CA 5GS NAS 5GMM messages (TS 24.501 V19.6.2, clause 8.2) and the security-protected wrapper (8.2.28).
 //
 // Layout follows the reviewed bit diagrams. Retain explicit anchors for exceptions.
@@ -15,11 +15,13 @@ import "nas_common_ies.proto";
 import "nas_5gsm_ies.proto";
 import "nas_5gmm_ies.proto";
 
+option features.field_presence = IMPLICIT;
+
 option java_package = "dev.connectionagent.protocol.nas.v1";
 option java_multiple_files = true;
 
 option (MODULE) = {
-  schema_version: "2.4.0-authoring.34"
+  schema_version: "2.4.0-authoring.34-sequence"
   specification: "3GPP TS 24.501 V19.6.2"
   schema_identity: "ca.protocol.nas.v1.nas_5gmm"
   field_number_policy: "Draft numbering follows declaration order and skips reserved numbers. Keep descriptor sets isolated from the original snapshot."
@@ -39,16 +41,12 @@ message AuthenticationRequest {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   NasKeySetIdentifier ng_ksi = 5 [(M) = {format: V}];
-  uint32 spare_half_octet_2 = 6
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
+  uint32 spare_half_octet_2 = 6 [(M) = {format: V wire_role: SPARE}];
   Abba abba = 7 [(M) = {format: LV}];
   AuthenticationParameterRand authentication_parameter_rand = 8 [(O) = {iei: 0x21 format: TV}];
   AuthenticationParameterAutn authentication_parameter_autn = 9 [(O) = {iei: 0x20 format: TLV}];
@@ -71,15 +69,11 @@ message AuthenticationResponse {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
-  AuthenticationResponseParameter authentication_response_parameter = 5
-      [(O) = {iei: 0x2D format: TLV}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
+  AuthenticationResponseParameter authentication_response_parameter = 5 [(O) = {iei: 0x2D format: TLV}];
   EapMessage eap_message = 6 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -100,16 +94,12 @@ message AuthenticationResult {
     significance: "dual"
     notes: "Legacy AUN3 variable-length coding: an AMF compliant with version 18.3.0/18.3.1 may send the AUN3 device security key IE with a fixed length of 66 octets (table note, TS 24.501 8.2.3)."
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   NasKeySetIdentifier ng_ksi = 5 [(M) = {format: V}];
-  uint32 spare_half_octet_2 = 6
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
+  uint32 spare_half_octet_2 = 6 [(M) = {format: V wire_role: SPARE}];
   EapMessage eap_message = 7 [(M) = {format: LV_E value_max_octets: 1500}];
   Abba abba = 8 [(O) = {iei: 0x38 format: TLV}];
   Aun3DeviceSecurityKey aun3_device_security_key = 9 [(O) = {iei: 0x55 format: TLV}];
@@ -131,13 +121,10 @@ message AuthenticationFailure {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGmmCause five_gmm_cause = 5 [(M) = {format: V}];
   AuthenticationFailureParameter authentication_failure_parameter = 6 [(O) = {iei: 0x30 format: TLV}];
 
@@ -158,13 +145,10 @@ message AuthenticationReject {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   EapMessage eap_message = 5 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -184,18 +168,14 @@ message RegistrationRequest {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsRegistrationType five_gs_registration_type = 5 [(M) = {format: V}];
   NasKeySetIdentifier ng_ksi = 6 [(M) = {format: V}];
   FiveGsMobileIdentity five_gs_mobile_identity = 7 [(M) = {format: LV_E value_min_octets: 4}];
-  NasKeySetIdentifier non_current_native_nas_key_set_identifier = 8
-      [(O) = {iei: 0x0C format: TV value_bits: 4}];
+  NasKeySetIdentifier non_current_native_nas_key_set_identifier = 8 [(O) = {iei: 0x0C format: TV value_bits: 4}];
   FiveGmmCapability five_gmm_capability = 9 [(O) = {iei: 0x10 format: TLV}];
   UeSecurityCapability ue_security_capability = 10 [(O) = {iei: 0x2E format: TLV}];
   Nssai requested_nssai = 11
@@ -217,8 +197,7 @@ message RegistrationRequest {
   LadnIndication ladn_indication = 23 [(O) = {iei: 0x74 format: TLV_E}];
   PayloadContainerType payload_container_type = 24 [(O) = {iei: 0x08 format: TV value_bits: 4}];
   PayloadContainer payload_container = 25 [(O) = {iei: 0x7B format: TLV_E}];
-  NetworkSlicingIndication network_slicing_indication = 26
-      [(O) = {iei: 0x09 format: TV value_bits: 4}];
+  NetworkSlicingIndication network_slicing_indication = 26 [(O) = {iei: 0x09 format: TV value_bits: 4}];
   FiveGsUpdateType five_gs_update_type = 27 [(O) = {iei: 0x53 format: TLV}];
   MobileStationClassmark2 mobile_station_classmark_2 = 28 [(O) = {iei: 0x41 format: TLV}];
   SupportedCodecList supported_codecs = 29 [(O) = {iei: 0x42 format: TLV}];
@@ -237,15 +216,12 @@ message RegistrationRequest {
   ServiceLevelAaContainer service_level_aa_container = 42 [(O) = {iei: 0x72 format: TLV_E}];
   Nid nid = 43 [(O) = {iei: 0x32 format: TLV}];
   PlmnIdentity ue_determined_plmn_with_disaster_condition = 44 [(O) = {iei: 0x16 format: TLV}];
-  PeipsAssistanceInformation requested_peips_assistance_information = 45
-      [(O) = {iei: 0x2A format: TLV}];
+  PeipsAssistanceInformation requested_peips_assistance_information = 45 [(O) = {iei: 0x2A format: TLV}];
   GprsTimer3 requested_t3512_value = 46 [(O) = {iei: 0x3B format: TLV}];
   UnavailabilityInformation unavailability_information = 47 [(O) = {iei: 0x3C format: TLV}];
-  Non3gppPathSwitchingInformation non_3gpp_path_switching_information = 48
-      [(O) = {iei: 0x3F format: TLV}];
+  Non3gppPathSwitchingInformation non_3gpp_path_switching_information = 48 [(O) = {iei: 0x3F format: TLV}];
   Aun3Indication aun3_indication = 49 [(O) = {iei: 0x56 format: TLV}];
-  LpWuspsAssistanceInformation requested_lp_wusps_assistance_information = 50
-      [(O) = {iei: 0x64 format: TLV value_min_octets: 1}];
+  LpWuspsAssistanceInformation requested_lp_wusps_assistance_information = 50 [(O) = {iei: 0x64 format: TLV value_min_octets: 1}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -264,13 +240,10 @@ message RegistrationAccept {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsRegistrationResult five_gs_registration_result = 5 [(M) = {format: LV}];
   FiveGsMobileIdentity five_g_guti = 6
       [(O) = {iei: 0x77 format: TLV_E value_min_octets: 11 value_max_octets: 11},
@@ -285,12 +258,10 @@ message RegistrationAccept {
   FiveGsNetworkFeatureSupport five_gs_network_feature_support = 12 [(O) = {iei: 0x21 format: TLV}];
   PduSessionStatus pdu_session_status = 13 [(O) = {iei: 0x50 format: TLV}];
   PduSessionReactivationResult pdu_session_reactivation_result = 14 [(O) = {iei: 0x26 format: TLV}];
-  PduSessionReactivationResultErrorCause pdu_session_reactivation_result_error_cause = 15
-      [(O) = {iei: 0x72 format: TLV_E}];
+  PduSessionReactivationResultErrorCause pdu_session_reactivation_result_error_cause = 15 [(O) = {iei: 0x72 format: TLV_E}];
   LadnInformation ladn_information = 16 [(O) = {iei: 0x79 format: TLV_E value_min_octets: 10}];
   MicoIndication mico_indication = 17 [(O) = {iei: 0x0B format: TV value_bits: 4}];
-  NetworkSlicingIndication network_slicing_indication = 18
-      [(O) = {iei: 0x09 format: TV value_bits: 4}];
+  NetworkSlicingIndication network_slicing_indication = 18 [(O) = {iei: 0x09 format: TV value_bits: 4}];
   ServiceAreaList service_area_list = 19 [(O) = {iei: 0x27 format: TLV}];
   GprsTimer3 t3512_value = 20 [(O) = {iei: 0x5E format: TLV}];
   GprsTimer2 non_3gpp_de_registration_timer_value = 21 [(O) = {iei: 0x5D format: TLV}];
@@ -300,8 +271,7 @@ message RegistrationAccept {
   SorTransparentContainer sor_transparent_container = 25 [(O) = {iei: 0x73 format: TLV_E}];
   EapMessage eap_message = 26 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
   NssaiInclusionMode nssai_inclusion_mode = 27 [(O) = {iei: 0x0A format: TV value_bits: 4}];
-  OperatorDefinedAccessCategoryDefinitions operator_defined_access_category_definitions = 28
-      [(O) = {iei: 0x76 format: TLV_E}];
+  OperatorDefinedAccessCategoryDefinitions operator_defined_access_category_definitions = 28 [(O) = {iei: 0x76 format: TLV_E}];
   FiveGsDrxParameters negotiated_drx_parameters = 29 [(O) = {iei: 0x51 format: TLV}];
   Non3gppNwProvidedPolicies non_3gpp_nw_policies = 30 [(O) = {iei: 0x0D format: TV value_bits: 4}];
   EpsBearerContextStatus eps_bearer_context_status = 31 [(O) = {iei: 0x60 format: TLV}];
@@ -325,20 +295,17 @@ message RegistrationAccept {
         receive_keep_items: 16
       }];
   CagInformationList cag_information_list = 40 [(O) = {iei: 0x75 format: TLV_E}];
-  Truncated5gSTmsiConfiguration truncated_five_g_s_tmsi_configuration = 41
-      [(O) = {iei: 0x1B format: TLV}];
+  Truncated5gSTmsiConfiguration truncated_five_g_s_tmsi_configuration = 41 [(O) = {iei: 0x1B format: TLV}];
   WusAssistanceInformation negotiated_wus_assistance_information = 42 [(O) = {iei: 0x1C format: TLV}];
   NbN1ModeDrxParameters negotiated_nb_n1_mode_drx_parameters = 43 [(O) = {iei: 0x29 format: TLV}];
   ExtendedRejectedNssai extended_rejected_nssai = 44 [(O) = {iei: 0x68 format: TLV}];
   ServiceLevelAaContainer service_level_aa_container = 45 [(O) = {iei: 0x7B format: TLV_E}];
-  PeipsAssistanceInformation negotiated_peips_assistance_information = 46
-      [(O) = {iei: 0x33 format: TLV}];
+  PeipsAssistanceInformation negotiated_peips_assistance_information = 46 [(O) = {iei: 0x33 format: TLV}];
   FiveGsAdditionalRequestResult five_gs_additional_request_result = 47 [(O) = {iei: 0x35 format: TLV}];
   NssrgInformation nssrg_information = 48 [(O) = {iei: 0x70 format: TLV_E}];
   RegistrationWaitRange disaster_roaming_wait_range = 49 [(O) = {iei: 0x14 format: TLV}];
   RegistrationWaitRange disaster_return_wait_range = 50 [(O) = {iei: 0x2C format: TLV}];
-  ListOfPlmnsToBeUsedInDisasterCondition list_of_plmns_to_be_used_in_disaster_condition = 51
-      [(O) = {iei: 0x13 format: TLV}];
+  ListOfPlmnsToBeUsedInDisasterCondition list_of_plmns_to_be_used_in_disaster_condition = 51 [(O) = {iei: 0x13 format: TLV}];
   FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming = 52
       [(O) = {iei: 0x1D format: TLV}];
   FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_regional_provision_of_service = 53
@@ -357,8 +324,7 @@ message RegistrationAccept {
   OnDemandNssai on_demand_nssai = 65 [(O) = {iei: 0x61 format: TLV}];
   AccessTechnologyUtilizationControl access_technology_utilization_control = 66
       [(O) = {iei: 0x63 format: TLV value_min_octets: 2}, (SEND) = {member:"value" min_size:2}];
-  LpWuspsAssistanceInformation negotiated_lp_wusps_assistance_information = 67
-      [(O) = {iei: 0x64 format: TLV value_min_octets: 1}];
+  LpWuspsAssistanceInformation negotiated_lp_wusps_assistance_information = 67 [(O) = {iei: 0x64 format: TLV value_min_octets: 1}];
   LpWusStatus lp_wus_status = 68 [(O) = {iei: 0x08 format: TV value_bits: 4}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -378,13 +344,10 @@ message RegistrationComplete {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   SorTransparentContainer sor_transparent_container = 5
       [(O) = {iei: 0x73 format: TLV_E value_max_octets: 17},
        (SEND) = {present:"acknowledgement_data" selector:"sor_data_type" code:1}];
@@ -407,13 +370,10 @@ message RegistrationReject {
     significance: "dual"
     notes: "Legacy alternate codepoints: an AMF compliant with version 17.7.0/17.8.0 may use IEI 3B for the forbidden-TAI roaming list and IEI 3C for the forbidden-TAI regional-provision list; both are structured as alternate_iei on the corresponding fields."
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGmmCause five_gmm_cause = 5 [(M) = {format: V}];
   GprsTimer2 t3346_value = 6 [(O) = {iei: 0x5F format: TLV}];
   GprsTimer2 t3502_value = 7 [(O) = {iei: 0x16 format: TLV}];
@@ -425,9 +385,9 @@ message RegistrationReject {
   ExtendedCagInformationList extended_cag_information_list = 13 [(O) = {iei: 0x71 format: TLV_E}];
   GprsTimer3 lower_bound_timer_value = 14 [(O) = {iei: 0x3A format: TLV}];
   FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming = 15
-      [(O) = {iei: 0x1D format: TLV alternate_iei { iei: 0x3B iei_width_bits: 8 condition_rule_id: "R-REGREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B" spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.9.1.1 NOTE" }}];
+      [(O) = {iei: 0x1D format: TLV alternate_iei {iei: 0x3B iei_width_bits: 8 spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.9.1.1 NOTE"}}];
   FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_regional_provision_of_service = 16
-      [(O) = {iei: 0x1E format: TLV alternate_iei { iei: 0x3C iei_width_bits: 8 condition_rule_id: "R-REGREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C" spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.9.1.1 NOTE" }}];
+      [(O) = {iei: 0x1E format: TLV alternate_iei {iei: 0x3C iei_width_bits: 8 spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.9.1.1 NOTE"}}];
   N3iwfIdentifier n3iwf_identifier = 17 [(O) = {iei: 0x3E format: TLV}];
   TnanInformation tnan_information = 18 [(O) = {iei: 0x4D format: TLV}];
   ExtendedFiveGmmCause extended_five_gmm_cause = 19 [(O) = {iei: 0x62 format: TLV}];
@@ -451,16 +411,12 @@ message UlNasTransport {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   PayloadContainerType payload_container_type = 5 [(M) = {format: V}];
-  uint32 spare_half_octet_2 = 6
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
+  uint32 spare_half_octet_2 = 6 [(M) = {format: V wire_role: SPARE}];
   PayloadContainer payload_container = 7 [(M) = {format: LV_E}];
   PduSessionIdentity2 pdu_session_id = 8 [(C) = {iei: 0x12 format: TV}];
   PduSessionIdentity2 old_pdu_session_id = 9 [(O) = {iei: 0x59 format: TV}];
@@ -469,13 +425,10 @@ message UlNasTransport {
   Dnn dnn = 12 [(O) = {iei: 0x25 format: TLV}];
   AdditionalInformation additional_information = 13 [(O) = {iei: 0x24 format: TLV}];
   MaPduSessionInformation ma_pdu_session_information = 14 [(O) = {iei: 0x0A format: TV value_bits: 4}];
-  ReleaseAssistanceIndication release_assistance_indication = 15
-      [(O) = {iei: 0x0F format: TV value_bits: 4}];
-  Non3gppAccessPathSwitchingIndication non_3gpp_access_path_switching_indication = 16
-      [(O) = {iei: 0x4E format: TLV}];
+  ReleaseAssistanceIndication release_assistance_indication = 15 [(O) = {iei: 0x0F format: TV value_bits: 4}];
+  Non3gppAccessPathSwitchingIndication non_3gpp_access_path_switching_indication = 16 [(O) = {iei: 0x4E format: TLV}];
   Snssai alternative_s_nssai = 17 [(O) = {iei: 0x5A format: TLV}];
-  PayloadContainerInformation payload_container_information = 18
-      [(O) = {iei: 0x09 format: TV value_bits: 4}];
+  PayloadContainerInformation payload_container_information = 18 [(O) = {iei: 0x09 format: TV value_bits: 4}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -494,16 +447,12 @@ message DlNasTransport {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   PayloadContainerType payload_container_type = 5 [(M) = {format: V}];
-  uint32 spare_half_octet_2 = 6
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
+  uint32 spare_half_octet_2 = 6 [(M) = {format: V wire_role: SPARE}];
   PayloadContainer payload_container = 7 [(M) = {format: LV_E}];
   PduSessionIdentity2 pdu_session_id = 8 [(C) = {iei: 0x12 format: TV}];
   AdditionalInformation additional_information = 9 [(O) = {iei: 0x24 format: TLV}];
@@ -528,13 +477,10 @@ message DeregistrationRequestUeOriginating {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   DeRegistrationType de_registration_type = 5 [(M) = {format: V}];
   NasKeySetIdentifier ng_ksi = 6 [(M) = {format: V}];
   FiveGsMobileIdentity five_gs_mobile_identity = 7 [(M) = {format: LV_E value_min_octets: 4}];
@@ -558,13 +504,10 @@ message DeregistrationAcceptUeOriginating {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -584,16 +527,12 @@ message DeregistrationRequestUeTerminated {
     significance: "dual"
     notes: "Legacy alternate codepoints: an AMF compliant with version 17.7.0/17.8.0 may use IEI 3B for the forbidden-TAI roaming list and IEI 3C for the forbidden-TAI regional-provision list; both are structured as alternate_iei on the corresponding fields."
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   DeRegistrationType de_registration_type = 5 [(M) = {format: V}];
-  uint32 spare_half_octet_2 = 6
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
+  uint32 spare_half_octet_2 = 6 [(M) = {format: V wire_role: SPARE}];
   FiveGmmCause five_gmm_cause = 7 [(O) = {iei: 0x58 format: TV}];
   GprsTimer2 t3346_value = 8 [(O) = {iei: 0x5F format: TLV}];
   RejectedNssai rejected_nssai = 9 [(O) = {iei: 0x6D format: TLV}];
@@ -603,9 +542,9 @@ message DeregistrationRequestUeTerminated {
   ExtendedCagInformationList extended_cag_information_list = 13 [(O) = {iei: 0x71 format: TLV_E}];
   GprsTimer3 lower_bound_timer_value = 14 [(O) = {iei: 0x3A format: TLV}];
   FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming = 15
-      [(O) = {iei: 0x1D format: TLV alternate_iei { iei: 0x3B iei_width_bits: 8 condition_rule_id: "R-DEREGREQTERM-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B" spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.14.1.1 NOTE" }}];
+      [(O) = {iei: 0x1D format: TLV alternate_iei {iei: 0x3B iei_width_bits: 8 spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.14.1.1 NOTE"}}];
   FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_regional_provision_of_service = 16
-      [(O) = {iei: 0x1E format: TLV alternate_iei { iei: 0x3C iei_width_bits: 8 condition_rule_id: "R-DEREGREQTERM-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C" spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.14.1.1 NOTE" }}];
+      [(O) = {iei: 0x1E format: TLV alternate_iei {iei: 0x3C iei_width_bits: 8 spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.14.1.1 NOTE"}}];
   AccessTechnologyUtilizationControl access_technology_utilization_control = 17
       [(O) = {iei: 0x63 format: TLV value_min_octets: 2}, (SEND) = {member:"value" min_size:2}];
 
@@ -626,13 +565,10 @@ message DeregistrationAcceptUeTerminated {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -651,13 +587,10 @@ message ServiceRequest {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   NasKeySetIdentifier ng_ksi = 5 [(M) = {format: V}];
   ServiceType service_type = 6 [(M) = {format: V}];
   FiveGsMobileIdentity five_g_s_tmsi = 7
@@ -687,17 +620,13 @@ message ServiceAccept {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   PduSessionStatus pdu_session_status = 5 [(O) = {iei: 0x50 format: TLV}];
   PduSessionReactivationResult pdu_session_reactivation_result = 6 [(O) = {iei: 0x26 format: TLV}];
-  PduSessionReactivationResultErrorCause pdu_session_reactivation_result_error_cause = 7
-      [(O) = {iei: 0x72 format: TLV_E}];
+  PduSessionReactivationResultErrorCause pdu_session_reactivation_result_error_cause = 7 [(O) = {iei: 0x72 format: TLV_E}];
   EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
   GprsTimer2 t3448_value = 9 [(O) = {iei: 0x6B format: TLV}];
   FiveGsAdditionalRequestResult five_gs_additional_request_result = 10 [(O) = {iei: 0x34 format: TLV}];
@@ -724,13 +653,10 @@ message ServiceReject {
     significance: "dual"
     notes: "Legacy alternate codepoints: an AMF compliant with version 17.7.0/17.8.0 may use IEI 3B for the forbidden-TAI roaming list and IEI 3C for the forbidden-TAI regional-provision list; both are structured as alternate_iei on the corresponding fields."
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGmmCause five_gmm_cause = 5 [(M) = {format: V}];
   PduSessionStatus pdu_session_status = 6 [(O) = {iei: 0x50 format: TLV}];
   GprsTimer2 t3346_value = 7 [(O) = {iei: 0x5F format: TLV}];
@@ -741,9 +667,9 @@ message ServiceReject {
   ExtendedCagInformationList extended_cag_information_list = 12 [(O) = {iei: 0x71 format: TLV_E}];
   GprsTimer3 lower_bound_timer_value = 13 [(O) = {iei: 0x3A format: TLV}];
   FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming = 14
-      [(O) = {iei: 0x1D format: TLV alternate_iei { iei: 0x3B iei_width_bits: 8 condition_rule_id: "R-SERVICEREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B" spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.18.1.1 NOTE" }}];
+      [(O) = {iei: 0x1D format: TLV alternate_iei {iei: 0x3B iei_width_bits: 8 spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.18.1.1 NOTE"}}];
   FiveGsTrackingAreaIdentityList forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_regional_provision_of_service = 15
-      [(O) = {iei: 0x1E format: TLV alternate_iei { iei: 0x3C iei_width_bits: 8 condition_rule_id: "R-SERVICEREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C" spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.18.1.1 NOTE" }}];
+      [(O) = {iei: 0x1E format: TLV alternate_iei {iei: 0x3C iei_width_bits: 8 spec_ref: "3GPP TS 24.501 V19.6.2 table 8.2.18.1.1 NOTE"}}];
   AccessTechnologyUtilizationControl access_technology_utilization_control = 16
       [(O) = {iei: 0x63 format: TLV value_min_octets: 2}, (SEND) = {member:"value" min_size:2}];
 
@@ -764,15 +690,11 @@ message ConfigurationUpdateCommand {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
-  ConfigurationUpdateIndication configuration_update_indication = 5
-      [(O) = {iei: 0x0D format: TV value_bits: 4}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
+  ConfigurationUpdateIndication configuration_update_indication = 5 [(O) = {iei: 0x0D format: TV value_bits: 4}];
   FiveGsMobileIdentity five_g_guti = 6
       [(O) = {iei: 0x77 format: TLV_E value_min_octets: 11 value_max_octets: 11},
        (SEND) = {present:"five_g_guti" selector:"type_of_identity" code:2}];
@@ -788,12 +710,10 @@ message ConfigurationUpdateCommand {
   DaylightSavingTime network_daylight_saving_time = 14 [(O) = {iei: 0x49 format: TLV}];
   LadnInformation ladn_information = 15 [(O) = {iei: 0x79 format: TLV_E}];
   MicoIndication mico_indication = 16 [(O) = {iei: 0x0B format: TV value_bits: 4}];
-  NetworkSlicingIndication network_slicing_indication = 17
-      [(O) = {iei: 0x09 format: TV value_bits: 4}];
+  NetworkSlicingIndication network_slicing_indication = 17 [(O) = {iei: 0x09 format: TV value_bits: 4}];
   Nssai configured_nssai = 18 [(O) = {iei: 0x31 format: TLV}];
   RejectedNssai rejected_nssai = 19 [(O) = {iei: 0x11 format: TLV}];
-  OperatorDefinedAccessCategoryDefinitions operator_defined_access_category_definitions = 20
-      [(O) = {iei: 0x76 format: TLV_E}];
+  OperatorDefinedAccessCategoryDefinitions operator_defined_access_category_definitions = 20 [(O) = {iei: 0x76 format: TLV_E}];
   SmsIndication sms_indication = 21 [(O) = {iei: 0x0F format: TV value_bits: 4}];
   GprsTimer3 t3447_value = 22 [(O) = {iei: 0x6C format: TLV}];
   CagInformationList cag_information_list = 23 [(O) = {iei: 0x75 format: TLV_E}];
@@ -801,17 +721,14 @@ message ConfigurationUpdateCommand {
   UeRadioCapabilityIdDeletionIndication ue_radio_capability_id_deletion_indication = 25
       [(O) = {iei: 0x0A format: TV value_bits: 4}];
   FiveGsRegistrationResult five_gs_registration_result = 26 [(O) = {iei: 0x44 format: TLV}];
-  Truncated5gSTmsiConfiguration truncated_five_g_s_tmsi_configuration = 27
-      [(O) = {iei: 0x1B format: TLV}];
-  AdditionalConfigurationIndication additional_configuration_indication = 28
-      [(O) = {iei: 0x0C format: TV value_bits: 4}];
+  Truncated5gSTmsiConfiguration truncated_five_g_s_tmsi_configuration = 27 [(O) = {iei: 0x1B format: TLV}];
+  AdditionalConfigurationIndication additional_configuration_indication = 28 [(O) = {iei: 0x0C format: TV value_bits: 4}];
   ExtendedRejectedNssai extended_rejected_nssai = 29 [(O) = {iei: 0x68 format: TLV}];
   ServiceLevelAaContainer service_level_aa_container = 30 [(O) = {iei: 0x72 format: TLV_E}];
   NssrgInformation nssrg_information = 31 [(O) = {iei: 0x70 format: TLV_E}];
   RegistrationWaitRange disaster_roaming_wait_range = 32 [(O) = {iei: 0x14 format: TLV}];
   RegistrationWaitRange disaster_return_wait_range = 33 [(O) = {iei: 0x2C format: TLV}];
-  ListOfPlmnsToBeUsedInDisasterCondition list_of_plmns_to_be_used_in_disaster_condition = 34
-      [(O) = {iei: 0x13 format: TLV}];
+  ListOfPlmnsToBeUsedInDisasterCondition list_of_plmns_to_be_used_in_disaster_condition = 34 [(O) = {iei: 0x13 format: TLV}];
   ExtendedCagInformationList extended_cag_information_list = 35 [(O) = {iei: 0x71 format: TLV_E}];
   PeipsAssistanceInformation updated_peips_assistance_information = 36 [(O) = {iei: 0x1F format: TLV}];
   NsagInformation nsag_information = 37 [(O) = {iei: 0x73 format: TLV_E}];
@@ -819,18 +736,15 @@ message ConfigurationUpdateCommand {
   RanTimingSynchronization ran_timing_synchronization = 39 [(O) = {iei: 0x4B format: TLV}];
   ExtendedLadnInformation extended_ladn_information = 40 [(O) = {iei: 0x78 format: TLV_E}];
   AlternativeNssai alternative_nssai = 41 [(O) = {iei: 0x4C format: TLV}];
-  SnssaiLocationValidityInformation s_nssai_location_validity_information = 42
-      [(O) = {iei: 0x7B format: TLV_E}];
+  SnssaiLocationValidityInformation s_nssai_location_validity_information = 42 [(O) = {iei: 0x7B format: TLV_E}];
   SnssaiTimeValidityInformation s_nssai_time_validity_information = 43 [(O) = {iei: 0x5B format: TLV}];
   GprsTimer3 discontinuous_coverage_maximum_time_offset = 44 [(O) = {iei: 0x4F format: TLV}];
   PartialNssai partially_allowed_nssai = 45 [(O) = {iei: 0x74 format: TLV_E}];
   PartialNssai partially_rejected_nssai = 46 [(O) = {iei: 0x7A format: TLV_E}];
   FeatureAuthorizationIndication feature_authorization_indication = 47 [(O) = {iei: 0x5C format: TLV}];
   OnDemandNssai on_demand_nssai = 48 [(O) = {iei: 0x61 format: TLV}];
-  AccessTechnologyUtilizationControl access_technology_utilization_control = 49
-      [(O) = {iei: 0x63 format: TLV}];
-  LpWuspsAssistanceInformation updated_lp_wusps_assistance_information = 50
-      [(O) = {iei: 0x64 format: TLV}];
+  AccessTechnologyUtilizationControl access_technology_utilization_control = 49 [(O) = {iei: 0x63 format: TLV}];
+  LpWuspsAssistanceInformation updated_lp_wusps_assistance_information = 50 [(O) = {iei: 0x64 format: TLV}];
   LpWusStatus lp_wus_status = 51 [(O) = {iei: 0x08 format: TV value_bits: 4}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -850,13 +764,10 @@ message ConfigurationUpdateComplete {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -875,16 +786,12 @@ message IdentityRequest {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsIdentityType identity_type = 5 [(M) = {format: V}];
-  uint32 spare_half_octet_2 = 6
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
+  uint32 spare_half_octet_2 = 6 [(M) = {format: V wire_role: SPARE}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -903,13 +810,10 @@ message IdentityResponse {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsMobileIdentity mobile_identity = 5 [(M) = {format: LV_E}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -929,16 +833,12 @@ message Notification {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   AccessType access_type = 5 [(M) = {format: V}];
-  uint32 spare_half_octet_2 = 6
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
+  uint32 spare_half_octet_2 = 6 [(M) = {format: V wire_role: SPARE}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -957,13 +857,10 @@ message NotificationResponse {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   PduSessionStatus pdu_session_status = 5 [(O) = {iei: 0x50 format: TLV}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -984,22 +881,17 @@ message SecurityModeCommand {
     significance: "dual"
     notes: "Legacy AUN3 variable-length coding: an AMF compliant with version 18.3.0/18.3.1 may send the AUN3 device security key IE with a fixed length of 66 octets (table note, TS 24.501 8.2.25)."
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   NasSecurityAlgorithms selected_nas_security_algorithms = 5 [(M) = {format: V}];
   NasKeySetIdentifier ng_ksi = 6 [(M) = {format: V}];
-  uint32 spare_half_octet_2 = 7
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
+  uint32 spare_half_octet_2 = 7 [(M) = {format: V wire_role: SPARE}];
   UeSecurityCapability replayed_ue_security_capabilities = 8 [(M) = {format: LV}];
   ImeisvRequest imeisv_request = 9 [(O) = {iei: 0x0E format: TV value_bits: 4}];
   EpsNasSecurityAlgorithms selected_eps_nas_security_algorithms = 10 [(O) = {iei: 0x57 format: TV}];
-  Additional5gSecurityInformation additional_five_g_security_information = 11
-      [(O) = {iei: 0x36 format: TLV}];
+  Additional5gSecurityInformation additional_five_g_security_information = 11 [(O) = {iei: 0x36 format: TLV}];
   EapMessage eap_message = 12 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
   Abba abba = 13 [(O) = {iei: 0x38 format: TLV}];
   S1UeSecurityCapability replayed_s1_ue_security_capabilities = 14 [(O) = {iei: 0x19 format: TLV}];
@@ -1022,13 +914,10 @@ message SecurityModeComplete {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGsMobileIdentity imeisv = 5
       [(O) = {iei: 0x77 format: TLV_E value_min_octets: 9 value_max_octets: 9},
        (SEND) = {present:"imei_or_imeisv" selector:"type_of_identity" code:5}];
@@ -1055,13 +944,10 @@ message SecurityModeReject {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGmmCause five_gmm_cause = 5 [(M) = {format: V}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -1100,15 +986,14 @@ message SecurityProtected5gsNasMessage {
     opaque_payload_max_octets: 65535
     notes: "Security-protected envelope: EPD 0x7E and security header type 1..4 locate the wrapper; the plain NAS payload is opaque and extends to the envelope end. No MAC validation, decryption or inner-message dispatch is implied."
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: HEADER}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
   bytes message_authentication_code = 4
-      [(M) = {format: V value_min_octets: 4 value_max_octets: 4 wire_role: HEADER}];
-  uint32 sequence_number = 5 [(M) = {format: V wire_role: HEADER}];
+      [features.field_presence = EXPLICIT, (M) = {format: V value_min_octets: 4 value_max_octets: 4 wire_role: HEADER}];
+  uint32 sequence_number = 5 [features.field_presence = EXPLICIT, (M) = {format: V wire_role: HEADER}];
   bytes plain_5gs_nas_message = 6
-      [(M) = {format: V value_min_octets: 2 value_max_octets: 65535 value_source: "wire"}];
+      [features.field_presence = EXPLICIT, (M) = {format: V value_min_octets: 2 value_max_octets: 65535}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -1127,13 +1012,10 @@ message FiveGmmStatus {
     direction: "both"
     significance: "local"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   FiveGmmCause five_gmm_cause = 5 [(M) = {format: V}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -1153,13 +1035,10 @@ message ControlPlaneServiceRequest {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   ControlPlaneServiceType control_plane_service_type = 5 [(M) = {format: V}];
   NasKeySetIdentifier ng_ksi = 6 [(M) = {format: V}];
   CiotSmallDataContainer ciot_small_data_container = 7 [(O) = {iei: 0x6F format: TLV}];
@@ -1167,8 +1046,7 @@ message ControlPlaneServiceRequest {
   PayloadContainer payload_container = 9 [(O) = {iei: 0x7B format: TLV_E}];
   PduSessionIdentity2 pdu_session_id = 10 [(C) = {iei: 0x12 format: TV}];
   PduSessionStatus pdu_session_status = 11 [(O) = {iei: 0x50 format: TLV}];
-  ReleaseAssistanceIndication release_assistance_indication = 12
-      [(O) = {iei: 0x0F format: TV value_bits: 4}];
+  ReleaseAssistanceIndication release_assistance_indication = 12 [(O) = {iei: 0x0F format: TV value_bits: 4}];
   UplinkDataStatus uplink_data_status = 13 [(O) = {iei: 0x40 format: TLV}];
   NasMessageContainer nas_message_container = 14 [(O) = {iei: 0x71 format: TLV_E}];
   AdditionalInformation additional_information = 15 [(O) = {iei: 0x24 format: TLV}];
@@ -1193,15 +1071,11 @@ message NetworkSliceSpecificAuthenticationCommand {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
-  Snssai s_nssai = 5
-      [(M) = {format: LV value_max_octets: 4}, (SEND) = {absent:["mapped_hplmn_sst","mapped_hplmn_sd"]}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
+  Snssai s_nssai = 5 [(M) = {format: LV value_max_octets: 4}, (SEND) = {absent:["mapped_hplmn_sst","mapped_hplmn_sd"]}];
   EapMessage eap_message = 6 [(M) = {format: LV_E value_max_octets: 1500}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -1221,15 +1095,11 @@ message NetworkSliceSpecificAuthenticationComplete {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
-  Snssai s_nssai = 5
-      [(M) = {format: LV value_max_octets: 4}, (SEND) = {absent:["mapped_hplmn_sst","mapped_hplmn_sd"]}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
+  Snssai s_nssai = 5 [(M) = {format: LV value_max_octets: 4}, (SEND) = {absent:["mapped_hplmn_sst","mapped_hplmn_sd"]}];
   EapMessage eap_message = 6 [(M) = {format: LV_E value_max_octets: 1500}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -1249,15 +1119,11 @@ message NetworkSliceSpecificAuthenticationResult {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
-  Snssai s_nssai = 5
-      [(M) = {format: LV value_max_octets: 4}, (SEND) = {absent:["mapped_hplmn_sst","mapped_hplmn_sd"]}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
+  Snssai s_nssai = 5 [(M) = {format: LV value_max_octets: 4}, (SEND) = {absent:["mapped_hplmn_sst","mapped_hplmn_sd"]}];
   EapMessage eap_message = 6 [(M) = {format: LV_E value_max_octets: 1500}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
@@ -1277,16 +1143,12 @@ message RelayKeyRequest {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   ProSeRelayTransactionIdentity prti = 5 [(M) = {format: V}];
-  RelayKeyRequestParameters relay_key_request_parameters = 6
-      [(M) = {format: LV value_max_octets: 255}];
+  RelayKeyRequestParameters relay_key_request_parameters = 6 [(M) = {format: LV value_max_octets: 255}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -1305,13 +1167,10 @@ message RelayKeyAccept {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   ProSeRelayTransactionIdentity prti = 5 [(M) = {format: V}];
   RelayKeyResponseParameters relay_key_response_parameters = 6 [(M) = {format: LV_E}];
   EapMessage eap_message = 7 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
@@ -1333,13 +1192,10 @@ message RelayKeyReject {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   ProSeRelayTransactionIdentity prti = 5 [(M) = {format: V}];
   EapMessage eap_message = 6 [(O) = {iei: 0x78 format: TLV_E value_max_octets: 1500}];
 
@@ -1360,16 +1216,12 @@ message RelayAuthenticationRequest {
     direction: "network to UE"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   ProSeRelayTransactionIdentity prti = 5 [(M) = {format: V}];
-  EapMessage eap_message = 6
-      [(M) = {format: LV_E value_min_octets: 5}, (SEND) = {member:"value" first_octet:1}];
+  EapMessage eap_message = 6 [(M) = {format: LV_E value_min_octets: 5}, (SEND) = {member:"value" first_octet:1}];
 
   // ProtoBuf field numbers are an ABI namespace independent of NAS IEIs.
   reserved 900 to 999;
@@ -1388,13 +1240,10 @@ message RelayAuthenticationResponse {
     direction: "UE to network"
     significance: "dual"
   };
-  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: EPD}];
-  SecurityHeaderType security_header_type = 2
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: PLAIN}];
-  uint32 spare_half_octet = 3 [features.field_presence = IMPLICIT, (M) = {format: V wire_role: SPARE}];
-  Nas5gmmMessageType message_type = 4
-      [features.field_presence = IMPLICIT, (M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  SecurityHeaderType security_header_type = 2 [(M) = {format: V wire_role: PLAIN}];
+  uint32 spare_half_octet = 3 [(M) = {format: V wire_role: SPARE}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
   ProSeRelayTransactionIdentity prti = 5 [(M) = {format: V}];
   EapMessage eap_message = 6 [(M) = {format: LV_E value_max_octets: 1500}];
 

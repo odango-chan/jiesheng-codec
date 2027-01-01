@@ -1,4 +1,4 @@
-// #34 authoring draft. Use a separate descriptor pool and generated bindings.
+// #34 structural draft. Isolated bindings only. Protocol validation is incomplete.
 // Shared representations for NAS. Occurrence constraints remain at each use.
 edition = "2023";
 

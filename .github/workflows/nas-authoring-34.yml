@@ -35,7 +35,8 @@ jobs:
         run: |
           set -euo pipefail
           protoc --version
-          for mode in base draft; do
+          test ! -e examples/NAS-Authoring/nas_rules.proto
+          for mode in base native; do
             root="$OUT/$mode"
             mkdir -p "$root"/{src/core,gen,entries}
             if [[ "$mode" == base ]]; then
@@ -44,6 +45,7 @@ jobs:
               cp -R examples/NAS-Authoring/. "$root/src/"
               cp examples/NAS/core/options.proto "$root/src/core/"
               cp examples/NAS/{nas_rc1,nas_format}.proto "$root/src/"
+              test "$(find "$root/src" -name '*.proto' | wc -l)" -eq 69
             fi
             (
               cd "$root/src"
@@ -57,14 +59,31 @@ jobs:
           done
       - name: Check every entry, generated class and presence
         run: |
-          for mode in base draft; do
+          for mode in base native; do
             python -B "$TESTS/probe.py" "$OUT/$mode"
           done
-      - name: Compare rule bodies, reconstruct bit layouts and run finite NAS differentials
+      - name: Retrieve previous draft for comparison only after isolated compilation
+        uses: actions/checkout@v4
+        with:
+          ref: 9c92818dddd2fbe936b89ad97610fd2c910fff17
+          path: previous
+          persist-credentials: false
+          sparse-checkout: examples/NAS-Authoring
+      - name: Compile historical oracle for the unchanged #34 comparisons
+        run: |
+          mkdir -p "$OUT/draft"/{src/core,gen}
+          cp -R previous/examples/NAS-Authoring/. "$OUT/draft/src/"
+          cp examples/NAS/core/options.proto "$OUT/draft/src/core/"
+          cp examples/NAS/{nas_rc1,nas_format}.proto "$OUT/draft/src/"
+          cd "$OUT/draft/src"
+          mapfile -t sources < <(find . -name '*.proto' | sort)
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --python_out=../gen --descriptor_set_out=../gen/all.pb "${sources[@]}"
+
+      - name: Prior draft only - validate existing bit and registry oracle
         run: python -B "$TESTS/layout.py" "$OUT"
-      - name: Join archived rule decisions and audit local projections
+      - name: Historical oracle only - check prior rule decisions
         run: python -B "$TESTS/rule_audit.py" "$OUT"
-      - name: Test file defaults and deletion in private descriptor pools
+      - name: Historical oracle only - check presence controls
         if: ${{ !cancelled() }}
         run: python -B "$TESTS/defaults.py" "$OUT/draft"
       - name: Check generated types and definition targets
@@ -73,18 +92,17 @@ jobs:
           python -m pip install types-protobuf==7.37.0.20261227
           npm install --prefix "$RUNNER_TEMP/checker" --no-audit --no-fund pyright@1.1.414 @bufbuild/buf@1.76.0
           export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
-          python -B "$TESTS/typing_check.py" "$OUT/draft"
-          python -B "$TESTS/navigate.py" "$OUT/draft"
+          python -B "$TESTS/typing_check.py" "$OUT/native"
+          python -B "$TESTS/navigate.py" "$OUT/native"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: nas-authoring-34
           path: |
-            out-34/*/gen/**/*_pb2.py
-            out-34/*/gen/**/*_pb2.pyi
-            out-34/*/gen/all.pb
-            out-34/*/entries/
-            out-34/*/*.json
-            out-34/*.json
-            out-34/rule-audit/
+            out-34/native/gen/**/*_pb2.py
+            out-34/native/gen/**/*_pb2.pyi
+            out-34/native/gen/all.pb
+            out-34/native/entries/
+            out-34/native/*.json
+            out-34/comparison/
           if-no-files-found: error

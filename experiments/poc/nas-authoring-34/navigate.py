@@ -152,7 +152,7 @@ def buf(root,k):
                 test('extension',ext.start(1),ext[1])
     c.close()
     print('LSP',k,'buf',dict(counts),flush=True)
-    assert counts['wrapper-hit']==464 and counts['type-hit']==737 and counts['extension-hit']==1608 and counts['enum-hit']==257
+    assert counts['wrapper-hit']==464 and counts['type-hit']==737 and counts['extension-hit']==1496 and counts['enum-hit']==257
     assert all(x.endswith('-hit') for x in counts)
 
 
@@ -167,5 +167,5 @@ if __name__ == '__main__':
         for m in fd.message_type:
             fields.extend(dict(owner=m.name,field=f.name) for f in m.field)
     assert len(fields)==1930
-    py(root,'draft')
-    buf(root,'draft')
+    py(root,root.name)
+    buf(root,root.name)

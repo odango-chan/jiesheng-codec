@@ -1,4 +1,4 @@
-// #34 authoring draft. Use a separate descriptor pool and generated bindings.
+// #34 structural draft. Isolated bindings only. Protocol validation is incomplete.
 // CA 5GS NAS common information element value-part structures (TS 24.501 V19.6.2, clause 9.11.2).
 //
 // Layout follows the reviewed bit diagrams. Retain explicit anchors for exceptions.
@@ -16,7 +16,7 @@ option java_package = "dev.connectionagent.protocol.nas.v1";
 option java_multiple_files = true;
 
 option (MODULE) = {
-  schema_version: "2.4.0-authoring.34"
+  schema_version: "2.4.0-authoring.34-sequence"
   specification: "3GPP TS 24.501 V19.6.2"
   schema_identity: "ca.protocol.nas.v1.nas_common_ies"
   field_number_policy: "Draft numbering follows declaration order and skips reserved numbers. Keep descriptor sets isolated from the original snapshot."
@@ -36,7 +36,7 @@ message AdditionalInformation {
     definition_source: "LCS application (coding depends on the LCS application; TS 24.501 V19.6.2 clause 9.11.2.1 cites no external specification)"
     notes: "Opaque LCS application value framed by the type 4 length octet; no internal NAS bit structure."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-ADDITIONAL-INFORMATION"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -79,7 +79,7 @@ message Dnn {
     definition_source: "3GPP TS 23.003 V19.8.0 clause 9.1 (Structure of APN)"
     notes: "APN value framed by the type 4 length octet; label encoding is delegated to TS 23.003 clause 9.1."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-DNN"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -115,7 +115,7 @@ message EapMessage {
       validator_treatment: NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW
     }
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-EAP-MESSAGE"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -132,7 +132,7 @@ message GprsTimer {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.7.3"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.7.3; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-GPRS_TIMER"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -149,7 +149,7 @@ message GprsTimer2 {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.7.4"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.7.4; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-GPRS_TIMER2"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -166,7 +166,7 @@ message GprsTimer3 {
     definition_source: "3GPP TS 24.008 V19.5.0 clause 10.5.7.4a"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.008 clause 10.5.7.4a; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-GPRS_TIMER3"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -193,8 +193,7 @@ message IntraN1ModeNasTransparentContainer {
   };
   uint32 message_authentication_code = 1 [(COMPONENT) = {bit_width: 32}];
   FiveGCipheringAlgorithm type_of_ciphering_algorithm = 2 [(COMPONENT) = {bit_width: 4}];
-  FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 3
-      [(COMPONENT) = {bit_width: 4}];
+  FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 3 [(COMPONENT) = {bit_width: 4}];
   Boolean kacf = 4;
   Boolean tsc = 5;
   UInt3 key_set_identifier_in_5_g = 6;
@@ -230,14 +229,10 @@ message Snssai {
     value_min_octets: 1
     value_max_octets: 8
   };
-  uint32 sst = 1
-      [(COMPONENT) = {bit_octet: 1 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SST"}];
-  uint32 sd = 2
-      [(O) = {bit_octet: 2 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SD"}];
-  uint32 mapped_hplmn_sst = 3
-      [(O) = {bit_octet: 5 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SST"}];
-  uint32 mapped_hplmn_sd = 4
-      [(O) = {bit_octet: 6 value_source: "wire" delegation_rule_id: "R-DELEGATED-SNSSAI-SD"}];
+  uint32 sst = 1 [(COMPONENT) = {bit_octet: 1 bit_width: 8}];
+  uint32 sd = 2 [(O) = {bit_octet: 2 bit_width: 24}];
+  uint32 mapped_hplmn_sst = 3 [(O) = {bit_octet: 5 bit_width: 8}];
+  uint32 mapped_hplmn_sd = 4 [(O) = {bit_octet: 6 bit_width: 24}];
 
   reserved 5 to 24;
 }
@@ -281,8 +276,7 @@ message S1ModeToN1ModeNasTransparentContainer {
   };
   uint32 message_authentication_code = 1 [(COMPONENT) = {bit_width: 32}];
   FiveGCipheringAlgorithm type_of_ciphering_algorithm = 2 [(COMPONENT) = {bit_width: 4}];
-  FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 3
-      [(COMPONENT) = {bit_width: 4}];
+  FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 3 [(COMPONENT) = {bit_width: 4}];
   UInt3 ncc = 4;
   Boolean tsc = 5;
   UInt3 key_set_identifier_in_5_g = 6;
@@ -303,7 +297,7 @@ message TimeDuration {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.68"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.68; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-TIME_DURATION"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -320,7 +314,7 @@ message UnavailabilityInformation {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.69"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.69; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-UNAVAILABILITY_INFORMATION"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
 
@@ -337,6 +331,6 @@ message UnavailabilityConfiguration {
     definition_source: "3GPP TS 24.301 Release 19 (non-specific reference [15]; exact version not established) clause 9.9.3.70"
     notes: "Delegated value structure: the TS 24.501 clause cites 3GPP TS 24.301 clause 9.9.3.70; only the NAS framing is modelled here."
   };
-  bytes value = 1 [(COMPONENT) = {delegation_rule_id: "R-DELEGATED-UNAVAILABILITY_CONFIGURATION"}];
+  bytes value = 1;
   reserved 2 to 20;
 }
