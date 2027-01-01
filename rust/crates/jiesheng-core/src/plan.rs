@@ -3145,6 +3145,7 @@ fn parse_key_selector(value: &DecodedValue) -> Option<KeySelector> {
 fn lower_table_arm(
     artifact: &str,
     budget: Budget,
+    contract: &SourceContract,
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
 ) -> Result<PrimitiveSpec, DescriptorError> {
@@ -3152,8 +3153,6 @@ fn lower_table_arm(
         || contract_field.proto3_optional
         || contract_field.real_oneof.is_none()
         || contract_field.extendee.is_some()
-        || contract_field.type_ref.is_some()
-        || !matches!(contract_field.kind, FieldKind::Uint32 | FieldKind::Uint64)
     {
         return Err(plan_error(
             artifact,
@@ -3163,66 +3162,26 @@ fn lower_table_arm(
             contract_field.full_name.clone(),
         ));
     }
-    let mut width = None;
-    for option in &source.options.decoded {
-        if option_suffix(&option.extension) != "BITS" {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                contract_field.full_name.clone(),
-            ));
-        }
-        match option.value {
-            DecodedValue::Uint32(value) => width = Some(u64::from(value)),
-            _ => {
-                return Err(plan_error(
-                    artifact,
-                    budget,
-                    Phase::Lower,
-                    Code::InvalidSource,
-                    format!("{}.BITS", contract_field.full_name),
-                ));
-            }
-        }
-    }
-    let width = width.ok_or_else(|| {
-        plan_error(
+    let mut field = contract_field.clone();
+    field.real_oneof = None;
+    let (spec, group_bits) = lower_primitive(artifact, budget, contract, &field, source, false)?;
+    if group_bits.is_some() || spec.at_bit.is_some() {
+        return Err(plan_error(
             artifact,
             budget,
             Phase::Lower,
             Code::UnsupportedRequiredConstruct,
             contract_field.full_name.clone(),
-        )
-    })?;
-    if width == 0 || width > 64 {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::InvalidSource,
-            contract_field.full_name.clone(),
         ));
     }
-    Ok(PrimitiveSpec {
-        field: contract_field.id,
-        name: contract_field.full_name.clone(),
-        width,
-        primitive: PrimitiveType::Unsigned,
-        byte_order: ByteOrder::Big,
-        bit_order: BitOrder::MsbFirst,
-        at_bit: None,
-        constraint: None,
-        enum_id: None,
-        enum_values: Vec::new(),
-    })
+    Ok(spec)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn lower_table_choice(
     artifact: &str,
     budget: Budget,
+    contract: &SourceContract,
     contract_message: &ContractMessage,
     source: &MessageDescriptor,
     oneof: &crate::descriptor::OneofDescriptor,
@@ -3411,7 +3370,8 @@ fn lower_table_choice(
                         contract_message.full_name.clone(),
                     )
                 })?;
-                let spec = lower_table_arm(artifact, budget, contract_field, source_field)?;
+                let spec =
+                    lower_table_arm(artifact, budget, contract, contract_field, source_field)?;
                 if let Some(width) = arm_width {
                     if width != spec.width {
                         return Err(plan_error(
@@ -3488,6 +3448,7 @@ fn lower_table_choice(
 fn lower_inline_choice(
     artifact: &str,
     budget: Budget,
+    contract: &SourceContract,
     contract_message: &ContractMessage,
     source: &MessageDescriptor,
     oneof_index: usize,
@@ -3647,6 +3608,7 @@ fn lower_inline_choice(
         return lower_table_choice(
             artifact,
             budget,
+            contract,
             contract_message,
             source,
             oneof,
@@ -5964,6 +5926,7 @@ fn lower_sequence(
             children.push(lower_inline_choice(
                 artifact,
                 budget,
+                contract,
                 contract_message,
                 source,
                 oneof,

@@ -12371,3 +12371,138 @@ message BooleanTable {
         assert_eq!(encode_steps, expected_encode);
     }
 }
+
+#[test]
+fn c4_table_value_arms_support_scalar_kinds_and_layouts() {
+    let enum_source = r#"syntax = "proto3";
+package pta;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pta.EnumArm"
+  SET: { NAME: "colors" WIDTH: 8 ROW: { ID: "red" KEY: 1 MEMBER: 2 } }
+};
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+}
+message EnumArm {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "colors" KEY: { REF: "key" } };
+    Color color = 2 [(codec.BITS) = 8, (codec.LAYOUT) = { LSB_FIRST: true }];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(enum_source);
+    let message = plan.contract.message("pta.EnumArm").unwrap();
+    let color_id = plan.contract.enum_by_name("pta.Color").unwrap().id;
+    let (key, color) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0xA0], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(color),
+        Some(&Presence::Present(Value::Enum {
+            enum_id: color_id,
+            number: 1
+        }))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 25);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(color, Value::enum_number(color_id, 1));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xA0]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 26);
+
+    let bool_source = r#"syntax = "proto3";
+package pta;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pta.BooleanArm"
+  SET: { NAME: "bools" WIDTH: 8 ROW: { ID: "on" KEY: 1 MEMBER: 2 } }
+};
+message BooleanArm {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "bools" KEY: { REF: "key" } };
+    bool flag = 2 [(codec.BITS) = 1];
+  }
+  uint32 tail = 3 [(codec.BITS) = 7];
+}
+"#;
+    let (bytes, plan) = authoring_plan(bool_source);
+    let message = plan.contract.message("pta.BooleanArm").unwrap();
+    let (key, flag, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(flag),
+        Some(&Presence::Present(Value::Bool(true)))
+    );
+    let boolean_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(boolean_decode_steps, 26);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(flag, Value::Bool(true));
+    input.insert(tail, Value::uint(7, 0x2A).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA]);
+    let boolean_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(boolean_encode_steps, 27);
+
+    let signed_source = r#"syntax = "proto3";
+package pta;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pta.SignedArm"
+  SET: { NAME: "signedarms" WIDTH: 8 ROW: { ID: "value" KEY: 1 MEMBER: 2 } }
+};
+message SignedArm {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "signedarms" KEY: { REF: "key" } };
+    sint32 value = 2 [(codec.BITS) = 8, (codec.INTEGER) = { SIGNED_RANGE: { MIN: -2 MAX: 2 } }];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(signed_source);
+    let message = plan.contract.message("pta.SignedArm").unwrap();
+    let (key, value) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0xFE], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::sint(8, -2).unwrap()))
+    );
+    let signed_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(signed_decode_steps, 25);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(value, Value::sint(8, -2).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xFE]);
+    let signed_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(signed_encode_steps, 26);
+}
