@@ -79,6 +79,135 @@ theorem compileFrom_mem {specs : List (RowSpec ws X)} {i : Nat}
     · obtain ⟨t,ht,htests,hedge⟩ := ih (i := i+1) h
       exact ⟨t,by simp [ht],htests,hedge⟩
 
+theorem compileFrom_lookup {specs : List (RowSpec ws X)} {i j : Nat}
+    {r : ObjectRows.Rule X} (h : (compileFrom i specs)[j]? = some r) :
+    ∃ s, specs[j]? = some s ∧ r.entry.id = i + j ∧ r.tests = s.tests ∧
+      r.entry.owner = s.owner ∧ r.entry.frame = s.frame ∧
+      r.entry.edge = s.edge ∧ r.entry.accepts = s.accepts := by
+  induction specs generalizing i j with
+  | nil => simp [compileFrom] at h
+  | cons s ss ih =>
+    cases j with
+    | zero =>
+        simp only [compileFrom,List.getElem?_cons_zero,Option.some.injEq] at h
+        subst r
+        exact ⟨s,rfl,by simp,rfl,rfl,rfl,rfl,rfl⟩
+    | succ j =>
+        simp only [compileFrom,List.getElem?_cons_succ] at h
+        obtain ⟨t,ht,hid,htests,howner,hframe,hedge,haccept⟩ :=
+          ih (i := i+1) (j := j) h
+        refine ⟨t,?_,?_,htests,howner,hframe,hedge,haccept⟩
+        · simpa using ht
+        · rw [hid]
+          omega
+
+theorem compile_lookup {specs : List (RowSpec ws X)} {j : Nat} {r : ObjectRows.Rule X}
+    (h : (compile specs)[j]? = some r) :
+    ∃ s, specs[j]? = some s ∧ r.entry.id = j ∧ r.tests = s.tests ∧
+      r.entry.owner = s.owner ∧ r.entry.frame = s.frame ∧
+      r.entry.edge = s.edge ∧ r.entry.accepts = s.accepts := by
+  simpa [compile] using compileFrom_lookup (i := 0) h
+
+theorem compileFrom_ids_lt {specs : List (RowSpec ws X)} {i j : Nat}
+    (h : j ∈ (compileFrom i specs).map (fun r => r.entry.id)) :
+    j < i + specs.length := by
+  induction specs generalizing i with
+  | nil => simp [compileFrom] at h
+  | cons s ss ih =>
+    simp only [compileFrom,List.map_cons,List.mem_cons] at h
+    rcases h with rfl | h
+    · simp only [List.length_cons]
+      omega
+    · have := ih (i := i+1) h
+      simp only [List.length_cons] at this ⊢
+      omega
+
+theorem ordered_test_some (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (r : RowOptions.Row)
+    (hr : r ∈ t.ordered) :
+    (TableKeys.ordinary t.widths r.key r.mask).isSome = true := by
+  have adm := ObjectSets.table_admission a site n keys xs t ht
+  obtain ⟨_,_,_,perm,keyOK⟩ := adm
+  have hmem := (perm.mem_iff).mp hr
+  obtain ⟨hsrc,hnon⟩ := List.mem_filter.mp hmem
+  have hfalse : r.otherwiseFlag.getD false = false := by
+    simpa using hnon
+  have hk := (keyOK r hsrc).2
+  unfold RowOptions.keyOK at hk
+  rw [hfalse] at hk
+  exact hk
+
+structure Lowering (ws : List Nat) (X : Type) (t : ObjectSets.Table) where
+  arm : Inverse.Arm
+  owner : RowOptions.Row → List Nat
+  frame : RowOptions.Row → Option Nat
+  edge : RowOptions.Row → Inverse.Edge
+  accepts : RowOptions.Row → X → Prop
+  edgeOK : ∀ r ∈ t.ordered, (edge r).action = .value arm ∧ (edge r).writable = true
+  fallbackSource : Option RowOptions.Row
+  fallbackSourceEq : fallbackSource = t.otherwiseRows.head?
+  fallback : Option (ObjectRows.Entry X)
+  fallbackBuild : fallbackSource.bind
+      (fun r => some ⟨t.ordered.length,owner r,frame r,edge r,accepts r⟩) = fallback
+  fallbackOK : ∀ r, fallbackSource = some r →
+    (edge r).action = .value arm ∧ (edge r).writable = true
+
+noncomputable def specOf (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t)
+    (L : Lowering t.widths X t) (r : RowOptions.Row) (hr : r ∈ t.ordered) :
+    RowSpec t.widths X :=
+  let h := ordered_test_some a site n keys xs t ht r hr
+  let ts := Classical.choose (Option.isSome_iff_exists.mp h)
+  { row := r
+    tests := ts
+    testExact := Classical.choose_spec (Option.isSome_iff_exists.mp h)
+    owner := L.owner r
+    frame := L.frame r
+    edge := L.edge r
+    accepts := L.accepts r }
+
+noncomputable def specsOf (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t) :
+    List (RowSpec t.widths X) :=
+  t.ordered.attach.map fun r => specOf a site n keys xs t ht L r.1 r.2
+
+theorem specsOf_rows (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t) :
+    (specsOf (X := X) a site n keys xs t ht L).map RowSpec.row = t.ordered := by
+  simp [specsOf,specOf]
+
+theorem specsOf_edge (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (r : RowSpec t.widths X) (hr : r ∈ specsOf (X := X) a site n keys xs t ht L) :
+    r.edge = L.edge r.row := by
+  simp only [specsOf,List.mem_map] at hr
+  obtain ⟨a,ha,rfl⟩ := hr
+  simp [specOf]
+
+theorem specsOf_edgeOK (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t) :
+    ∀ s ∈ specsOf (X := X) a site n keys xs t ht L,
+      s.edge.action = .value L.arm ∧ s.edge.writable = true := by
+  intro s hs
+  have hrowmem : s.row ∈ t.ordered := by
+    have hmem : s.row ∈ (specsOf (X := X) a site n keys xs t ht L).map RowSpec.row :=
+      List.mem_map.mpr ⟨s,hs,rfl⟩
+    simpa [specsOf_rows (X := X) a site n keys xs t ht L] using hmem
+  rw [specsOf_edge a site n keys xs t ht L s hs]
+  exact L.edgeOK s.row hrowmem
+
+theorem specsOf_length (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t) :
+    (specsOf (X := X) a site n keys xs t ht L).length = t.ordered.length := by
+  simp [specsOf]
+
 theorem compiled_send_admitted (specs : List (RowSpec ws X))
     (dom : List ObjectRows.Key) (arm : Inverse.Arm)
     (evidence : ObjectRows.Key → Bool)
@@ -112,6 +241,113 @@ theorem compiled_send_admitted (specs : List (RowSpec ws X))
     · intro e he
       contradiction
   exact ⟨⟨hRows,hIds,hDom,hEv,hArm⟩,hWrite⟩
+
+theorem compiled_send_admitted_fb (specs : List (RowSpec ws X))
+    (fb : Option (ObjectRows.Entry X)) (dom : List ObjectRows.Key)
+    (arm : Inverse.Arm) (evidence : ObjectRows.Key → Bool)
+    (hDom : ObjectRows.DomainSound ws dom)
+    (hEv : ObjectRows.EvidenceSound ws evidence)
+    (hEdge : ∀ s ∈ specs, s.edge.action = .value arm ∧ s.edge.writable = true)
+    (hFbId : ∀ e, fb = some e → e.id = specs.length)
+    (hFbEdge : ∀ e, fb = some e →
+      e.edge.action = .value arm ∧ e.edge.writable = true) :
+    ObjectRows.SendAdmitted ws (compile specs) fb dom arm evidence := by
+  have hRows : ObjectRows.RowsFits ws (compile specs) := by
+    intro r hr
+    obtain ⟨s,hs,htests,_⟩ := compileFrom_mem (i := 0) hr
+    rw [htests]
+    exact mask_fits_ordinary s.testExact
+  have hIds : ObjectRows.IdsDistinct (compile specs) fb := by
+    refine ⟨compile_ids_nodup specs,?_⟩
+    intro r hr e he
+    have hid := hFbId e he
+    have hmem : r.entry.id ∈ (compile specs).map (fun r => r.entry.id) :=
+      List.mem_map.mpr ⟨r,hr,rfl⟩
+    have hlt : r.entry.id < specs.length := by
+      have := compileFrom_ids_lt (specs := specs) (i := 0) (j := r.entry.id) (by simpa [compile] using hmem)
+      simpa using this
+    omega
+  have hArm : ObjectRows.ArmBound (compile specs) fb arm := by
+    constructor
+    · intro r hr
+      obtain ⟨s,hs,_,hedge⟩ := compileFrom_mem (i := 0) hr
+      rw [hedge]
+      exact (hEdge s hs).1
+    · intro e he
+      exact (hFbEdge e he).1
+  have hWrite : ObjectRows.WritableRows (compile specs) fb := by
+    constructor
+    · intro r hr
+      obtain ⟨s,hs,_,hedge⟩ := compileFrom_mem (i := 0) hr
+      rw [hedge]
+      exact (hEdge s hs).2
+    · intro e he
+      exact (hFbEdge e he).2
+  exact ⟨⟨hRows,hIds,hDom,hEv,hArm⟩,hWrite⟩
+
+theorem specsOf_send_admitted (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (dom : List ObjectRows.Key) (evidence : ObjectRows.Key → Bool)
+    (hDom : ObjectRows.DomainSound t.widths dom)
+    (hEv : ObjectRows.EvidenceSound t.widths evidence) :
+    ObjectRows.SendAdmitted t.widths
+      (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback dom L.arm evidence := by
+  apply compiled_send_admitted_fb
+  · exact hDom
+  · exact hEv
+  · exact specsOf_edgeOK a site n keys xs t ht L
+  · intro e he
+    cases hs : L.fallbackSource with
+    | none =>
+        have hb : L.fallback = none := by
+          simpa [hs] using L.fallbackBuild.symm
+        rw [hb] at he
+        contradiction
+    | some r =>
+        have hb : some (⟨t.ordered.length,L.owner r,L.frame r,L.edge r,
+            L.accepts r⟩ : ObjectRows.Entry X) = L.fallback := by
+          simpa [hs] using L.fallbackBuild
+        have he' : (⟨t.ordered.length,L.owner r,L.frame r,L.edge r,
+            L.accepts r⟩ : ObjectRows.Entry X) = e := Option.some.inj (hb.trans he)
+        rw [← he',specsOf_length]
+  · intro e he
+    cases hs : L.fallbackSource with
+    | none =>
+        have hb : L.fallback = none := by
+          simpa [hs] using L.fallbackBuild.symm
+        rw [hb] at he
+        contradiction
+    | some r =>
+        have hb : some (⟨t.ordered.length,L.owner r,L.frame r,L.edge r,
+            L.accepts r⟩ : ObjectRows.Entry X) = L.fallback := by
+          simpa [hs] using L.fallbackBuild
+        have he' : (⟨t.ordered.length,L.owner r,L.frame r,L.edge r,
+            L.accepts r⟩ : ObjectRows.Entry X) = e := Option.some.inj (hb.trans he)
+        rw [← he']
+        exact L.fallbackOK r hs
+
+theorem specsOf_evaluation_contract (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (dom : List ObjectRows.Key) (evidence : ObjectRows.Key → Bool)
+    (hDom : ObjectRows.DomainSound t.widths dom)
+    (hEv : ObjectRows.EvidenceSound t.widths evidence)
+    (child : ObjectRows.Entry X → X → Bool) (s : BoundRows.Instance X)
+    (body : ∀ e x, child e x = true ↔ e.accepts x)
+    (supplied : BoundRows.Supplied dom evidence s) :
+    BoundRows.evaluate t.widths
+        (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback child s = true ↔
+      s.bodies s.whereAt = none ∨
+      ∃ k x e, s.bodies s.whereAt = some x ∧ s.keys s.whereAt = some k ∧
+        ObjectRows.within t.widths k = true ∧
+        ObjectRows.lookup t.widths
+          (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback (some k) =
+            .chosen e ∧ ObjectRows.Payload x e := by
+  exact (BoundRows.admitted_execution_contract t.widths
+    (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback
+    dom L.arm evidence (specsOf_send_admitted a site n keys xs t ht L dom evidence hDom hEv)
+    child s body supplied).2.2.1
 
 theorem compiled_evaluation_contract (specs : List (RowSpec ws X))
     (dom : List ObjectRows.Key) (arm : Inverse.Arm)
