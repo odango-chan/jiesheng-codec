@@ -1705,7 +1705,18 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             max_physical,
             ..
         } => max_physical.checked_mul(*element_bits),
-        PlanNode::RepeatedPrefixedMessage { .. } => None,
+        PlanNode::RepeatedPrefixedMessage {
+            prefix_bits,
+            extra_bits,
+            max_octets,
+            max_physical,
+            ..
+        } => {
+            let item_bits = prefix_bits
+                .checked_add(max_octets.checked_mul(8)?)?
+                .checked_add(*extra_bits)?;
+            max_physical.checked_mul(item_bits)
+        }
         PlanNode::RepeatedScalar(spec) => {
             let body = spec.max_physical.checked_mul(spec.element.width)?;
             match spec.termination {
@@ -2920,16 +2931,21 @@ fn decode_node<'p, 'root>(
             extra_bits,
             min_octets,
             max_octets,
+            min_physical,
+            max_physical,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
             let mut items = Vec::new();
             while call.cursor_pos().0 < frame.region().end().0 {
+                let item_start = call.cursor_pos();
+                if items.len() as u64 >= *max_physical {
+                    return Err(fail(call, &site, Code::InvalidCount, Some(item_start)));
+                }
                 if let Err(diagnostic) = call.charge_steps(site, 1) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                let item_start = call.cursor_pos();
                 let length = match call.read_bits(frame, site, *prefix_bits) {
                     Ok(length) => length,
                     Err(diagnostic) => {
@@ -2972,7 +2988,9 @@ fn decode_node<'p, 'root>(
                     )
                 })?;
                 let mut local = FieldMap::default();
-                local.insert(*length_field, Presence::Present(length_value));
+                if let Some(length_field) = length_field {
+                    local.insert(*length_field, Presence::Present(length_value));
+                }
                 let call_site = named_site(plan, name, next_event(event));
                 call.with_child_exec(
                     frame,
@@ -2983,10 +3001,21 @@ fn decode_node<'p, 'root>(
                     },
                     |diagnostic, budget| exec_error(diagnostic, budget),
                 )?;
+                if call.cursor_pos().0 <= item_start.0 {
+                    return Err(fail(call, &site, Code::InvalidLength, Some(item_start)));
+                }
                 items.push(Value::Message {
                     message_id: *message,
                     fields: local,
                 });
+            }
+            if (items.len() as u64) < *min_physical {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidLength,
+                    Some(BitOffset(call.cursor_pos().0)),
+                ));
             }
             fields.insert(
                 *field,
@@ -5659,6 +5688,8 @@ fn encode_node<'p, 'root>(
             extra_bits,
             min_octets,
             max_octets,
+            min_physical,
+            max_physical,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -5679,6 +5710,22 @@ fn encode_node<'p, 'root>(
                     call,
                     &site,
                     Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                ));
+            }
+            if (items.len() as u64) < *min_physical {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                ));
+            }
+            if (items.len() as u64) > *max_physical {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidCount,
                     Some(BitOffset(*offset)),
                 ));
             }
@@ -5703,25 +5750,29 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(*offset)),
                     ));
                 }
-                let supplied_length = match item_fields.get(*length_field) {
-                    Some(Presence::Present(Value::UInt { width, value }))
-                        if u64::from(*width) == *prefix_bits =>
-                    {
-                        Some(*value)
+                let supplied_length = if let Some(length_field) = length_field {
+                    match item_fields.get(*length_field) {
+                        Some(Presence::Present(Value::UInt { width, value }))
+                            if u64::from(*width) == *prefix_bits =>
+                        {
+                            Some(*value)
+                        }
+                        Some(Presence::Present(_)) => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidStructuredValue,
+                                Some(BitOffset(*offset)),
+                            ));
+                        }
+                        _ => None,
                     }
-                    Some(Presence::Present(_)) => {
-                        return Err(fail(
-                            call,
-                            &site,
-                            Code::InvalidStructuredValue,
-                            Some(BitOffset(*offset)),
-                        ));
-                    }
-                    _ => None,
+                } else {
+                    None
                 };
                 let mut item_values = BTreeMap::new();
                 for (id, presence) in item_fields.iter() {
-                    if id == length_field {
+                    if length_field.is_some_and(|field| id == &field) {
                         continue;
                     }
                     if let Presence::Present(value) = presence {

@@ -16323,6 +16323,102 @@ message Item {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
 
+#[test]
+fn c6_end_terminated_prefixed_message_list_round_trips_heterogeneous_items() {
+    let source = r#"syntax = "proto3";
+package prp;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prp.PrefixedItemList" };
+message PrefixedItemList {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.FRAME) = { PREFIX_BITS: 8 },
+    (codec.SEQUENCE_OF) = { END: true MAX_PHYSICAL: 3 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  bytes payload = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prp.PrefixedItemList").unwrap();
+    let item = plan.contract.message("prp.Item").unwrap();
+    let list_field = list.fields[0].id;
+    let payload = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |payload_bytes: Vec<u8>| {
+        let mut fields = FieldMap::default();
+        fields.insert(payload, Presence::Present(Value::Bytes(payload_bytes)));
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0xAA, 0x03, 0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(56));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::Repeated {
+            field: list_field,
+            items: vec![make_item(vec![0xAA]), make_item(vec![0xAA, 0xBB])]
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(vec![0xAA]), make_item(vec![0xAA, 0xBB])],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(
+        encoded.bytes,
+        vec![0x02, 0x01, 0xAA, 0x03, 0x02, 0xAA, 0xBB]
+    );
+
+    let mut too_many = EncodeInput::new();
+    too_many.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![
+                make_item(vec![0xAA]),
+                make_item(vec![0xAA]),
+                make_item(vec![0xAA]),
+                make_item(vec![0xAA]),
+            ],
+        ),
+    );
+    let error = encode_plan(&plan, &too_many, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+
+    let mut empty = EncodeInput::new();
+    empty.insert(list_field, Value::repeated(list_field, Vec::new()));
+    let error = encode_plan(&plan, &empty, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    let error = decode_plan(&plan, &[], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+
+    let allow_empty = source.replace("END: true", "END: true ALLOW_EMPTY: true");
+    let bytes = compile_authoring(&allow_empty);
+    let error = PlanStore::default()
+        .load(
+            "empty-prefixed-message-list.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
 fn nas_entry_descriptor(name: &str) -> Vec<u8> {
     let root = repo_root();
     let dir = temp_dir("nas-entry");

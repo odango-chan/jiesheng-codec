@@ -80,11 +80,13 @@ pub struct RepeatedPrefixedMessageSpec {
     pub field: FieldId,
     pub message: crate::value::MessageId,
     pub name: String,
-    pub length_field: FieldId,
+    pub length_field: Option<FieldId>,
     pub prefix_bits: u64,
     pub extra_bits: u64,
     pub min_octets: u64,
     pub max_octets: u64,
+    pub min_physical: u64,
+    pub max_physical: u64,
     pub body: Box<CheckedNode>,
 }
 

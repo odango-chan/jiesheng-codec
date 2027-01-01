@@ -15,8 +15,9 @@ use crate::ir::{
     ArithmeticOp, BitStringSpec, BoolExpr, CheckOperand, CheckTest, CheckedIr, CheckedMessage,
     CheckedNode, ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec,
     InlineChoiceSpec, LengthOctetsSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec,
-    PrimitiveType, RepeatTermination, RepeatedMessageSpec, RepeatedScalarSpec, RestOctetsSpec,
-    ScalarConstraint, SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
+    PrimitiveType, RepeatTermination, RepeatedMessageSpec, RepeatedPrefixedMessageSpec,
+    RepeatedScalarSpec, RestOctetsSpec, ScalarConstraint, SequenceTail, TableArmSpec,
+    TableChoiceArm, TableChoiceSpec, TableSelector,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -135,11 +136,13 @@ pub enum PlanNode {
         field: crate::value::FieldId,
         message: crate::value::MessageId,
         name: String,
-        length_field: crate::value::FieldId,
+        length_field: Option<crate::value::FieldId>,
         prefix_bits: u64,
         extra_bits: u64,
         min_octets: u64,
         max_octets: u64,
+        min_physical: u64,
+        max_physical: u64,
         body: NodeId,
     },
     PaddingBits {
@@ -5853,6 +5856,11 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
     }
 }
 
+enum LoweredRepeatedMessage {
+    Fixed(RepeatedMessageSpec),
+    Prefixed(RepeatedPrefixedMessageSpec),
+}
+
 fn lower_repeated_message(
     artifact: &str,
     budget: Budget,
@@ -5860,7 +5868,7 @@ fn lower_repeated_message(
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     tables: &BTreeMap<String, TableSpec>,
-) -> Result<Option<RepeatedMessageSpec>, DescriptorError> {
+) -> Result<Option<LoweredRepeatedMessage>, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Repeated
         || contract_field.kind != FieldKind::Message
     {
@@ -6036,42 +6044,111 @@ fn lower_repeated_message(
         None,
         &[],
     )?;
-    let CheckedNode::MessageCall { region_bits, .. } = &child else {
-        return Err(plan_error(
+    match child {
+        CheckedNode::MessageCall {
+            message: call_message,
+            full_name,
+            region_bits,
+            rest_reserve_bits,
+            body,
+        } => {
+            if region_bits == 0 || max_physical.checked_mul(region_bits).is_none() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            Ok(Some(LoweredRepeatedMessage::Fixed(RepeatedMessageSpec {
+                field: contract_field.id,
+                message,
+                name: contract_field.full_name.clone(),
+                element_bits: region_bits,
+                max_physical,
+                body: Box::new(CheckedNode::MessageCall {
+                    message: call_message,
+                    full_name,
+                    region_bits,
+                    rest_reserve_bits,
+                    body,
+                }),
+            })))
+        }
+        CheckedNode::PrefixedMessageCall {
+            prefix_bits,
+            unit_bits,
+            included_bits,
+            region_bits,
+            body,
+            ..
+        } if unit_bits == 8 && included_bits == 0 => {
+            let (min_octets, max_octets) = match region_bits {
+                Some(bits) if bits > 0 && bits % 8 == 0 => (bits / 8, bits / 8),
+                Some(_) => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                None => (
+                    0,
+                    if prefix_bits == 64 {
+                        u64::MAX
+                    } else {
+                        (1u64 << prefix_bits) - 1
+                    },
+                ),
+            };
+            let Some(item_bits) = max_octets
+                .checked_mul(8)
+                .and_then(|bits| prefix_bits.checked_add(bits))
+            else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ArithmeticOverflow,
+                    contract_field.full_name.clone(),
+                ));
+            };
+            if max_physical.checked_mul(item_bits).is_none() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ArithmeticOverflow,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            Ok(Some(LoweredRepeatedMessage::Prefixed(
+                RepeatedPrefixedMessageSpec {
+                    field: contract_field.id,
+                    message,
+                    name: contract_field.full_name.clone(),
+                    length_field: None,
+                    prefix_bits,
+                    extra_bits: 0,
+                    min_octets,
+                    max_octets,
+                    min_physical: 1,
+                    max_physical,
+                    body,
+                },
+            )))
+        }
+        _ => Err(plan_error(
             artifact,
             budget,
             Phase::Lower,
             Code::UnsupportedRequiredConstruct,
             contract_field.full_name.clone(),
-        ));
-    };
-    let element_bits = *region_bits;
-    if element_bits == 0 {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            contract_field.full_name.clone(),
-        ));
+        )),
     }
-    if max_physical.checked_mul(element_bits).is_none() {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::ArithmeticOverflow,
-            contract_field.full_name.clone(),
-        ));
-    }
-    Ok(Some(RepeatedMessageSpec {
-        field: contract_field.id,
-        message,
-        name: contract_field.full_name.clone(),
-        element_bits,
-        max_physical,
-        body: Box::new(child),
-    }))
 }
 
 fn lower_repeated_scalar(
@@ -7491,7 +7568,14 @@ fn lower_sequence(
                     contract_field.full_name.clone(),
                 ));
             }
-            children.push(CheckedNode::RepeatedMessage(repeated));
+            match repeated {
+                LoweredRepeatedMessage::Fixed(repeated) => {
+                    children.push(CheckedNode::RepeatedMessage(repeated));
+                }
+                LoweredRepeatedMessage::Prefixed(repeated) => {
+                    children.push(CheckedNode::RepeatedPrefixedMessage(repeated));
+                }
+            }
             presence_fields.insert(
                 short_field_name(&contract_field.name).to_string(),
                 contract_field.id,
@@ -8775,6 +8859,8 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 extra_bits: spec.extra_bits,
                 min_octets: spec.min_octets,
                 max_octets: spec.max_octets,
+                min_physical: spec.min_physical,
+                max_physical: spec.max_physical,
                 body,
             });
             id
