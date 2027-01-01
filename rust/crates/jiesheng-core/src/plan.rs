@@ -3934,7 +3934,6 @@ fn lower_table_choice(
         (selectors, selector_name, None)
     };
     let mut arm_specs: BTreeMap<u32, TableArmSpec> = BTreeMap::new();
-    let mut arm_width = None;
     let mut rows = Vec::new();
     for row in &table.rows {
         let spec = if let Some(member) = row.member {
@@ -3984,19 +3983,6 @@ fn lower_table_choice(
                     tables,
                     preceding_suffixes,
                 )?;
-                if let Some(width) = arm_width {
-                    if width != spec.width() {
-                        return Err(plan_error(
-                            artifact,
-                            budget,
-                            Phase::Lower,
-                            Code::UnsupportedRequiredConstruct,
-                            contract_field.full_name.clone(),
-                        ));
-                    }
-                } else {
-                    arm_width = Some(spec.width());
-                }
                 arm_specs.insert(member, spec.clone());
                 Some(spec)
             }

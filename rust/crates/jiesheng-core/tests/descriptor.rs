@@ -16266,17 +16266,50 @@ message ChildB { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) 
         r#"ChildA a = 2 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }]"#,
         r#"ChildA a = 2 [(codec.FRAME) = { PREFIX_BITS: 8 }]"#,
     );
-    let variable_bytes = compile_authoring(&unequal);
-    let error = PlanStore::default()
-        .load(
-            "message-arm-variable.pb",
-            &variable_bytes,
-            roomy_limits(variable_bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
-    assert_eq!(error.path, "pmltpm.Outer.b");
+    let (bytes, plan) = authoring_plan(&unequal);
+    let outer = plan.contract.message("pmltpm.Outer").unwrap();
+    let key = outer.fields[0].id;
+    let a_value = plan.contract.message("pmltpm.ChildA").unwrap().fields[0].id;
+    let b_value = plan.contract.message("pmltpm.ChildB").unwrap().fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a_value),
+        Some(&Presence::Present(Value::UInt {
+            width: 16,
+            value: 0xAABB
+        }))
+    );
+
+    let decoded = decode_plan(&plan, &[0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b_value),
+        Some(&Presence::Present(Value::UInt {
+            width: 16,
+            value: 0xAABB
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(a_value, Value::uint(16, 0xAABB).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0xAA, 0xBB]);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 2).unwrap());
+    input.insert(b_value, Value::uint(16, 0xAABB).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xAA, 0xBB]);
 }
 
 #[test]
@@ -16625,16 +16658,30 @@ message ChildB {
         "uint32 value = 1 [(codec.BITS) = 8];",
         "uint32 value = 1 [(codec.BITS) = 16];",
     );
-    let bytes = compile_authoring(&unequal);
-    let error = PlanStore::default()
-        .load(
-            "unequal-prefixed-message-arm.pb",
-            &bytes,
-            roomy_limits(bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    let (bytes, plan) = authoring_plan(&unequal);
+    let outer = plan.contract.message("pmx.Outer").unwrap();
+    let child_b = plan.contract.message("pmx.ChildB").unwrap();
+    let (key, b_value) = (outer.fields[0].id, child_b.fields[0].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b_value),
+        Some(&Presence::Present(Value::UInt {
+            width: 16,
+            value: 0xAABB
+        }))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 2).unwrap());
+    input.insert(b_value, Value::uint(16, 0xAABB).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x02, 0xAA, 0xBB]);
 }
 
 #[test]
