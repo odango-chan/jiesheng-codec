@@ -329,6 +329,7 @@ def compare(types):
     def plain(obj):
         return MessageToDict(obj,preserving_proto_field_name=True,use_integers_for_enums=True)
     rows=[]
+    audit=[]
     graph={}
     for k,m in old.items():
         current=products[k]
@@ -425,8 +426,12 @@ def compare(types):
             rec['evidence']=' | '.join(tests)
             rec['unproven']=' | '.join(sorted(set(p)-{'bit_width','iei','format','count_source_field',
                                                         'discriminator','iei_width_bits'})) if k not in roots else ''
+            if rec['unproven']:
+                audit.append(dict(owner=k,field=name,old_role=role,old_number=f.number,properties=p,
+                                  unchecked=rec['unproven'].split(' | ')))
             if comp and rec['unproven']:
                 s['annotations_with_unchecked_properties']+=1
+    (report/'attribute-input.json').write_text(json.dumps(audit,sort_keys=True,indent=2))
     print('PB comparison',dict(s),flush=True)
     assert (s['historical'],s['annotations'],s['widths'],s['count_match'])==(1973,553,370,32)
     assert (s['width_inputs'],s['branch_specific_width'],s['variable_spare'])==(372,1,1)
