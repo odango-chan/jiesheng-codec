@@ -13810,3 +13810,54 @@ message SpanCase {
     let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(encode_steps, 31);
 }
+
+#[test]
+fn af2_span_carriers_accept_nonnegative_signed_types() {
+    let source = span_subset_source().replace("optional uint32 n", "optional sint32 n");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("ps.Span").unwrap();
+    let (n, body) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x12, 0x34], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(n),
+        Some(&Presence::Present(Value::sint(8, 3).unwrap()))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 25);
+
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::bytes_value(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0x12, 0x34]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 25);
+
+    let source = span_case_source().replace("optional uint32 n", "optional sint32 n");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("psc.SpanCase").unwrap();
+    let (n, body) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x07, 0xFF], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(n),
+        Some(&Presence::Present(Value::sint(8, 3).unwrap()))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 32);
+
+    let mut input = EncodeInput::new();
+    input.insert(body, Value::uint(8, 7).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 31);
+}

@@ -2276,6 +2276,9 @@ fn lower_carrier_spec(
     }
     let primitive = match contract_field.kind {
         FieldKind::Uint32 | FieldKind::Uint64 => PrimitiveType::Unsigned,
+        FieldKind::Int32 | FieldKind::Int64 | FieldKind::Sint32 | FieldKind::Sint64 => {
+            PrimitiveType::Signed
+        }
         _ => {
             return Err(plan_error(
                 artifact,
