@@ -600,3 +600,6 @@ audit(dest, before, types, new, parse_rule, emit_rule)
 
 from component_audit import audit as check_components
 check_components(out, dest, before, types, new)
+
+from residual import audit as check_remaining
+check_remaining(out, dest, new)
