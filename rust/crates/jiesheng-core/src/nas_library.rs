@@ -8,7 +8,7 @@ use crate::contract::{ContractField, SourceContract, TypeRef};
 use crate::descriptor::{DecodedValue, FieldKind, MessageDescriptor, OptionsBag};
 use crate::ir::{
     CheckedNode, EnumWireValue, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType,
-    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec,
+    RestOctetsSpec, SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec,
 };
 use crate::value::FieldId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -95,7 +95,8 @@ type SharedHeaderFields<'a> = (u64, Vec<(u64, &'a NasField, &'a ContractField)>)
 pub struct NasMessage {
     pub full_name: String,
     pub name: String,
-    pub message_type_code: u64,
+    pub message_type_code: Option<u64>,
+    pub envelope_role: Option<i32>,
     pub extended_protocol_discriminator: u64,
     pub direction: String,
     pub fields: Vec<NasField>,
@@ -275,9 +276,18 @@ pub fn inspect(
         .filter(|direction| !direction.is_empty())
         .ok_or_else(|| error("missing_message_direction", root))?
         .to_string();
-    let message_type_code = uint_field(message_fields, "message_type_code", root)?
-        .filter(|value| *value <= 0xff)
-        .ok_or_else(|| error("invalid_message_type_code", root))?;
+    let envelope_role = option(&source.options, "ca.protocol.nas.ENVELOPE")
+        .map(|envelope| {
+            let fields = fields_of(envelope)?;
+            enum_field(fields, "role", root)?.ok_or_else(|| error("missing_envelope_role", root))
+        })
+        .transpose()?;
+    let message_type_code = match uint_field(message_fields, "message_type_code", root)? {
+        Some(value) if value <= 0xff => Some(value),
+        Some(_) => return Err(error("invalid_message_type_code", root)),
+        None if envelope_role.is_some() => None,
+        None => return Err(error("invalid_message_type_code", root)),
+    };
     let extended_protocol_discriminator =
         uint_field(message_fields, "extended_protocol_discriminator", root)?
             .filter(|value| *value <= 0xff)
@@ -338,6 +348,7 @@ pub fn inspect(
             full_name: root.to_string(),
             name,
             message_type_code,
+            envelope_role,
             extended_protocol_discriminator,
             direction,
             fields,
@@ -524,11 +535,264 @@ fn single_leaf_v(contract: &SourceContract, field: &ContractField) -> Option<Pri
     primitive(contract, contract_leaf, width, None)
 }
 
+#[derive(Clone, Debug)]
+struct NasEnvelope {
+    role: i32,
+    boundary: i32,
+    payload: String,
+    min_octets: u64,
+    max_octets: u64,
+    selectors: Vec<(String, Vec<String>)>,
+}
+
+fn envelope_metadata(
+    contract: &SourceContract,
+    root: &str,
+) -> Result<Option<NasEnvelope>, NasLibraryError> {
+    let contract_message = contract
+        .messages
+        .iter()
+        .find(|message| message.full_name == root)
+        .ok_or_else(|| lower_error("missing_contract_message", root))?;
+    let file = contract
+        .descriptor
+        .files
+        .iter()
+        .find(|file| file.name == contract_message.file)
+        .ok_or_else(|| lower_error("missing_root_file", root))?;
+    let source = find_message(&file.messages, root)
+        .ok_or_else(|| lower_error("missing_source_message", root))?;
+    let Some(envelope) = option(&source.options, "ca.protocol.nas.ENVELOPE") else {
+        return Ok(None);
+    };
+    let fields = fields_of(envelope)?;
+    let role = enum_field(fields, "role", root)?
+        .ok_or_else(|| lower_error("missing_envelope_role", root))?;
+    let boundary = enum_field(fields, "opaque_payload_boundary", root)?
+        .ok_or_else(|| lower_error("missing_envelope_boundary", root))?;
+    let min_octets = uint_field(fields, "opaque_payload_min_octets", root)?
+        .ok_or_else(|| lower_error("missing_envelope_minimum", root))?;
+    let max_octets = uint_field(fields, "opaque_payload_max_octets", root)?
+        .ok_or_else(|| lower_error("missing_envelope_maximum", root))?;
+    let payload_ref = fields
+        .iter()
+        .find(|field| field.name == "opaque_payload")
+        .ok_or_else(|| lower_error("missing_envelope_payload", root))?;
+    let DecodedValue::Message {
+        fields: payload_fields,
+        ..
+    } = &payload_ref.value
+    else {
+        return Err(lower_error("malformed_envelope_payload", root));
+    };
+    let payload = string_field(payload_fields, "field", root)?
+        .ok_or_else(|| lower_error("missing_envelope_payload", root))?
+        .to_string();
+    let mut selectors = Vec::new();
+    for selector in fields.iter().filter(|field| field.name == "selector") {
+        let DecodedValue::Message {
+            fields: selector_fields,
+            ..
+        } = &selector.value
+        else {
+            return Err(lower_error("malformed_envelope_selector", root));
+        };
+        let Some(field_ref) = selector_fields.iter().find(|field| field.name == "field") else {
+            return Err(lower_error("malformed_envelope_selector", root));
+        };
+        let DecodedValue::Message {
+            fields: reference_fields,
+            ..
+        } = &field_ref.value
+        else {
+            return Err(lower_error("malformed_envelope_selector", root));
+        };
+        let field_name = string_field(reference_fields, "field", root)?
+            .ok_or_else(|| lower_error("malformed_envelope_selector", root))?
+            .to_string();
+        let mut enum_values = Vec::new();
+        for value in selector_fields
+            .iter()
+            .filter(|field| field.name == "enum_values")
+        {
+            let DecodedValue::String(value) = &value.value else {
+                return Err(lower_error("malformed_envelope_selector", root));
+            };
+            enum_values.push(value.clone());
+        }
+        selectors.push((field_name, enum_values));
+    }
+    Ok(Some(NasEnvelope {
+        role,
+        boundary,
+        payload,
+        min_octets,
+        max_octets,
+        selectors,
+    }))
+}
+
+fn short_name(field: &NasField) -> &str {
+    field.full_name.rsplit('.').next().unwrap_or("")
+}
+
+fn shared_header_field(field: &NasField) -> bool {
+    matches!(field.component.wire_role, Some(7 | 2))
+        || (field.component.wire_role == Some(1)
+            && field.component.bit_octet.is_some()
+            && field.component.bit_width.is_some())
+}
+
+fn lower_envelope(
+    contract: &SourceContract,
+    root: &str,
+    message: &NasMessage,
+    envelope: NasEnvelope,
+) -> Result<CheckedNode, NasLibraryError> {
+    if envelope.role != 1 || envelope.boundary != 1 {
+        return Err(lower_error("unsupported_envelope_kind", root));
+    }
+    let contract_message = contract
+        .messages
+        .iter()
+        .find(|candidate| candidate.full_name == root)
+        .ok_or_else(|| lower_error("missing_contract_message", root))?;
+    let Some(payload) = message
+        .fields
+        .last()
+        .filter(|field| short_name(field) == envelope.payload)
+    else {
+        return Err(lower_error("envelope_payload_not_last", root));
+    };
+    if payload.kind != FieldKind::Bytes || payload.component.wire_role.is_some() {
+        return Err(lower_error("unsupported_envelope_payload", root));
+    }
+    let mut children = Vec::new();
+    let mut emitted_shared = Vec::new();
+    for field in &message.fields {
+        let owner_field = contract_field(contract_message, field)
+            .ok_or_else(|| lower_error("missing_contract_field", &field.full_name))?;
+        if short_name(field) == envelope.payload {
+            children.push(CheckedNode::RestOctets(RestOctetsSpec {
+                field: field.id,
+                name: field.full_name.clone(),
+                min_octets: envelope.min_octets,
+                max_octets: envelope.max_octets,
+            }));
+            continue;
+        }
+        if field.component.wire_role == Some(5) {
+            children.push(CheckedNode::Primitive(
+                primitive(
+                    contract,
+                    owner_field,
+                    8,
+                    Some(message.extended_protocol_discriminator),
+                )
+                .ok_or_else(|| lower_error("missing_epd_enumeration", root))?,
+            ));
+            continue;
+        }
+        if shared_header_field(field) {
+            let octet = field
+                .component
+                .bit_octet
+                .ok_or_else(|| lower_error("missing_shared_bit_layout", &field.full_name))?;
+            if emitted_shared.contains(&octet) {
+                continue;
+            }
+            emitted_shared.push(octet);
+            let mut members = Vec::new();
+            for candidate in message.fields.iter().filter(|candidate| {
+                shared_header_field(candidate) && candidate.component.bit_octet == Some(octet)
+            }) {
+                let candidate_field = contract_field(contract_message, candidate)
+                    .ok_or_else(|| lower_error("missing_contract_field", &candidate.full_name))?;
+                let width = candidate
+                    .component
+                    .bit_width
+                    .ok_or_else(|| lower_error("missing_shared_bit_width", &candidate.full_name))?;
+                let mut spec = primitive(contract, candidate_field, width, None)
+                    .ok_or_else(|| lower_error("unsupported_shared_field", &candidate.full_name))?;
+                if let Some((_, allowed)) = envelope
+                    .selectors
+                    .iter()
+                    .find(|(name, _)| name == short_name(candidate))
+                    && !allowed.is_empty()
+                    && let Some(TypeRef::Enum(enum_id)) = candidate_field.type_ref
+                    && let Some(enumeration) = contract.enum_by_id(enum_id)
+                {
+                    let codes: Vec<u64> = enumeration
+                        .values
+                        .iter()
+                        .filter(|(name, _)| allowed.contains(name))
+                        .filter_map(|(_, number)| u64::try_from(*number).ok())
+                        .collect();
+                    spec.enum_values.retain(|entry| codes.contains(&entry.code));
+                    if spec.enum_values.is_empty() {
+                        return Err(lower_error("empty_envelope_selector", &candidate.full_name));
+                    }
+                }
+                members.push((candidate.component.bit_msb.unwrap_or(0), spec));
+            }
+            members.sort_by_key(|(msb, _)| std::cmp::Reverse(*msb));
+            let width: u64 = members
+                .iter()
+                .try_fold(0u64, |total, (_, spec)| total.checked_add(spec.width))
+                .ok_or_else(|| lower_error("header_width_overflow", root))?;
+            if width != 8 {
+                return Err(lower_error("unsupported_shared_group_width", root));
+            }
+            children.push(CheckedNode::AtomicGroup {
+                members: members.into_iter().map(|(_, spec)| spec).collect(),
+                width: 8,
+            });
+            continue;
+        }
+        match field.kind {
+            FieldKind::Bytes => {
+                let minimum = field.component.value_min_octets.unwrap_or(0);
+                let maximum = field
+                    .component
+                    .value_max_octets
+                    .ok_or_else(|| lower_error("missing_ie_maximum", &field.full_name))?;
+                if minimum != maximum || maximum == 0 {
+                    return Err(lower_error("unsupported_envelope_header", &field.full_name));
+                }
+                children.push(CheckedNode::Octets(OctetStringSpec {
+                    field: field.id,
+                    name: field.full_name.clone(),
+                    octets: maximum,
+                    rest_reserve_bits: None,
+                }));
+            }
+            FieldKind::Uint32 | FieldKind::Uint64 if field.component.wire_role == Some(1) => {
+                children.push(CheckedNode::Primitive(
+                    primitive(contract, owner_field, 8, None).ok_or_else(|| {
+                        lower_error("unsupported_envelope_header", &field.full_name)
+                    })?,
+                ));
+            }
+            _ => return Err(lower_error("unsupported_envelope_header", &field.full_name)),
+        }
+    }
+    Ok(CheckedNode::Sequence {
+        children,
+        tail: SequenceTail::Exact,
+        checks: Vec::new(),
+    })
+}
+
 /// Lower one native root through the shared checked IR. This first supported
 /// expansion is the common fixed header plus optional type-6 tagged IE shape.
 /// It is selected from wire roles and typed parameters, never a message name.
 pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, NasLibraryError> {
     let (_library, message) = inspect(contract, root)?;
+    if message.envelope_role.is_some() {
+        let envelope = envelope_metadata(contract, root)?
+            .ok_or_else(|| lower_error("missing_envelope_metadata", root))?;
+        return lower_envelope(contract, root, &message, envelope);
+    }
     let contract_message = contract
         .messages
         .iter()
@@ -618,7 +882,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
     for (octet, mut members) in shared {
         if octet > 2 && !code_inserted {
             children.push(CheckedNode::Primitive(
-                primitive(contract, code_contract, 8, Some(message.message_type_code))
+                primitive(contract, code_contract, 8, message.message_type_code)
                     .ok_or_else(|| lower_error("missing_message_code_enumeration", root))?,
             ));
             code_inserted = true;
@@ -648,7 +912,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
     }
     if !code_inserted {
         children.push(CheckedNode::Primitive(
-            primitive(contract, code_contract, 8, Some(message.message_type_code))
+            primitive(contract, code_contract, 8, message.message_type_code)
                 .ok_or_else(|| lower_error("missing_message_code_enumeration", root))?,
         ));
     }

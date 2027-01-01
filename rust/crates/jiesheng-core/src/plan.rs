@@ -15,8 +15,8 @@ use crate::ir::{
     ArithmeticOp, BitStringSpec, BoolExpr, CheckOperand, CheckTest, CheckedIr, CheckedMessage,
     CheckedNode, ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec,
     InlineChoiceSpec, LengthOctetsSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec,
-    PrimitiveType, RepeatTermination, RepeatedScalarSpec, ScalarConstraint, SequenceTail,
-    TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
+    PrimitiveType, RepeatTermination, RepeatedScalarSpec, RestOctetsSpec, ScalarConstraint,
+    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -73,6 +73,7 @@ pub enum PlanNode {
         width: u64,
     },
     Octets(OctetStringSpec),
+    RestOctets(RestOctetsSpec),
     Bits(BitStringSpec),
     PrefixedOctets(PrefixedOctetsSpec),
     LengthOctets(LengthOctetsSpec),
@@ -1740,6 +1741,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         CheckedNode::Primitive(spec) => Some(spec.width),
         CheckedNode::AtomicGroup { width, .. } => Some(*width),
         CheckedNode::Octets(spec) => spec.octets.checked_mul(8),
+        CheckedNode::RestOctets(_) => None,
         CheckedNode::Bits(spec) => spec.octets.checked_mul(8),
         CheckedNode::PrefixedOctets(_) => None,
         CheckedNode::LengthOctets(_) => None,
@@ -5711,6 +5713,7 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
             }
         }
         CheckedNode::Octets(spec) => push_field(out, spec.field),
+        CheckedNode::RestOctets(spec) => push_field(out, spec.field),
         CheckedNode::Bits(spec) => push_field(out, spec.field),
         CheckedNode::PrefixedOctets(spec) => push_field(out, spec.field),
         CheckedNode::LengthOctets(spec) => push_field(out, spec.field),
@@ -8191,7 +8194,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
     match node {
         CheckedNode::Primitive(_) => (1, 0),
         CheckedNode::AtomicGroup { members, .. } => (members.len() as u64, 0),
-        CheckedNode::Octets(_) => (1, 0),
+        CheckedNode::Octets(_) | CheckedNode::RestOctets(_) => (1, 0),
         CheckedNode::Bits(_) => (1, 0),
         CheckedNode::PrefixedOctets(_) => (1, 0),
         CheckedNode::LengthOctets(_) => (1, 0),
@@ -8245,6 +8248,11 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::Octets(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::Octets(spec.clone()));
+            id
+        }
+        CheckedNode::RestOctets(spec) => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::RestOctets(spec.clone()));
             id
         }
         CheckedNode::Bits(spec) => {

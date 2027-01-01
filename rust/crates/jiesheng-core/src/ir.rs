@@ -51,6 +51,14 @@ pub struct OctetStringSpec {
     pub rest_reserve_bits: Option<u64>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RestOctetsSpec {
+    pub field: FieldId,
+    pub name: String,
+    pub min_octets: u64,
+    pub max_octets: u64,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RepeatTermination {
     CountPrefix {
@@ -356,6 +364,7 @@ pub enum CheckedNode {
         width: u64,
     },
     Octets(OctetStringSpec),
+    RestOctets(RestOctetsSpec),
     Bits(BitStringSpec),
     PrefixedOctets(PrefixedOctetsSpec),
     LengthOctets(LengthOctetsSpec),

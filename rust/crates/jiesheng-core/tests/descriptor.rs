@@ -15986,7 +15986,7 @@ fn nas_library_extracts_versioned_metadata_for_authentication_reject_and_request
         assert_eq!(library.schema_version, "2.4.0");
         assert_eq!(library.registry_version, 8);
         assert_eq!(message.name, expected_name);
-        assert_eq!(message.message_type_code, expected_code);
+        assert_eq!(message.message_type_code, Some(expected_code));
         assert_eq!(message.extended_protocol_discriminator, 126);
         assert_eq!(message.direction, "network to UE");
         assert_eq!(message.fields.len(), expected_fields);
@@ -16377,4 +16377,86 @@ fn nas_real_dlnas_transport_round_trips_lv_e_payload_and_conditional_tv() {
     input.insert(session, Value::uint(8, 5).unwrap());
     let encoded = encode_plan(&plan, &input, limits).unwrap();
     assert_eq!(encoded.bytes, wire);
+}
+
+#[test]
+fn nas_real_security_protected_envelope_round_trips_rest_octets() {
+    let bytes = nas_entry_descriptor("SecurityProtected5gsNasMessage");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "SecurityProtected5gsNasMessage.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let root = plan
+        .contract
+        .message("ca.protocol.nas.v1.SecurityProtected5gsNasMessage")
+        .unwrap();
+    let epd = root.fields[0].id;
+    let security = root.fields[1].id;
+    let spare = root.fields[2].id;
+    let mac = root.fields[3].id;
+    let sequence = root.fields[4].id;
+    let payload = root.fields[5].id;
+    let epd_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.ExtendedProtocolDiscriminator")
+        .unwrap()
+        .id;
+    let security_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.SecurityHeaderType")
+        .unwrap()
+        .id;
+    let limits = roomy_call(bytes.len());
+    let wire = [0x7E, 0x01, 0x11, 0x22, 0x33, 0x44, 0x55, 0xAA, 0xBB];
+
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(mac),
+        Some(&Presence::Present(Value::Bytes(vec![
+            0x11, 0x22, 0x33, 0x44
+        ])))
+    );
+    assert_eq!(
+        fields.get(sequence),
+        Some(&Presence::Present(Value::uint(8, 0x55).unwrap()))
+    );
+    assert_eq!(
+        fields.get(payload),
+        Some(&Presence::Present(Value::Bytes(vec![0xAA, 0xBB])))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(epd, Value::enum_number(epd_enum, 126));
+    input.insert(security, Value::enum_number(security_enum, 1));
+    input.insert(spare, Value::uint(4, 0).unwrap());
+    input.insert(mac, Value::Bytes(vec![0x11, 0x22, 0x33, 0x44]));
+    input.insert(sequence, Value::uint(8, 0x55).unwrap());
+    input.insert(payload, Value::Bytes(vec![0xAA, 0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+
+    let err = decode_plan(&plan, &wire[..8], limits).unwrap_err();
+    assert_eq!(
+        err.code,
+        Code::InvalidLength,
+        "opaque payload needs 2 octets"
+    );
+    let err = decode_plan(
+        &plan,
+        &[0x7E, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0xAA, 0xBB],
+        limits,
+    )
+    .unwrap_err();
+    assert_eq!(
+        err.code,
+        Code::InvalidStructuredValue,
+        "selector rejects plain security header"
+    );
 }
