@@ -57,11 +57,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `56a85db0`: 289 tests in debug and 289 in release.
-  - `budget` 10, `call` 12, `descriptor` 239, `error` 7, `records` 13, `value` 8.
+- Local Rust 1.101.0 on code candidate `4b29b36b`: 290 tests in debug and 290 in release.
+  - `budget` 10, `call` 12, `descriptor` 240, `error` 7, `records` 13, `value` 8.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `56a85db0`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `4b29b36b`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -168,7 +168,7 @@ Real upstream and authoring NAS descriptors are read and typed options are retai
 
 - 05 C11 static dispatch: constant key1 over ENTRY A/B binds root .pdstat.A and round-trips AA in13/13 steps; two matching priority rows reject InvalidSource at profile.DISPATCH.TABLE; ROOT+DISPATCH rejects at profile.ROOT; MEMBER rows reject profile.DISPATCH.ENTRY; PEEK keys and no-match constants reject. Key9 with OTHERWISE ENTRY A binds root .pdstat.A.
 
-- 03a/03b/03c partial native NAS projection (`56a85db0`): `core::nas_library` validates Registry v8 rules and kind-matching field references, and lowers fixed headers, mandatory LV/V, optional tagged IE rows, ENVELOPE rest octets and length-framed contiguous nested structures into generic CheckedNode/ProfilePlan. Real AuthenticationReject, AuthenticationRequest, AuthenticationFailure, DlNasTransport, SecurityProtected5gsNasMessage and UlNasTransport Load, Decode and Encode with byte round-trip tests; the 58-root preflight is 25 Load success / 33 failure, with the other successes Load-only. NetworkSliceSpecificAuthenticationCommand adds a bounded mandatory LV S-NSSAI round trip. Complex repeated containers, non-contiguous/padded structures, general C formation and general layouts remain unadmitted.
+- 03a/03b/03c partial native NAS projection (`4b29b36b`): `core::nas_library` validates Registry v8 rules and kind-matching field references, and lowers fixed headers, mandatory LV/V, optional tagged IE rows, ENVELOPE rest octets and length-framed contiguous nested structures into generic CheckedNode/ProfilePlan. Real AuthenticationReject, AuthenticationRequest, AuthenticationFailure, DlNasTransport, SecurityProtected5gsNasMessage and UlNasTransport Load, Decode and Encode with byte round-trip tests; the 58-root preflight is 27 Load success / 31 failure, with the other successes Load-only. NotificationResponse adds a real round trip of the 16-field PduSessionStatus boolean bitset sorted by wire position. Complex repeated containers, non-contiguous/padded structures, general C formation and general layouts remain unadmitted.
 
 ## 8. Dependencies, provenance and proof
 

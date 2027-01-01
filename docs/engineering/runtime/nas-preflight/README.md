@@ -27,6 +27,26 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03b Boolean wireset rerun (2027-01-01)
+
+Candidate `4b29b36b` produces [load-58-bool-20270101.tsv](load-58-bool-20270101.tsv).
+This is the current admission evidence:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 27 |
+| Load failure | 31 |
+| Not attempted | 0 |
+
+NotificationResponse and SecurityModeCommand are the new Load-success roots.
+NotificationResponse has a real round-trip test for the PduSessionStatus TLV
+`50 02 01 00`: all sixteen mandatory Boolean components decode with psi_0=true
+and psi_1=false, then re-encode to the same two octets. The nested builder now
+accepts width-one Boolean components and sorts entries by computed wire bit
+position rather than declaration order. Optional zero padding after the modeled
+fields remains unaccepted, and repeated containers remain the dominant gap.
+
 ## 03b bounded mandatory-LV rerun (2027-01-01)
 
 Candidate `56a85db0` produces [load-58-lvmsg-20270101.tsv](load-58-lvmsg-20270101.tsv).
