@@ -58,11 +58,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `70dd0f72`: 319 tests in debug and 319 in release.
+- Local Rust 1.101.0 on code candidate `c5aa010c`: 320 tests in debug and 320 in release.
   - `budget` 10, `call` 12, `descriptor` 246, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `70dd0f72`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `c5aa010c`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -147,6 +147,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 05 C2 singular intermediate MATCH: singular fixed16 Container with fixed-count two-item list; container.items[] CAP2/expected2 accepts 01 01 and rejects 01 02 at exit bit16; encode mirrors; missing child and singular-final path reject at Load.
 - 05 C6 FINISH_BELOW_BITS message list: prefix4 + END fixed8 Item list threshold5 decodes A5 5F as prefix A plus one 0x55 item with consumed 4-bit residual; without threshold the residual fails InvalidLength; threshold9 rejects Load as InvalidSource.
 - 05 C6 count MAP message lists: prefix rows 2->1/5->3 round-trip code2/one item and code5/three items; code3 and unmapped two items reject; FIELD_REF rows read code2/5 as one/three items, assert mapped code and reject code/items mismatch InvalidCount.
+- 05 C2 MATCH PRESENT: prefix-framed END items with guarded extra and value; two extra-present/value1 items satisfy CAP2/expected2, a flags0/extra-absent item fails InvalidConditionState; encode mirrors.
 - 05 C6 distinct LOGICAL MAP: prefix rows 2->(1,1)/5->(3,2) round-trip logical2/code5/three items and reject logical3; FIELD_REF rows round-trip code5/logical2/three items and reject wrong logical/code; distinct MAP without LOGICAL rejects Load.
 - 05 C4 receive-only prefix VALUE complement: key1->a, key7->b and OTHERWISE VALUE->a RECEIVE_ONLY true; decode key1 to a and key9 to complement a, encode a key1 and b key7, empty send fails MissingRequiredField, writable complement rejects Load.
 - 05 C2 MATCH ABSENT_EMPTY: guarded list false guard -> absent, MATCH zero; true guard with explicit zero-count -> zero and encodes 01 00; true guard with two matches fails zero threshold; without ABSENT_EMPTY absent guarded list fails InvalidConditionState.
