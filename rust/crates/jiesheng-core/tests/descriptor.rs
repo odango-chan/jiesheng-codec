@@ -13371,3 +13371,53 @@ message Ordered {
         .unwrap_err();
     assert_eq!(error.code, Code::InvalidSource);
 }
+
+#[test]
+fn c4_fact_key_tables_accept_signed_ref_selectors() {
+    let source = table_unit_source().replace("optional uint32 key", "optional sint32 key");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("ptc.UnitCase").unwrap();
+    let (key, value) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(key),
+        Some(&Presence::Present(Value::sint(8, 1).unwrap()))
+    );
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::uint(8, 0x42).unwrap()))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 26);
+
+    let error = decode_plan(&plan, &[0xFF], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    let negative_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(negative_steps, 14);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "ptc.UnitCase.key");
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::sint(8, 1).unwrap());
+    input.insert(value, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x42]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 27);
+
+    let mut negative = EncodeInput::new();
+    negative.insert(key, Value::sint(8, -1).unwrap());
+    negative.insert(value, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &negative, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    let negative_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(negative_encode_steps, 14);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "ptc.UnitCase.key");
+}

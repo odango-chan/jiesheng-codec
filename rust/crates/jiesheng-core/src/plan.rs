@@ -3300,14 +3300,8 @@ fn lower_table_choice(
                         PrimitiveType::Boolean => {
                             selectors.push(TableSelector::BooleanField(spec.clone()));
                         }
-                        _ => {
-                            return Err(plan_error(
-                                artifact,
-                                budget,
-                                Phase::Lower,
-                                Code::UnsupportedRequiredConstruct,
-                                format!("{}.CHOICE.KEY", oneof.name),
-                            ));
+                        PrimitiveType::Signed => {
+                            selectors.push(TableSelector::SignedField(spec.clone()));
                         }
                     }
                 }
@@ -3333,7 +3327,8 @@ fn lower_table_choice(
             .find_map(|selector| match selector {
                 TableSelector::Field(spec)
                 | TableSelector::EnumField(spec)
-                | TableSelector::BooleanField(spec) => Some(spec.name.clone()),
+                | TableSelector::BooleanField(spec)
+                | TableSelector::SignedField(spec) => Some(spec.name.clone()),
                 TableSelector::Constant { .. } => None,
             })
             .unwrap_or_else(|| format!("{}.{}", contract_message.full_name, oneof.name));

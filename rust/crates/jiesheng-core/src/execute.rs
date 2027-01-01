@@ -1003,6 +1003,7 @@ fn table_selector_steps(selectors: &[TableSelector]) -> u64 {
                 TableSelector::Field(_)
                     | TableSelector::EnumField(_)
                     | TableSelector::BooleanField(_)
+                    | TableSelector::SignedField(_)
             )
         })
         .count() as u64
@@ -1040,6 +1041,17 @@ fn decode_table_selector(selectors: &[TableSelector], fields: &FieldMap) -> Opti
             TableSelector::BooleanField(spec) => {
                 let value = match fields.get(spec.field) {
                     Some(Presence::Present(Value::Bool(value))) => u64::from(*value),
+                    _ => return None,
+                };
+                (value, spec.width)
+            }
+            TableSelector::SignedField(spec) => {
+                let value = match fields.get(spec.field) {
+                    Some(Presence::Present(Value::SInt { width, value }))
+                        if u64::from(*width) == spec.width =>
+                    {
+                        u64::try_from(*value).ok()?
+                    }
                     _ => return None,
                 };
                 (value, spec.width)
@@ -1084,6 +1096,15 @@ fn encode_table_selector(
             TableSelector::BooleanField(spec) => {
                 let value = match values.get(&spec.field) {
                     Some(Value::Bool(value)) => u64::from(*value),
+                    _ => return None,
+                };
+                (value, spec.width)
+            }
+            TableSelector::SignedField(spec) => {
+                let value = match values.get(&spec.field) {
+                    Some(Value::SInt { width, value }) if u64::from(*width) == spec.width => {
+                        u64::try_from(*value).ok()?
+                    }
                     _ => return None,
                 };
                 (value, spec.width)
