@@ -5870,6 +5870,7 @@ fn lower_repeated_message(
     contract_field: &ContractField,
     source: &crate::descriptor::FieldDescriptor,
     tables: &BTreeMap<String, TableSpec>,
+    scalar_fields: &BTreeMap<String, PrimitiveSpec>,
 ) -> Result<Option<LoweredRepeatedMessage>, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Repeated
         || contract_field.kind != FieldKind::Message
@@ -5900,6 +5901,7 @@ fn lower_repeated_message(
     let mut saw_sequence = false;
     let mut end = None;
     let mut count = None;
+    let mut field_ref = None;
     let mut max_physical = None;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
@@ -5987,7 +5989,7 @@ fn lower_repeated_message(
                             }
                         }
                         "COUNT" => {
-                            if count.is_some() {
+                            if count.is_some() || field_ref.is_some() {
                                 return Err(plan_error(
                                     artifact,
                                     budget,
@@ -6010,7 +6012,7 @@ fn lower_repeated_message(
                                 ));
                             };
                             for count_field in count_fields {
-                                if count.is_some() {
+                                if count.is_some() || field_ref.is_some() {
                                     return Err(plan_error(
                                         artifact,
                                         budget,
@@ -6046,6 +6048,19 @@ fn lower_repeated_message(
                                         };
                                         Some(RepeatTermination::FixedCount { count: value })
                                     }
+                                    "FIELD_REF" => {
+                                        let DecodedValue::String(name) = &count_field.value else {
+                                            return Err(plan_error(
+                                                artifact,
+                                                budget,
+                                                Phase::Lower,
+                                                Code::InvalidSource,
+                                                contract_field.full_name.clone(),
+                                            ));
+                                        };
+                                        field_ref = Some(name.clone());
+                                        None
+                                    }
                                     _ => {
                                         return Err(plan_error(
                                             artifact,
@@ -6057,7 +6072,7 @@ fn lower_repeated_message(
                                     }
                                 };
                             }
-                            if count.is_none() {
+                            if count.is_none() && field_ref.is_none() {
                                 return Err(plan_error(
                                     artifact,
                                     budget,
@@ -6099,8 +6114,8 @@ fn lower_repeated_message(
             contract_field.full_name.clone(),
         ));
     }
-    let (termination, min_physical, max_physical) = match (end, count) {
-        (Some(true), None) => {
+    let (termination, min_physical, max_physical) = match (end, count, field_ref) {
+        (Some(true), None, None) => {
             let Some(max_physical) = max_physical.filter(|value| *value > 0) else {
                 return Err(plan_error(
                     artifact,
@@ -6112,7 +6127,7 @@ fn lower_repeated_message(
             };
             (RepeatTermination::End, 1, max_physical)
         }
-        (None, Some(RepeatTermination::FixedCount { count })) => {
+        (None, Some(RepeatTermination::FixedCount { count }), None) => {
             let Some(max_physical) = max_physical.filter(|value| *value > 0) else {
                 return Err(plan_error(
                     artifact,
@@ -6133,7 +6148,7 @@ fn lower_repeated_message(
             }
             (RepeatTermination::FixedCount { count }, count, max_physical)
         }
-        (None, Some(RepeatTermination::CountPrefix { prefix_bits })) => {
+        (None, Some(RepeatTermination::CountPrefix { prefix_bits }), None) => {
             if prefix_bits == 0 || prefix_bits > 64 {
                 return Err(plan_error(
                     artifact,
@@ -6168,6 +6183,57 @@ fn lower_repeated_message(
             }
             (
                 RepeatTermination::CountPrefix { prefix_bits },
+                0,
+                max_physical,
+            )
+        }
+        (None, None, Some(name)) => {
+            let Some(reference) = scalar_fields.get(&name) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            };
+            if reference.primitive != PrimitiveType::Unsigned {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            let Some(max_physical) = max_physical.filter(|value| *value > 0) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            };
+            let max_physical = if reference.width == 64 {
+                max_physical
+            } else {
+                max_physical.min((1u64 << reference.width) - 1)
+            };
+            if max_physical == 0 {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            (
+                RepeatTermination::FieldRef {
+                    field: reference.field,
+                    width: reference.width,
+                },
                 0,
                 max_physical,
             )
@@ -7709,6 +7775,7 @@ fn lower_sequence(
                 contract_field,
                 source_field,
                 tables,
+                &scalar_fields,
             )?
             .ok_or_else(|| {
                 plan_error(

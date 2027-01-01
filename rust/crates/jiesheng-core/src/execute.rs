@@ -3074,7 +3074,41 @@ fn decode_node<'p, 'root>(
                     }
                     Some(code)
                 }
-                RepeatTermination::FieldRef { .. } | RepeatTermination::Marker { .. } => {
+                RepeatTermination::FieldRef { field, width } => {
+                    let code = match fields.get(*field) {
+                        Some(Presence::Present(Value::UInt {
+                            width: actual,
+                            value,
+                        })) if u64::from(*actual) == *width => *value,
+                        Some(Presence::Present(Value::SInt {
+                            width: actual,
+                            value,
+                        })) if u64::from(*actual) == *width => match u64::try_from(*value) {
+                            Ok(value) => value,
+                            Err(_) => {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(start),
+                                ));
+                            }
+                        },
+                        _ => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(start),
+                            ));
+                        }
+                    };
+                    if code > *max_physical {
+                        return Err(fail(call, &site, Code::InvalidCount, Some(start)));
+                    }
+                    Some(code)
+                }
+                RepeatTermination::Marker { .. } => {
                     return Err(fail(
                         call,
                         &site,
@@ -6075,7 +6109,47 @@ fn encode_node<'p, 'root>(
                         )
                     })?;
                 }
-                RepeatTermination::FieldRef { .. } | RepeatTermination::Marker { .. } => {
+                RepeatTermination::FieldRef { field, width } => {
+                    let start = *offset;
+                    let effective_values = encode_effective_values(plan, values);
+                    let referenced = match effective_values.as_ref().unwrap_or(values).get(field) {
+                        Some(Value::UInt {
+                            width: actual,
+                            value,
+                        }) if u64::from(*actual) == *width => *value,
+                        Some(Value::SInt {
+                            width: actual,
+                            value,
+                        }) if u64::from(*actual) == *width => match u64::try_from(*value) {
+                            Ok(value) => value,
+                            Err(_) => {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::InvalidConditionState,
+                                    Some(BitOffset(start)),
+                                ));
+                            }
+                        },
+                        _ => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(start)),
+                            ));
+                        }
+                    };
+                    if referenced != count {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidCount,
+                            Some(BitOffset(start)),
+                        ));
+                    }
+                }
+                RepeatTermination::Marker { .. } => {
                     return Err(fail(
                         call,
                         &site,
