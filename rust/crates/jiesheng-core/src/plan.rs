@@ -5218,21 +5218,18 @@ fn lower_sequence(
                 continue;
             }
             if contract_field.kind == FieldKind::Bytes {
-                let child =
-                    match lower_octets(artifact, budget, contract_field, source_field, true, None)?
-                    {
-                        OctetLowering::Fixed(spec) => CheckedNode::Octets(spec),
-                        OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
-                        OctetLowering::Length(_) => {
-                            return Err(plan_error(
-                                artifact,
-                                budget,
-                                Phase::Lower,
-                                Code::UnsupportedRequiredConstruct,
-                                contract_field.full_name.clone(),
-                            ));
-                        }
-                    };
+                let child = match lower_octets(
+                    artifact,
+                    budget,
+                    contract_field,
+                    source_field,
+                    true,
+                    Some(&scalar_fields),
+                )? {
+                    OctetLowering::Fixed(spec) => CheckedNode::Octets(spec),
+                    OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
+                    OctetLowering::Length(spec) => CheckedNode::LengthOctets(spec),
+                };
                 children.push(CheckedNode::GuardedNode {
                     guard,
                     child: Box::new(child),
