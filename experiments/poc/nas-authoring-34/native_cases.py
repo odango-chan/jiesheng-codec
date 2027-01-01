@@ -81,7 +81,7 @@ def verify(codec,types,products,bindings,reports):
                 assert copy.WhichOneof(f.containing_oneof.name)==n
                 s['pb_arms']+=1
             s['pb_fields']+=1
-    assert (s['asn_types'],s['asn_arms'],s['pb_fields'],s['pb_arms'])==(474,183,1971,183)
+    assert (s['asn_types'],s['asn_arms'],s['pb_fields'],s['pb_arms'])==(474,183,1970,183)
     for k,t in products.items():
         for i,f in enumerate(t['members']):
             if types.get(f['type'],{}).get('type')!='NULL':
@@ -295,3 +295,34 @@ def fragments(types,s):
         s['vlan_octets']+=1
     assert len(views)==27
     s['vlan_views']=len(views)
+
+    # TS 24.501 9.11.2.10. Outer frames only. Protect a following A1.
+    aa=arms(types['ServiceLevelAaParameter'])
+    assert set(aa)=={16,32,48,64,80,112,10}
+    assert [width(a) for a in members('ServiceLevelAaPendingIndication')]==[3,1]
+    assert members('UnknownServiceLevelAaParameter')[-1]['type']=='LV'
+    for key in aa:
+        prefix={10:0,112:2}.get(key,1)
+        assert aa[key]['type']=={0:'TV4',1:'TLV',2:'TLV-E'}[prefix]
+        for n in ([0,1] if not prefix else [1,255,256,65535] if prefix==2 else [1,255]):
+            frame=bytes([0xa0+n]) if not prefix else bytes([key])+n.to_bytes(prefix,'big')+bytes(n)
+            wire=frame+b'\xa1'
+            tag=wire[0]>>4 if wire[0]>=128 else wire[0]
+            w={'TV4':0,'TLV':1,'TLV-E':2}[aa[tag]['type']]
+            length=int.from_bytes(wire[1:1+w],'big')
+            end=1+w+length
+            assert wire[end:]==b'\xa1'
+            payload=wire[1+w:end]
+            rebuilt=(bytes([tag])+len(payload).to_bytes(w,'big')+payload if w
+                     else bytes([tag*16+(wire[0]&1)]))
+            assert rebuilt==frame
+            s['aa_frames']+=1
+    assert members('N3qaiEntry')[2]['type']=='Count8'
+    assert limits(members('AlternativeNssai')[0])==(0,8)
+    assert limits(members('SorCmci')[1])[0]==0
+    for t in types.values():
+        for f in t.get('members',[]):
+            if f.get('name')=='alternative-nssai':
+                assert f['type']=='TLV' and f['tag']['number']==76 and f['optional']
+                s['empty_nssai_sites']+=1
+    assert s['empty_nssai_sites']==2

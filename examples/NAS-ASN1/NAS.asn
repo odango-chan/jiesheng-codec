@@ -2588,7 +2588,7 @@ ExtendedLadnInformation ::= SEQUENCE {
 
 ExtendedLadnEntry ::= SEQUENCE {
     length-of-dnn-value Size8 (1..100),
-    dnn-value OCTET STRING,
+    dnn-value OCTET STRING (SIZE (1..100)),
     snssai-length Size8 (1..8),
     snssai Snssai,
     tai-list-length Size8 (7..112),
@@ -2725,7 +2725,7 @@ FeatureAuthorizationIndication ::= SEQUENCE {
     spare-region-1 UInt5 (0),
     hpase Boolean,
     mbsrai MbsrAuthorizationIndication,
-    spare-octets OCTET STRING
+    spare-octets OCTET STRING (SIZE (0..254))
 }
 
 -- TS 24.501 9.11.3.106   Payload container information
@@ -2796,17 +2796,17 @@ FiveGsmCapability ::= SEQUENCE {
     ethernet-pdn-type-in-s1-mode Boolean,
     multi-homed-ipv6-pdu-session Boolean,
     reflective-qos Boolean,
-    mpquic-ip-any-steering-mode Boolean,
-    mpquic-udp-any-steering-mode Boolean,
-    mptcp-any-steering-mode Boolean,
-    atsss-ll-support AtsssLlSupport,
-    srtp-multiplexed-media-identification-information Boolean,
-    sdn-aepc-undefined-in-r19-6-2 Boolean,
-    access-performance-measurements-per-qos-flow-rule Boolean,
+    mpquic-ip-any-steering-mode Boolean OPTIONAL,
+    mpquic-udp-any-steering-mode Boolean OPTIONAL,
+    mptcp-any-steering-mode Boolean OPTIONAL,
+    atsss-ll-support AtsssLlSupport OPTIONAL,
+    srtp-multiplexed-media-identification-information Boolean OPTIONAL,
+    sdn-aepc-undefined-in-r19-6-2 Boolean OPTIONAL,
+    access-performance-measurements-per-qos-flow-rule Boolean OPTIONAL,
     spare-region-1 UInt6 (0) OPTIONAL,
-    extended-802-1q-pcp-dei Boolean,
-    mpquic-e-any-steering-mode Boolean,
-    spare-octets OCTET STRING (SIZE (10))
+    extended-802-1q-pcp-dei Boolean OPTIONAL,
+    mpquic-e-any-steering-mode Boolean OPTIONAL,
+    spare-octets OCTET STRING (SIZE (0..10))
 }
 
 -- TS 24.501 9.11.4.2   5GSM cause
@@ -3236,19 +3236,15 @@ ServiceLevelAaContainer ::= SEQUENCE {
     parameters SEQUENCE OF ServiceLevelAaParameter
 }
 
-ServiceLevelAaParameter ::= SEQUENCE {
-    parameter-type ServiceLevelAaParameterType,
-    length Length8 OPTIONAL,
-    value CHOICE {
-        service-level-device-id [16] ServiceLevelDeviceId,
-        service-level-aa-server-address [32] ServiceLevelAaServerAddress,
-        service-level-aa-response [48] ServiceLevelAaResponse,
-        service-level-aa-payload-type [64] ServiceLevelAaPayloadTypeIndicator,
-        service-level-aa-payload [112] ServiceLevelAaPayload,
-        service-level-aa-pending-indication [10] ServiceLevelAaPendingIndication,
-        service-level-aa-service-status-indication [80] ServiceLevelAaServiceStatusIndication,
-        unknown [PRIVATE 0] UnknownServiceLevelAaParameter
-    }
+ServiceLevelAaParameter ::= CHOICE {
+    service-level-device-id [16] TLV { ServiceLevelDeviceId },
+    service-level-aa-server-address [32] TLV { ServiceLevelAaServerAddress },
+    service-level-aa-response [48] TLV { ServiceLevelAaResponse },
+    service-level-aa-payload-type [64] TLV { ServiceLevelAaPayloadTypeIndicator },
+    service-level-aa-payload [112] TLV-E { ServiceLevelAaPayload },
+    service-level-aa-pending-indication [10] TV4 { ServiceLevelAaPendingIndication },
+    service-level-aa-service-status-indication [80] TLV { ServiceLevelAaServiceStatusIndication },
+    unknown [PRIVATE 0] UnknownServiceLevelAaParameter
 }
 
 -- TS 24.501 9.11.2.11   Service-level device ID
@@ -3291,6 +3287,7 @@ ServiceLevelAaPayloadTypeIndicator ::= SEQUENCE {
 
 -- TS 24.501 9.11.2.17   Service-level-AA pending indication
 ServiceLevelAaPendingIndication ::= SEQUENCE {
+    spare-region-1 UInt3 (0),
     service-level-aa-procedure-to-be-performed Boolean
 }
 
@@ -3300,7 +3297,8 @@ ServiceLevelAaServiceStatusIndication ::= SEQUENCE {
 }
 
 UnknownServiceLevelAaParameter ::= SEQUENCE {
-    contents OCTET STRING
+    parameter-type ServiceLevelAaParameterType,
+    contents LV { OCTET STRING }
 }
 
 -- TS 24.501 9.11.4.37   Non-3GPP delay budget
@@ -3348,13 +3346,13 @@ Non3gppDevice ::= SEQUENCE {
     length Length8,
     spare-region-1 UInt2 (0),
     length-of-non-3gpp-device-identifier UInt6,
-    non-3gpp-device-identifier OCTET STRING,
+    non-3gpp-device-identifier OCTET STRING (SIZE (0..63)),
     connection-information CHOICE {
         ipv4-connection-information [1] Ipv4ConnectionInformation,
         ipv6-connection-information [2] Ipv6ConnectionInformation,
         ipv4v6-connection-information [3] Ipv4v6ConnectionInformation,
         ethernet-connection-information [5] EthernetConnectionInformation
-    }
+    } OPTIONAL
 }
 
 PortRange ::= SEQUENCE {

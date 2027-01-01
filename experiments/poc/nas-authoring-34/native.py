@@ -142,7 +142,11 @@ def compare():
         if orig.options.HasExtension(nas.MESSAGE):
             roots.add(k)
         target={pb(f['name']):(g,f) for g,f in slots(t)}
-        assert len(target)==len(orig.field) and set(target)=={f.name for f in orig.field},k
+        moved={'parameter_type','length'} if k=='ServiceLevelAaParameter' else set()
+        added={'parameter_type'} if k=='UnknownServiceLevelAaParameter' else set()
+        assert set(target)==({f.name for f in orig.field}-moved)|added,k
+        s['native_slots']+=len(target)
+        s['ie_types']+=orig.options.HasExtension(nas.IE)
         graph[k]=[]
         ordered=list(target)
         s['reordered_products']+=ordered!=[f.name for f in orig.field]
@@ -151,6 +155,14 @@ def compare():
         s['fixed_regions']+=sum(f['size'][0][1] if f['name']=='spare-region-tail' else 1
                                 for f in t['members'] if f['name'].startswith('spare-region-'))
         for i,f in enumerate(orig.field):
+            if f.name in moved:
+                assert not f.HasField('oneof_index')
+                s['fields']+=1
+                s['old_Component_sites']+=f.options.HasExtension(nas.COMPONENT)
+                s['absorbed_by_envelope']+=1
+                rows.append(dict(owner=k,member=f.name,source_no=f.number,abstract_type='CHOICE envelope',
+                                 old_annotation=f.options.HasExtension(nas.COMPONENT)))
+                continue
             group,g=target[f.name]
             base=inner(g)
             name=base['type']
@@ -177,6 +189,18 @@ def compare():
             fmt=g['type'] if 'actual-parameters' in g else ''
             ext=next((e for e in (nas.M,nas.C,nas.O,nas.COMPONENT) if f.options.HasExtension(e)),None)
             p=f.options.Extensions[ext] if ext else nas.Component()
+            if p.count_source_field:
+                siblings=t['members']
+                start=next(j for j,u in enumerate(siblings) if pb(u['name'])==p.count_source_field)
+                assert siblings[start]['type'].startswith('Count')
+                after=siblings[start+1:]
+                first=next(z for z in after if z['type']=='SEQUENCE OF')
+                assert first==g
+                s['count_next_list']+=1
+                s['count_nonadjacent']+=int(first!=after[0])
+            if p.value_source=='derived':
+                assert re.fullmatch(r'(Selector|Count|Length|Size)\d+',name),(k,f.name,name)
+                s['derived_positions']+=1
             if p.HasField('iei'):
                 assert tag.get('number')==p.iei,(k,f.name,tag,p.iei)
                 s['iei']+=1
@@ -194,7 +218,13 @@ def compare():
             if p.bit_width:
                 width=None
                 if name=='OCTET STRING':
-                    width=base['size'][0]*8
+                    size=base['size'][0]
+                    if isinstance(size,tuple):
+                        assert (k,f.name,size,p.bit_width)==('FiveGsmCapability','spare_octets',(0,10),80)
+                        s['variable_spare']+=1
+                        width=size[1]*8
+                    else:
+                        width=size*8
                 elif name=='Boolean':
                     width=1
                 elif name in types and 'named-numbers' in types[name]:
@@ -220,7 +250,42 @@ def compare():
     s['structures']=len(old)
     assert (s['paths'],s['fields'],s['repeated'],s['choices'],s['arms'],s['old_Component_sites'])==(9238,1973,100,39,183,553)
     assert s['selector_slots']==2
-    s['projected_fields']=s['fields']-s['selector_slots']
+    assert (s['count_next_list'],s['count_nonadjacent'],s['derived_positions'])==(32,1,114)
+    s['projected_fields']=s['native_slots']-s['selector_slots']
+    def weight(k,project):
+        here=sum(not project or types.get(f['type'],{}).get('type')!='NULL' for _,f in slots(products[k]))
+        return here+sum(weight(n,project) for n in graph[k])
+    for r in paths:
+        r['native_slots']=weight(r['name'],False)
+        r['projected_fields']=weight(r['name'],True)
+        s['native_paths']+=r['native_slots']
+        s['projected_paths']+=r['projected_fields']
+    with open('docs/archive/through-m/length-boundary-v8.csv') as stream:
+        for row in csv.DictReader(stream):
+            k=row['owner']
+            if k not in products:
+                continue
+            seq=products[k]['members']
+            ix=next((i for i,g in enumerate(seq) if pb(g['name'])==row['prefix']),None)
+            if ix is None or row['source']!='derived':
+                continue
+            named=row['measure']=='NAMED_FIELD_OCTETS'
+            assert seq[ix]['type']==('Size' if named else 'Length')+row['effective_bits'],(k,row)
+            assert ix+1<len(seq)
+            if named:
+                assert pb(seq[ix+1]['name'])==row['target'],(k,row)
+            s['single_measure' if named else 'suffix_measure']+=1
+    assert s['single_measure']+s['suffix_measure']==78
+    with open('docs/archive/through-m/choices-v8.csv') as stream:
+        for row in csv.DictReader(stream):
+            if row['choice']=='N3qaiParameter.contents':
+                alt=next(a for _,a in slots(products['N3qaiParameter']) if pb(a['name'])==row['member'])
+                if row['predicate']=='otherwise':
+                    assert alt['tag']=={'class':'PRIVATE','number':0}
+                else:
+                    assert alt['tag']['number']==int(row['predicate'].split('=')[1])
+                s['n3qai_arms']+=1
+    assert s['n3qai_arms']==16
     print('Native graph',dict(s),flush=True)
     table('members',rows)
     table('roots',paths)
