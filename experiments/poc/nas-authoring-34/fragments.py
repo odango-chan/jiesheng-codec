@@ -593,3 +593,7 @@ print('Candidate scoped witnesses', dict(scores), flush=True)
     assumptions=['VLAN figure over conflicting text', 'only the four named protocol IDs',
                  'conditional tail by bounded remainder', 'direction and reserved-value checks in tests only']),
     indent=2, sort_keys=True))
+
+# Share the compiled descriptors and local probes with the incremental audit.
+from factoring import audit
+audit(dest, before, types, new, parse_rule, emit_rule)
