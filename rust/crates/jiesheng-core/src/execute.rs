@@ -156,18 +156,6 @@ fn decode_check_present(field: FieldId, fields: &FieldMap) -> bool {
     matches!(fields.get(field), Some(Presence::Present(_)))
 }
 
-fn carrier_measured_fits(carrier: &crate::ir::PrimitiveSpec, measured: u64) -> bool {
-    if carrier.primitive == crate::ir::PrimitiveType::Signed {
-        if carrier.width == 64 {
-            measured < (1u64 << 63)
-        } else {
-            measured < (1u64 << (carrier.width - 1))
-        }
-    } else {
-        carrier.width == 64 || measured < (1u64 << carrier.width)
-    }
-}
-
 fn encode_check_present(field: FieldId, values: &BTreeMap<FieldId, Value>) -> bool {
     values.contains_key(&field)
 }
@@ -1183,10 +1171,6 @@ fn check_ordered_keys<'root, 'p>(
                 width: actual,
                 value,
             } if u64::from(*actual) == width => Some(*value),
-            Value::SInt {
-                width: actual,
-                value,
-            } if u64::from(*actual) == width => u64::try_from(*value).ok(),
             Value::Bool(value) if width == 1 => Some(u64::from(*value)),
             Value::Enum { number, .. } => {
                 match enum_values.iter().find(|entry| entry.number == *number) {
@@ -3259,7 +3243,7 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(start)),
                     )
                 })?;
-            let measured_fits = carrier_measured_fits(carrier, measured);
+            let measured_fits = carrier.width == 64 || measured < (1u64 << carrier.width);
             if !measured_fits {
                 return Err(fail(
                     call,
@@ -3414,7 +3398,7 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(start)),
                     )
                 })?;
-            let measured_fits = carrier_measured_fits(carrier, measured);
+            let measured_fits = carrier.width == 64 || measured < (1u64 << carrier.width);
             if !measured_fits {
                 return Err(fail(
                     call,

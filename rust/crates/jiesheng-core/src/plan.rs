@@ -1596,10 +1596,7 @@ fn lower_octets(
                     contract_field.full_name.clone(),
                 ));
             };
-            if !matches!(
-                length.primitive,
-                PrimitiveType::Unsigned | PrimitiveType::Signed
-            ) {
+            if length.primitive != PrimitiveType::Unsigned {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -1610,13 +1607,7 @@ fn lower_octets(
             }
             let unit_bits = if unit == Some(1) { 1 } else { 8 };
             let included_bits = included_bits.unwrap_or(0);
-            let cap_bits = if length.primitive == PrimitiveType::Signed {
-                if length.width == 64 {
-                    (1u64 << 63) - 1
-                } else {
-                    (1u64 << (length.width - 1)) - 1
-                }
-            } else if length.width == 64 {
+            let cap_bits = if length.width == 64 {
                 u64::MAX
             } else {
                 (1u64 << length.width) - 1
@@ -2095,10 +2086,7 @@ fn lower_message_call(
                 contract_field.full_name.clone(),
             ));
         };
-        if !matches!(
-            length.primitive,
-            PrimitiveType::Unsigned | PrimitiveType::Signed
-        ) {
+        if length.primitive != PrimitiveType::Unsigned {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2108,13 +2096,7 @@ fn lower_message_call(
             ));
         }
         let included_bits = included_bits.unwrap_or(0);
-        let capacity = if length.primitive == PrimitiveType::Signed {
-            if length.width == 64 {
-                (1u64 << 63) - 1
-            } else {
-                (1u64 << (length.width - 1)) - 1
-            }
-        } else if length.width == 64 {
+        let capacity = if length.width == 64 {
             u64::MAX
         } else {
             (1u64 << length.width) - 1
@@ -2339,9 +2321,6 @@ fn lower_carrier_spec(
     }
     let primitive = match contract_field.kind {
         FieldKind::Uint32 | FieldKind::Uint64 => PrimitiveType::Unsigned,
-        FieldKind::Int32 | FieldKind::Int64 | FieldKind::Sint32 | FieldKind::Sint64 => {
-            PrimitiveType::Signed
-        }
         _ => {
             return Err(plan_error(
                 artifact,
@@ -5102,8 +5081,9 @@ fn lower_checks(
                 };
                 let width = repeated.element.width;
                 let ordered_key_supported = match repeated.element.primitive {
-                    PrimitiveType::Unsigned | PrimitiveType::Enum | PrimitiveType::Signed => true,
+                    PrimitiveType::Unsigned | PrimitiveType::Enum => true,
                     PrimitiveType::Boolean => width == 1,
+                    PrimitiveType::Signed => false,
                 };
                 if width == 0 || width > 64 || !ordered_key_supported {
                     return Err(plan_error(
@@ -5114,14 +5094,10 @@ fn lower_checks(
                         path,
                     ));
                 }
-                let key_limit = match repeated.element.primitive {
-                    PrimitiveType::Signed => Some(if width == 64 {
-                        1u64 << 63
-                    } else {
-                        1u64 << (width - 1)
-                    }),
-                    _ if width < 64 => Some(1u64 << width),
-                    _ => None,
+                let key_limit = if width < 64 {
+                    Some(1u64 << width)
+                } else {
+                    None
                 };
                 if key_limit.is_some_and(|limit| a >= limit || b >= limit) {
                     return Err(plan_error(
@@ -5765,10 +5741,6 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         )
     })?;
-    let count_ref_signed = field_ref
-        .as_ref()
-        .and_then(|name| scalar_fields.get(name))
-        .is_some_and(|reference| reference.primitive == PrimitiveType::Signed);
     let termination = match (
         count_prefix_bits,
         fixed_count,
@@ -5791,10 +5763,7 @@ fn lower_repeated_scalar(
                     contract_field.full_name.clone(),
                 ));
             };
-            if !matches!(
-                reference.primitive,
-                PrimitiveType::Unsigned | PrimitiveType::Signed
-            ) {
+            if reference.primitive != PrimitiveType::Unsigned {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -5836,11 +5805,6 @@ fn lower_repeated_scalar(
             (1u64 << prefix_bits) - 1
         }),
         RepeatTermination::FixedCount { count } => Some(count),
-        RepeatTermination::FieldRef { width, .. } if count_ref_signed => Some(if width == 64 {
-            (1u64 << 63) - 1
-        } else {
-            (1u64 << (width - 1)) - 1
-        }),
         RepeatTermination::FieldRef { width, .. } => Some(if width == 64 {
             u64::MAX
         } else {

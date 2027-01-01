@@ -13242,8 +13242,8 @@ message Ordered {
 }
 
 #[test]
-fn c2_ordered_list_checks_accept_signed_repeated_elements() {
-    let followed_source = r#"syntax = "proto3";
+fn c2_ordered_list_checks_reject_signed_repeated_elements_at_load() {
+    let source = r#"syntax = "proto3";
 package psord;
 import "core/options.proto";
 option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psord.Ordered" };
@@ -13255,108 +13255,7 @@ message Ordered {
   }];
 }
 "#;
-    let (bytes, plan) = authoring_plan(followed_source);
-    let message = plan.contract.message("psord.Ordered").unwrap();
-    let values = message.fields[0].id;
-    let limits = roomy_call(bytes.len());
-
-    let decoded = decode_plan(&plan, &[0x01, 0x02, 0xFF], limits).unwrap();
-    assert_eq!(decoded.end, BitOffset(24));
-    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(decode_steps, 36);
-
-    let error = decode_plan(&plan, &[0x01, 0x03, 0xFF], limits).unwrap_err();
-    assert_eq!(error.code, Code::InvalidConditionState);
-    assert_eq!(error.bit, Some(BitOffset(24)));
-    assert_eq!(error.path, "psord.Ordered.CHECK[follow]");
-    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(reject_steps, 35);
-
-    let mut input = EncodeInput::new();
-    input.insert(
-        values,
-        Value::repeated(
-            values,
-            vec![
-                Value::sint(8, 1).unwrap(),
-                Value::sint(8, 2).unwrap(),
-                Value::sint(8, -1).unwrap(),
-            ],
-        ),
-    );
-    let encoded = encode_plan(&plan, &input, limits).unwrap();
-    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0xFF]);
-    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(encode_steps, 36);
-
-    let mut bad = EncodeInput::new();
-    bad.insert(
-        values,
-        Value::repeated(
-            values,
-            vec![
-                Value::sint(8, 1).unwrap(),
-                Value::sint(8, 1).unwrap(),
-                Value::sint(8, -1).unwrap(),
-            ],
-        ),
-    );
-    let error = encode_plan(&plan, &bad, limits).unwrap_err();
-    assert_eq!(error.code, Code::InvalidConditionState);
-    assert_eq!(error.path, "psord.Ordered.CHECK[follow]");
-    let encode_reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(encode_reject_steps, 35);
-
-    let adjacent_source = r#"syntax = "proto3";
-package psord;
-import "core/options.proto";
-option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".psord.Ordered" };
-message Ordered {
-  option (codec.SEQUENCE) = true;
-  option (codec.CHECK) = {
-    ID: "adjacent" KIND: ADJACENT_PAIRS SLOT: "xs" A: 1 B: 2 PHYSICAL: true
-  };
-  repeated sint32 xs = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
-    COUNT: { FIXED: 3 } MAX_PHYSICAL: 3
-  }];
-}
-"#;
-    let (bytes, plan) = authoring_plan(adjacent_source);
-    let message = plan.contract.message("psord.Ordered").unwrap();
-    let values = message.fields[0].id;
-    let limits = roomy_call(bytes.len());
-
-    let decoded = decode_plan(&plan, &[0x01, 0x02, 0xFF], limits).unwrap();
-    assert_eq!(decoded.end, BitOffset(24));
-    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(decode_steps, 36);
-
-    let error = decode_plan(&plan, &[0x02, 0x01, 0xFF], limits).unwrap_err();
-    assert_eq!(error.code, Code::InvalidConditionState);
-    assert_eq!(error.bit, Some(BitOffset(24)));
-    assert_eq!(error.path, "psord.Ordered.CHECK[adjacent]");
-    let reject_steps = error.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(reject_steps, 34);
-
-    let mut input = EncodeInput::new();
-    input.insert(
-        values,
-        Value::repeated(
-            values,
-            vec![
-                Value::sint(8, 1).unwrap(),
-                Value::sint(8, 2).unwrap(),
-                Value::sint(8, -1).unwrap(),
-            ],
-        ),
-    );
-    let encoded = encode_plan(&plan, &input, limits).unwrap();
-    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0xFF]);
-    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(encode_steps, 36);
-
-    let bad_source = followed_source.replace("A: 1 B: 2", "A: 128 B: 2");
-    let bytes = compile_authoring(&bad_source);
+    let bytes = compile_authoring(source);
     let error = PlanStore::default()
         .load(
             "signed-ordered.pb",
@@ -13419,7 +13318,7 @@ fn c4_fact_key_tables_accept_signed_ref_selectors() {
 }
 
 #[test]
-fn c6_count_field_ref_accepts_nonnegative_signed_sources() {
+fn c6_count_field_ref_rejects_signed_sources_at_load() {
     let source = r#"syntax = "proto3";
 package prsc;
 import "core/options.proto";
@@ -13433,149 +13332,35 @@ message CountRef {
   uint32 tail = 3 [(codec.BITS) = 8];
 }
 "#;
-    let (bytes, plan) = authoring_plan(source);
-    let message = plan.contract.message("prsc.CountRef").unwrap();
-    let (count, values, tail) = (
-        message.fields[0].id,
-        message.fields[1].id,
-        message.fields[2].id,
-    );
-    let limits = roomy_call(bytes.len());
-
-    let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22, 0x33], limits).unwrap();
-    assert_eq!(decoded.end, BitOffset(32));
-    let Value::Message { fields, .. } = &decoded.value else {
-        panic!("message expected");
-    };
-    assert_eq!(
-        fields.get(values),
-        Some(&Presence::Present(Value::repeated(
-            values,
-            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()]
-        )))
-    );
-    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(decode_steps, 41);
-
-    let error = decode_plan(&plan, &[0xFF, 0x33], limits).unwrap_err();
-    assert_eq!(error.code, Code::InvalidConditionState);
-    let negative_steps = error.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(negative_steps, 13);
-    assert_eq!(error.bit, Some(BitOffset(8)));
-    assert_eq!(error.path, "prsc.CountRef.values");
-
-    let mut input = EncodeInput::new();
-    input.insert(count, Value::sint(8, 2).unwrap());
-    input.insert(
-        values,
-        Value::repeated(
-            values,
-            vec![Value::uint(8, 0x11).unwrap(), Value::uint(8, 0x22).unwrap()],
-        ),
-    );
-    input.insert(tail, Value::uint(8, 0x33).unwrap());
-    let encoded = encode_plan(&plan, &input, limits).unwrap();
-    assert_eq!(encoded.bytes, vec![0x02, 0x11, 0x22, 0x33]);
-    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(encode_steps, 41);
-
-    let mut negative = EncodeInput::new();
-    negative.insert(count, Value::sint(8, -1).unwrap());
-    negative.insert(values, Value::repeated(values, vec![]));
-    negative.insert(tail, Value::uint(8, 0x33).unwrap());
-    let error = encode_plan(&plan, &negative, limits).unwrap_err();
-    assert_eq!(error.code, Code::InvalidConditionState);
-    let negative_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(negative_encode_steps, 13);
-    assert_eq!(error.bit, Some(BitOffset(8)));
-    assert_eq!(error.path, "prsc.CountRef.values");
+    let bytes = compile_authoring(source);
+    let error = PlanStore::default()
+        .load(
+            "signed-count.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
 
 #[test]
-fn c3_length_frames_accept_nonnegative_signed_sources() {
-    let source = length_octet_source().replace("uint32 length", "sint32 length");
-    let (bytes, plan) = authoring_plan(&source);
-    let message = plan.contract.message("plc.LengthCase").unwrap();
-    let (length, data, tail) = (
-        message.fields[0].id,
-        message.fields[1].id,
-        message.fields[2].id,
-    );
-    let limits = roomy_call(bytes.len());
-
-    let decoded = decode_plan(&plan, &[2, 0x12, 0x34, 0x42], limits).unwrap();
-    assert_eq!(decoded.end, BitOffset(32));
-    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(decode_steps, 26);
-
-    let mut input = EncodeInput::new();
-    input.insert(length, Value::sint(8, 2).unwrap());
-    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
-    input.insert(tail, Value::uint(8, 0x42).unwrap());
-    let encoded = encode_plan(&plan, &input, limits).unwrap();
-    assert_eq!(encoded.bytes, vec![2, 0x12, 0x34, 0x42]);
-    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(encode_steps, 26);
-
-    let error = decode_plan(&plan, &[0xFF, 0x42], limits).unwrap_err();
-    assert_eq!(error.code, Code::InvalidConditionState);
-    let negative_decode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(negative_decode_steps, 13);
-    assert_eq!(error.bit, Some(BitOffset(8)));
-    assert_eq!(error.path, "plc.LengthCase.data");
-
-    let mut negative = EncodeInput::new();
-    negative.insert(length, Value::sint(8, -1).unwrap());
-    negative.insert(data, Value::bytes_value(vec![0x12, 0x34]));
-    negative.insert(tail, Value::uint(8, 0x42).unwrap());
-    let error = encode_plan(&plan, &negative, limits).unwrap_err();
-    assert_eq!(error.code, Code::InvalidConditionState);
-    let negative_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(negative_encode_steps, 13);
-    assert_eq!(error.bit, Some(BitOffset(8)));
-    assert_eq!(error.path, "plc.LengthCase.data");
-
-    let source = length_message_source().replace("uint32 length", "sint32 length");
-    let (bytes, plan) = authoring_plan(&source);
-    let outer = plan.contract.message("plm.Outer").unwrap();
-    let inner = plan.contract.message("plm.Inner").unwrap();
-    let (length, tail) = (outer.fields[0].id, outer.fields[2].id);
-    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
-    let limits = roomy_call(bytes.len());
-
-    let decoded = decode_plan(&plan, &[2, 0x12, 0x34, 0x42], limits).unwrap();
-    assert_eq!(decoded.end, BitOffset(32));
-    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(decode_steps, 45);
-
-    let mut input = EncodeInput::new();
-    input.insert(length, Value::sint(8, 2).unwrap());
-    input.insert(a, Value::uint(8, 0x12).unwrap());
-    input.insert(b, Value::uint(8, 0x34).unwrap());
-    input.insert(tail, Value::uint(8, 0x42).unwrap());
-    let encoded = encode_plan(&plan, &input, limits).unwrap();
-    assert_eq!(encoded.bytes, vec![2, 0x12, 0x34, 0x42]);
-    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(encode_steps, 45);
-
-    let error = decode_plan(&plan, &[0xFF, 0x42], limits).unwrap_err();
-    assert_eq!(error.code, Code::InvalidConditionState);
-    let negative_decode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(negative_decode_steps, 13);
-    assert_eq!(error.bit, Some(BitOffset(8)));
-    assert_eq!(error.path, "plm.Inner");
-
-    let mut negative = EncodeInput::new();
-    negative.insert(length, Value::sint(8, -1).unwrap());
-    negative.insert(a, Value::uint(8, 0x12).unwrap());
-    negative.insert(b, Value::uint(8, 0x34).unwrap());
-    negative.insert(tail, Value::uint(8, 0x42).unwrap());
-    let error = encode_plan(&plan, &negative, limits).unwrap_err();
-    assert_eq!(error.code, Code::InvalidConditionState);
-    let negative_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(negative_encode_steps, 13);
-    assert_eq!(error.bit, Some(BitOffset(8)));
-    assert_eq!(error.path, "plm.Inner");
+fn c3_length_frames_reject_signed_sources_at_load() {
+    for source in [
+        length_octet_source().replace("uint32 length", "sint32 length"),
+        length_message_source().replace("uint32 length", "sint32 length"),
+    ] {
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "signed-length.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    }
 }
 
 #[test]
@@ -13805,54 +13590,22 @@ message SpanCase {
 }
 
 #[test]
-fn af2_span_carriers_accept_nonnegative_signed_types() {
-    let source = span_subset_source().replace("optional uint32 n", "optional sint32 n");
-    let (bytes, plan) = authoring_plan(&source);
-    let message = plan.contract.message("ps.Span").unwrap();
-    let (n, body) = (message.fields[0].id, message.fields[1].id);
-    let limits = roomy_call(bytes.len());
-
-    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x12, 0x34], limits).unwrap();
-    let Value::Message { fields, .. } = &decoded.value else {
-        panic!("message expected");
-    };
-    assert_eq!(
-        fields.get(n),
-        Some(&Presence::Present(Value::sint(8, 3).unwrap()))
-    );
-    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(decode_steps, 25);
-
-    let mut input = EncodeInput::new();
-    input.insert(body, Value::bytes_value(vec![0x12, 0x34]));
-    let encoded = encode_plan(&plan, &input, limits).unwrap();
-    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0x12, 0x34]);
-    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(encode_steps, 25);
-
-    let source = span_case_source().replace("optional uint32 n", "optional sint32 n");
-    let (bytes, plan) = authoring_plan(&source);
-    let message = plan.contract.message("psc.SpanCase").unwrap();
-    let (n, body) = (message.fields[0].id, message.fields[1].id);
-    let limits = roomy_call(bytes.len());
-
-    let decoded = decode_plan(&plan, &[0x03, 0x02, 0x07, 0xFF], limits).unwrap();
-    let Value::Message { fields, .. } = &decoded.value else {
-        panic!("message expected");
-    };
-    assert_eq!(
-        fields.get(n),
-        Some(&Presence::Present(Value::sint(8, 3).unwrap()))
-    );
-    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(decode_steps, 32);
-
-    let mut input = EncodeInput::new();
-    input.insert(body, Value::uint(8, 7).unwrap());
-    let encoded = encode_plan(&plan, &input, limits).unwrap();
-    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x07]);
-    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
-    assert_eq!(encode_steps, 31);
+fn af2_span_carriers_reject_signed_types_at_load() {
+    for source in [
+        span_subset_source().replace("optional uint32 n", "optional sint32 n"),
+        span_case_source().replace("optional uint32 n", "optional sint32 n"),
+    ] {
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "signed-span-carrier.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    }
 }
 
 #[test]
