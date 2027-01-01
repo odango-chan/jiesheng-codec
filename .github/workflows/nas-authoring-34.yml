@@ -24,27 +24,33 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y poppler-utils
           fi
-          pdftotext -layout -f 820 -l 1210 nas.pdf nas.txt
+          pdftotext -layout -f 130 -l 1121 nas.pdf nas.txt
           python - <<'PY'
           import re
-          wanted = set('9.11.4.13 9.11.4.37 9.11.4.12 9.11.4.30 9.11.2.10 9.11.2.12 9.11.4.41 9.11.4.36 9.11.3.51 9.11.4.8 9.11.4.38 9.11.4.29 9.11.4.31 9.11.4.39 9.11.3.38 9.11.3.39 9.11.3.86 9.11.3.100 9.11.3.43 9.11.3.46 9.11.3.49 9.11.3.75 9.11.3.82 9.11.3.87 9.11.3.92 9.11.3.97 9.11.3.98 9.11.3.101 9.11.3.108 9.11.4.34 9.11.3.18A 9.11.3.18B 9.11.3.18C 9.11.3.29 9.11.3.30 9.11.3.31B 9.11.3.37 9.11.3.53A 9.11.3.89 9.11.3.96 9.11.3.103 9.11.3.107'.split())
-          pages = {}
-          current = None
-          words = re.compile(r'number of|length of|identifier|[a-z] type|shall (?:not |be |ignore)|shall discard|coding of|indicates the|one or more|count|octet[s]? (?:is|are)|less than|reserved|spare|maximum', re.I)
-          for page,body in enumerate(open('nas.txt').read().split('\f'),820):
-              for line in body.splitlines():
-                  line=' '.join(line.split())
-                  m=re.match(r'^(9\.11\.\d+\.\d+[A-Z]?)\s+',line)
-                  if m:
-                      current=m[1]
-                      if current in wanted:
-                          pages.setdefault(current,page)
-                  if current not in wanted:
-                      continue
-                  if words.search(line) and not line.startswith(('ETSI','3GPP TS')):
-                      print('S',page,current,line[:157])
-          print('PAGES',pages)
-          print('MISSING',sorted(wanted-set(pages)))
+          for page,body in enumerate(open('nas.txt').read().split('\f'),130):
+              needles=[]
+              if page<540:
+                  needles=['alternative nssai']
+              if page in (1109,1110):
+                  needles=['number of n3qai','identifiers are specified','number of qfis','GFBR uplink','priority level','periodicity']
+              if page==1063:
+                  needles=['E bit','parameters list is included','reserved','operation code']
+              if page in (1118,1119,1120,1121):
+                  needles=['prefix','port ranges','pdu session type']
+              if page in (877,878,1091,1092):
+                  needles=['address type','session id type','type of multicast','ipv4v6']
+              if page in (976,977,978):
+                  needles=['length of sor-cmci contents','zero']
+              if page in (954,955,956,957,958,959,960):
+                  needles=['number of optional','payload container type (']
+              lines=[' '.join(x.split()) for x in body.splitlines() if x.strip()]
+              for i,t in enumerate(lines):
+                  if any(a in t.lower() for a in needles):
+                      ctx=' '.join(lines[max(i-1,0):i+3])
+                      if page>=540 or 'zero' in ctx.lower() or 'length' in ctx.lower():
+                          print("E",page,ctx[:310])
+                  if page==1110 and re.match('^[01] [01] ',t):
+                      print('K',page,t[:96])
           PY
   authoring:
     env:
