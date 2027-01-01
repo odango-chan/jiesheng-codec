@@ -1498,7 +1498,21 @@ fn lower_octets(
             octets,
             rest_reserve_bits: None,
         })),
-        (None, Some((min_octets, max_octets)), Some(prefix_bits), None) => {
+        (fixed, range, Some(prefix_bits), None) => {
+            let (min_octets, max_octets) = match (fixed, range) {
+                (Some(octets), None) => (octets, Some(octets)),
+                (None, Some((min_octets, max_octets))) => (min_octets, max_octets),
+                (None, None) => (0, None),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+            };
             let included_bits = included_bits.unwrap_or(0);
             if included_bits % 8 != 0 {
                 return Err(plan_error(
@@ -1523,6 +1537,15 @@ fn lower_octets(
                     contract_field.full_name.clone(),
                 ));
             };
+            if fixed.is_some_and(|octets| octets > payload_capacity) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ContradictoryOption,
+                    contract_field.full_name.clone(),
+                ));
+            }
             let max_octets = match max_octets {
                 Some(max) => max,
                 None if prefix_bits < 64 => payload_capacity,

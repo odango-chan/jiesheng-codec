@@ -12117,3 +12117,90 @@ message GuardedRestOctet {
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
+
+#[test]
+fn c3_prefixed_octets_admit_fixed_and_omitted_size_constraints() {
+    let base = prefixed_octet_source();
+    let fixed_source = base.replace("SIZE: { RANGE: { MIN: 1 MAX: 4 } }", "SIZE: { FIXED: 2 }");
+    let (bytes, plan) = authoring_plan(&fixed_source);
+    let message = plan.contract.message("pp.Item").unwrap();
+    let data = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 16);
+
+    let mut input = EncodeInput::new();
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x12, 0x34]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 16);
+
+    let error = decode_plan(&plan, &[0x01, 0x12], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+
+    let missing_source = base.replace(
+        "(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, ",
+        "",
+    );
+    let (bytes, plan) = authoring_plan(&missing_source);
+    let message = plan.contract.message("pp.Item").unwrap();
+    let data = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x03, 0x12, 0x34, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![
+            0x12, 0x34, 0x56
+        ])))
+    );
+    let missing_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(missing_decode_steps, 17);
+
+    let mut input = EncodeInput::new();
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34, 0x56]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x12, 0x34, 0x56]);
+    let missing_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(missing_encode_steps, 17);
+
+    let decoded = decode_plan(&plan, &[0x00], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(Vec::new())))
+    );
+    let empty_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(empty_steps, 14);
+
+    let too_large = fixed_source.replace("SIZE: { FIXED: 2 }", "SIZE: { FIXED: 256 }");
+    let bytes = compile_authoring(&too_large);
+    let error = PlanStore::default()
+        .load(
+            "prefixed-too-large.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
+}
