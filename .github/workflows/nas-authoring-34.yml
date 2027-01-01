@@ -109,6 +109,8 @@ jobs:
         run: python -B "$TESTS/rule_audit.py" "$OUT"
       - name: Historical only - pre-repair reachability and deltas
         run: python -B "$TESTS/review.py" "$OUT"
+      - name: Compare candidate closure and test scoped NAS fragments
+        run: python -B "$TESTS/fragments.py" "$OUT"
       - name: Historical oracle only - check presence controls
         if: ${{ !cancelled() }}
         run: python -B "$TESTS/defaults.py" "$OUT/draft"
@@ -130,5 +132,6 @@ jobs:
             out-34/candidate/gen/all.pb
             out-34/candidate/entries/
             out-34/candidate/*.json
+            out-34/candidate/review/
             out-34/comparison/
           if-no-files-found: error
