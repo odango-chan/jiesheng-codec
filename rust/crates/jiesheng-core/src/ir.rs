@@ -74,6 +74,7 @@ pub struct RepeatedMessageSpec {
     pub element_bits: u64,
     pub min_physical: u64,
     pub max_physical: u64,
+    pub size: Option<(u64, u64)>,
     pub body: Box<CheckedNode>,
 }
 
@@ -89,6 +90,7 @@ pub struct RepeatedPrefixedMessageSpec {
     pub max_octets: u64,
     pub min_physical: u64,
     pub max_physical: u64,
+    pub size: Option<(u64, u64)>,
     pub body: Box<CheckedNode>,
 }
 

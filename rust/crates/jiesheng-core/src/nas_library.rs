@@ -1880,6 +1880,7 @@ fn nested_structured_body_inner(
                     max_octets,
                     min_physical: 0,
                     max_physical: u64::MAX,
+                    size: None,
                     body: Box::new(body),
                 },
             ));
@@ -1897,6 +1898,7 @@ fn nested_structured_body_inner(
                 element_bits,
                 min_physical: 1,
                 max_physical: u64::MAX,
+                size: None,
                 body: Box::new(body),
             }));
         }

@@ -132,6 +132,7 @@ pub enum PlanNode {
         element_bits: u64,
         min_physical: u64,
         max_physical: u64,
+        size: Option<(u64, u64)>,
         body: NodeId,
     },
     RepeatedPrefixedMessage {
@@ -145,6 +146,7 @@ pub enum PlanNode {
         max_octets: u64,
         min_physical: u64,
         max_physical: u64,
+        size: Option<(u64, u64)>,
         body: NodeId,
     },
     PaddingBits {
@@ -5903,6 +5905,7 @@ fn lower_repeated_message(
     let mut count = None;
     let mut field_ref = None;
     let mut max_physical = None;
+    let mut size = None;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "FRAME" => {}
@@ -5986,6 +5989,123 @@ fn lower_repeated_message(
                                     Code::InvalidSource,
                                     contract_field.full_name.clone(),
                                 ));
+                            }
+                        }
+                        "SIZE" => {
+                            if size.is_some() {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            }
+                            let DecodedValue::Message {
+                                fields: constraint, ..
+                            } = &field.value
+                            else {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            };
+                            if constraint.len() != 1 {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    contract_field.full_name.clone(),
+                                ));
+                            }
+                            match constraint[0].name.as_str() {
+                                "FIXED" => match constraint[0].value {
+                                    DecodedValue::Uint64(value) => size = Some((value, value)),
+                                    _ => {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::InvalidSource,
+                                            contract_field.full_name.clone(),
+                                        ));
+                                    }
+                                },
+                                "RANGE" => {
+                                    let DecodedValue::Message { fields: bounds, .. } =
+                                        &constraint[0].value
+                                    else {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::InvalidSource,
+                                            contract_field.full_name.clone(),
+                                        ));
+                                    };
+                                    let mut min = 0u64;
+                                    let mut max = u64::MAX;
+                                    for bound in bounds {
+                                        match bound.name.as_str() {
+                                            "MIN" => match bound.value {
+                                                DecodedValue::Uint64(value) => min = value,
+                                                _ => {
+                                                    return Err(plan_error(
+                                                        artifact,
+                                                        budget,
+                                                        Phase::Lower,
+                                                        Code::InvalidSource,
+                                                        contract_field.full_name.clone(),
+                                                    ));
+                                                }
+                                            },
+                                            "MAX" => match bound.value {
+                                                DecodedValue::Uint64(value) => max = value,
+                                                _ => {
+                                                    return Err(plan_error(
+                                                        artifact,
+                                                        budget,
+                                                        Phase::Lower,
+                                                        Code::InvalidSource,
+                                                        contract_field.full_name.clone(),
+                                                    ));
+                                                }
+                                            },
+                                            _ => {
+                                                return Err(plan_error(
+                                                    artifact,
+                                                    budget,
+                                                    Phase::Lower,
+                                                    Code::UnsupportedRequiredConstruct,
+                                                    contract_field.full_name.clone(),
+                                                ));
+                                            }
+                                        }
+                                    }
+                                    if min > max {
+                                        return Err(plan_error(
+                                            artifact,
+                                            budget,
+                                            Phase::Lower,
+                                            Code::InvalidSource,
+                                            contract_field.full_name.clone(),
+                                        ));
+                                    }
+                                    size = Some((min, max));
+                                }
+                                _ => {
+                                    return Err(plan_error(
+                                        artifact,
+                                        budget,
+                                        Phase::Lower,
+                                        Code::UnsupportedRequiredConstruct,
+                                        contract_field.full_name.clone(),
+                                    ));
+                                }
                             }
                         }
                         "COUNT" => {
@@ -6248,6 +6368,17 @@ fn lower_repeated_message(
             ));
         }
     };
+    if let (RepeatTermination::FixedCount { count }, Some((min, max))) = (termination, size)
+        && (count < min || count > max)
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::ContradictoryOption,
+            contract_field.full_name.clone(),
+        ));
+    }
     let mut element_field = contract_field.clone();
     element_field.label = crate::descriptor::Label::Optional;
     element_field.real_oneof = None;
@@ -6293,6 +6424,7 @@ fn lower_repeated_message(
                 element_bits: region_bits,
                 min_physical,
                 max_physical,
+                size,
                 body: Box::new(CheckedNode::MessageCall {
                     message: call_message,
                     full_name,
@@ -6363,6 +6495,7 @@ fn lower_repeated_message(
                     max_octets,
                     min_physical: 1,
                     max_physical,
+                    size,
                     body,
                 },
             )))
@@ -9088,6 +9221,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 max_octets: spec.max_octets,
                 min_physical: spec.min_physical,
                 max_physical: spec.max_physical,
+                size: spec.size,
                 body,
             });
             id
@@ -9103,6 +9237,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 element_bits: spec.element_bits,
                 min_physical: spec.min_physical,
                 max_physical: spec.max_physical,
+                size: spec.size,
                 body,
             });
             id

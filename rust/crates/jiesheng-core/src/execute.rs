@@ -2940,6 +2940,7 @@ fn decode_node<'p, 'root>(
             max_octets,
             min_physical,
             max_physical,
+            size,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -3016,7 +3017,16 @@ fn decode_node<'p, 'root>(
                     fields: local,
                 });
             }
-            if (items.len() as u64) < *min_physical {
+            let count = items.len() as u64;
+            if size.is_some_and(|(min, max)| count < min || count > max) {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidCount,
+                    Some(BitOffset(call.cursor_pos().0)),
+                ));
+            }
+            if count < *min_physical {
                 return Err(fail(
                     call,
                     &site,
@@ -3041,6 +3051,7 @@ fn decode_node<'p, 'root>(
             element_bits,
             min_physical,
             max_physical,
+            size,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -3117,6 +3128,11 @@ fn decode_node<'p, 'root>(
                     ));
                 }
             };
+            if let Some(count) = remaining_items
+                && size.is_some_and(|(min, max)| count < min || count > max)
+            {
+                return Err(fail(call, &site, Code::InvalidCount, Some(start)));
+            }
             let mut items = Vec::new();
             loop {
                 if let Some(remaining_items) = remaining_items {
@@ -3173,7 +3189,16 @@ fn decode_node<'p, 'root>(
                     *remaining_items -= 1;
                 }
             }
-            if (items.len() as u64) < *min_physical {
+            let count = items.len() as u64;
+            if size.is_some_and(|(min, max)| count < min || count > max) {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidCount,
+                    Some(BitOffset(call.cursor_pos().0)),
+                ));
+            }
+            if count < *min_physical {
                 return Err(fail(
                     call,
                     &site,
@@ -5782,6 +5807,7 @@ fn encode_node<'p, 'root>(
             max_octets,
             min_physical,
             max_physical,
+            size,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -5814,6 +5840,16 @@ fn encode_node<'p, 'root>(
                 ));
             }
             if (items.len() as u64) > *max_physical {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidCount,
+                    Some(BitOffset(*offset)),
+                ));
+            }
+            if size
+                .is_some_and(|(min, max)| (items.len() as u64) < min || (items.len() as u64) > max)
+            {
                 return Err(fail(
                     call,
                     &site,
@@ -6017,6 +6053,7 @@ fn encode_node<'p, 'root>(
             element_bits,
             min_physical,
             max_physical,
+            size,
             body,
         } => {
             let site = named_site(plan, name, next_event(event));
@@ -6057,6 +6094,14 @@ fn encode_node<'p, 'root>(
                 ));
             }
             if count > *max_physical {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidCount,
+                    Some(BitOffset(*offset)),
+                ));
+            }
+            if size.is_some_and(|(min, max)| count < min || count > max) {
                 return Err(fail(
                     call,
                     &site,

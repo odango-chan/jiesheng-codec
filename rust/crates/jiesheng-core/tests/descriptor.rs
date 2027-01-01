@@ -16702,6 +16702,175 @@ message Item {
     assert_eq!(error.code, Code::MissingRequiredField);
 }
 
+#[test]
+fn c6_size_bounds_apply_to_counted_and_end_message_lists() {
+    let source = r#"syntax = "proto3";
+package prs;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prs.SizedList" };
+message SizedList {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = {
+      COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4
+      SIZE: { RANGE: { MIN: 2 MAX: 3 } }
+    }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prs.SizedList").unwrap();
+    let item = plan.contract.message("prs.Item").unwrap();
+    let list_field = list.fields[0].id;
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x02, 0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let error = decode_plan(&plan, &[0x01, 0x11], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    let error = decode_plan(&plan, &[0x04, 0x11, 0x22, 0x33, 0x44], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+
+    let mut one = EncodeInput::new();
+    one.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11)]),
+    );
+    let error = encode_plan(&plan, &one, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+
+    let mut two = EncodeInput::new();
+    two.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(0x11), make_item(0x22)]),
+    );
+    let encoded = encode_plan(&plan, &two, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x11, 0x22]);
+
+    let end_source = source
+        .replace(
+            "COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4",
+            "END: true MAX_PHYSICAL: 4",
+        )
+        .replace("RANGE: { MIN: 2 MAX: 3 }", "RANGE: { MIN: 1 MAX: 2 }");
+    let (bytes, plan) = authoring_plan(&end_source);
+    let list = plan.contract.message("prs.SizedList").unwrap();
+    let list_field = list.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x11, 0x22], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let error = decode_plan(&plan, &[0x11, 0x22, 0x33], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+
+    let mut three = EncodeInput::new();
+    three.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(0x11), make_item(0x22), make_item(0x33)],
+        ),
+    );
+    let error = encode_plan(&plan, &three, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+
+    let fixed_source = source
+        .replace(
+            "COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4",
+            "COUNT: { FIXED: 2 } MAX_PHYSICAL: 2",
+        )
+        .replace("RANGE: { MIN: 2 MAX: 3 }", "FIXED: 1");
+    let bytes = compile_authoring(&fixed_source);
+    let error = PlanStore::default()
+        .load(
+            "contradictory-message-size.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
+}
+
+#[test]
+fn c6_size_bounds_apply_to_prefixed_message_lists() {
+    let source = r#"syntax = "proto3";
+package prps;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prps.SizedList" };
+message SizedList {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.FRAME) = { PREFIX_BITS: 8 },
+    (codec.SEQUENCE_OF) = {
+      END: true MAX_PHYSICAL: 3
+      SIZE: { FIXED: 2 }
+    }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  bytes payload = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prps.SizedList").unwrap();
+    let item = plan.contract.message("prps.Item").unwrap();
+    let list_field = list.fields[0].id;
+    let payload = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |payload_bytes: Vec<u8>| {
+        let mut fields = FieldMap::default();
+        fields.insert(payload, Presence::Present(Value::Bytes(payload_bytes)));
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0xAA, 0x02, 0x01, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(48));
+    let error = decode_plan(&plan, &[0x02, 0x01, 0xAA], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(24)));
+
+    let mut one = EncodeInput::new();
+    one.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(vec![0xAA])]),
+    );
+    let error = encode_plan(&plan, &one, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+
+    let mut two = EncodeInput::new();
+    two.insert(
+        list_field,
+        Value::repeated(
+            list_field,
+            vec![make_item(vec![0xAA]), make_item(vec![0xBB])],
+        ),
+    );
+    let encoded = encode_plan(&plan, &two, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0xAA, 0x02, 0x01, 0xBB]);
+}
+
 fn nas_entry_descriptor(name: &str) -> Vec<u8> {
     let root = repo_root();
     let dir = temp_dir("nas-entry");
