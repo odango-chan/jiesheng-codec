@@ -286,6 +286,71 @@ theorem object_correspondence (ws : List Nat) (rs : List (Rule X))
     lookup_exact ws rs fb,send_exact ws rs fb dom arm evidence,
     paid_choice rs fb⟩
 
+def MaskFits : List Nat → List Test → Prop
+  | [], [] => True
+  | w :: ws, c :: cs => c.mask < 2^w ∧
+      (c.code &&& c.mask) = c.code ∧ MaskFits ws cs
+  | _, _ => False
+
+def RowsFits (ws : List Nat) (rs : List (Rule X)) : Prop :=
+  ∀ r ∈ rs, MaskFits ws r.tests
+
+def IdsDistinct (rs : List (Rule X)) (fb : Option (Entry X)) : Prop :=
+  (rs.map fun r => r.entry.id).Nodup ∧
+    ∀ r ∈ rs, ∀ e, fb = some e → r.entry.id ≠ e.id
+
+def DomainSound (ws : List Nat) (dom : List Key) : Prop :=
+  ∀ k ∈ dom, within ws k = true
+
+def EvidenceSound (ws : List Nat) (evidence : Key → Bool) : Prop :=
+  ∀ k, evidence k = true → within ws k = true
+
+def Admitted (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
+    (dom : List Key) (_arm : Arm) (evidence : Key → Bool) : Prop :=
+  RowsFits ws rs ∧ IdsDistinct rs fb ∧
+    DomainSound ws dom ∧ EvidenceSound ws evidence
+
+theorem admitted_send_exact (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (dom : List Key) (arm : Arm)
+    (evidence : Key → Bool)
+    (permit : Admitted ws rs fb dom arm evidence) (k : Key) (x : X) :
+    Send rs fb dom arm evidence k x ↔
+      k ∈ index (table rs fb) dom (.data arm) evidence ∧
+        ∃ e, lookup ws rs fb (some k) = .chosen e ∧ Payload x e := by
+  have ev := permit.2.2.2
+  constructor
+  · intro hs
+    have fit : within ws k = true := ev k hs.2.1
+    exact (send_exact ws rs fb dom arm evidence k x fit).mp hs
+  · rintro ⟨hidx,rest⟩
+    have candidates' := hidx
+    rw [candidates] at candidates'
+    obtain ⟨_,hk,_,_,_⟩ := candidates'
+    have fit : within ws k = true := ev k hk
+    exact (send_exact ws rs fb dom arm evidence k x fit).mpr ⟨hidx,rest⟩
+
+theorem admitted_object_correspondence (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (dom : List Key) (arm : Arm)
+    (evidence : Key → Bool)
+    (permit : Admitted ws rs fb dom arm evidence) :
+    (∀ k, lookup ws rs fb (some k) = .malformed ↔ within ws k = false) ∧
+    (∀ k, lookup ws rs fb (some k) = .miss ↔
+      within ws k = true ∧ (∀ r ∈ rs, ¬ matchesKey r.tests k) ∧ fb = none) ∧
+    (∀ k e, lookup ws rs fb (some k) = .chosen e ↔
+      within ws k = true ∧ EffectiveRow rs fb k e) ∧
+    (∀ k x,
+      (Send rs fb dom arm evidence k x ↔
+        k ∈ index (table rs fb) dom (.data arm) evidence ∧
+          ∃ e, lookup ws rs fb (some k) = .chosen e ∧ Payload x e)) ∧
+    (∀ k inv n left edge,
+      (Forward.forward (table rs fb) k inv n).result = .handoff k edge left ↔
+        (∃ e, EffectiveRow rs fb k e ∧ e.edge = edge) ∧
+          (visits k (rs.map bare)).length + left = n) := by
+  refine ⟨lookup_malformed_iff ws rs fb,lookup_miss_iff ws rs fb,
+    lookup_exact ws rs fb,?_,paid_choice rs fb⟩
+  intro k x
+  exact admitted_send_exact ws rs fb dom arm evidence permit k x
+
 def row (id a b : Nat) : Rule Nat :=
   ⟨[⟨a,3⟩,⟨b,3⟩],⟨id,[7,0],none,⟨.value (.member 7 4),true,5⟩,fun v => v = id⟩⟩
 
