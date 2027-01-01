@@ -272,10 +272,18 @@ def audit(ds,rows,reach,dest):
                 assert f==g
     assert stats['pb_probes']==1973
     assert Counter(delta.values())=={'count-owner':26,'physical-minimum':11,'positive-count':8}
+    # Check raw facts against candidate completion only on changed sites.
+    # Avoid proving equality by applying the same inference on both sides.
+    projected = signatures(reduced,modules,b)
+    for key in delta:
+        k,f = key
+        assert projected[key][-1]==facts(options(fields(orig[k])[f]))
     witness(trial,b,stats)
+    local_differential(orig,trial,a,b,stats)
     save(dest,'selector-order',selectors(b,trial,scope,stats))
     # No archive input is consulted above. Only now compare against earlier
     # decisions. No row of these ledgers can repair a declaration.
+    cases = {(r['choice'].split('.')[0],r['member']):r for r in history('through-m/choices-v8.csv')}
     lengths = {(r['owner'],r['prefix']):r for r in history('through-m/length-boundary-v8.csv')}
     counts = {r['default_list']:r for r in history('through-m/count-v8.csv')}
     lists = {r['path']:r for r in history('m-u1/t-u1-lists.csv')}
@@ -321,6 +329,26 @@ def audit(ds,rows,reach,dest):
         prev = lists.get(path,{})
         cnt = counts.get(path,{})
         h = lengths.get(key,{})
+        case = cases.get(key,{}) if category=='choice' else {}
+        if case:
+            stats['prior_arms']+=1
+            if case['discriminator']:
+                assert p.HasField('discriminator') and p.discriminator==int(case['discriminator'])
+                stats['old_explicit_keys']+=1
+            elif case['predicate']=='otherwise':
+                stats['old_fallbacks']+=1
+            else:
+                assert not p.HasField('discriminator')
+                stats['prior_predicate_only']+=1
+        if h:
+            n,rest = spans(f,m)
+            if n==1:
+                z = rest[0]
+                kind = ('choice' if z.HasField('oneof_index') else
+                        'list' if z.label==z.LABEL_REPEATED else
+                        'conditional' if z.options.HasExtension(nas.C) else
+                        'bytes' if z.type==z.TYPE_BYTES else 'singular')
+                stats['single_'+kind]+=1
         if category=='other-derived':
             if h:
                 mode = measurement(k,m,f,h,stats)
@@ -349,11 +377,12 @@ def audit(ds,rows,reach,dest):
         results.append(dict(owner=k,member=name,category=category,role=mode,source_clauses='|'.join(sorted(clauses[key])),
                             trial=delta.get(key,'retain'),list_row=prev.get('id',''),old_gate=prev.get('scope',''),
                             count_id=cnt.get('rule_id',''),length_id=h.get('rule_id',''),
-                            origin=h.get('origin',''),target=h.get('target',''),width=p.bit_width or '',
+                            archived_predicate=case.get('predicate',''),origin=h.get('origin',''),target=h.get('target',''),width=p.bit_width or '',
                             expanded=rows[key]['expanded']))
     assert sum(int(r['expanded']) for r in results)==stats['paths_scope']
     assert (stats['prior_length'],stats['prior_count'],stats['prior_list'])==(73,27,52)
     assert stats['trial_annotations']==240
+    assert stats['prior_arms']==73 and stats['prior_predicate_only']==15
     save(dest,'relations-251',results)
     # Complete erasure would conflate opposite decisions even after the
     # constrained types have already been introduced.
@@ -387,3 +416,88 @@ def audit(ds,rows,reach,dest):
     print('Relations stats',dict(stats),flush=True)
     print('Relations roles',dict(report['roles']),flush=True)
     (dest/'relations.json').write_text(json.dumps(report,indent=2,sort_keys=True))
+
+def local_differential(orig,trial,a,b,stats):
+    # Two encoders over original and inferred facts, with independently
+    # constructed frames. No list consumes its following sibling.
+    def roundtrip(host,obj):
+        return host.FromString(obj.SerializeToString(deterministic=True))
+
+    for types,pool,implicit in ((orig,a,False),(trial,b,True)):
+        k = 'PduSessionReactivationResultErrorCause'
+        m = types[k]
+        f = m.field[0]
+        lo = m.options.Extensions[nas.IE].value_min_octets
+        hi = m.options.Extensions[nas.IE].value_max_octets
+        assert bool(options(f).repetition)!=implicit
+        assert not implicit or sole(m,f)
+        # TS 24.501 9.11.3.43. One-byte PSI followed by one-byte cause.
+        for length in range(hi+3):
+            data = (b'\x01\x16'*((length+1)//2))[:length]+b'\x02\x16'
+            legal = lo<=length<=hi and length%2==0 and (not options(f).repetition or length>0)
+            assert legal==(2<=length<=512 and length%2==0)
+            if not legal:
+                stats['bounded_pair_reject']+=1
+                continue
+            x = pool[k]()
+            for i in range(0,length,2):
+                pair = x.entries.add()
+                pair.pdu_session_id.value = data[i]
+                pair.cause_value.value = data[i+1]
+            y = roundtrip(pool[k],x)
+            wire = bytes(u for e in y.entries for u in (e.pdu_session_id.value,e.cause_value.value))
+            assert wire==data[:length] and data[length:]==b'\x02\x16'
+            stats['bounded_pair_pass']+=1
+
+        k = 'OperatorDefinedDnnCriteria'
+        m = types[k]
+        prefix,items = m.field
+        p,q = options(prefix),options(items)
+        assert (p.value_source=='derived')!=implicit and bool(q.repetition)!=implicit
+        if implicit:
+            assert counted(m,prefix,pool[k]) and positive(m,items)
+        # 9.11.3.38. Structural frames only. Do not assert global DNN
+        # membership, uniqueness or fit in the enclosing criteria.
+        def emit(obj):
+            n = len(obj.dnn_pairs)
+            if (not p.value_min<=n<=p.value_max or (q.repetition and n==0)
+                or getattr(obj,q.count_source_field) not in (0,n)):
+                return None
+            parts = []
+            for item in obj.dnn_pairs:
+                v = item.dnn_value
+                if item.dnn_value_length not in (0,len(v)):
+                    return None
+                parts.append(bytes([len(v)])+v)
+            return n.to_bytes(p.bit_width//8,'big')+b''.join(parts)
+        for n in (0,1,2,3,15,83,84,255,256):
+            x = pool[k]()
+            for _ in range(n):
+                x.dnn_pairs.add(dnn_value=b'\x01a')
+            ref = bytes([n])+b'\x02\x01a'*n if 1<=n<=255 else None
+            assert emit(roundtrip(pool[k],x))==ref
+            if not ref:
+                stats['count_rejections']+=1
+                continue
+            x.number_of_dnn_pairs = n
+            assert emit(x)==ref
+            x.number_of_dnn_pairs = n+1
+            assert emit(x) is None
+            for cut in range(len(ref)+1):
+                wire = ref+b'\x01\x02\x01b'
+                y = pool[k]()
+                i = 1
+                ok = cut>0 and wire[0]>=p.value_min
+                for _ in range(wire[0]):
+                    if i>=cut or wire[i]>cut-i-1:
+                        ok = False
+                        break
+                    value = wire[i+1:i+1+wire[i]]
+                    y.dnn_pairs.add(dnn_value_length=len(value),dnn_value=value)
+                    i+=len(value)+1
+                assert ok==(cut==len(ref))
+                if ok:
+                    assert emit(roundtrip(pool[k],y))==ref
+                    stats['count_frames']+=1
+                else:
+                    stats['count_cuts']+=1
