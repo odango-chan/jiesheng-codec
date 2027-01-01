@@ -2203,6 +2203,7 @@ fn decode_rest_octets<'p, 'root>(
     fields: &mut FieldMap,
 ) -> Result<(), ExecError> {
     let site = named_site(plan, &spec.name, next_event(event));
+    assert_at_bit(call, frame, site, spec.at_bit)?;
     let start = call.cursor_pos();
     let available = frame
         .region()
@@ -2243,6 +2244,7 @@ fn encode_rest_octets<'p, 'root>(
     consumed: &mut BTreeSet<FieldId>,
 ) -> Result<(), ExecError> {
     let site = named_site(plan, &spec.name, next_event(event));
+    assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
     let Some(value) = values.get(&spec.field) else {
         return Err(fail(
             call,

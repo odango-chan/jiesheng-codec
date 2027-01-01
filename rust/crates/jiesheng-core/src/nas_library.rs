@@ -1790,6 +1790,7 @@ fn nested_structured_body_inner(
             min_octets: 0,
             max_octets: u16::MAX as u64,
             reserve_bits: 0,
+            at_bit: None,
         }));
     } else if let Some(contract_field) = tail_message {
         let body = nested_structured_body(contract, rules, contract_field)?;
@@ -2062,6 +2063,7 @@ fn lower_envelope(
                 min_octets: envelope.min_octets,
                 max_octets: envelope.max_octets,
                 reserve_bits: 0,
+                at_bit: None,
             }));
             continue;
         }

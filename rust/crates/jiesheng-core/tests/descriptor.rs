@@ -10234,6 +10234,82 @@ message AtCase {
 }
 
 #[test]
+fn c7_rest_octets_at_bit_asserts_offset() {
+    let variable_source = r#"syntax = "proto3";
+package pra;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pra.RestOctet" };
+message RestOctet {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { REST: true RESERVE_BITS: 8 }, (codec.LAYOUT) = { AT_BIT: 8 }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(variable_source);
+    let message = plan.contract.message("pra.RestOctet").unwrap();
+    let (head, data, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAB, 0x12, 0x34, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x12, 0x34, 0x56]);
+
+    let mismatch = variable_source.replace("AT_BIT: 8", "AT_BIT: 16");
+    let bytes = compile_authoring(&mismatch);
+    let error = PlanStore::default()
+        .load(
+            "rest-octet-at-bit-static.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+
+    let fixed_source =
+        variable_source.replace("SIZE: { RANGE: { MIN: 1 MAX: 4 } }", "SIZE: { FIXED: 2 }");
+    let (bytes, plan) = authoring_plan(&fixed_source);
+    let message = plan.contract.message("pra.RestOctet").unwrap();
+    let (head, data, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAB, 0x12, 0x34, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x12, 0x34, 0x56]);
+}
+
+#[test]
 fn c3_variable_rest_octets_consume_remaining_minus_reserve_with_bounds() {
     let source = r#"syntax = "proto3";
 package prv;

@@ -1592,8 +1592,7 @@ fn lower_octets(
         ));
     }
     if at_bit.is_some()
-        && (rest.is_some()
-            || included_bits.is_some()
+        && (included_bits.is_some()
             || unit.is_some()
             || (fixed.is_none()
                 && range.is_none()
@@ -1632,7 +1631,7 @@ fn lower_octets(
                 name: contract_field.full_name.clone(),
                 octets,
                 rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
-                at_bit: None,
+                at_bit,
             }));
         }
         let Some((min_octets, max_octets)) = range else {
@@ -1650,6 +1649,7 @@ fn lower_octets(
             min_octets,
             max_octets: max_octets.unwrap_or(u64::MAX),
             reserve_bits: reserve_bits.unwrap_or(0),
+            at_bit,
         }));
     }
     match (fixed, range, prefix_bits, length_ref) {
@@ -9506,6 +9506,9 @@ fn lower_sequence(
                     spec.name.as_str(),
                 )
             }),
+            CheckedNode::RestOctets(spec) => {
+                spec.at_bit.map(|at_bit| (at_bit, None, spec.name.as_str()))
+            }
             CheckedNode::MessageCall {
                 at_bit,
                 region_bits,
