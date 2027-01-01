@@ -1307,31 +1307,39 @@ fn nested_structured_body(
 fn condition_expression_to_bool(
     contract: &SourceContract,
     expression: &NasConditionExpression,
-    field_specs: &BTreeMap<String, PrimitiveSpec>,
+    field_specs: &BTreeMap<String, (PrimitiveSpec, u64)>,
+    max_start: Option<u64>,
 ) -> Option<BoolExpr> {
     match expression {
         NasConditionExpression::AllOf(expressions) => {
             let values = expressions
                 .iter()
-                .map(|expression| condition_expression_to_bool(contract, expression, field_specs))
+                .map(|expression| {
+                    condition_expression_to_bool(contract, expression, field_specs, max_start)
+                })
                 .collect::<Option<Vec<_>>>()?;
             (!values.is_empty()).then_some(BoolExpr::And(values))
         }
         NasConditionExpression::AnyOf(expressions) => {
             let values = expressions
                 .iter()
-                .map(|expression| condition_expression_to_bool(contract, expression, field_specs))
+                .map(|expression| {
+                    condition_expression_to_bool(contract, expression, field_specs, max_start)
+                })
                 .collect::<Option<Vec<_>>>()?;
             (!values.is_empty()).then_some(BoolExpr::Or(values))
         }
         NasConditionExpression::Not(expression) => Some(BoolExpr::Not(Box::new(
-            condition_expression_to_bool(contract, expression, field_specs)?,
+            condition_expression_to_bool(contract, expression, field_specs, max_start)?,
         ))),
         NasConditionExpression::Operand(operand) => {
             if operand.kind != 2 {
                 return None;
             }
-            let spec = field_specs.get(operand.field.as_ref()?)?;
+            let (spec, start) = field_specs.get(operand.field.as_ref()?)?;
+            if max_start.is_some_and(|limit| *start >= limit) {
+                return None;
+            }
             let mut tests = Vec::new();
             if let Some(enum_id) = spec.enum_id {
                 let enumeration = contract.enum_by_id(enum_id)?;
@@ -1408,7 +1416,8 @@ fn registry_condition_guard(
     contract: &SourceContract,
     message_name: &str,
     field_name: &str,
-    field_specs: &BTreeMap<String, PrimitiveSpec>,
+    field_specs: &BTreeMap<String, (PrimitiveSpec, u64)>,
+    max_start: Option<u64>,
 ) -> Option<GuardSpec> {
     let binding = rules
         .iter()
@@ -1424,6 +1433,7 @@ fn registry_condition_guard(
         contract,
         binding.expression.as_ref()?,
         field_specs,
+        max_start,
     )?));
     Some(GuardSpec {
         send: guard.clone(),
@@ -1470,7 +1480,7 @@ fn nested_structured_body_inner(
         return None;
     }
     let mut entries = Vec::new();
-    let mut field_specs = BTreeMap::new();
+    let mut field_specs: BTreeMap<String, (PrimitiveSpec, u64)> = BTreeMap::new();
     let mut repeated = None;
     let mut tail_bytes = None;
     let mut tail_message = None;
@@ -1569,7 +1579,7 @@ fn nested_structured_body_inner(
         } else {
             let spec = primitive(contract, contract_field, width, None)?;
             let spec = constrain_primitive(spec, &component)?;
-            field_specs.insert(contract_field.name.clone(), spec.clone());
+            field_specs.insert(contract_field.name.clone(), (spec.clone(), start));
             entries.push(Piece::Scalar {
                 start,
                 width,
@@ -1665,7 +1675,15 @@ fn nested_structured_body_inner(
                 }
                 cursor = cursor.checked_add(width)?;
                 if optional {
-                    let guard = GuardSpec {
+                    let guard = registry_condition_guard(
+                        rules,
+                        contract,
+                        &message.full_name,
+                        &spec.name,
+                        &field_specs,
+                        Some(start),
+                    )
+                    .unwrap_or_else(|| GuardSpec {
                         send: GuardExpr::General(Box::new(BoolExpr::Present(spec.field))),
                         receive: GuardExpr::Not(CheckTest {
                             left: CheckOperand::RemainingBits,
@@ -1673,7 +1691,7 @@ fn nested_structured_body_inner(
                             comparison: ComparisonOp::Lt,
                             signed: false,
                         }),
-                    };
+                    });
                     children.push(CheckedNode::GuardedScalar { spec, guard });
                 } else {
                     children.push(CheckedNode::Primitive(spec));
@@ -1703,6 +1721,7 @@ fn nested_structured_body_inner(
             &message.full_name,
             &contract_field.name,
             &field_specs,
+            None,
         )
         .unwrap_or_else(|| GuardSpec {
             send: GuardExpr::General(Box::new(BoolExpr::Present(first))),

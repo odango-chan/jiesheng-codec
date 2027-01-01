@@ -17264,3 +17264,97 @@ message RejectedTestRoot {
         assert_eq!(encoded.bytes, wire);
     }
 }
+
+#[test]
+fn nas_native_extended_rejected_entry_guards_optional_scalars_by_length() {
+    let source = r#"edition = "2023";
+package ca.protocol.nas.v1;
+import "core/options.proto";
+import public "nas_5gmm.proto";
+import public "nas_5gmm_common.proto";
+import public "nas_5gsm.proto";
+import public "nas_5gsm_common.proto";
+import public "nas_5gmm_ies.proto";
+import public "nas_rc1.proto";
+import public "nas_rules.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ca.protocol.nas.v1.RejectedEntryTestRoot" RESTRICTED: true
+};
+message RejectedEntryTestRoot {
+  option (MESSAGE) = {
+    name: "REJECTED ENTRY TEST ROOT"
+    message_type_code: 88
+    extended_protocol_discriminator: 126
+    direction: "both"
+    significance: "dual"
+  };
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
+  ExtendedRejectedNssaiRejectedSnssai entry = 5 [(O) = {iei: 0x6D, format: TLV value_min_octets: 2 value_max_octets: 255}];
+}
+"#;
+    let (descriptor, plan) = authoring_plan(source);
+    let entry = plan
+        .contract
+        .message("ca.protocol.nas.v1.ExtendedRejectedNssaiRejectedSnssai")
+        .unwrap();
+    let length = entry
+        .fields
+        .iter()
+        .find(|f| f.name == "length_of_rejected_snssai")
+        .unwrap()
+        .id;
+    let sst = entry.fields.iter().find(|f| f.name == "sst").unwrap().id;
+    let sd = entry.fields.iter().find(|f| f.name == "sd").unwrap().id;
+    let mapped_sst = entry
+        .fields
+        .iter()
+        .find(|f| f.name == "mapped_hplmn_sst")
+        .unwrap()
+        .id;
+    let mapped_sd = entry
+        .fields
+        .iter()
+        .find(|f| f.name == "mapped_hplmn_sd")
+        .unwrap()
+        .id;
+    let limits = roomy_call(descriptor.len());
+
+    for (value, has_sd, has_mapped_sst, has_mapped_sd) in [
+        (vec![0x40, 0x01, 0x02, 0x03, 0x04], true, false, false),
+        (vec![0x50, 0x01, 0x02, 0x03, 0x04, 0x05], true, true, false),
+        (
+            vec![0x80, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08],
+            true,
+            true,
+            true,
+        ),
+    ] {
+        let mut wire = vec![0x7E, 0x58, 0x6D, value.len() as u8];
+        wire.extend_from_slice(&value);
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        let expected_length = u64::from(value[0] >> 4);
+        assert_eq!(
+            fields.get(length),
+            Some(&Presence::Present(Value::uint(4, expected_length).unwrap()))
+        );
+        assert_eq!(
+            fields.get(sst),
+            Some(&Presence::Present(Value::uint(8, 1).unwrap()))
+        );
+        assert_eq!(fields.get(sd).is_some(), has_sd);
+        assert_eq!(fields.get(mapped_sst).is_some(), has_mapped_sst);
+        assert_eq!(fields.get(mapped_sd).is_some(), has_mapped_sd);
+        let mut input = EncodeInput::new();
+        for (id, presence) in fields.iter() {
+            if let Presence::Present(value) = presence {
+                input.insert(*id, value.clone());
+            }
+        }
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+    }
+}
