@@ -15356,3 +15356,43 @@ message Outer {
     assert_eq!(error.code, Code::InvalidStructuredValue);
     assert_eq!(error.bit, Some(BitOffset(0)));
 }
+
+#[test]
+fn profile_records_restricted_marker_and_ignores_non_codec_metadata() {
+    let template = r#"syntax = "proto3";
+package pmeta;
+import "google/protobuf/descriptor.proto";
+import "core/options.proto";
+extend google.protobuf.FileOptions { string FILE_NOTE = 52001; }
+extend google.protobuf.MessageOptions { string NOTE = 52002; }
+extend google.protobuf.FieldOptions { string TAG_NOTE = 52003; }
+option (FILE_NOTE) = "file metadata";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmeta.Outer" RESTRICTED: true };
+message Outer {
+  option (NOTE) = "message metadata";
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(TAG_NOTE) = "field metadata", (codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(template);
+    assert!(plan.restricted);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA], limits).unwrap();
+    let outer = plan.contract.message("pmeta.Outer").unwrap();
+    let value = outer.fields[0].id;
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+
+    let unrestricted = template.replace("RESTRICTED: true", "RESTRICTED: false");
+    let (_, plan) = authoring_plan(&unrestricted);
+    assert!(!plan.restricted);
+}

@@ -149,6 +149,9 @@ pub struct MessageEntry {
 pub struct ProfilePlan {
     pub generation: u64,
     pub identity: PlanIdentity,
+    /// Whether the source declares the restricted-profile capability marker.
+    /// This is metadata only: unsupported constructs still reject at Load.
+    pub restricted: bool,
     pub contract: SourceContract,
     pub nodes: Vec<PlanNode>,
     pub entry: MessageEntry,
@@ -294,6 +297,14 @@ fn find_message<'a>(
 
 fn option_suffix(extension: &str) -> &str {
     extension.rsplit('.').next().unwrap_or(extension)
+}
+
+fn codec_options(
+    options: &[crate::descriptor::DecodedOption],
+) -> impl Iterator<Item = &crate::descriptor::DecodedOption> {
+    options
+        .iter()
+        .filter(|option| option.extension.starts_with("codec."))
 }
 
 fn option_message_fields(
@@ -478,7 +489,7 @@ fn lower_enum_mapping(
         ));
     };
     let mut reject_unknown = false;
-    for option in &enumeration.options.decoded {
+    for option in codec_options(&enumeration.options.decoded) {
         if option_suffix(&option.extension) != "ENUMERATED" {
             return Err(plan_error(
                 artifact,
@@ -531,7 +542,7 @@ fn lower_enum_mapping(
     let mut values = Vec::new();
     for value in &enumeration.values {
         let mut code = None;
-        for option in &value.options.decoded {
+        for option in codec_options(&value.options.decoded) {
             if option_suffix(&option.extension) != "WIRE_VALUE" || code.is_some() {
                 return Err(plan_error(
                     artifact,
@@ -644,7 +655,7 @@ fn lower_primitive(
     let mut lsb_first = false;
     let mut integer = None;
     let mut boolean = None;
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
             "BITS" => {
@@ -950,10 +961,7 @@ fn lower_bit_string(
     source: &crate::descriptor::FieldDescriptor,
     allow_guard: bool,
 ) -> Result<Option<BitStringSpec>, DescriptorError> {
-    if !source
-        .options
-        .decoded
-        .iter()
+    if !codec_options(&source.options.decoded)
         .any(|option| option_suffix(&option.extension) == "BIT_STRING")
     {
         return Ok(None);
@@ -973,7 +981,7 @@ fn lower_bit_string(
         ));
     }
     let mut fixed = None;
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         let suffix = option_suffix(&option.extension);
         if suffix == "WHEN" && allow_guard {
             continue;
@@ -1151,7 +1159,7 @@ fn lower_octets(
     let mut unit = None;
     let mut rest = None;
     let mut reserve_bits = None;
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
             "OCTET_STRING" => {
@@ -1801,7 +1809,7 @@ fn lower_message_call(
     let mut rest = None;
     let mut reserve_bits = None;
     let mut unit = None;
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         if option_suffix(&option.extension) == "WHEN" && allow_guard {
             continue;
         }
@@ -2321,7 +2329,7 @@ fn lower_message_call(
 }
 
 fn derive_measure_octets(source: &crate::descriptor::FieldDescriptor) -> Option<String> {
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         if option_suffix(&option.extension) != "DERIVE" {
             continue;
         }
@@ -2371,7 +2379,7 @@ fn lower_carrier_spec(
     };
     let mut width = None;
     let mut derive = false;
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "BITS" => match option.value {
                 DecodedValue::Uint32(value) => width = Some(u64::from(value)),
@@ -2471,7 +2479,7 @@ fn lower_scalar_span_body(
     let mut ignore_suffix = None;
     let mut little_endian = false;
     let mut lsb_first = false;
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "BITS" => match option.value {
                 DecodedValue::Uint32(value) => width = Some(u64::from(value)),
@@ -3756,7 +3764,7 @@ fn lower_inline_choice(
     let mut key_selectors: Vec<KeySelector> = Vec::new();
     let mut table_prefix_bits = None;
     let mut inline_selector = false;
-    for option in &oneof.options.decoded {
+    for option in codec_options(&oneof.options.decoded) {
         if option_suffix(&option.extension) != "CHOICE" {
             return Err(plan_error(
                 artifact,
@@ -3954,7 +3962,7 @@ fn lower_inline_choice(
             )
         })?;
         let mut case = None;
-        for option in &source_field.options.decoded {
+        for option in codec_options(&source_field.options.decoded) {
             if option_suffix(&option.extension) == "CASE" {
                 let DecodedValue::Uint64(value) = option.value else {
                     return Err(plan_error(
@@ -4082,7 +4090,7 @@ fn lower_guard(
     presence_fields: &BTreeMap<String, crate::value::FieldId>,
 ) -> Result<Option<GuardSpec>, DescriptorError> {
     let mut when = None;
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         if option_suffix(&option.extension) == "WHEN" {
             if when.is_some() {
                 return Err(plan_error(
@@ -5553,7 +5561,7 @@ fn lower_repeated_scalar(
     let mut boolean = None;
     let mut size = None;
     let mut max_physical = None;
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
             "LAYOUT" => {
@@ -6561,7 +6569,7 @@ fn lower_sequence(
 ) -> Result<CheckedNode, DescriptorError> {
     let mut ordered = false;
     let mut check_values = Vec::new();
-    for option in &source.options.decoded {
+    for option in codec_options(&source.options.decoded) {
         if option_suffix(&option.extension) == "SEQUENCE" {
             if option.value == DecodedValue::Bool(true) {
                 ordered = true;
@@ -7413,7 +7421,7 @@ impl ProfilePlan {
         let mut profile = None;
         let mut count = 0usize;
         for file in &contract.descriptor.files {
-            for option in &file.options.decoded {
+            for option in codec_options(&file.options.decoded) {
                 if option_suffix(&option.extension) == "PROFILE" {
                     count += 1;
                     profile = Some(option);
@@ -7453,6 +7461,7 @@ impl ProfilePlan {
         })?;
         let mut version = None;
         let mut root = None;
+        let mut restricted = false;
         let mut tables = BTreeMap::new();
         for field in fields {
             match field.name.as_str() {
@@ -7483,6 +7492,18 @@ impl ProfilePlan {
                 "SET" => {
                     parse_profile_table(&artifact, contract.budget, &field.value, &mut tables)?
                 }
+                "RESTRICTED" => match field.value {
+                    DecodedValue::Bool(value) => restricted = value,
+                    _ => {
+                        return Err(plan_error(
+                            &artifact,
+                            contract.budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            "profile.RESTRICTED".to_string(),
+                        ));
+                    }
+                },
                 other => {
                     return Err(plan_error(
                         &artifact,
@@ -7663,6 +7684,7 @@ impl ProfilePlan {
         Ok(Self {
             generation,
             identity: PlanIdentity { version, root },
+            restricted,
             contract,
             nodes,
             entry,
