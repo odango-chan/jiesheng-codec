@@ -159,6 +159,8 @@ def dispatch(f,prop,props):
         return partial,'qualified by owner and oneof; no independent legacy namespace code'
     field = props.get('discriminator_source_field')
     ancestor = props.get('discriminator_source_message')
+    expected = 3 if ancestor else 1 if not field else 4 if m.name=='Type6IeContainerEntry' else 2
+    assert props['discriminator_source_kind']==expected
     if ancestor:
         parent, = uses[m.name]
         assert parent[0]==ancestor.split('.')[-1]
@@ -266,6 +268,42 @@ def collision_checks():
     save('extension-identity',[dict(host=k[0],number=k[1],prior=legacy[k],direct=candidate[k]) for k in common])
 
 
+def identity_headers():
+    # TS 24.501 V19.6.2 figures 9.11.3.4.1-8, table 9.11.3.4.1.
+    # Compare only the first value octet, without assuming valid suffixes.
+    m = b.products['FiveGsMobileIdentity']
+    f = m.fields_by_name['type_of_identity']
+    assert prefix(f)==(0,False) and width(f)==3
+    arms = b.keymap(m,m.oneofs_by_name['identity'])
+    assert arms==dict(no_identity=0,suci=1,five_g_guti=2,five_g_s_tmsi=4,mac_address=6,eui64=7)
+    cls = message_factory.GetMessageClass(m)
+    by_code = {n:name for name,n in arms.items()}
+    by_code.update({3:'imei_or_imeisv',5:'imei_or_imeisv'})
+    rows = []
+    for octet in range(256):
+        code = octet & 7
+        head = octet >> 3
+        assert (head << 3) | code == octet
+        first = octet >> 5
+        v = cls(type_of_identity=code)
+        getattr(v,by_code[code]).SetInParent()
+        y = cls.FromString(v.SerializeToString())
+        assert y.HasField(f.name) and y.type_of_identity==code
+        assert y.WhichOneof('identity')==by_code[code]
+        rows.append(dict(octet=f'{octet:02X}',low=code,high=first,physical_arm=by_code[code],
+                         sequential_arm=by_code[first],same_code=code==first,
+                         same_arm=by_code[code]==by_code[first]))
+    assert sum(not r['same_code'] for r in rows)==224
+    assert sum(not r['same_arm'] for r in rows)==216
+    fixed = m.fields_by_name['guti_or_stmsi_fixed_bits']
+    assert interval(fixed)[0]==(30,30)
+    for code,wire,ordered in [(2,0xf2,0x5e),(4,0xf4,0x9e)]:
+        assert (30 << 3) | code == wire and (code << 5) | 30 == ordered
+        assert rows[wire]['sequential_arm']=='eui64'
+    save('identity-headers',rows)
+    print('Identity octets 256, differing keys 224, differing arms 216',flush=True)
+
+
 def counterexamples():
     # Independently pinned TS 24.501 V19.6.2, pp. 932, 1084, 1101.
     # These are raw local values. Do not interpret PB acceptance as NAS acceptance.
@@ -343,6 +381,10 @@ def compare(comp,prior,coverage,label,expected):
     for name,items in [('attributes',rows),('sites',sites)]:
         summary[name]=Counter(r['status'] for r in items)
     summary['paths'] = {s:sum(r['paths'] for r in sites if r['status']==s) for s in (match,partial,gap)}
+    coordinates = {(r['owner'],r['field'],r['attribute']) for r in rows
+                   if r['status']==gap and not r['attribute'].startswith('value_')}
+    assert coordinates==({('FiveGsMobileIdentity','type_of_identity','bit_msb')} if label=='attribute'
+                         else {('ExtendedVlanPcpDeiComponent','pcp','bit_msb')})
     summary['by_property']=byprop
     summary['open_fields_by_type']=Counter(dict(((r['owner'],r['field']),r['type'])
                                                for r in rows if r['status']==gap).values())
@@ -350,10 +392,13 @@ def compare(comp,prior,coverage,label,expected):
     print('Ledger',label,json.dumps(summary,sort_keys=True),flush=True)
     print('Local gaps',label,[(r['owner'],r['field'],r['reason']) for r in rows if r['status']==gap
                          and not r['attribute'].startswith('value_')],flush=True)
+    print('Raw scalar gaps',label,sorted(set((r['owner'],r['field']) for r in rows
+          if r['status']==gap and r['type'].startswith('UInt'))),flush=True)
     print('Open endpoints',Counter(r['type'] for r in rows if r['status']==gap),flush=True)
 
 
 if __name__=='__main__':
     collision_checks()
     counterexamples()
+    identity_headers()
     audit()

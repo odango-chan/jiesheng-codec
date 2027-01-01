@@ -24,15 +24,15 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y poppler-utils
           fi
-          pdftotext -layout -f 875 -l 1126 nas.pdf pages.txt
+          pdftotext -layout -f 675 -l 1126 nas.pdf pages.txt
           python - <<'PY'
           import re
-          for i,page in enumerate(open('pages.txt').read().split('\f'),875):
+          for i,page in enumerate(open('pages.txt').read().split('\f'),675):
               lines=page.splitlines()
               show=set()
               for j,s in enumerate(lines):
-                  if re.search(r'Type of identity|5GS mobile identity.*(GUTI|IMEI|SUCI|S-TMSI|MAC address|EUI-64)|Extended LADN information|9\.11\.3\.96|type of list|SUPI format \(octet|even indic|MAURI|spare.*SUPI',s,re.I):
-                      show.update(range(max(0,j-2),min(len(lines),j+5)))
+                  if re.search(r'8\.2\.7\.54\.1|extended LADN information|type of identity \(octet 4 bits|MAURI \(octet|Type of identity \(octet 4,',s,re.I):
+                      show.update(range(max(0,j-3),min(len(lines),j+14)))
               for j in sorted(show):
                   s=' '.join(lines[j].split())
                   if s: print('Fact',i,j,s[:160])
