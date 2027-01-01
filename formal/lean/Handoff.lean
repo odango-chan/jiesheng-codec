@@ -49,6 +49,40 @@ def finished (a : Site) (s : State (Frame V) Book) (b : Binding V R a.width)
   | .child code p => .fail (.child a.path p code) t.book xs
   | .exhausted d => .fail (.exhausted a.path s.pos d) t.book xs
 
+theorem finished_cases (a : Site) (s : State (Frame V) Book)
+    (b : Binding V R a.width) (r : Record R) :
+    let t := Delegate.finish s.book a.cap s.pos a.width (response a.cap r)
+    let xs := [Log.mk a.path s.pos t.status]
+    (∃ y, t.verdict = .staged y ∧
+        finished a s b r = .ok
+          ⟨s.pos+a.width,s.cap,b.stage s.staged s.pos y,t.book⟩ xs) ∨
+    (t.verdict = .badUsage ∧
+        finished a s b r = .fail (.usage a.path s.pos) t.book xs) ∨
+    (t.verdict = .invalid ∧
+        finished a s b r = .fail (.invalid a.path s.pos) t.book xs) ∨
+    (∃ code p, t.verdict = .child code p ∧
+        finished a s b r = .fail (.child a.path p code) t.book xs) ∨
+    (∃ d, t.verdict = .exhausted d ∧
+        finished a s b r = .fail (.exhausted a.path s.pos d) t.book xs) := by
+  dsimp only
+  cases h : (Delegate.finish s.book a.cap s.pos a.width
+      (response a.cap r)).verdict with
+  | staged y =>
+    left
+    exact ⟨y,rfl,by simp [finished,h]⟩
+  | badUsage =>
+    right; left
+    exact ⟨rfl,by simp [finished,h]⟩
+  | invalid =>
+    right; right; left
+    exact ⟨rfl,by simp [finished,h]⟩
+  | child code p =>
+    right; right; right; left
+    exact ⟨code,p,rfl,by simp [finished,h]⟩
+  | exhausted d =>
+    right; right; right; right
+    exact ⟨d,rfl,by simp [finished,h]⟩
+
 def step (lim : Vector) (a : Site) (b : Binding V R a.width) : Action V := fun s =>
   if s.pos ≤ min s.cap (s.staged.data.length*8) ∧
       a.width ≤ min s.cap (s.staged.data.length*8) - s.pos then
@@ -56,6 +90,69 @@ def step (lim : Vector) (a : Site) (b : Binding V R a.width) : Action V := fun s
     | some d => .fail (.exhausted a.path s.pos d) s.book []
     | none => finished a s b (b.invoke s.staged s.pos a.cap)
   else .fail (.bound a.path (min s.cap (s.staged.data.length*8))) s.book []
+
+def Fit (a : Site) (s : State (Frame V) Book) : Prop :=
+  s.pos ≤ min s.cap (s.staged.data.length*8) ∧
+    a.width ≤ min s.cap (s.staged.data.length*8) - s.pos
+
+theorem step_bound (lim : Vector) (a : Site) (b : Binding V R a.width)
+    (s : State (Frame V) Book) (bad : ¬ Fit a s) :
+    step lim a b s =
+      .fail (.bound a.path (min s.cap (s.staged.data.length*8))) s.book [] := by
+  rw [step,if_neg (show ¬ (s.pos ≤ min s.cap (s.staged.data.length*8) ∧
+    a.width ≤ min s.cap (s.staged.data.length*8) - s.pos) from bad)]
+
+theorem step_scan (lim : Vector) (a : Site) (b : Binding V R a.width)
+    (s : State (Frame V) Book) (fit : Fit a s) (d : Dim)
+    (h : scan lim s.book (request a.cap) order = some d) :
+    step lim a b s = .fail (.exhausted a.path s.pos d) s.book [] := by
+  rw [step,if_pos (show s.pos ≤ min s.cap (s.staged.data.length*8) ∧
+    a.width ≤ min s.cap (s.staged.data.length*8) - s.pos from fit),h]
+
+theorem step_finished (lim : Vector) (a : Site) (b : Binding V R a.width)
+    (s : State (Frame V) Book) (fit : Fit a s)
+    (h : scan lim s.book (request a.cap) order = none) :
+    step lim a b s = finished a s b (b.invoke s.staged s.pos a.cap) := by
+  rw [step,if_pos (show s.pos ≤ min s.cap (s.staged.data.length*8) ∧
+    a.width ≤ min s.cap (s.staged.data.length*8) - s.pos from fit),h]
+
+theorem step_cases (lim : Vector) (a : Site) (b : Binding V R a.width)
+    (s : State (Frame V) Book) :
+    let r := b.invoke s.staged s.pos a.cap
+    let t := Delegate.finish s.book a.cap s.pos a.width (response a.cap r)
+    let xs := [Log.mk a.path s.pos t.status]
+    (¬ Fit a s ∧ step lim a b s =
+      .fail (.bound a.path (min s.cap (s.staged.data.length*8))) s.book []) ∨
+    (Fit a s ∧
+      ((∃ d, scan lim s.book (request a.cap) order = some d ∧
+          step lim a b s = .fail (.exhausted a.path s.pos d) s.book []) ∨
+       (scan lim s.book (request a.cap) order = none ∧
+        ((∃ y, t.verdict = .staged y ∧
+            step lim a b s = .ok
+              ⟨s.pos+a.width,s.cap,b.stage s.staged s.pos y,t.book⟩ xs) ∨
+        (t.verdict = .badUsage ∧
+            step lim a b s = .fail (.usage a.path s.pos) t.book xs) ∨
+        (t.verdict = .invalid ∧
+            step lim a b s = .fail (.invalid a.path s.pos) t.book xs) ∨
+        (∃ code p, t.verdict = .child code p ∧
+            step lim a b s = .fail (.child a.path p code) t.book xs) ∨
+        (∃ d, t.verdict = .exhausted d ∧
+            step lim a b s = .fail (.exhausted a.path s.pos d) t.book xs))))) := by
+  dsimp only
+  by_cases fit : Fit a s
+  · right
+    refine ⟨fit,?_⟩
+    cases hscan : scan lim s.book (request a.cap) order with
+    | some d =>
+      left
+      exact ⟨d,rfl,step_scan lim a b s fit d hscan⟩
+    | none =>
+      right
+      refine ⟨rfl,?_⟩
+      rw [step_finished lim a b s fit hscan]
+      exact finished_cases a s b (b.invoke s.staged s.pos a.cap)
+  · left
+    exact ⟨fit,step_bound lim a b s fit⟩
 
 def select (lim : Vector) (a : Site) (on : Bool) (b : Option (Binding V R a.width)) : Action V :=
   if on then match b with
