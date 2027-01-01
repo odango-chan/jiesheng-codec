@@ -10087,3 +10087,132 @@ fn c5_guarded_repeated_scalar_lists_are_present_only_when_the_guard_holds() {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
 }
+
+fn multi_included_length_source(unit: &str) -> String {
+    format!(
+        r#"syntax = "proto3";
+package pmi;
+import "core/options.proto";
+option (codec.PROFILE) = {{ VERSION: "RC1" ROOT: ".pmi.MultiIncluded" }};
+message MultiIncluded {{
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  uint32 length = 2 [(codec.BITS) = 8];
+  bytes data = 3 [(codec.OCTET_STRING) = {{ SIZE: {{ RANGE: {{ MIN: 1 MAX: 4 }} }} }}, (codec.FRAME) = {{ LENGTH: {{ REF: "length" }}{unit} INCLUDED_BITS: 16 }}];
+  uint32 tail = 4 [(codec.BITS) = 8];
+}}
+"#
+    )
+}
+
+#[test]
+fn c3_length_included_bits_can_span_multiple_fixed_children() {
+    for (unit, length_value) in [("", 4u8), (" UNIT: BITS", 32)] {
+        let source = multi_included_length_source(unit);
+        let (bytes, plan) = authoring_plan(&source);
+        let message = plan.contract.message("pmi.MultiIncluded").unwrap();
+        let (head, length, data, tail) = (
+            message.fields[0].id,
+            message.fields[1].id,
+            message.fields[2].id,
+            message.fields[3].id,
+        );
+        let limits = roomy_call(bytes.len());
+        let wire = [0xAA, length_value, 0x12, 0x34, 0x42];
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(40));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(data),
+            Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+        );
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, 35);
+        let mut input = EncodeInput::new();
+        input.insert(head, Value::uint(8, 0xAA).unwrap());
+        input.insert(length, Value::uint(8, u64::from(length_value)).unwrap());
+        input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+        input.insert(tail, Value::uint(8, 0x42).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, 35);
+        assert_eq!(encode_steps, decode_steps);
+    }
+}
+
+#[test]
+fn c3_prefix_included_bits_can_span_multiple_fixed_children() {
+    let source = r#"syntax = "proto3";
+package pmp;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmp.MultiPrefix" };
+message MultiPrefix {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  uint32 flags = 2 [(codec.BITS) = 8];
+  bytes data = 3 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { PREFIX_BITS: 8 INCLUDED_BITS: 24 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pmp.MultiPrefix").unwrap();
+    let (head, flags, data) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA, 0xBB, 5, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 34);
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAA).unwrap());
+    input.insert(flags, Value::uint(8, 0xBB).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAA, 0xBB, 5, 0x12, 0x34]);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::EvaluationSteps),
+        decode_steps
+    );
+}
+
+#[test]
+fn c3_included_bits_rejects_non_suffix_sums_at_load() {
+    let source = multi_included_length_source("").replace("INCLUDED_BITS: 16", "INCLUDED_BITS: 24");
+    let bytes = compile_authoring(&source);
+    let error = PlanStore::default()
+        .load(
+            "included.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+
+    let at_bit = multi_included_length_source("").replace(
+        "uint32 length = 2 [(codec.BITS) = 8];",
+        "uint32 length = 2 [(codec.BITS) = 8, (codec.LAYOUT).AT_BIT = 8];",
+    );
+    let bytes = compile_authoring(&at_bit);
+    let error = PlanStore::default()
+        .load(
+            "included-at-bit.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}

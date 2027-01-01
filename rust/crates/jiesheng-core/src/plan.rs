@@ -1085,28 +1085,40 @@ fn lower_bit_string(
     }))
 }
 
-fn contiguous_preceding_bits(children: &[CheckedNode]) -> Option<u64> {
-    match children.last()? {
-        CheckedNode::Primitive(spec) if spec.at_bit.is_none() => Some(spec.width),
-        CheckedNode::AtomicGroup { width, .. } => Some(*width),
-        _ => None,
+fn contiguous_preceding_suffixes(children: &[CheckedNode]) -> Vec<u64> {
+    let mut suffixes = Vec::new();
+    let mut total = 0u64;
+    for child in children.iter().rev() {
+        if matches!(child, CheckedNode::Primitive(spec) if spec.at_bit.is_some()) {
+            break;
+        }
+        let Some(bits) = fixed_bits(child) else {
+            break;
+        };
+        let Some(next) = total.checked_add(bits) else {
+            break;
+        };
+        total = next;
+        suffixes.push(total);
     }
+    suffixes
 }
 
 fn included_bits_match(
     included: u64,
     prefix_bits: Option<u64>,
-    preceding_bits: Option<u64>,
+    preceding_suffixes: &[u64],
 ) -> bool {
     if included == 0 {
         return true;
     }
     if let Some(prefix_bits) = prefix_bits {
         included == prefix_bits
-            || preceding_bits.and_then(|preceding| prefix_bits.checked_add(preceding))
-                == Some(included)
+            || preceding_suffixes
+                .iter()
+                .any(|preceding| prefix_bits.checked_add(*preceding) == Some(included))
     } else {
-        preceding_bits == Some(included)
+        preceding_suffixes.contains(&included)
     }
 }
 
@@ -1117,7 +1129,7 @@ fn lower_octets(
     source: &crate::descriptor::FieldDescriptor,
     allow_guard: bool,
     scalar_fields: Option<&BTreeMap<String, PrimitiveSpec>>,
-    preceding_bits: Option<u64>,
+    preceding_suffixes: &[u64],
 ) -> Result<OctetLowering, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || (contract_field.proto3_optional && !allow_guard)
@@ -1438,7 +1450,7 @@ fn lower_octets(
         ));
     }
     if let Some(included) = included_bits
-        && !included_bits_match(included, prefix_bits, preceding_bits)
+        && !included_bits_match(included, prefix_bits, preceding_suffixes)
     {
         return Err(plan_error(
             artifact,
@@ -1726,7 +1738,7 @@ fn lower_message_call(
     tables: &BTreeMap<String, TableSpec>,
     allow_guard: bool,
     scalar_fields: Option<&BTreeMap<String, PrimitiveSpec>>,
-    preceding_bits: Option<u64>,
+    preceding_suffixes: &[u64],
 ) -> Result<CheckedNode, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || (contract_field.proto3_optional && !allow_guard)
@@ -1929,7 +1941,7 @@ fn lower_message_call(
         ));
     }
     if let Some(included) = included_bits
-        && !included_bits_match(included, prefix_bits, preceding_bits)
+        && !included_bits_match(included, prefix_bits, preceding_suffixes)
     {
         return Err(plan_error(
             artifact,
@@ -5721,7 +5733,7 @@ fn lower_sequence(
                     tables,
                     true,
                     Some(&scalar_fields),
-                    contiguous_preceding_bits(&children),
+                    &contiguous_preceding_suffixes(&children),
                 )?;
                 let mut body_fields = Vec::new();
                 collect_checked_fields(&child, &mut body_fields);
@@ -5743,7 +5755,7 @@ fn lower_sequence(
                     source_field,
                     true,
                     Some(&scalar_fields),
-                    contiguous_preceding_bits(&children),
+                    &contiguous_preceding_suffixes(&children),
                 )? {
                     OctetLowering::Fixed(spec) => CheckedNode::Octets(spec),
                     OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
@@ -5908,7 +5920,7 @@ fn lower_sequence(
                     next_source,
                     false,
                     None,
-                    None,
+                    &[],
                 )? {
                     OctetLowering::Prefixed(spec) => spec,
                     OctetLowering::Fixed(_) => {
@@ -5982,7 +5994,7 @@ fn lower_sequence(
                 tables,
                 false,
                 Some(&scalar_fields),
-                contiguous_preceding_bits(&children),
+                &contiguous_preceding_suffixes(&children),
             )?);
             field_index += 1;
             continue;
@@ -6013,7 +6025,7 @@ fn lower_sequence(
                 source_field,
                 false,
                 Some(&scalar_fields),
-                contiguous_preceding_bits(&children),
+                &contiguous_preceding_suffixes(&children),
             )? {
                 OctetLowering::Fixed(spec) => {
                     presence_fields.insert(
