@@ -117,6 +117,53 @@ def fragments(types,s):
             data+=bytes([(tail[1] or 0)*64+tail[2]])
         return bytes([ident])+len(data).to_bytes(2,'big')+data
 
+
+    def python_trip(values):
+        # Require a real oneof through the public API. Empty slots have no
+        # second writable numeric input. Sample IDs and match-all filters only.
+        import nas_ies_pb2 as pb
+        ident,arm,dqr,ids,tail=values
+        msg=pb.QosRule()
+        msg.qos_rule_identifier.value=ident
+        msg.dqr.value=bool(dqr)
+        body=getattr(msg,arm)
+        body.SetInParent()
+        for n in ids:
+            if hasattr(body,'identifiers'):
+                body.identifiers.add().identifier.value=n
+            else:
+                p=body.filters.add()
+                p.direction=3
+                p.identifier.value=n
+                p.components.add().match_all.SetInParent()
+        if tail:
+            holder=body.tail if hasattr(body,'tail') else body
+            holder.precedence.value=tail[0]
+            if len(tail)==3:
+                holder.flow.qos_flow_identifier.value=tail[2]
+                if tail[1] is not None:
+                    holder.flow.segregation.value=bool(tail[1])
+        msg=pb.QosRule.FromString(msg.SerializeToString())
+        assert not msg.HasField('rule_operation_code') and not msg.HasField('length_of_qos_rule')
+        assert msg.dqr.HasField('value')
+        choice=msg.WhichOneof('operation')
+        body=getattr(msg,choice)
+        assert not body.HasField('count')
+        seq=getattr(body,'identifiers',getattr(body,'filters',()))
+        if hasattr(body,'filters'):
+            assert all(p.direction==3 and p.components[0].WhichOneof('component')=='match_all' for p in seq)
+        result=()
+        holder=body.tail if hasattr(body,'tail') else body
+        if hasattr(holder,'precedence') and holder.HasField('precedence'):
+            assert holder.precedence.HasField('value')
+            result=(holder.precedence.value,)
+            if holder.HasField('flow'):
+                flow=holder.flow
+                assert flow.qos_flow_identifier.HasField('value')
+                result+=(int(flow.segregation.value) if flow.HasField('segregation') else None,
+                         flow.qos_flow_identifier.value)
+        return msg.qos_rule_identifier.value,choice,int(msg.dqr.value),[p.identifier.value for p in seq],result
+
     next_rule=bytes.fromhex('01000140')
     for op,n,t,d,ul in product(range(1,7),range(16),range(4),range(2),[False,True]):
         ids=list(range(15,15-n,-1))
@@ -132,7 +179,8 @@ def fragments(types,s):
             s['qos_reject']+=1
             continue
         val,rest=parsed
-        assert val[3]==ids and rest==next_rule and encode(val)==raw
+        returned=python_trip(val)
+        assert val==returned and val[3]==ids and rest==next_rule and encode(returned)==raw
         s['qos_roundtrip']+=1
         if n:
             cut=len(items)

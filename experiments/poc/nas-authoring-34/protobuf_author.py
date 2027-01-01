@@ -224,6 +224,46 @@ def flat(t):
     return [a for x in t['members'] for a in x.get('members',[x])]
 
 
+
+def sensitivity():
+    """Can the new file descriptors distinguish the four earlier erasures?"""
+    from google.protobuf import descriptor_pool
+    raw=(root/'bindings/nas.pb').read_bytes()
+    def snapshot(edit):
+        ds=descriptor_pb2.FileDescriptorSet.FromString(raw)
+        files={fd.name:fd for fd in ds.file}
+        index={m.name:m for fd in ds.file for m in fd.message_type}
+        if edit=='count':
+            index['QosAddFilters'].field[0].type_name='.nas.study.Count4'
+        elif edit=='length':
+            index['QosRule'].field[1].type_name='.nas.study.Length8'
+        elif edit=='epco':
+            index['WideTLVERequestedQosRules'].field[1].type_name='.nas.study.Length8'
+        elif edit=='key':
+            domain=next(e for e in index['Code8'].enum_type if e.name=='QosFlowParameterIdentifier')
+            for v in domain.value:
+                if v.number in (2,3):
+                    v.number=5-v.number
+        elif edit=='pb_number':
+            for f in index['QosFlowParameter'].field:
+                f.number+=100
+        pool=descriptor_pool.DescriptorPool()
+        for fd in files.values():
+            pool.Add(fd)
+        def find(n):
+            return pool.FindMessageTypeByName('nas.study.'+n)
+        m=find('QosFlowParameter')
+        return (kind(find('QosAddFilters').fields[0]),kind(find('QosRule').fields[1]),
+                frame(find('WideTLVERequestedQosRules')),keymap(m,m.oneofs[0])['gfbr_uplink'])
+    ref=snapshot('')
+    assert ref==('PositiveCount4','Length16','WideTLV-E',2)
+    assert snapshot('pb_number')==ref
+    for i,(edit,expected) in enumerate(zip(('count','length','epco','key'),('Count4','Length8','WideTLV',3))):
+        other=snapshot(edit)
+        assert other==(*ref[:i],expected,*ref[i+1:])
+        s['distinguished_mutations']+=1
+
+
 def compare(types):
     # These snapshots share extension numbers. Keep the oracle in a private pool.
     from google.protobuf import descriptor_pool
@@ -271,7 +311,12 @@ def compare(types):
             rows.append(rec)
             s['historical']+=1
             s['annotations']+=int(comp)
+            if 'bit_width' in p:
+                s['width_inputs']+=1
             if name in moved:
+                if name=='parameter_type':
+                    assert p['bit_width']==8 and kind(products['UnknownServiceLevelAaParameter'].fields[0])=='ServiceLevelAaParameterType'
+                    s['branch_specific_width']+=1
                 rec.update(evidence='framed choice',unproven='unknown or invalid envelope')
                 continue
             a=actual[name]
@@ -308,6 +353,7 @@ def compare(types):
             if 'bit_width' in p:
                 if (k,name)==('FiveGsmCapability','spare_octets'):
                     assert p['bit_width']==80 and base['type']=='OCTET STRING'
+                    s['variable_spare']+=1
                     tests.append('variable spare exception')
                 else:
                     assert base.get('bits')==p['bit_width'],(k,name,p['bit_width'],base)
@@ -335,7 +381,8 @@ def compare(types):
             if comp and rec['unproven']:
                 s['annotations_with_unchecked_properties']+=1
     print('PB comparison',dict(s),flush=True)
-    assert (s['historical'],s['annotations'],s['widths'],s['count_match'])==(1973,553,371,32)
+    assert (s['historical'],s['annotations'],s['widths'],s['count_match'])==(1973,553,370,32)
+    assert (s['width_inputs'],s['branch_specific_width'],s['variable_spare'])==(372,1,1)
     assert (s['formats'],s['iei'],s['explicit_keys'])==(683,377,77)
     starts=roots|(set(graph)-{n for children in graph.values() for n in children})
     def walk(k,parents):
@@ -387,6 +434,7 @@ if '--compare' in sys.argv:
 else:
     from pb_witnesses import fragments
     probe_values()
+    sensitivity()
     fragments(types,s)
     print('PB witnesses',dict(s),flush=True)
     (report/'witnesses.json').write_text(json.dumps(s,indent=2,sort_keys=True))
