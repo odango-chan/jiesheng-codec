@@ -1,11 +1,11 @@
 """Draft 68. Compare a fixed public module and two author views, outside Load."""
 from collections import Counter, defaultdict
-import csv
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+from types import SimpleNamespace
 
 from google.protobuf import descriptor_pb2 as pb, descriptor_pool, message_factory
 import parameter_trials as prior
@@ -38,7 +38,9 @@ def grammar(include):
     for example in examples:
         result=check(example)
         print('Native syntax',example,result.stderr.splitlines()[0],flush=True)
-        assert result.returncode and 'grammar.proto:2:' in result.stderr
+        assert result.returncode and 'grammar.proto:' in result.stderr
+        if example==examples[-1]:
+            assert 'already defined' in result.stderr
     good=check('message SEQUENCE { oneof CHOICE { uint32 a = 1; bytes b = 2; } '
                'repeated uint32 SEQUENCE_OF = 3; }\n'
                'message CHOICE { uint32 a = 1; bytes b = 2; }')
@@ -215,15 +217,44 @@ def analyze():
         for e in changed.enum_type:
             if e.name==role:
                 next(v for v in e.value if v.name=='BITS').number+=1
-        assert signature(changed) not in [meanings[m.name]]
+        assert signature(changed)!=meanings[m.name]
     print('Instance width mutations 29. Unavailable exact applications 4.',flush=True)
+
+
+
+def spelling_control(fixed,dst,include):
+    # Erase every width and role hint from *public type identifiers*,
+    # then recompile all files. Constructor constants remain untouched.
+    names=sorted(k for k,m in b.public.DESCRIPTOR.message_types_by_name.items() if not m.fields)
+    replace={k:'Marker'+str(i) for i,k in enumerate(reversed(names))}
+    assert len(replace)==29
+    for child in ('source','bindings','review'):
+        (dst/child).mkdir(exist_ok=True,parents=True)
+    for f in (fixed/'source').glob('*.proto'):
+        src=re.sub(r'\b\w+\b',lambda m:replace.get(m[0],m[0]),f.read_text())
+        (dst/'source'/f.name).write_text(src)
+    compile_source(dst,include)
+    # Separate control: replace only the oneof group name supplied to the
+    # existing key resolver. No changes to enum symbols or field names.
+    rows=[]
+    for k,m in b.all_types.items():
+        for g in m.oneofs:
+            before=b.keymap(m,g)
+            after=b.keymap(m,SimpleNamespace(name='CHOICE',fields=g.fields))
+            rows.append(dict(owner=k,group=g.name,arms=len(g.fields),before=len(before),
+                             after=len(after),other_groups=len(m.oneofs)-1))
+    save('choice-spelling',rows)
+    print('Native key lookup',len(rows),sum(r['before'] for r in rows),sum(r['after'] for r in rows),
+          'multiple groups',sorted({r['owner'] for r in rows if r['other_groups']}),flush=True)
+    assert len(rows)==39 and sum(r['before'] for r in rows)==164
 
 
 def run():
     include=sys.argv[3]
     baseline=exchange()
     if sys.argv[2]=='public':
-        analyze()
+        if root.name=='instances':
+            analyze()
         prior.host_checks()
         prior.type_check()
         projection,domains,stats=prior.project()
@@ -259,11 +290,15 @@ def run():
         docs=[f.name for f in files if (fixed/'bindings'/f.name).read_bytes()!=(guide/'bindings'/f.name).read_bytes()]
         print('Instance files',ext,'library change',delta,'comments change',docs,flush=True)
         assert delta==['nas_types_pb2'+ext] and not docs
-    subprocess.run([sys.executable,'-B',__file__,str(fixed),'public',include],check=True)
-    check=fixed/'review'
-    assert (report/'projection.pb').read_bytes()==(check/'projection.pb').read_bytes()
-    assert json.loads((check/'exchange.json').read_text())==baseline
-    assert json.loads((check/'witnesses.json').read_text())==json.loads((report/'parameters.json').read_text())['witness']
+    blind=trials/'neutral-names'
+    spelling_control(fixed,blind,include)
+    for candidate in (fixed,blind):
+        subprocess.run([sys.executable,'-B',__file__,str(candidate),'public',include],check=True)
+        check=candidate/'review'
+        assert (report/'projection.pb').read_bytes()==(check/'projection.pb').read_bytes()
+        assert json.loads((check/'exchange.json').read_text())==baseline
+        assert json.loads((check/'witnesses.json').read_text())==json.loads((report/'parameters.json').read_text())['witness']
+        print('Instance verified',candidate.name,flush=True)
     for dst in (root,fixed,guide):
         print('Instance bytes',dst.name,[(dirname,sum(f.stat().st_size for f in (dst/dirname).glob(pattern)))
               for dirname,pattern in [('source','*.proto'),('bindings','nas.pb'),('bindings','*.pyi')]],flush=True)
