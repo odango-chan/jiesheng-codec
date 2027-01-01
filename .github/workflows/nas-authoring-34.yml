@@ -42,6 +42,8 @@ jobs:
           protoc -I. -I"$RUNNER_TEMP/pb/include" --python_out=../bindings --pyi_out=../bindings --descriptor_set_out=../bindings/nas.pb --include_imports *.proto
           cd "$GITHUB_WORKSPACE"
           PYTHONPATH="$OUT/bindings" python -c 'import nas_pb2, nas_ies_pb2, nas_types_pb2, nas_numbers_pb2'
+      - name: Check classes and NAS witnesses from the new descriptors alone
+        run: python -B "$TESTS/protobuf_author.py" "$OUT"
       - name: Compile historical authoring source for comparison only
         run: |
           mkdir -p "$OUT"/{previous,src/core}
