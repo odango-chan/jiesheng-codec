@@ -883,3 +883,488 @@ theorem assembly_of_parts (s : Authoring) (items : List OptionTrees.Item)
   obtain ⟨slots,hslots⟩ := fields_annotate_of_field s items hfields
   exact ⟨⟨entry,hentry,enums,henums,messages,hmessages,slots,hslots⟩,
     rfl,enums,messages,slots,rfl,rfl,rfl,henums,hmessages,hslots⟩
+
+/- Native-field admission from source-level intent correspondence. -/
+def fieldIds (s : Authoring) : List Nat :=
+  (fields s).map MessageSlots.Field.id
+
+def IntentsMatch (s : Authoring) : Prop :=
+  s.intents.Nodup ∧
+  (∀ f ∈ fields s, ∃ x ∈ s.intents, x.field = f ∧
+    ∀ y ∈ s.intents, y.field.id = f.id → y = x) ∧
+  (∀ x ∈ s.intents, x.field ∈ fields s)
+
+def SiteAt (s : Authoring) (x : AuthorFields.Intent) : Prop :=
+  let t := Types.author x.element (AuthorFields.term s.environment x)
+  let d := s.sites x.field.id
+  d.owner = x.field.id ∧ d.carrier = t.options.carrier ∧ d.site = t.site ∧
+    d.here = s.environment.operands x.field.id ∧
+    d.minimum = s.environment.minimum x.field.id ∧
+    (match x.field.role with | .optional _ => d.explicitPresence = true | _ => True)
+
+def FieldsUnowned (s : Authoring) : Prop :=
+  ∀ r ∈ s.declarationRequests, r.owner ∉ fieldIds s
+
+def DeclaredFromSource (s : Authoring) (items : List OptionTrees.Item)
+    (e : Types.Element) : Prop :=
+  (∀ id, e = .message id → ∃ m ∈ s.source.messages, m.schema.id = id) ∧
+  (∀ t w, e = .enumeration t w → ∃ en ∈ s.source.enums,
+    EnumSources.extract en.decl items w = some t)
+
+def atomItem (s : Authoring) (owner : Nat) (a : Spellings.Atom Vocabulary.Tree) :
+    OptionTrees.Item :=
+  OptionGroups.assign (atomRequest s owner a) (Spellings.label a)
+
+theorem binds_filter_owner {α : Type} {s : OptionGroups.Symbols}
+    {xs : List (OptionGroups.Raw α)} {ys : List (OptionGroups.Bound α)}
+    (h : OptionGroups.Binds s xs ys) (n : Nat) :
+    OptionGroups.Binds s
+      (xs.filter fun x => decide (x.owner = n))
+      (ys.filter fun y => decide (y.key.owner = n)) := by
+  induction h with
+  | nil => exact .nil
+  | cons hn hh htail ih =>
+    rename_i x e xs ys
+    by_cases hx : decide (x.owner = n) = true
+    · have hy : decide ((OptionGroups.assign x e).key.owner = n) = true := hx
+      simp only [List.filter_cons,hx,hy]
+      exact .cons hn hh ih
+    · have hy : ¬ decide ((OptionGroups.assign x e).key.owner = n) = true := hx
+      simp only [List.filter_cons,hx,hy]
+      exact ih
+
+theorem bindOne_atomRequest (s : Authoring) (owner : Nat)
+    (a : Spellings.Atom Vocabulary.Tree)
+    (hspell : Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+      (s.fileOf owner) (s.spellOf owner (Spellings.label a)) = [Spellings.label a]) :
+    OptionGroups.bindOne (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      (atomRequest s owner a) = some (atomItem s owner a) := by
+  have hhost : OptionGroups.host (Spellings.label a) = .field := by
+    cases a <;> rfl
+  simp [OptionGroups.bindOne,atomItem,OptionGroups.assign,atomRequest,hspell,hhost]
+
+theorem bindAll_atomRequests (s : Authoring) (owner : Nat)
+    (as : List (Spellings.Atom Vocabulary.Tree))
+    (hspell : ∀ a ∈ as,
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        (s.fileOf owner) (s.spellOf owner (Spellings.label a)) = [Spellings.label a]) :
+    OptionGroups.bindAll (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      (as.map (atomRequest s owner)) = some (as.map (atomItem s owner)) := by
+  induction as with
+  | nil => rfl
+  | cons a as ih =>
+    simp only [List.map_cons,OptionGroups.bindAll]
+    rw [bindOne_atomRequest s owner a (hspell a (by simp))]
+    rw [ih (fun b hb => hspell b (List.mem_cons_of_mem _ hb))]
+    simp
+
+theorem bindAll_intentRequests (s : Authoring) (x : AuthorFields.Intent)
+    (hspell : ∀ a ∈ Spellings.printSlot
+      (Types.author x.element (AuthorFields.term s.environment x)),
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+        [Spellings.label a]) :
+    OptionGroups.bindAll (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      (intentRequests s x) =
+      some ((Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x))).map
+          (atomItem s x.field.id)) := by
+  simpa [intentRequests] using bindAll_atomRequests s x.field.id
+    (Spellings.printSlot (Types.author x.element (AuthorFields.term s.environment x))) hspell
+
+theorem intentRequests_owner (s : Authoring) (x : AuthorFields.Intent) :
+    ∀ r ∈ intentRequests s x, r.owner = x.field.id := by
+  intro r hr
+  unfold intentRequests at hr
+  obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hr
+  rfl
+
+theorem flatMap_eq_single {α β : Type} (xs : List α) (x : α) (f : α → List β)
+    (hnd : xs.Nodup) (hx : x ∈ xs)
+    (hzero : ∀ y ∈ xs, y ≠ x → f y = []) :
+    xs.flatMap f = f x := by
+  induction xs with
+  | nil => simp at hx
+  | cons a as ih =>
+    have hnd' := List.nodup_cons.mp hnd
+    by_cases ha : a = x
+    · subst a
+      have htail : as.flatMap f = [] := by
+        rw [List.flatMap_eq_nil_iff]
+        intro y hy
+        have hne : y ≠ x := by
+          intro hyx
+          subst y
+          exact hnd'.1 hy
+        exact hzero y (List.mem_cons_of_mem _ hy) hne
+      simp [List.flatMap_cons,htail]
+    · have hxas : x ∈ as := by
+        rcases List.mem_cons.mp hx with h | h
+        · exact (ha h.symm).elim
+        · exact h
+      have hnil : f a = [] := hzero a (by simp) ha
+      simp [List.flatMap_cons,hnil,ih hnd'.2 hxas
+        (fun y hy hyx => hzero y (List.mem_cons_of_mem _ hy) hyx)]
+
+theorem filter_flatMap_intentRequests (s : Authoring) (x : AuthorFields.Intent)
+    (hx : x ∈ s.intents) (hm : IntentsMatch s) :
+    s.intents.flatMap (fun y => List.filter
+      (fun r => decide (r.owner = x.field.id)) (intentRequests s y)) =
+      intentRequests s x := by
+  have hsingle := flatMap_eq_single s.intents x
+    (fun y => List.filter (fun r => decide (r.owner = x.field.id)) (intentRequests s y))
+    hm.1 hx
+  have hzero : ∀ y ∈ s.intents, y ≠ x →
+      List.filter (fun r => decide (r.owner = x.field.id)) (intentRequests s y) = [] := by
+    intro y hy hne
+    rw [List.filter_eq_nil_iff]
+    intro r hr htrue
+    have hro := intentRequests_owner s y r hr
+    have hid : y.field.id = x.field.id := by
+      rw [← hro]
+      exact of_decide_eq_true htrue
+    have hfmem : x.field ∈ fields s := hm.2.2 x hx
+    obtain ⟨z,hz,hzf,huniq⟩ := hm.2.1 x.field hfmem
+    have hzx : x = z := huniq x hx rfl
+    have hyz : y = z := huniq y hy hid
+    exact hne (hyz.trans hzx.symm)
+  rw [hsingle hzero]
+  apply List.filter_eq_self.mpr
+  intro r hr
+  rw [intentRequests_owner s x r hr]
+  simp
+
+theorem requests_filter_owner (s : Authoring) (x : AuthorFields.Intent)
+    (hx : x ∈ s.intents) (hm : IntentsMatch s) (hu : FieldsUnowned s) :
+    (requests s).filter (fun r => decide (r.owner = x.field.id)) =
+      intentRequests s x := by
+  unfold requests
+  rw [List.filter_append]
+  have hhead : s.declarationRequests.filter
+      (fun r => decide (r.owner = x.field.id)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro r hr htrue
+    have hmem : x.field.id ∈ fieldIds s :=
+      List.mem_map.mpr ⟨x.field,hm.2.2 x hx,rfl⟩
+    have howner : r.owner = x.field.id := of_decide_eq_true htrue
+    exact hu r hr (by rw [howner]; exact hmem)
+  rw [hhead,List.nil_append,List.filter_flatMap]
+  exact filter_flatMap_intentRequests s x hx hm
+
+theorem syntaxItems_atomItems (s : Authoring) (owner : Nat)
+    (as : List (Spellings.Atom Vocabulary.Tree)) :
+    NativeFields.syntaxItems (as.map (atomItem s owner)) =
+      as.map PrimitiveOptions.serialize := by
+  induction as with
+  | nil => rfl
+  | cons a as ih =>
+    have hp : NativeFields.payload (Spellings.label a) = true := by
+      cases a <;> rfl
+    simp only [List.map_cons]
+    unfold NativeFields.syntaxItems
+    have hp2 : NativeFields.payload (atomItem s owner a).key.extensionId = true := by
+      simpa [atomItem,OptionGroups.assign,atomRequest] using hp
+    simp only [List.filter_cons]
+    rw [if_pos hp2]
+    simp only [List.map_cons]
+    have htail : List.map (fun x => (x.key.extensionId, x.value.tree))
+        (List.filter (fun x => NativeFields.payload x.key.extensionId)
+          (List.map (atomItem s owner) as)) = List.map PrimitiveOptions.serialize as := by
+      simpa [NativeFields.syntaxItems] using ih
+    rw [htail]
+    simp [atomItem,OptionGroups.assign,atomRequest,PrimitiveOptions.serialize]
+
+theorem byOwner_items_exact (s : Authoring) (items : List OptionTrees.Item)
+    (x : AuthorFields.Intent) (hx : x ∈ s.intents) (hm : IntentsMatch s)
+    (hu : FieldsUnowned s)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requests s) items)
+    (hspell : ∀ a ∈ Spellings.printSlot
+      (Types.author x.element (AuthorFields.term s.environment x)),
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+        [Spellings.label a])
+    (howner : (s.sites x.field.id).owner = x.field.id) :
+    NativeFields.byOwner (s.sites x.field.id) items =
+      (Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x))).map
+          (atomItem s x.field.id) := by
+  have hfilter := binds_filter_owner hv.2.2.2.1 x.field.id
+  rw [requests_filter_owner s x hx hm hu] at hfilter
+  have hb1 := (OptionGroups.binding_exact _ _ _).mp hfilter
+  have hb2 := bindAll_intentRequests s x hspell
+  have heq : items.filter (fun y => decide (y.key.owner = x.field.id)) =
+      (Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x))).map
+          (atomItem s x.field.id) := Option.some.inj (hb1.symm.trans hb2)
+  simpa [NativeFields.byOwner,howner] using heq
+
+theorem atomItems_group_nil (s : Authoring) (owner : Nat)
+    (as : List (Spellings.Atom Vocabulary.Tree)) (e : OptionGroups.Extension)
+    (h : ∀ a : Spellings.Atom Vocabulary.Tree, Spellings.label a ≠ e) :
+    NativeFields.group e (as.map (atomItem s owner)) = [] := by
+  rw [NativeFields.group,List.map_eq_nil_iff,List.filter_eq_nil_iff]
+  intro y hy htrue
+  obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hy
+  apply h a
+  simpa [atomItem,OptionGroups.assign,atomRequest] using htrue
+
+theorem payload_bodyAuthority (s : Authoring) (owner : Nat)
+    (as : List (Spellings.Atom Vocabulary.Tree)) :
+    NativeFields.bodyAuthority (as.map (atomItem s owner)) = true := by
+  rw [NativeFields.bodyAuthority,List.all_eq_true]
+  intro y hy
+  obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hy
+  cases a <;> simp [Spellings.label,atomItem,OptionGroups.assign,atomRequest,OptionGroups.host]
+
+theorem atomItems_meta_nil (s : Authoring) (owner : Nat)
+    (as : List (Spellings.Atom Vocabulary.Tree)) :
+    NativeFields.group .frame (as.map (atomItem s owner)) = [] ∧
+    NativeFields.group .whenGuard (as.map (atomItem s owner)) = [] ∧
+    NativeFields.group .deriveValue (as.map (atomItem s owner)) = [] ∧
+    NativeFields.group .layout (as.map (atomItem s owner)) = [] := by
+  refine ⟨?_,?_,?_,?_⟩
+  · apply atomItems_group_nil s owner as .frame
+    intro a; cases a <;> simp [Spellings.label]
+  · apply atomItems_group_nil s owner as .whenGuard
+    intro a; cases a <;> simp [Spellings.label]
+  · apply atomItems_group_nil s owner as .deriveValue
+    intro a; cases a <;> simp [Spellings.label]
+  · apply atomItems_group_nil s owner as .layout
+    intro a; cases a <;> simp [Spellings.label]
+
+theorem components_intent (s : Authoring) (items : List OptionTrees.Item)
+    (x : AuthorFields.Intent) (hx : x ∈ s.intents) (hm : IntentsMatch s)
+    (hu : FieldsUnowned s)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requests s) items)
+    (hlegal : AuthorFields.Legal s.environment x)
+    (hspell : ∀ a ∈ Spellings.printSlot
+      (Types.author x.element (AuthorFields.term s.environment x)),
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+        [Spellings.label a])
+    (hsite : SiteAt s x) :
+    let term := AuthorFields.term s.environment x
+    let d := s.sites x.field.id
+    ∃ b : NativeFields.Field,
+      NativeFields.components d s.environment.depth (NativeFields.byOwner d items) b ∧
+      b.element = x.element ∧ b.useSite = term ∧
+      b.boundary = none ∧ b.whenGuard = none ∧ b.deriveValue = none ∧ b.position = none := by
+  let term := AuthorFields.term s.environment x
+  let d := s.sites x.field.id
+  let slot := Types.author x.element term
+  let as0 := Spellings.printSlot slot
+  have hsite' : d.owner = x.field.id ∧
+      d.carrier = slot.options.carrier ∧ d.site = slot.site ∧
+      d.here = s.environment.operands x.field.id ∧
+      d.minimum = s.environment.minimum x.field.id ∧
+      (match x.field.role with | .optional _ => d.explicitPresence = true | _ => True) := by
+    simpa [SiteAt,term,d,slot] using hsite
+  rcases hsite' with ⟨hdowner,hdcar,hdloc,hdhere,hdmin,hpres⟩
+  have hby : NativeFields.byOwner d items = as0.map (atomItem s x.field.id) := by
+    simpa [d,as0,slot,term] using
+      byOwner_items_exact s items x hx hm hu hv hspell hdowner
+  have hsyn : NativeFields.syntaxItems (NativeFields.byOwner d items) =
+      as0.map PrimitiveOptions.serialize := by
+    rw [hby]
+    exact syntaxItems_atomItems s x.field.id as0
+  obtain ⟨_,_,helem,huse,hpol,hArm⟩ := hlegal
+  have huse' : Types.useOK term = true := by
+    cases hp : x.placement with
+    | inlineArm w c =>
+      simp [term,AuthorFields.term,AuthorFields.spellUse,hp,Types.useOK] at huse ⊢
+      exact huse
+    | _ =>
+      simp [term,AuthorFields.term,AuthorFields.spellUse,hp,Types.useOK]
+  have hchecked : Printable.checkedSlot s.environment.depth d.carrier d.site
+      (NativeFields.syntaxItems (NativeFields.byOwner d items)) =
+        some (x.element, term) := by
+    rw [hsyn,hdcar,hdloc]
+    have hdec := ArmLists.slot_round s.environment.depth x.element term helem huse' hArm
+    simpa [ArmLists.decode,ArmLists.emit,slot,as0,term] using hdec
+  have hlist : ∃ rep, NativeFields.listRule d s.environment.depth term = some rep := by
+    cases hp : x.placement with
+    | repeated pol =>
+      have hpol' := hpol
+      simp only [AuthorFields.PolicyOK,hp] at hpol'
+      obtain ⟨hleg,hmode,hlog,hbound⟩ := hpol'
+      have hload := ListAuthor.accepted (s.environment.operands x.field.id)
+        (s.environment.names x.field.id) pol s.environment.depth
+        (s.environment.minimum x.field.id) hleg hmode hlog hbound
+      refine ⟨some pol,?_⟩
+      simp [NativeFields.listRule,term,AuthorFields.term,AuthorFields.spellUse,hp,
+        hdhere,hdmin,hload]
+    | singular =>
+      exact ⟨none,by simp [NativeFields.listRule,term,AuthorFields.term,
+        AuthorFields.spellUse,hp]⟩
+    | inlineArm w c =>
+      exact ⟨none,by simp [NativeFields.listRule,term,AuthorFields.term,
+        AuthorFields.spellUse,hp]⟩
+    | tableArm =>
+      exact ⟨none,by simp [NativeFields.listRule,term,AuthorFields.term,
+        AuthorFields.spellUse,hp]⟩
+  let b : NativeFields.Field :=
+    { element := x.element
+      useSite := term
+      repetition := Classical.choose hlist
+      boundary := none
+      whenGuard := none
+      deriveValue := none
+      position := none }
+  have hrep : NativeFields.listRule d s.environment.depth b.useSite =
+      some b.repetition := by
+    dsimp only [b]
+    exact Classical.choose_spec hlist
+  have hmeta := atomItems_meta_nil s x.field.id as0
+  have hframe : NativeFields.frame d s.environment.depth
+      (NativeFields.byOwner d items) = some none := by
+    simp only [NativeFields.frame,hby,hmeta.1,FrameRules.optional]
+  have hguard : NativeFields.guard d s.environment.depth
+      (NativeFields.byOwner d items) = some none := by
+    simp only [NativeFields.guard,hby,hmeta.2.1,FrameRules.optional]
+  have hderived : NativeFields.derived d s.environment.depth
+      (NativeFields.byOwner d items) x.element = some none := by
+    simp only [NativeFields.derived,hby,hmeta.2.2.1,FrameRules.optional]
+  have hlayout : NativeFields.layout (NativeFields.byOwner d items) = some none := by
+    simp only [NativeFields.layout,hby,hmeta.2.2.2,FrameRules.optional]
+  refine ⟨b,⟨?_,?_,?_,?_,?_,?_⟩,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  · simpa [b] using hchecked
+  · exact hrep
+  · exact hframe
+  · exact hguard
+  · exact hderived
+  · exact hlayout
+
+theorem fits_of_compatible (f : MessageSlots.Field) (d : NativeFields.SiteInfo)
+    (hown : d.owner = f.id)
+    (hcomp : AuthorFields.compatible f.role d.site = true)
+    (hpres : match f.role with | .optional _ => d.explicitPresence = true | _ => True) :
+    ClosureProgram.fits f d = true := by
+  cases hr : f.role <;> cases hs : d.site <;>
+    simp_all [ClosureProgram.fits,AuthorFields.compatible]
+
+theorem declared_of_source (s : Authoring) (items : List OptionTrees.Item)
+    (x : AuthorFields.Intent) (h : DeclaredFromSource s items x.element) :
+    ClosureProgram.declared s.source items x.element = true := by
+  obtain ⟨hm,hen⟩ := h
+  cases hx : x.element with
+  | message id =>
+    obtain ⟨m,hmem,hid⟩ := hm id hx
+    simp only [ClosureProgram.declared,List.any_eq_true]
+    exact ⟨m,hmem,by simp [hid]⟩
+  | enumeration t w =>
+    obtain ⟨en,hemem,hext⟩ := hen t w hx
+    simp only [ClosureProgram.declared,List.any_eq_true]
+    exact ⟨en,hemem,by simp [hext]⟩
+  | _ => simp [ClosureProgram.declared]
+
+theorem field_local (s : Authoring) (items : List OptionTrees.Item)
+    (hm : IntentsMatch s) (hu : FieldsUnowned s)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requests s) items)
+    (hintents : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a])
+    (hsite : ∀ x ∈ s.intents, SiteAt s x)
+    (htype : ∀ x ∈ s.intents, DeclaredFromSource s items x.element)
+    (hext : ∀ x ∈ s.intents, s.externalUse x.field.id = none)
+    (f : MessageSlots.Field) (hf : f ∈ fields s) :
+    ∃ x ∈ s.intents, x.field = f ∧
+      ∃ b : NativeFields.Field,
+        ClosureProgram.field (toInput s) items f = some (.localBody b) := by
+  obtain ⟨x,hx,hxf,huniq⟩ := hm.2.1 f hf
+  have hlegal := hintents x hx
+  have hlegalFull := hintents x hx
+  obtain ⟨_,hrole,helem,huse,hpol,hArm⟩ := hlegal
+  have hsitex := hsite x hx
+  obtain ⟨b,hcomp,hbel,hbus,hbnd,hwh,hder,hpos⟩ :=
+    components_intent s items x hx hm hu hv hlegalFull (hspell x hx) hsitex
+  let term := AuthorFields.term s.environment x
+  let slot := Types.author x.element term
+  let d := s.sites x.field.id
+  have hsite' : d.owner = x.field.id ∧
+      d.carrier = slot.options.carrier ∧ d.site = slot.site ∧
+      d.here = s.environment.operands x.field.id ∧
+      d.minimum = s.environment.minimum x.field.id ∧
+      (match x.field.role with | .optional _ => d.explicitPresence = true | _ => True) := by
+    simpa [SiteAt,term,d,slot] using hsitex
+  rcases hsite' with ⟨hdowner,hdcar,hdloc,hdhere,hdmin,hpres⟩
+  have hsiteEq : slot.site = (Types.author x.element x.placement).site := by
+    cases hp : x.placement <;>
+      simp [slot,term,AuthorFields.term,AuthorFields.spellUse,Types.author,hp]
+  have hcomp' : AuthorFields.compatible x.field.role d.site = true := by
+    rw [hdloc,hsiteEq]
+    exact hrole
+  have hfit := fits_of_compatible x.field d hdowner hcomp' hpres
+  have hbody : NativeFields.bodyAuthority (NativeFields.byOwner d items) = true := by
+    have hby : NativeFields.byOwner d items =
+        (Spellings.printSlot slot).map (atomItem s x.field.id) := by
+      simpa [d,slot,term] using
+        byOwner_items_exact s items x hx hm hu hv (hspell x hx) hdowner
+    rw [hby]
+    exact payload_bodyAuthority s x.field.id _
+  have hOK : NativeFields.localOK d b = true := by
+    simp [NativeFields.localOK,hder,hpos]
+  have hdecl := declared_of_source s items x (htype x hx)
+  have hdeclb : ClosureProgram.declared (toInput s).source items b.element = true := by
+    simpa [hbel] using hdecl
+  have hfieldx : ClosureProgram.field (toInput s) items x.field = some (.localBody b) :=
+    (ClosureProgram.local_exact (toInput s) items x.field b).mpr
+      ⟨hfit,hext x hx,hbody,hcomp,hOK,hdeclb⟩
+  refine ⟨x,hx,hxf,?_⟩
+  rw [← hxf]
+  exact ⟨b,hfieldx⟩
+
+theorem fields_admitted_of_source (s : Authoring) (items : List OptionTrees.Item)
+    (hm : IntentsMatch s) (hu : FieldsUnowned s)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requests s) items)
+    (hintents : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a])
+    (hsite : ∀ x ∈ s.intents, SiteAt s x)
+    (htype : ∀ x ∈ s.intents, DeclaredFromSource s items x.element)
+    (hext : ∀ x ∈ s.intents, s.externalUse x.field.id = none) :
+    ∀ f ∈ fields s, ∃ b, ClosureProgram.field (toInput s) items f = some b := by
+  intro f hf
+  obtain ⟨x,hx,hxf,b,hfield⟩ :=
+    field_local s items hm hu hv hintents hspell hsite htype hext f hf
+  exact ⟨.localBody b,hfield⟩
+
+theorem assembly_of_source (s : Authoring) (items : List OptionTrees.Item)
+    (hm : IntentsMatch s) (hu : FieldsUnowned s)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requests s) items)
+    (hintents : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a])
+    (hsite : ∀ x ∈ s.intents, SiteAt s x)
+    (htype : ∀ x ∈ s.intents, DeclaredFromSource s items x.element)
+    (hext : ∀ x ∈ s.intents, s.externalUse x.field.id = none)
+    (entry : ProfileOptions.Profile)
+    (hentry : ProfileOptions.select (ClosureProgram.profile (toInput s))
+      s.environment.depth items = some entry)
+    (henums : ∃ enums, CheckPlans.annotate (ClosureProgram.enumerationUse items)
+      s.source.enums = some enums)
+    (hmessages : ∃ messages, CheckPlans.annotate (ClosureProgram.message items)
+      s.source.messages = some messages) :
+    ∃ a : Assembly s items, a.entry = entry ∧
+      ∀ f ∈ fields s, ∃ b, ClosureProgram.field (toInput s) items f = some b := by
+  have hfields := fields_admitted_of_source s items hm hu hv hintents hspell
+    hsite htype hext
+  obtain ⟨a,ha,enums,messages,slots,he,hm',hs,henums',hmessages',hslots'⟩ :=
+    assembly_of_parts s items entry hentry henums hmessages hfields
+  exact ⟨a,ha,hfields⟩
