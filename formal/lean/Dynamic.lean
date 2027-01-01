@@ -601,4 +601,99 @@ theorem nested_frame_failure (lim : Vector) (f g : Frame) (child : Action V)
     (.boundary s.pos :: ys) qF epF paidF fitF (by simpa [s1] using innerFail)
   exact ⟨outer.1,outer.2.1,outer.2.2⟩
 
+def wrap (lim : Vector) : List Frame → Action V → Action V
+  | [], child => child
+  | f :: fs, child => frame lim f (wrap lim fs child)
+
+theorem wrap_sound (lim : Vector) (fs : List Frame) (child : Action V)
+    (hc : Transaction.Sound child) : Transaction.Sound (wrap lim fs child) := by
+  induction fs with
+  | nil => exact hc
+  | cons f fs ih => exact frame_sound lim f (wrap lim fs child) ih
+
+theorem wrap_abort (lim : Vector) (fs : List Frame) (child : Action V)
+    (hc : Transaction.Sound child) (s : State V Book)
+    (d : Fault) (b : Book) (xs : List Event)
+    (bad : wrap lim fs child s = .fail d b xs) :
+    Transaction.publish (wrap lim fs child s) = .error d ∧
+    unwind s (wrap lim fs child s) = {s with book := b} ∧
+    Transaction.Keeps s.book b := by
+  have keep := (wrap_sound lim fs child hc).2 s
+  rw [bad] at keep
+  rw [bad]
+  exact ⟨rfl,rfl,keep⟩
+
+/- Successive positive paid boundaries around one child. Every frame
+   derives its endpoint from the cap and book left by its parent. -/
+inductive FramePath (lim : Vector) : List Frame → State V Book →
+    State V Book → Prop
+  | nil (s : State V Book) : FramePath lim [] s s
+  | cons {f fs s q t} :
+      endpoint f s = some q →
+      Budget.scan lim s.book (fee (.boundary s.pos)) order = none →
+      s.pos ≤ q ∧ q ≤ s.cap →
+      FramePath lim fs (narrow s (.boundary s.pos) q) t →
+      FramePath lim (f :: fs) s t
+
+theorem wrap_failure (lim : Vector) (fs : List Frame) (child : Action V)
+    (s t : State V Book) (path : FramePath lim fs s t)
+    (d : Fault) (b : Book) (ys : List Event)
+    (bad : child t = .fail d b ys) :
+    wrap lim fs child s =
+      .fail d b (List.replicate fs.length (.boundary s.pos) ++ ys) ∧
+    unwind s (wrap lim fs child s) = {s with book := b} ∧
+    Transaction.publish (wrap lim fs child s) = .error d := by
+  revert bad
+  induction path with
+  | nil =>
+    intro bad
+    simp [wrap,bad,unwind,Transaction.publish]
+  | @cons f fs p q t ep paid fit tail ih =>
+    intro bad
+    let p1 : State V Book := narrow p (.boundary p.pos) q
+    have tailBad : wrap lim fs child p1 =
+        .fail d b (List.replicate fs.length (.boundary p.pos) ++ ys) := by
+      simpa [p1] using (ih bad).1
+    have outer := frame_child_failure lim f (wrap lim fs child) p d b
+      (List.replicate fs.length (.boundary p.pos) ++ ys) q ep paid
+      ⟨fit.1,fit.2,Nat.zero_le _⟩ (by simpa [p1] using tailBad)
+    refine ⟨?_,outer.2.1,outer.2.2⟩
+    change frame lim f (wrap lim fs child) p = _
+    rw [outer.1]
+    simp [List.replicate_succ]
+
+theorem wrap_control :
+    let lim : Vector := fun _ => 2
+    let s : State Unit Book := ⟨8,64,(),initial⟩
+    let f : Frame := ⟨0,0,1,16,16,0⟩
+    let g : Frame := ⟨0,0,1,8,8,0⟩
+    let t := narrow (narrow s (.boundary 8) 24) (.boundary 8) 16
+    let child : Action Unit := fun u =>
+      .fail (.invariant u.pos) u.book [.localEvent 1]
+    ∃ _ : FramePath lim [f,g] s t,
+      wrap lim [f,g] child s =
+        .fail (.invariant 8) t.book
+          (List.replicate 2 (.boundary 8) ++ [.localEvent 1]) := by
+  let lim : Vector := fun _ => 2
+  let s : State Unit Book := ⟨8,64,(),initial⟩
+  let f : Frame := ⟨0,0,1,16,16,0⟩
+  let g : Frame := ⟨0,0,1,8,8,0⟩
+  let t := narrow (narrow s (.boundary 8) 24) (.boundary 8) 16
+  let child : Action Unit := fun u =>
+    .fail (.invariant u.pos) u.book [.localEvent 1]
+  have epF : endpoint f s = some 24 := by decide
+  have paidF : Budget.scan lim s.book (fee (.boundary s.pos)) order = none := by decide
+  have fitF : s.pos ≤ 24 ∧ 24 ≤ s.cap := by decide
+  have epG : endpoint g (narrow s (.boundary s.pos) 24) = some 16 := by decide
+  have paidG : Budget.scan lim (narrow s (.boundary s.pos) 24).book
+      (fee (.boundary s.pos)) order = none := by decide
+  have fitG : (narrow s (.boundary s.pos) 24).pos ≤ 16 ∧
+      16 ≤ (narrow s (.boundary s.pos) 24).cap := by decide
+  have path : FramePath lim [f,g] s t :=
+    .cons epF paidF fitF (.cons epG paidG fitG (.nil _))
+  have h := (wrap_failure lim [f,g] child s t path
+    (.invariant t.pos) t.book [.localEvent 1] rfl).1
+  refine ⟨path,?_⟩
+  simpa [t,child,List.replicate_succ] using h
+
 end Dynamic
