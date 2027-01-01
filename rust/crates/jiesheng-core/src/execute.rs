@@ -2427,7 +2427,7 @@ fn decode_node<'p, 'root>(
                     }
                 }
                 RepeatTermination::FieldRef { field, width } => {
-                    let count = match fields.get(field) {
+                    let code = match fields.get(field) {
                         Some(Presence::Present(Value::UInt {
                             width: actual,
                             value,
@@ -2454,6 +2454,14 @@ fn decode_node<'p, 'root>(
                                 Some(field_start),
                             ));
                         }
+                    };
+                    let count = if spec.count_map.is_empty() {
+                        code
+                    } else {
+                        let Some(row) = spec.count_map.iter().find(|row| row.code == code) else {
+                            return Err(fail(call, &site, Code::InvalidCount, Some(field_start)));
+                        };
+                        row.physical
                     };
                     if count > spec.max_physical
                         || spec
@@ -4543,7 +4551,20 @@ fn encode_node<'p, 'root>(
                         ));
                     }
                 };
-                if referenced != count {
+                let expected = if spec.count_map.is_empty() {
+                    count
+                } else {
+                    let Some(row) = spec.count_map.iter().find(|row| row.physical == count) else {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidStructuredValue,
+                            Some(BitOffset(start)),
+                        ));
+                    };
+                    row.code
+                };
+                if referenced != expected {
                     return Err(fail(
                         call,
                         &site,

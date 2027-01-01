@@ -5942,18 +5942,22 @@ fn lower_repeated_scalar(
         ));
     }
     if !count_map.is_empty() {
-        let RepeatTermination::CountPrefix { prefix_bits } = termination else {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                contract_field.full_name.clone(),
-            ));
+        let code_width = match termination {
+            RepeatTermination::CountPrefix { prefix_bits } => prefix_bits,
+            RepeatTermination::FieldRef { width, .. } => width,
+            _ => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
         };
         for (index, row) in count_map.iter().enumerate() {
             if row.logical != row.physical
-                || (prefix_bits < 64 && row.code >= (1u64 << prefix_bits))
+                || (code_width < 64 && row.code >= (1u64 << code_width))
                 || count_map[..index]
                     .iter()
                     .any(|other| other.code == row.code || other.physical == row.physical)
@@ -5977,7 +5981,9 @@ fn lower_repeated_scalar(
             (1u64 << prefix_bits) - 1
         }),
         RepeatTermination::FixedCount { count } => Some(count),
-        RepeatTermination::FieldRef { width, .. } => Some(if width == 64 {
+        RepeatTermination::FieldRef { width, .. } => Some(if !count_map.is_empty() {
+            count_map.iter().map(|row| row.physical).max().unwrap_or(0)
+        } else if width == 64 {
             u64::MAX
         } else {
             (1u64 << width) - 1

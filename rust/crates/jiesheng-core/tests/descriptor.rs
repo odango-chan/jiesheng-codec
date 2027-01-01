@@ -14146,3 +14146,85 @@ message Mapped {
         assert_eq!(error.code, expected);
     }
 }
+
+#[test]
+fn c6_field_ref_map_rows_map_referenced_codes_to_identity_physical_counts() {
+    let source = r#"syntax = "proto3";
+package pcntref;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pcntref.MappedRef" };
+message MappedRef {
+  option (codec.SEQUENCE) = true;
+  uint32 code = 1 [(codec.BITS) = 8];
+  repeated uint32 values = 2 [(codec.BITS) = 8, (codec.SEQUENCE_OF) = {
+    COUNT: { FIELD_REF: "code" } MAX_PHYSICAL: 4
+    MAP: { CODE: 2 PHYSICAL: 1 LOGICAL: 1 }
+    MAP: { CODE: 5 PHYSICAL: 3 LOGICAL: 3 }
+  }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pcntref.MappedRef").unwrap();
+    let (code_field, values, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0xAA, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let one_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(one_steps, 32);
+    let decoded = decode_plan(&plan, &[0x05, 0xAA, 0xBB, 0xCC, 0x42], limits).unwrap();
+    let three_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(three_steps, 50);
+    let error = decode_plan(&plan, &[0x03, 0xAA, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+
+    let mut input = EncodeInput::new();
+    input.insert(code_field, Value::uint(8, 2).unwrap());
+    input.insert(
+        values,
+        Value::repeated(values, vec![Value::uint(8, 0xAA).unwrap()]),
+    );
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xAA, 0x42]);
+    let one_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(one_encode, 32);
+
+    let mut bad = EncodeInput::new();
+    bad.insert(code_field, Value::uint(8, 5).unwrap());
+    bad.insert(
+        values,
+        Value::repeated(values, vec![Value::uint(8, 0xAA).unwrap()]),
+    );
+    bad.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+
+    let mut three = EncodeInput::new();
+    three.insert(code_field, Value::uint(8, 5).unwrap());
+    three.insert(
+        values,
+        Value::repeated(
+            values,
+            vec![
+                Value::uint(8, 0xAA).unwrap(),
+                Value::uint(8, 0xBB).unwrap(),
+                Value::uint(8, 0xCC).unwrap(),
+            ],
+        ),
+    );
+    three.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &three, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x05, 0xAA, 0xBB, 0xCC, 0x42]);
+    let three_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(three_encode, 50);
+}
