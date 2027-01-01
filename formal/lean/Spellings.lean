@@ -55,6 +55,17 @@ def extract (p : Place) : List (Bound (Atom π)) → Option (List (Atom π))
 def resolves {π : Type} (s : Symbols) (file : Nat) : Prop :=
   ∀ a : Atom π, s file (token a) = [label a]
 
+theorem resolves_of_unique_visible
+    {g : Imports.Graph} {r : Nat → Nat} (hv : Imports.verified g r = true)
+    {f : Nat} (hf : f ∈ g.files) (hd : g.declarations.Nodup) :
+    (∀ a : Atom π,
+      (∃ d, Imports.VisibleToken g f (token a) d ∧ d.extensionId = label a) ∧
+      (∀ d d', Imports.VisibleToken g f (token a) d →
+        Imports.VisibleToken g f (token a) d' → d = d')) →
+    resolves (π := π) (Imports.symbols g r) f := by
+  intro h a
+  exact (Imports.symbols_eq_singleton_iff_unique_visible hv hf hd).mpr (h a)
+
 theorem explicit_binding (s : Symbols) (p : Place) (xs : List (Atom π))
     (h : resolves (π := π) s p.file) :
     (bindAll s (xs.map (write p))).bind (extract p) = some xs := by

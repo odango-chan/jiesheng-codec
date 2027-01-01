@@ -54,6 +54,23 @@ theorem visible_name (g : Graph) (y : Item) (h : ∃ t, resolves g y t) :
   simp only [p,decide_eq_true_eq] at chosen
   exact chosen
 
+theorem resolvable_of_unique_visible
+    {g : Graph} {y : Item} (hg : ImportRanks.ClosedDAG g)
+    (hy : y.file ∈ g.files) (hd : g.declarations.Nodup)
+    (h : ∃ d ∈ g.declarations, d.extensionId = y.key.extensionId ∧
+      ∃ t ∈ d.spellings, Imports.Route g .visible y.file d.file ∧
+        (∀ d', Imports.VisibleToken g y.file t d' → d' = d)) :
+    ∃ t, resolves g y t := by
+  obtain ⟨d,hdmem,hext,t,ht,hr,uniq⟩ := h
+  have hv := (ImportRanks.rank_exact g).mpr hg
+  have uniqueVisible : ∀ d₁ d₂, Imports.VisibleToken g y.file t d₁ →
+      Imports.VisibleToken g y.file t d₂ → d₁ = d₂ := by
+    intro d₁ d₂ h₁ h₂
+    exact (uniq d₁ h₁).trans (uniq d₂ h₂).symm
+  have hsym := (Imports.symbols_eq_singleton_iff_unique_visible hv hy hd).mpr
+    ⟨⟨d,⟨hdmem,ht,hr⟩,hext⟩,uniqueVisible⟩
+  exact ⟨t,hsym⟩
+
 theorem spell_all (g : Graph) (ys : List Item) (h : ∀ y ∈ ys, ∃ t, resolves g y t) :
     Binds (symbols g (ImportRanks.rank g)) (ys.map (spell g)) ys := by
   induction ys with

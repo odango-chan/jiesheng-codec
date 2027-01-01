@@ -114,6 +114,74 @@ theorem visible_exact {g : Graph} {r : Nat → Nat} (hv : verified g r = true)
   simp only [symbols,List.mem_map,List.mem_filter,Bool.and_eq_true,decide_eq_true_eq,
     route_exact hv .visible hf, and_assoc]
 
+def VisibleToken (g : Graph) (f token : Nat) (d : Definition) : Prop :=
+  d ∈ g.declarations ∧ token ∈ d.spellings ∧ Route g .visible f d.file
+
+theorem singleton_of_nodup_forall {α : Type} {xs : List α} {a : α}
+    (hmem : a ∈ xs) (hnodup : xs.Nodup) (hall : ∀ x ∈ xs, x = a) : xs = [a] := by
+  induction xs with
+  | nil => simp at hmem
+  | cons x xs ih =>
+    have hx : x = a := hall x (by simp)
+    subst x
+    cases xs with
+    | nil => rfl
+    | cons y ys =>
+      have hy : y = a := hall y (by simp)
+      subst y
+      have hnot : a ∉ a :: ys := (List.nodup_cons.mp hnodup).1
+      exact False.elim (hnot (by simp))
+
+theorem symbols_eq_singleton_iff_unique_visible
+    {g : Graph} {r : Nat → Nat} (hv : verified g r = true)
+    {f token : Nat} (hf : f ∈ g.files) (hd : g.declarations.Nodup)
+    {e : Extension} :
+    symbols g r f token = [e] ↔
+      (∃ d, VisibleToken g f token d ∧ d.extensionId = e) ∧
+      (∀ d d', VisibleToken g f token d → VisibleToken g f token d' → d = d') := by
+  let l := g.declarations.filter fun d =>
+    decide (token ∈ d.spellings) && reaches g (r f) .visible f d.file
+  have sym : symbols g r f token = l.map Definition.extensionId := rfl
+  have memL : ∀ d, VisibleToken g f token d → d ∈ l := by
+    intro d h
+    obtain ⟨hmem,hspell,hroute⟩ := h
+    refine List.mem_filter.mpr ⟨hmem,?_⟩
+    simp [hspell,(route_exact hv .visible hf d.file).mpr hroute]
+  have lVisible : ∀ d ∈ l, VisibleToken g f token d := by
+    intro d hdL
+    obtain ⟨hmem,hpred⟩ := List.mem_filter.mp hdL
+    simp only [Bool.and_eq_true,decide_eq_true_eq] at hpred
+    exact ⟨hmem,hpred.1,(route_exact hv .visible hf d.file).mp hpred.2⟩
+  constructor
+  · intro hsym
+    have hlen : l.length = 1 := by
+      have := congrArg List.length hsym
+      simpa [sym,List.length_map] using this
+    obtain ⟨a,ha⟩ := List.length_eq_one_iff.mp hlen
+    have existsExt : ∃ d, VisibleToken g f token d ∧ d.extensionId = e := by
+      have hmem : e ∈ symbols g r f token := by simp [hsym]
+      obtain ⟨d,hdmem,hpair,hext⟩ := (visible_exact hv hf token e).mp hmem
+      obtain ⟨hspell,hroute⟩ := hpair
+      exact ⟨d,⟨hdmem,hspell,hroute⟩,hext⟩
+    refine ⟨existsExt,?_⟩
+    intro d d' hd hd'
+    have hdL := memL d hd
+    have hd'L := memL d' hd'
+    have hda : d = a := by
+      have : d ∈ [a] := by rwa [ha] at hdL
+      simpa using this
+    have hd'a : d' = a := by
+      have : d' ∈ [a] := by rwa [ha] at hd'L
+      simpa using this
+    exact hda.trans hd'a.symm
+  · rintro ⟨⟨d0,hd0,hext⟩,unique⟩
+    have hd0L := memL d0 hd0
+    have hall : ∀ d ∈ l, d = d0 := fun d hdL => unique d d0 (lVisible d hdL) hd0
+    have hnodupL : l.Nodup := hd.filter _
+    have hl : l = [d0] := singleton_of_nodup_forall hd0L hnodupL hall
+    rw [sym,hl]
+    simp [hext]
+
 /- A rank certificate can vary independently of import visibility. No
    ordered assignment or source location may change with that choice. -/
 theorem symbols_stable {g : Graph} {r t : Nat → Nat}

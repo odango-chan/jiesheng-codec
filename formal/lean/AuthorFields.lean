@@ -196,6 +196,144 @@ theorem product_exact (env : Environment) (gs : List Nat) (xs ys : List Intent)
     rw [if_pos gate]
     exact ordered env xs h
 
+inductive Reads (env : Environment) : List Member → List Intent → Prop
+  | nil : Reads env [] []
+  | cons {m x ms xs} : read env m = some x → Reads env ms xs →
+      Reads env (m :: ms) (x :: xs)
+
+theorem sequence_exact (env : Environment) (ms : List Member) (ys : List Intent) :
+    sequence env ms = some ys ↔
+      Reads env ms ys := by
+  induction ms generalizing ys with
+  | nil =>
+    simp only [sequence]
+    constructor
+    · intro h
+      have eq := Option.some.inj h
+      subst ys
+      exact .nil
+    · intro h
+      cases h
+      rfl
+  | cons m ms ih =>
+    simp only [sequence,Option.bind_eq_some_iff,Option.map_eq_some_iff]
+    constructor
+    · rintro ⟨x,hx,rest,hr,rfl⟩
+      exact .cons hx ((ih rest).mp hr)
+    · intro h
+      cases h with
+      | cons hx hr => exact ⟨_,hx,_,(ih _).mpr hr,rfl⟩
+
+theorem product_read_exact (env : Environment) (gs : List Nat)
+    (members : List Member) (ys : List Intent) :
+    product env gs members = some ys ↔
+      Reads env members ys ∧
+      ready (members.map Member.field) gs = true ∧
+      (groupIds (collect (members.map Member.field))).Nodup := by
+  unfold product
+  dsimp only
+  by_cases gate : ready (members.map Member.field) gs = true ∧
+      (groupIds (collect (members.map Member.field))).Nodup
+  · have bodyGate : (body (members.map Member.field) gs
+        (groupIds (collect (members.map Member.field))) (some true) []).isSome = true :=
+      (product_gate _ _).mpr gate
+    rw [if_pos bodyGate]
+    constructor
+    · intro h
+      exact ⟨(sequence_exact _ _ _).mp h,gate.1,gate.2⟩
+    · rintro ⟨h,_,_⟩
+      exact (sequence_exact _ _ _).mpr h
+  · have bodyGate : (body (members.map Member.field) gs
+        (groupIds (collect (members.map Member.field))) (some true) []).isSome = false := by
+      cases h : (body (members.map Member.field) gs
+          (groupIds (collect (members.map Member.field))) (some true) []).isSome with
+      | false => rfl
+      | true => exact False.elim (gate ((product_gate _ _).mp h))
+    rw [if_neg (by simp [bodyGate])]
+    constructor
+    · intro h; contradiction
+    · rintro ⟨_,host,real⟩
+      exact False.elim (gate ⟨host,real⟩)
+
+theorem sequence_readable (env : Environment) (ms : List Member)
+    (h : ∀ m ∈ ms, ∃ x, read env m = some x) : ∃ ys, sequence env ms = some ys := by
+  induction ms with
+  | nil => exact ⟨[],rfl⟩
+  | cons m ms ih =>
+    obtain ⟨x,hx⟩ := h m (by simp)
+    obtain ⟨ys,hy⟩ := ih (fun a ha => h a (List.mem_cons_of_mem _ ha))
+    exact ⟨x :: ys,by simp [sequence,hx,hy]⟩
+
+theorem product_readable (env : Environment) (gs : List Nat) (members : List Member)
+    (readable : ∀ m ∈ members, ∃ x, read env m = some x)
+    (host : ready (members.map Member.field) gs = true)
+    (real : (groupIds (collect (members.map Member.field))).Nodup) :
+    ∃ ys, product env gs members = some ys := by
+  obtain ⟨ys,hy⟩ := sequence_readable env members readable
+  exact ⟨ys,(product_read_exact _ _ _ _).mpr ⟨(sequence_exact _ _ _).mp hy,host,real⟩⟩
+
+theorem sequence_none_iff (env : Environment) (ms : List Member) :
+    sequence env ms = none ↔ ∃ m ∈ ms, read env m = none := by
+  induction ms with
+  | nil => simp [sequence]
+  | cons m ms ih =>
+    constructor
+    · intro hn
+      cases hr : read env m with
+      | none => exact ⟨m,by simp,hr⟩
+      | some x =>
+        cases hs : sequence env ms with
+        | none =>
+          obtain ⟨a,ha,hn'⟩ := ih.mp hs
+          exact ⟨a,List.mem_cons_of_mem _ ha,hn'⟩
+        | some ys => simp [sequence,hr,hs] at hn
+    · rintro ⟨a,ha,hnone⟩
+      rcases List.mem_cons.mp ha with rfl | htail
+      · simp [sequence,hnone]
+      · cases hr : read env m with
+        | none => simp [sequence,hr]
+        | some x =>
+          have hz : sequence env ms = none := ih.mpr ⟨a,htail,hnone⟩
+          simp [sequence,hr,hz]
+
+theorem product_reject_iff (env : Environment) (gs : List Nat) (members : List Member) :
+    product env gs members = none ↔
+      ready (members.map Member.field) gs = false ∨
+      ¬ (groupIds (collect (members.map Member.field))).Nodup ∨
+      ∃ m ∈ members, read env m = none := by
+  by_cases gate : ready (members.map Member.field) gs = true ∧
+      (groupIds (collect (members.map Member.field))).Nodup
+  · have bodyGate : (body (members.map Member.field) gs
+        (groupIds (collect (members.map Member.field))) (some true) []).isSome = true :=
+      (product_gate _ _).mpr gate
+    have hprod : product env gs members = sequence env members := by
+      unfold product
+      dsimp only
+      rw [if_pos bodyGate]
+    rw [hprod,sequence_none_iff]
+    simp [gate.1,gate.2]
+  · have notGate : ¬(ready (members.map Member.field) gs = true ∧
+        (groupIds (collect (members.map Member.field))).Nodup) := gate
+    have bodyFalse : (body (members.map Member.field) gs
+        (groupIds (collect (members.map Member.field))) (some true) []).isSome = false := by
+      cases h : (body (members.map Member.field) gs
+          (groupIds (collect (members.map Member.field))) (some true) []).isSome with
+      | false => rfl
+      | true => exact False.elim (notGate ((product_gate _ _).mp h))
+    have hprod : product env gs members = none := by
+      unfold product
+      dsimp only
+      rw [if_neg (by simp [bodyFalse])]
+    rw [hprod]
+    simp only [true_iff]
+    by_cases hr : ready (members.map Member.field) gs = true
+    · right
+      left
+      intro hreal
+      exact notGate ⟨hr,hreal⟩
+    · left
+      cases h : ready (members.map Member.field) gs <;> simp_all
+
 theorem no_direct_list_arm (env : Environment) (m : Member) (g : Nat)
     (group : m.field.role = .arm g) (rep : m.term.site = .repeated) : read env m = none := by
   simp [read,group,rep,compatible]
