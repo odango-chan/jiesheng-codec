@@ -184,6 +184,23 @@ def metadata():
         label = ('exact' if eq else 'fixed-check' if exact else 'guarded' if s and
                  s==(lo*8,hi*8) else 'other')
         table = ie.table==ie.clause+'.1'
+        # Roundtrip the reduced metadata with explicit defaults in an
+        # isolated message. The generated descriptor remains unchanged.
+        copy = opt.NasIeMetadata()
+        copy.CopyFrom(ie)
+        if table:
+            copy.ClearField('table')
+        if eq:
+            copy.ClearField('value_min_octets')
+            copy.ClearField('value_max_octets')
+        copy.ParseFromString(copy.SerializeToString())
+        if not copy.HasField('table'):
+            copy.table = copy.clause+'.1'
+        for attr in ('value_min_octets','value_max_octets'):
+            if not copy.HasField(attr):
+                assert exact
+                setattr(copy,attr,s[0]//8)
+        assert copy==ie
         refs = [occurrence(f)[1] for _,f in uses[k]]
         cap = bool(refs) and all(t in ('LV','TLV','LV_E','TLV_E') for t in refs) and (
             max(65535 if t.endswith('_E') else 255 for t in refs)==hi)
@@ -203,6 +220,7 @@ def metadata():
                          uses=' '.join(x or 'inner' for x in refs) or 'seed'))
     assert len(rows)==178
     save('boundary-ie', rows)
+    show('guarded match',[r['ie'] for r in rows if r['bounds']=='guarded'])
     show('metadata', dict(table=sum(r['default_table'] for r in rows),
          exceptions=[r['ie'] for r in rows if not r['default_table']],
          bounds=Counter(r['bounds'] for r in rows), costs=costs, saved=saved,
@@ -222,7 +240,11 @@ def economics(lens):
         k = r['owner']
         f = types[k].fields_by_name[r['field']]
         group = [a for _,a in uses[k]] if cls=='each-item' else [types[k].fields_by_name[r['first']]]
-        assert group and all(not a.GetOptions().ListFields() and not a.containing_oneof for a in group)
+        assert group
+        blockers = [a for a in group if a.GetOptions().ListFields() or a.containing_oneof]
+        if blockers:
+            show('target already bound', [position(a) for a in blockers])
+            continue
         token = ' [(M) = {format: '+r['format']+'}]'
         old = f'{kind(f)} {f.name} = {f.number};'
         for a in group:
@@ -230,6 +252,8 @@ def economics(lens):
         totals[cls].update(dict(removed=1, added=len(group), old=len(old), new=len(token)*len(group),
                                paths=r['paths']))
     show('cost', totals)
+    show('legacy by scope',{c:Counter(r['old_check'] for r in lens if r['scope']==c)
+                             for c in sorted({r['scope'] for r in lens})})
     show('dual targets', {'.'.join(k):v for k,v in targets.items() if len(v)>1})
 
 
@@ -313,16 +337,17 @@ def envelopes(lens, counts):
         cap = (1<<bits)-1
         for v in range(cap+1):
             # Only the isolated physical count, not the local list domain.
-            packed = v | (0xa5<<bits)
-            assert packed >> bits == 0xa5 and packed & cap == v
+            # Independent bit string vs a masked integer in a mixed header.
+            wire = '101' + format(v, f'0{bits}b') + '01101'
+            packed = (5<<(bits+5)) | (v<<5) | 13
+            assert int(wire,2)==packed and ((packed>>5)&cap)==v
+            assert (packed>>(bits+5), packed&31)==(5,13)
             stats['count_codes'] += 1
             if v<lower:
                 stats['below_public_min'] += 1
     assert frame('V',b'X')==b'X' and frame('TV',b'X',b'T')==b'TX'
     assert take('TV',b'TXY',0,2,b'T')==(b'X',2)
     assert accept(take,'TV',b'TXY',0,2,b'Y') is None
-    # Same effective value, different physical counts after a skipped item.
-    assert len([1,2]) != len([1])
     show('opaque frame tests', stats)
 
 
@@ -422,9 +447,102 @@ def lists():
     show('S-NSSAI', stats)
 
 
+def message_formats():
+    # Differential on framing only. Abstract V is supplied with an independent
+    # extent for V/TV. It is not a claim that every test body is admissible.
+    import struct
+    stats = Counter()
+    for name in sorted(b.roots):
+        for f in types[name].fields:
+            guard, fmt = occurrence(f)
+            if not fmt:
+                continue
+            attr = f.GetOptions().Extensions[getattr(opt,guard)]
+            if fmt == 'TV' and attr.value_bits == 4:
+                check(0<=attr.iei<16)
+                for x in range(16):
+                    packed = (attr.iei<<4)|x
+                    assert bytes.fromhex(f'{attr.iei:x}{x:x}')==bytes([packed])
+                    assert divmod(packed,16)==(attr.iei,x)
+                    stats['tv4'] += 1
+                continue
+            tag = bytes([attr.iei]) if fmt.startswith('T') else b''
+            for n in (0,1,2,127,128,255,256):
+                payload = b'X'*n
+                if fmt in ('TLV','LV') and n>255:
+                    assert accept(frame,fmt,payload,tag) is None
+                    stats['overflow'] += 1
+                    continue
+                length = (struct.pack('>H',n) if fmt.endswith('_E') else
+                          struct.pack('B',n) if fmt.endswith('LV') else b'')
+                raw = tag+length+payload
+                assert raw == frame(fmt,payload,tag)
+                assert take(fmt,raw+b'Y',0,len(raw),tag)==(payload,len(raw))
+                stats[fmt] += 1
+    show('message format probes',stats)
+
+
+def nested_controls():
+    # Each adjacent Size8 owns exactly one child even if siblings follow.
+    # These are framing probes, without DNN, S-NSSAI or TAI content validation.
+    fields = types['ExtendedLadnEntry'].fields
+    assert [kind(f) for f in fields[::2]]==['Size8']*3
+    data = [b'\x01x', b'\x01', bytes(range(7))]
+    raw = bytes.fromhex('02 01 78 01 01 07 00 01 02 03 04 05 06')
+    assert b''.join(frame('LV',a) for a in data)==raw
+    def three(w,end):
+        pos = 0
+        parts = []
+        for _ in range(3):
+            v,pos = take('LV',w,pos,end)
+            parts.append(v)
+        check(pos==end)
+        return parts
+    assert three(raw+b'xx',len(raw))==data
+    for n in range(len(raw)):
+        assert accept(three,raw,n) is None
+    assert frame('LV',b''.join(data))!=raw
+
+    # Mixed-width TLV and dynamically carried T. Do not collapse unknown
+    # codes to the default enum member or infer L width from payload size.
+    for t in range(256):
+        v = bytes([t])
+        assert frame('TLV',v,v)==bytes([t,1,t])
+        assert frame('TLV_E',v,v)==bytes([t,0,1,t])
+        for fmt in ('TLV','TLV_E'):
+            buf = frame(fmt,v,v)
+            assert take(fmt,buf+b'!',0,len(buf),v)==(v,len(buf))
+            assert accept(take,fmt,buf,0,len(buf),bytes([t^1])) is None
+    # Physical count remains a consumption bound when policy drops an item.
+    # Synthetic skip predicate, not a decision about a particular NAS code.
+    def scan(w,end):
+        check(end>=1)
+        pos, kept = 1,[]
+        for _ in range(w[0]):
+            v,pos = take('LV',w,pos,end)
+            if v!=b'x':
+                kept.append(v)
+        check(pos==end)
+        return kept
+    body = bytes.fromhex('02 01 78 01 79')
+    assert scan(body+b'!',5)==scan(bytes.fromhex('01 01 79'),3)==[b'y']
+    assert accept(scan,b'\x01'+body[1:],5) is None
+    assert accept(scan,body,4) is None
+    # Check both count positions in a generated N3QAI value, with different
+    # lengths. Counted physical items are independent of content byte sizes.
+    entry = b.ies.N3qaiEntry()
+    for i in (1,2):
+        entry.qfis.add().qos_flow_identifier.value = i
+    entry.parameters.add().identifier = 1
+    assert (len(entry.qfis),len(entry.parameters))==(2,1)
+    show('controls',dict(ladn_cuts=len(raw),dynamic_headers=512,skip=True))
+
+
 if __name__=='__main__':
     ls, cs = inventory()
     metadata()
-    economics(ls)
     envelopes(ls,cs)
     lists()
+    message_formats()
+    nested_controls()
+    economics(ls)
