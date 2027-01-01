@@ -31,6 +31,7 @@ struct TableRowSpec {
     id: String,
     case: u64,
     member: Option<u32>,
+    entry: Option<String>,
     receive_only: bool,
     otherwise: bool,
     mask: Option<u64>,
@@ -46,6 +47,7 @@ struct RawTableRow {
     id: String,
     keys: Vec<u64>,
     member: Option<u32>,
+    entry: Option<String>,
     receive_only: bool,
     otherwise: bool,
     masks: Vec<u64>,
@@ -2738,6 +2740,7 @@ fn parse_table_row(
     let mut id = None;
     let mut keys = Vec::new();
     let mut member = None;
+    let mut entry = None;
     let mut action = 0i32;
     let mut receive_only = false;
     let mut otherwise = false;
@@ -2778,6 +2781,18 @@ fn parse_table_row(
                         Phase::Lower,
                         Code::InvalidSource,
                         format!("profile.SET.{table_name}.ROW.MEMBER"),
+                    ));
+                }
+            },
+            "ENTRY" => match &field.value {
+                DecodedValue::String(value) => entry = Some(value.clone()),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.ENTRY"),
                     ));
                 }
             },
@@ -2901,6 +2916,15 @@ fn parse_table_row(
             format!("profile.SET.{table_name}.ROW.ID"),
         ));
     }
+    if entry.as_deref().is_some_and(str::is_empty) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("profile.SET.{table_name}.ROW.ENTRY"),
+        ));
+    }
     if frame_prefix_bits.is_some_and(|bits| bits == 0 || bits > 64) {
         return Err(plan_error(
             artifact,
@@ -2911,7 +2935,12 @@ fn parse_table_row(
         ));
     }
     if otherwise {
-        if !keys.is_empty() || member.is_some() || !masks.is_empty() || priority.is_some() {
+        if !keys.is_empty()
+            || member.is_some()
+            || entry.is_some()
+            || !masks.is_empty()
+            || priority.is_some()
+        {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2937,7 +2966,7 @@ fn parse_table_row(
         }
     } else {
         match action {
-            0 if member.is_none() => {
+            0 if member.is_none() && entry.is_none() => {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -2946,8 +2975,17 @@ fn parse_table_row(
                     format!("profile.SET.{table_name}.ROW.MEMBER"),
                 ));
             }
+            0 if member.is_some() && entry.is_some() => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("profile.SET.{table_name}.ROW.ENTRY"),
+                ));
+            }
             0 => {}
-            1 if member.is_some() => {
+            1 if member.is_some() || entry.is_some() => {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -2966,7 +3004,7 @@ fn parse_table_row(
                 ));
             }
             1 => {}
-            2 if member.is_some() || frame_prefix_bits.is_none() => {
+            2 if member.is_some() || entry.is_some() || frame_prefix_bits.is_none() => {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -2976,7 +3014,7 @@ fn parse_table_row(
                 ));
             }
             2 => {}
-            3 if member.is_some() || frame_prefix_bits.is_some() => {
+            3 if member.is_some() || entry.is_some() || frame_prefix_bits.is_some() => {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -2986,7 +3024,7 @@ fn parse_table_row(
                 ));
             }
             3 => {}
-            4 if member.is_some() || frame_prefix_bits.is_some() => {
+            4 if member.is_some() || entry.is_some() || frame_prefix_bits.is_some() => {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -3011,6 +3049,7 @@ fn parse_table_row(
         id,
         keys,
         member,
+        entry,
         receive_only,
         otherwise,
         masks,
@@ -3136,6 +3175,7 @@ fn parse_profile_table(
                 id: row.id,
                 case: 0,
                 member: row.member,
+                entry: row.entry,
                 receive_only: row.receive_only,
                 otherwise: true,
                 mask: None,
@@ -3198,6 +3238,7 @@ fn parse_profile_table(
             id: row.id,
             case,
             member: row.member,
+            entry: row.entry,
             receive_only: row.receive_only,
             otherwise: false,
             mask: Some(mask),
@@ -3490,6 +3531,15 @@ fn lower_table_choice(
             format!("{}.CHOICE.TABLE[{table_name}]", oneof.name),
         ));
     };
+    if table.rows.iter().any(|row| row.entry.is_some()) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{}.CHOICE.TABLE", oneof.name),
+        ));
+    }
     let (selectors, selector_name, prefix_bits) = if let Some(prefix) = prefix_bits {
         if !key_selectors.is_empty()
             || prefix == 0
@@ -7556,6 +7606,206 @@ fn lower_sequence(
     })
 }
 
+fn static_dispatch_root(
+    artifact: &str,
+    budget: Budget,
+    value: &DecodedValue,
+    contract: &SourceContract,
+    tables: &BTreeMap<String, TableSpec>,
+) -> Result<String, DescriptorError> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            "profile.DISPATCH".to_string(),
+        ));
+    };
+    let mut table_name = None;
+    let mut selectors = Vec::new();
+    for field in fields {
+        match field.name.as_str() {
+            "TABLE" => match &field.value {
+                DecodedValue::String(value) if table_name.is_none() => {
+                    table_name = Some(value.clone());
+                }
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        "profile.DISPATCH.TABLE".to_string(),
+                    ));
+                }
+            },
+            "KEY" => {
+                let Some(selector) = parse_key_selector(&field.value) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        "profile.DISPATCH.KEY".to_string(),
+                    ));
+                };
+                selectors.push(selector);
+            }
+            other => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.DISPATCH.{other}"),
+                ));
+            }
+        }
+    }
+    let Some(table_name) = table_name.filter(|name| !name.is_empty()) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.DISPATCH.TABLE".to_string(),
+        ));
+    };
+    let Some(table) = tables.get(&table_name) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnresolvedReference,
+            format!("profile.DISPATCH.TABLE[{table_name}]"),
+        ));
+    };
+    if selectors.len() != table.columns.len() || selectors.is_empty() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.DISPATCH.KEY".to_string(),
+        ));
+    }
+    let mut key = 0u64;
+    for (selector, column) in selectors.iter().zip(&table.columns) {
+        let KeySelector::Constant(value) = selector else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                "profile.DISPATCH.KEY".to_string(),
+            ));
+        };
+        if *column < 64 && *value >= (1u64 << *column) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                "profile.DISPATCH.KEY".to_string(),
+            ));
+        }
+        key = if *column == 64 {
+            *value
+        } else {
+            (key << *column) | *value
+        };
+    }
+    let mut saw_entry = false;
+    for row in &table.rows {
+        if let Some(entry) = &row.entry {
+            if !entry.starts_with('.') || contract.message(entry.trim_start_matches('.')).is_none()
+            {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnresolvedReference,
+                    format!("profile.DISPATCH.ENTRY[{entry}]"),
+                ));
+            }
+            saw_entry = true;
+        }
+        if row.member.is_some() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                "profile.DISPATCH.ENTRY".to_string(),
+            ));
+        }
+    }
+    if !saw_entry {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.DISPATCH.ENTRY".to_string(),
+        ));
+    }
+    let matches = table
+        .rows
+        .iter()
+        .filter(|row| !row.otherwise && (key & row.mask.unwrap_or(0)) == row.case)
+        .collect::<Vec<_>>();
+    if matches.len() > 1 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            "profile.DISPATCH.TABLE".to_string(),
+        ));
+    }
+    let selected = matches
+        .into_iter()
+        .next()
+        .or_else(|| table.rows.iter().find(|row| row.otherwise))
+        .ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                "profile.DISPATCH.ENTRY".to_string(),
+            )
+        })?;
+    if selected.unsupported || selected.denied || selected.skip || selected.receive_only {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.DISPATCH.ENTRY".to_string(),
+        ));
+    }
+    if selected.frame_prefix_bits.is_some() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.DISPATCH.ENTRY".to_string(),
+        ));
+    }
+    selected.entry.clone().ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.DISPATCH.ENTRY".to_string(),
+        )
+    })
+}
+
 impl ProfilePlan {
     pub fn build(mut contract: SourceContract, generation: u64) -> Result<Self, DescriptorError> {
         let artifact = contract.artifact.clone();
@@ -7602,6 +7852,7 @@ impl ProfilePlan {
         })?;
         let mut version = None;
         let mut root = None;
+        let mut dispatch = None;
         let mut restricted = false;
         let mut tables = BTreeMap::new();
         for field in fields {
@@ -7633,6 +7884,7 @@ impl ProfilePlan {
                 "SET" => {
                     parse_profile_table(&artifact, contract.budget, &field.value, &mut tables)?
                 }
+                "DISPATCH" if dispatch.is_none() => dispatch = Some(&field.value),
                 "RESTRICTED" => match field.value {
                     DecodedValue::Bool(value) => restricted = value,
                     _ => {
@@ -7674,15 +7926,30 @@ impl ProfilePlan {
                 "profile.VERSION".to_string(),
             ));
         }
-        let root = root.ok_or_else(|| {
-            plan_error(
-                &artifact,
-                contract.budget,
-                Phase::Lower,
-                Code::UnresolvableDeclaredDependency,
-                "profile.ROOT".to_string(),
-            )
-        })?;
+        let root = match (root, dispatch) {
+            (Some(root), None) => root,
+            (None, Some(dispatch)) => {
+                static_dispatch_root(&artifact, contract.budget, dispatch, &contract, &tables)?
+            }
+            (None, None) => {
+                return Err(plan_error(
+                    &artifact,
+                    contract.budget,
+                    Phase::Lower,
+                    Code::UnresolvableDeclaredDependency,
+                    "profile.ROOT".to_string(),
+                ));
+            }
+            (Some(_), Some(_)) => {
+                return Err(plan_error(
+                    &artifact,
+                    contract.budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    "profile.ROOT".to_string(),
+                ));
+            }
+        };
         let normalized = root.strip_prefix('.').unwrap_or(&root);
         let contract_message = contract.message(normalized).ok_or_else(|| {
             plan_error(

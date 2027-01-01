@@ -15713,3 +15713,127 @@ message Outer {
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 15);
 }
+
+#[test]
+fn c11_static_constant_dispatch_binds_one_unique_entry_and_rejects_ambiguity() {
+    let source = r#"syntax = "proto3";
+package pdstat;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  DISPATCH: { TABLE: "entries" KEY: { U: 1 } }
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 ENTRY: ".pdstat.A" }
+    ROW: { ID: "b" KEY: 2 ENTRY: ".pdstat.B" }
+  }
+};
+message A { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 8]; }
+message B { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 16]; }
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    assert_eq!(plan.identity.root, ".pdstat.A");
+    let a = plan.contract.message("pdstat.A").unwrap();
+    let value = a.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 13);
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAA]);
+    assert_eq!(encoded.budget.usage().get(Dimension::EvaluationSteps), 13);
+
+    let ambiguous = source
+        .replace(
+            r#"ROW: { ID: "b" KEY: 2 ENTRY: ".pdstat.B" }"#,
+            r#"ROW: { ID: "b" KEY: 1 ENTRY: ".pdstat.B" PRIORITY: 20 }"#,
+        )
+        .replace(
+            r#"ROW: { ID: "a" KEY: 1 ENTRY: ".pdstat.A" }"#,
+            r#"ROW: { ID: "a" KEY: 1 ENTRY: ".pdstat.A" PRIORITY: 10 }"#,
+        );
+    let bytes = compile_authoring(&ambiguous);
+    let error = PlanStore::default()
+        .load(
+            "dispatch-ambiguous.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+    assert_eq!(error.path, "profile.DISPATCH.TABLE");
+    let both = source.replace(r#"VERSION: "RC1""#, r#"VERSION: "RC1" ROOT: ".pdstat.A""#);
+    let bytes = compile_authoring(&both);
+    let error = PlanStore::default()
+        .load(
+            "dispatch-both.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+    assert_eq!(error.path, "profile.ROOT");
+    let member = source.replace(
+        r#"SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 ENTRY: ".pdstat.A" }
+    ROW: { ID: "b" KEY: 2 ENTRY: ".pdstat.B" }
+  }"#,
+        r#"SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 1 }
+    ROW: { ID: "b" KEY: 2 MEMBER: 1 }
+  }"#,
+    );
+    let bytes = compile_authoring(&member);
+    let error = PlanStore::default()
+        .load(
+            "dispatch-member.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "profile.DISPATCH.ENTRY");
+    let peek_dispatch = source.replace(
+        r#"KEY: { U: 1 }"#,
+        r#"KEY: { PEEK: { OFFSET: 0 WIDTH: 8 } }"#,
+    );
+    let bytes = compile_authoring(&peek_dispatch);
+    let error = PlanStore::default()
+        .load(
+            "dispatch-peek.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "profile.DISPATCH.KEY");
+    let miss = source.replace("KEY: { U: 1 }", "KEY: { U: 9 }");
+    let bytes = compile_authoring(&miss);
+    let error = PlanStore::default()
+        .load(
+            "dispatch-miss.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "profile.DISPATCH.ENTRY");
+}
