@@ -1418,6 +1418,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
         PlanNode::GuardedScalar { spec, .. } => field_site(plan, spec, event),
         PlanNode::GuardedNode { child, .. } => node_site(plan, *child, event),
         PlanNode::RepeatedScalar(spec) => named_site(plan, &spec.name, event),
+        PlanNode::RepeatedMessage { name, .. } => named_site(plan, name, event),
         PlanNode::Sequence { .. } => root_site(plan, event),
     }
 }
@@ -1696,6 +1697,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
         }
         PlanNode::GuardedScalar { spec, .. } => Some(spec.width),
         PlanNode::GuardedNode { child, .. } => node_bits(plan, *child),
+        PlanNode::RepeatedMessage { .. } => None,
         PlanNode::RepeatedScalar(spec) => {
             let body = spec.max_physical.checked_mul(spec.element.width)?;
             match spec.termination {
@@ -2884,6 +2886,74 @@ fn decode_node<'p, 'root>(
                 }
             };
             fields.insert(arm.field(), Presence::Present(value));
+            Ok(())
+        }
+        PlanNode::RepeatedMessage {
+            field,
+            message,
+            name,
+            element_bits,
+            body,
+        } => {
+            let site = named_site(plan, name, next_event(event));
+            let mut items = Vec::new();
+            while call.cursor_pos().0 < frame.region().end().0 {
+                let item_start = call.cursor_pos();
+                let remaining = frame
+                    .region()
+                    .end()
+                    .0
+                    .checked_sub(item_start.0)
+                    .ok_or_else(|| fail(call, &site, Code::InvalidLength, Some(item_start)))?;
+                if *element_bits == 0 || remaining < *element_bits {
+                    return Err(fail(call, &site, Code::InvalidLength, Some(item_start)));
+                }
+                if let Err(diagnostic) = call.charge_steps(site, 1) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+                let mut local = FieldMap::default();
+                decode_node(plan, *body, call, frame, event, &mut local)?;
+                let consumed = call
+                    .cursor_pos()
+                    .0
+                    .checked_sub(item_start.0)
+                    .ok_or_else(|| {
+                        fail(
+                            call,
+                            &site,
+                            Code::InternalInvariantViolation,
+                            Some(item_start),
+                        )
+                    })?;
+                if consumed != *element_bits {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(item_start),
+                    ));
+                }
+                items.push(Value::Message {
+                    message_id: *message,
+                    fields: local,
+                });
+            }
+            if items.is_empty() {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidLength,
+                    Some(BitOffset(call.cursor_pos().0)),
+                ));
+            }
+            fields.insert(
+                *field,
+                Presence::Present(Value::Repeated {
+                    field: *field,
+                    items,
+                }),
+            );
             Ok(())
         }
         PlanNode::GuardedNode { guard, child, .. } => {
@@ -5432,6 +5502,92 @@ fn encode_node<'p, 'root>(
                     ));
                 }
             };
+            Ok(())
+        }
+        PlanNode::RepeatedMessage {
+            field,
+            message,
+            name,
+            element_bits,
+            body,
+        } => {
+            let site = named_site(plan, name, next_event(event));
+            let Some(Value::Repeated {
+                field: actual,
+                items,
+            }) = values.get(field)
+            else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::MissingRequiredField,
+                    Some(BitOffset(*offset)),
+                ));
+            };
+            if actual != field || items.is_empty() {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(*offset)),
+                ));
+            }
+            for item in items {
+                let Value::Message {
+                    message_id,
+                    fields: item_fields,
+                } = item
+                else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(*offset)),
+                    ));
+                };
+                if message_id != message {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(*offset)),
+                    ));
+                }
+                let mut item_values = BTreeMap::new();
+                for (id, presence) in item_fields.iter() {
+                    if let Presence::Present(value) = presence {
+                        item_values.insert(*id, value.clone());
+                    }
+                }
+                let before = *offset;
+                encode_node(
+                    plan,
+                    *body,
+                    call,
+                    frame,
+                    event,
+                    offset,
+                    &item_values,
+                    consumed,
+                )?;
+                let written = offset.checked_sub(before).ok_or_else(|| {
+                    fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(before)),
+                    )
+                })?;
+                if written != *element_bits {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(before)),
+                    ));
+                }
+            }
+            consumed.insert(*field);
             Ok(())
         }
         PlanNode::GuardedNode {

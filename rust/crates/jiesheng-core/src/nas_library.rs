@@ -8,8 +8,9 @@ use crate::contract::{ContractField, SourceContract, TypeRef};
 use crate::descriptor::{DecodedValue, FieldKind, MessageDescriptor, OptionsBag};
 use crate::ir::{
     BoolExpr, CheckOperand, CheckTest, CheckedNode, ComparisonOp, EnumWireValue, GuardExpr,
-    GuardSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RestOctetsSpec,
-    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec,
+    GuardSpec, OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType,
+    RepeatedMessageSpec, RestOctetsSpec, SequenceTail, TableArmSpec, TableChoiceArm,
+    TableChoiceSpec,
 };
 use crate::value::FieldId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -642,7 +643,20 @@ fn push_node_fields(node: &CheckedNode, out: &mut Vec<FieldId>) {
             }
         }
         CheckedNode::GuardedNode { child, .. } => push_node_fields(child, out),
+        CheckedNode::RepeatedMessage(spec) if !out.contains(&spec.field) => {
+            out.push(spec.field);
+        }
         _ => {}
+    }
+}
+
+fn node_fixed_bits(node: &CheckedNode) -> Option<u64> {
+    match node {
+        CheckedNode::Primitive(spec) => Some(spec.width),
+        CheckedNode::Sequence { children, .. } => children.iter().try_fold(0u64, |total, child| {
+            total.checked_add(node_fixed_bits(child)?)
+        }),
+        _ => None,
     }
 }
 
@@ -661,15 +675,28 @@ fn nested_structured_body(
         .find(|file| file.name == message.file)?;
     let source = find_message(&file.messages, &message.full_name)?;
     let mut entries = Vec::new();
-    for source_field in source.fields.iter().filter(|field| {
-        field.extendee.is_none()
-            && field.real_oneof.is_none()
-            && field.label != crate::descriptor::Label::Repeated
-    }) {
+    let mut repeated = None;
+    let mut seen_repeated = false;
+    for source_field in source
+        .fields
+        .iter()
+        .filter(|field| field.extendee.is_none() && field.real_oneof.is_none())
+    {
         let contract_field = message
             .fields
             .iter()
             .find(|candidate| candidate.number == source_field.number)?;
+        if source_field.label == crate::descriptor::Label::Repeated {
+            if seen_repeated || contract_field.kind != FieldKind::Message {
+                return None;
+            }
+            seen_repeated = true;
+            repeated = Some(contract_field);
+            continue;
+        }
+        if seen_repeated {
+            return None;
+        }
         let mut selected = None;
         for (suffix, optional) in [("COMPONENT", false), ("M", false), ("O", true), ("C", true)] {
             let name = format!("{NAS_PREFIX}{suffix}");
@@ -716,6 +743,26 @@ fn nested_structured_body(
         } else {
             children.push(CheckedNode::Primitive(spec));
         }
+    }
+    if let Some(contract_field) = repeated {
+        if !cursor.is_multiple_of(8) {
+            return None;
+        }
+        let Some(TypeRef::Message(child_id)) = contract_field.type_ref else {
+            return None;
+        };
+        let body = nested_structured_body(contract, contract_field)?;
+        let element_bits = node_fixed_bits(&body)?;
+        if element_bits == 0 || !element_bits.is_multiple_of(8) {
+            return None;
+        }
+        children.push(CheckedNode::RepeatedMessage(RepeatedMessageSpec {
+            field: contract_field.id,
+            message: child_id,
+            name: contract_field.full_name.clone(),
+            element_bits,
+            body: Box::new(body),
+        }));
     }
     if children.is_empty() || !cursor.is_multiple_of(8) {
         return None;

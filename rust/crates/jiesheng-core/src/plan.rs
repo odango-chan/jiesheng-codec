@@ -123,6 +123,13 @@ pub enum PlanNode {
         guard: GuardSpec,
     },
     RepeatedScalar(RepeatedScalarSpec),
+    RepeatedMessage {
+        field: crate::value::FieldId,
+        message: crate::value::MessageId,
+        name: String,
+        element_bits: u64,
+        body: NodeId,
+    },
     GuardedNode {
         guard: GuardSpec,
         child: NodeId,
@@ -1760,7 +1767,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
             RepeatTermination::FixedCount { count } => count.checked_mul(spec.element.width),
             _ => None,
         },
-        CheckedNode::TableChoice(_) => None,
+        CheckedNode::TableChoice(_) | CheckedNode::RepeatedMessage(_) => None,
         CheckedNode::GuardedScalar { .. } | CheckedNode::GuardedNode { .. } => None,
         CheckedNode::Sequence { children, .. } => {
             let mut total = 0u64;
@@ -5713,6 +5720,7 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
             push_field(out, spec.field);
         }
         CheckedNode::RepeatedScalar(spec) => push_field(out, spec.field),
+        CheckedNode::RepeatedMessage(spec) => push_field(out, spec.field),
         CheckedNode::AtomicGroup { members, .. } => {
             for member in members {
                 push_field(out, member.field);
@@ -8213,6 +8221,10 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => (2, 0),
         CheckedNode::InlineChoice(spec) => (spec.arms.len() as u64, 0),
         CheckedNode::RepeatedScalar(_) => (2, 0),
+        CheckedNode::RepeatedMessage(spec) => {
+            let (uses, edges) = count_ir(&spec.body);
+            (uses + 1, edges + 1)
+        }
         CheckedNode::TableChoice(spec) => (spec.rows.len() as u64, 0),
         CheckedNode::GuardedScalar { .. } => (2, 0),
         CheckedNode::GuardedNode { child, .. } => {
@@ -8378,6 +8390,18 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::RepeatedScalar(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::RepeatedScalar(spec.clone()));
+            id
+        }
+        CheckedNode::RepeatedMessage(spec) => {
+            let body = emit_plan(&spec.body, nodes);
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::RepeatedMessage {
+                field: spec.field,
+                message: spec.message,
+                name: spec.name.clone(),
+                element_bits: spec.element_bits,
+                body,
+            });
             id
         }
         CheckedNode::TableChoice(spec) => {

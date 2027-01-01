@@ -59,6 +59,15 @@ pub struct RestOctetsSpec {
     pub max_octets: u64,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RepeatedMessageSpec {
+    pub field: FieldId,
+    pub message: crate::value::MessageId,
+    pub name: String,
+    pub element_bits: u64,
+    pub body: Box<CheckedNode>,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RepeatTermination {
     CountPrefix {
@@ -429,6 +438,7 @@ pub enum CheckedNode {
         guard: GuardSpec,
     },
     RepeatedScalar(RepeatedScalarSpec),
+    RepeatedMessage(RepeatedMessageSpec),
     GuardedNode {
         guard: GuardSpec,
         child: Box<CheckedNode>,

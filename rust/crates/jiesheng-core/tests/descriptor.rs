@@ -16748,3 +16748,22 @@ fn nas_real_notification_response_round_trips_pdu_session_bool_bitset() {
     let encoded = encode_plan(&plan, &input, limits).unwrap();
     assert_eq!(encoded.bytes, wire);
 }
+
+#[test]
+fn nas_remote_ue_report_rejects_counted_variable_repeated_records() {
+    let bytes = nas_entry_descriptor("RemoteUeReport");
+    let mut store = PlanStore::default();
+    let error = store
+        .load(
+            "RemoteUeReport.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(
+        error.path,
+        "ca.protocol.nas.v1.RemoteUeReport.remote_ue_context_connected"
+    );
+}
