@@ -1596,7 +1596,10 @@ fn lower_octets(
                     contract_field.full_name.clone(),
                 ));
             };
-            if length.primitive != PrimitiveType::Unsigned {
+            if !matches!(
+                length.primitive,
+                PrimitiveType::Unsigned | PrimitiveType::Signed
+            ) {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -1607,7 +1610,13 @@ fn lower_octets(
             }
             let unit_bits = if unit == Some(1) { 1 } else { 8 };
             let included_bits = included_bits.unwrap_or(0);
-            let cap_bits = if length.width == 64 {
+            let cap_bits = if length.primitive == PrimitiveType::Signed {
+                if length.width == 64 {
+                    (1u64 << 63) - 1
+                } else {
+                    (1u64 << (length.width - 1)) - 1
+                }
+            } else if length.width == 64 {
                 u64::MAX
             } else {
                 (1u64 << length.width) - 1
@@ -2085,7 +2094,10 @@ fn lower_message_call(
                 contract_field.full_name.clone(),
             ));
         };
-        if length.primitive != PrimitiveType::Unsigned {
+        if !matches!(
+            length.primitive,
+            PrimitiveType::Unsigned | PrimitiveType::Signed
+        ) {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2118,7 +2130,13 @@ fn lower_message_call(
         } else {
             total_bits
         };
-        let capacity = if length.width == 64 {
+        let capacity = if length.primitive == PrimitiveType::Signed {
+            if length.width == 64 {
+                (1u64 << 63) - 1
+            } else {
+                (1u64 << (length.width - 1)) - 1
+            }
+        } else if length.width == 64 {
             u64::MAX
         } else {
             (1u64 << length.width) - 1

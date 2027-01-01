@@ -1539,6 +1539,21 @@ fn decode_node<'p, 'root>(
                 {
                     *value
                 }
+                Some(Presence::Present(Value::SInt { width, value }))
+                    if u64::from(*width) == *length_width =>
+                {
+                    match u64::try_from(*value) {
+                        Ok(value) => value,
+                        Err(_) => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(start),
+                            ));
+                        }
+                    }
+                }
                 _ => {
                     return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
                 }
@@ -1880,6 +1895,21 @@ fn decode_node<'p, 'root>(
                     if u64::from(*width) == spec.length_width =>
                 {
                     *value
+                }
+                Some(Presence::Present(Value::SInt { width, value }))
+                    if u64::from(*width) == spec.length_width =>
+                {
+                    match u64::try_from(*value) {
+                        Ok(value) => value,
+                        Err(_) => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(field_start),
+                            ));
+                        }
+                    }
                 }
                 _ => {
                     return Err(fail(
@@ -2915,6 +2945,19 @@ fn encode_node<'p, 'root>(
             let start = *offset;
             let declared = match values.get(length_field) {
                 Some(Value::UInt { width, value }) if u64::from(*width) == *length_width => *value,
+                Some(Value::SInt { width, value }) if u64::from(*width) == *length_width => {
+                    match u64::try_from(*value) {
+                        Ok(value) => value,
+                        Err(_) => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(start)),
+                            ));
+                        }
+                    }
+                }
                 _ => {
                     return Err(fail(
                         call,
@@ -3465,6 +3508,19 @@ fn encode_node<'p, 'root>(
             let supplied = match values.get(&spec.length_field) {
                 Some(Value::UInt { width, value }) if u64::from(*width) == spec.length_width => {
                     *value
+                }
+                Some(Value::SInt { width, value }) if u64::from(*width) == spec.length_width => {
+                    match u64::try_from(*value) {
+                        Ok(value) => value,
+                        Err(_) => {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InvalidConditionState,
+                                Some(BitOffset(start)),
+                            ));
+                        }
+                    }
                 }
                 _ => {
                     return Err(fail(

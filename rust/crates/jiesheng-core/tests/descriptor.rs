@@ -9020,7 +9020,10 @@ fn c3_length_message_rejects_unsupported_sources_and_variable_bodies_at_load() {
             "LENGTH: { REF: \"length\" }",
             "LENGTH: { REF: \"length\" } INCLUDED_BITS: 16",
         ),
-        base.replace("uint32 length = 1", "sint32 length = 1"),
+        base.replace(
+            "uint32 length = 1 [(codec.BITS) = 8]",
+            "bool length = 1 [(codec.BITS) = 1]",
+        ),
         base.replace(
             "  uint32 a = 1 [(codec.BITS) = 8];\n  uint32 b = 2 [(codec.BITS) = 8];",
             "  bytes b = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];",
@@ -13493,4 +13496,91 @@ message CountRef {
     assert_eq!(negative_encode_steps, 13);
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.path, "prsc.CountRef.values");
+}
+
+#[test]
+fn c3_length_frames_accept_nonnegative_signed_sources() {
+    let source = length_octet_source().replace("uint32 length", "sint32 length");
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("plc.LengthCase").unwrap();
+    let (length, data, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[2, 0x12, 0x34, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 26);
+
+    let mut input = EncodeInput::new();
+    input.insert(length, Value::sint(8, 2).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![2, 0x12, 0x34, 0x42]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 26);
+
+    let error = decode_plan(&plan, &[0xFF, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    let negative_decode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(negative_decode_steps, 13);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "plc.LengthCase.data");
+
+    let mut negative = EncodeInput::new();
+    negative.insert(length, Value::sint(8, -1).unwrap());
+    negative.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    negative.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &negative, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    let negative_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(negative_encode_steps, 13);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "plc.LengthCase.data");
+
+    let source = length_message_source().replace("uint32 length", "sint32 length");
+    let (bytes, plan) = authoring_plan(&source);
+    let outer = plan.contract.message("plm.Outer").unwrap();
+    let inner = plan.contract.message("plm.Inner").unwrap();
+    let (length, tail) = (outer.fields[0].id, outer.fields[2].id);
+    let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[2, 0x12, 0x34, 0x42], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 45);
+
+    let mut input = EncodeInput::new();
+    input.insert(length, Value::sint(8, 2).unwrap());
+    input.insert(a, Value::uint(8, 0x12).unwrap());
+    input.insert(b, Value::uint(8, 0x34).unwrap());
+    input.insert(tail, Value::uint(8, 0x42).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![2, 0x12, 0x34, 0x42]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 45);
+
+    let error = decode_plan(&plan, &[0xFF, 0x42], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    let negative_decode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(negative_decode_steps, 13);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "plm.Inner");
+
+    let mut negative = EncodeInput::new();
+    negative.insert(length, Value::sint(8, -1).unwrap());
+    negative.insert(a, Value::uint(8, 0x12).unwrap());
+    negative.insert(b, Value::uint(8, 0x34).unwrap());
+    negative.insert(tail, Value::uint(8, 0x42).unwrap());
+    let error = encode_plan(&plan, &negative, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    let negative_encode_steps = error.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(negative_encode_steps, 13);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.path, "plm.Inner");
 }
