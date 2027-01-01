@@ -866,15 +866,6 @@ fn lower_primitive(
         }
     };
     let (enum_id, enum_values) = if primitive == PrimitiveType::Enum {
-        if little_endian || lsb_first {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                contract_field.full_name.clone(),
-            ));
-        }
         let (enum_id, enum_values) =
             lower_enum_mapping(artifact, budget, contract, contract_field, width)?;
         (Some(enum_id), enum_values)
@@ -5747,15 +5738,6 @@ fn lower_repeated_scalar(
         }
     };
     let (enum_id, enum_values) = if primitive == PrimitiveType::Enum {
-        if little_endian || lsb_first {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                contract_field.full_name.clone(),
-            ));
-        }
         let (enum_id, enum_values) =
             lower_enum_mapping(artifact, budget, contract, contract_field, width)?;
         (Some(enum_id), enum_values)

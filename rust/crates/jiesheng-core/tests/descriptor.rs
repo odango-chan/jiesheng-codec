@@ -10390,31 +10390,6 @@ fn c6_repeated_scalar_layout_rejects_unsupported_or_invalid_elements_at_load() {
             .unwrap_err();
         assert_eq!(error.code, expected, "field: {field}");
     }
-
-    let enum_source = r#"syntax = "proto3";
-package prj;
-import "core/options.proto";
-option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prj.BadEnumLayout" };
-enum Color {
-  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
-  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
-  RED = 1 [(codec.WIRE_VALUE) = 5];
-}
-message BadEnumLayout {
-  option (codec.SEQUENCE) = true;
-  repeated Color values = 1 [(codec.BITS) = 4, (codec.LAYOUT) = { LSB_FIRST: true }, (codec.SEQUENCE_OF) = { COUNT: { FIXED: 1 } }];
-}
-"#;
-    let bytes = compile_authoring(enum_source);
-    let error = PlanStore::default()
-        .load(
-            "repeated-enum-layout.pb",
-            &bytes,
-            roomy_limits(bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
 
 fn guarded_scalar_kinds_source() -> &'static str {
@@ -11851,4 +11826,151 @@ message SignedIfGuard {
     assert_eq!(encoded.bytes, vec![0x02, 0x42]);
     let absent_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
     eprintln!("signed if guard absent encode steps: {absent_encode_steps}");
+}
+
+#[test]
+fn c1_enum_scalars_use_declared_byte_and_bit_order() {
+    let little = r#"syntax = "proto3";
+package pel;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pel.EnumLittle" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 0x1234];
+}
+message EnumLittle {
+  option (codec.SEQUENCE) = true;
+  Color color = 1 [(codec.BITS) = 16, (codec.LAYOUT) = { LITTLE_ENDIAN: true }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(little);
+    let message = plan.contract.message("pel.EnumLittle").unwrap();
+    let color_id = plan.contract.enum_by_name("pel.Color").unwrap().id;
+    let color = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x34, 0x12], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(color),
+        Some(&Presence::Present(Value::Enum {
+            enum_id: color_id,
+            number: 1
+        }))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("enum little decode steps: {decode_steps}");
+    let mut input = EncodeInput::new();
+    input.insert(color, Value::enum_number(color_id, 1));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x34, 0x12]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("enum little encode steps: {encode_steps}");
+
+    let lsb = r#"syntax = "proto3";
+package pel;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pel.EnumLsb" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+}
+message EnumLsb {
+  option (codec.SEQUENCE) = true;
+  Color color = 1 [(codec.BITS) = 8, (codec.LAYOUT) = { LSB_FIRST: true }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(lsb);
+    let message = plan.contract.message("pel.EnumLsb").unwrap();
+    let color = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xA0], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(color),
+        Some(&Presence::Present(Value::Enum {
+            enum_id: color_id,
+            number: 1
+        }))
+    );
+    let lsb_decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("enum lsb decode steps: {lsb_decode_steps}");
+    let mut input = EncodeInput::new();
+    input.insert(color, Value::enum_number(color_id, 1));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xA0]);
+    let lsb_encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("enum lsb encode steps: {lsb_encode_steps}");
+}
+
+#[test]
+fn c6_repeated_enum_elements_use_declared_bit_order() {
+    let source = r#"syntax = "proto3";
+package perl;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".perl.EnumLayoutRepeats" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message EnumLayoutRepeats {
+  option (codec.SEQUENCE) = true;
+  repeated Color colors = 1 [(codec.BITS) = 4, (codec.LAYOUT) = { LSB_FIRST: true }, (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("perl.EnumLayoutRepeats").unwrap();
+    let color_id = plan.contract.enum_by_name("perl.Color").unwrap().id;
+    let (colors, tail) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02, 0xAE, 0x33], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(colors),
+        Some(&Presence::Present(Value::repeated(
+            colors,
+            vec![
+                Value::enum_number(color_id, 1),
+                Value::enum_number(color_id, 2)
+            ]
+        )))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x33
+        }))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("repeated enum lsb decode steps: {decode_steps}");
+    let mut input = EncodeInput::new();
+    input.insert(
+        colors,
+        Value::repeated(
+            colors,
+            vec![
+                Value::enum_number(color_id, 1),
+                Value::enum_number(color_id, 2),
+            ],
+        ),
+    );
+    input.insert(tail, Value::uint(8, 0x33).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xAE, 0x33]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    eprintln!("repeated enum lsb encode steps: {encode_steps}");
 }
