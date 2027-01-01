@@ -2910,6 +2910,8 @@ fn decode_node<'p, 'root>(
                 plan_node,
                 length_field,
                 length_width,
+                unit_bits,
+                included_bits,
                 length_units,
                 width,
                 ..
@@ -2953,11 +2955,18 @@ fn decode_node<'p, 'root>(
                         ));
                     }
                 };
-                if declared != *length_units {
+                if length_units.is_some_and(|expected| declared != expected) {
                     return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
                 }
+                let region_bits = match width {
+                    Some(width) => *width,
+                    None => declared
+                        .checked_mul(*unit_bits)
+                        .and_then(|bits| bits.checked_sub(*included_bits))
+                        .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?,
+                };
                 let body_start = call.cursor_pos();
-                let end = body_start.0.checked_add(*width).ok_or_else(|| {
+                let end = body_start.0.checked_add(region_bits).ok_or_else(|| {
                     fail(call, &arm_site, Code::ArithmeticOverflow, Some(body_start))
                 })?;
                 let Ok(region) = Region::new(body_start, BitPos(end)) else {
@@ -6017,6 +6026,8 @@ fn encode_node<'p, 'root>(
                 if let TableArmSpec::LengthMessage {
                     length_field,
                     length_width,
+                    unit_bits,
+                    included_bits,
                     length_units,
                     width,
                     ..
@@ -6055,7 +6066,7 @@ fn encode_node<'p, 'root>(
                             ));
                         }
                     };
-                    if declared != *length_units {
+                    if length_units.is_some_and(|expected| declared != expected) {
                         return Err(fail(
                             call,
                             &arm_site,
@@ -6063,6 +6074,20 @@ fn encode_node<'p, 'root>(
                             Some(BitOffset(arm_start)),
                         ));
                     }
+                    let region_bits = match width {
+                        Some(width) => *width,
+                        None => declared
+                            .checked_mul(*unit_bits)
+                            .and_then(|bits| bits.checked_sub(*included_bits))
+                            .ok_or_else(|| {
+                                fail(
+                                    call,
+                                    &arm_site,
+                                    Code::InvalidLength,
+                                    Some(BitOffset(arm_start)),
+                                )
+                            })?,
+                    };
                     let origin = frame.region().start().0;
                     let abs_start = origin.checked_add(arm_start).ok_or_else(|| {
                         fail(
@@ -6072,7 +6097,7 @@ fn encode_node<'p, 'root>(
                             Some(BitOffset(arm_start)),
                         )
                     })?;
-                    let abs_end = abs_start.checked_add(*width).ok_or_else(|| {
+                    let abs_end = abs_start.checked_add(region_bits).ok_or_else(|| {
                         fail(
                             call,
                             &arm_site,
@@ -6117,15 +6142,19 @@ fn encode_node<'p, 'root>(
                         },
                         |diagnostic, budget| exec_error(diagnostic, budget),
                     )?;
-                    if local != *width {
+                    if local != region_bits {
                         return Err(fail(
                             call,
                             &arm_site,
-                            Code::InternalInvariantViolation,
+                            if width.is_none() {
+                                Code::InvalidLength
+                            } else {
+                                Code::InternalInvariantViolation
+                            },
                             Some(BitOffset(arm_start)),
                         ));
                     }
-                    *offset = arm_start.checked_add(*width).ok_or_else(|| {
+                    *offset = arm_start.checked_add(region_bits).ok_or_else(|| {
                         fail(
                             call,
                             &arm_site,

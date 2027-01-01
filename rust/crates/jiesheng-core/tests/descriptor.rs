@@ -17249,6 +17249,93 @@ message ChildB {
 }
 
 #[test]
+fn c4_table_variable_length_message_arms_measure_and_assert_child_length() {
+    let source = r#"syntax = "proto3";
+package ptlv;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".ptlv.LengthArms"
+  SET: {
+    NAME: "msgs" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 4 }
+    ROW: { ID: "b" KEY: 2 MEMBER: 5 }
+  }
+};
+message LengthArms {
+  option (codec.SEQUENCE) = true;
+  uint32 len_a = 1 [(codec.BITS) = 8];
+  uint32 len_b = 2 [(codec.BITS) = 8];
+  uint32 key = 3 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "msgs" KEY: { REF: "key" } };
+    ChildA a = 4 [(codec.FRAME) = { LENGTH: { REF: "len_a" } }];
+    ChildB b = 5 [(codec.FRAME) = { LENGTH: { REF: "len_b" } }];
+  }
+}
+message ChildA {
+  option (codec.SEQUENCE) = true;
+  bytes payload = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+message ChildB {
+  option (codec.SEQUENCE) = true;
+  bytes payload = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("ptlv.LengthArms").unwrap();
+    let child_a = plan.contract.message("ptlv.ChildA").unwrap();
+    let child_b = plan.contract.message("ptlv.ChildB").unwrap();
+    let (len_a, len_b, key) = (outer.fields[0].id, outer.fields[1].id, outer.fields[2].id);
+    let (a_payload, b_payload) = (child_a.fields[0].id, child_b.fields[0].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0x01, 0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a_payload),
+        Some(&Presence::Present(Value::Bytes(vec![0xAA])))
+    );
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0x02, 0x01, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b_payload),
+        Some(&Presence::Present(Value::Bytes(vec![0xBB])))
+    );
+    let error = decode_plan(&plan, &[0x03, 0x01, 0x01, 0x01, 0xAA], limits).unwrap_err();
+    assert_eq!(error.code, Code::OutOfRegion);
+
+    let mut input = EncodeInput::new();
+    input.insert(len_a, Value::uint(8, 2).unwrap());
+    input.insert(len_b, Value::uint(8, 1).unwrap());
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(a_payload, Value::Bytes(vec![0xAA]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0x01, 0x01, 0xAA]);
+
+    let mut input = EncodeInput::new();
+    input.insert(len_a, Value::uint(8, 1).unwrap());
+    input.insert(len_b, Value::uint(8, 2).unwrap());
+    input.insert(key, Value::uint(8, 2).unwrap());
+    input.insert(b_payload, Value::Bytes(vec![0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0x02, 0x01, 0xBB]);
+
+    let mut mismatch = EncodeInput::new();
+    mismatch.insert(len_a, Value::uint(8, 3).unwrap());
+    mismatch.insert(len_b, Value::uint(8, 1).unwrap());
+    mismatch.insert(key, Value::uint(8, 1).unwrap());
+    mismatch.insert(a_payload, Value::Bytes(vec![0xAA]));
+    let error = encode_plan(&plan, &mismatch, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+}
+
+#[test]
 fn c4_prefix_table_otherwise_value_receive_only_decodes_unmatched_keys() {
     let source = r#"syntax = "proto3";
 package ptpc;

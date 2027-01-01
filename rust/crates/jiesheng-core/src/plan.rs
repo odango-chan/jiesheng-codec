@@ -3552,22 +3552,61 @@ fn lower_table_arm(
                 length_width,
                 unit_bits,
                 included_bits: 0,
-                region_bits: Some(width),
-                length_units: Some(length_units),
+                region_bits,
+                length_units,
                 body,
                 ..
-            } => Ok(TableArmSpec::LengthMessage {
-                field: contract_field.id,
-                name: contract_field.full_name.clone(),
-                length_field,
-                length_width,
-                unit_bits,
-                included_bits: 0,
-                length_units,
-                width,
-                body,
-                plan_node: None,
-            }),
+            } => {
+                let max_units = if length_width == 64 {
+                    u64::MAX
+                } else {
+                    (1u64 << length_width) - 1
+                };
+                let max_width = max_units.checked_mul(unit_bits).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ArithmeticOverflow,
+                        contract_field.full_name.clone(),
+                    )
+                })?;
+                let (width, length_units) = match (region_bits, length_units) {
+                    (Some(width), Some(length_units)) => (Some(width), Some(length_units)),
+                    (None, None) => (None, None),
+                    _ => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            contract_field.full_name.clone(),
+                        ));
+                    }
+                };
+                if width.is_some_and(|width| width > max_width) {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                Ok(TableArmSpec::LengthMessage {
+                    field: contract_field.id,
+                    name: contract_field.full_name.clone(),
+                    length_field,
+                    length_width,
+                    unit_bits,
+                    included_bits: 0,
+                    length_units,
+                    width,
+                    max_width,
+                    body,
+                    plan_node: None,
+                })
+            }
             CheckedNode::PrefixedMessageCall {
                 prefix_bits,
                 unit_bits,
