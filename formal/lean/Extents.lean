@@ -183,6 +183,26 @@ theorem reconstruct (w : W) (items : List (Shape W)) (wire : Bits)
         exact ⟨x,rfl,hx⟩
       | succ i => exact each i b he
 
+theorem repeated_reconstruct (w : W) (n : Nat) (a : Shape W) (wire : Bits)
+    (ok : Emits w (repeated n a) wire) :
+    ∃ parts : List Bits, parts.length = n ∧ parts.flatten = wire ∧
+      ∀ x ∈ parts, Emits w a x := by
+  obtain ⟨parts,length,flat,each⟩ :=
+    reconstruct w (List.replicate n a) wire (by simpa [repeated] using ok)
+  refine ⟨parts,by simpa using length,flat,?_⟩
+  intro x hx
+  obtain ⟨i,hi,rfl⟩ := List.mem_iff_getElem.mp hx
+  have hin : i < n := by
+    have hlen : parts.length = n := by simpa using length
+    omega
+  have hia : (List.replicate (n := n) (a := a))[i]? = some a := by
+    simp [hin]
+  obtain ⟨y,hy,hya⟩ := each i a hia
+  rw [List.getElem?_eq_getElem hi] at hy
+  have hity : parts[i] = y := Option.some.inj hy
+  rw [hity]
+  exact hya
+
 theorem joint_controls :
     let p : Shape Bool := .atom (fun _ => [[true,false]])
     let x := Shape.guard id p
