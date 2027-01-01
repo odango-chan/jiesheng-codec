@@ -139,6 +139,13 @@ def inventory():
               for group in [[r for r in rows if r[attr]==label]]})
     assert (len(messages), len(lens), len(counts), len(tags)) == (670,91,32,15)
     assert sum(r['paths'] for r in messages)==670
+    assert [sum(r['paths'] for r in g) for g in (lens, counts, tags, lists)] == [629,166,311,476]
+    assert (len(lists),sum(bool(r['items']) for r in lists),
+            sum(bool(r['table']) for r in lists),
+            sum(bool(r['items'] and r['table']) for r in lists),
+            sum(bool(r['count'] and r['items']) for r in lists)) == (100,26,16,7,5)
+    assert sum(r['scope']=='other' for r in lists)==36
+    assert sum(r['old_check']=='not-established' for r in lens)==48
     show('length guards', [r['owner']+'.'+r['field'] for r in lens if r['scope']=='guard'])
     show('unresolved prefix facts', Counter(r['old_check'] for r in lens))
     return lens, counts
@@ -219,6 +226,9 @@ def metadata():
                          min_zero=lo==0, all_uses_same_ceiling=cap,
                          uses=' '.join(x or 'inner' for x in refs) or 'seed'))
     assert len(rows)==178
+    assert (sum(r['default_table'] for r in rows), sum(r['bounds']=='exact' for r in rows))==(175,60)
+    assert saved=={'table':3680, 'pair':2408}
+    assert sum(costs.values())==20366
     save('boundary-ie', rows)
     show('guarded match',[r['ie'] for r in rows if r['bounds']=='guarded'])
     show('metadata', dict(table=sum(r['default_table'] for r in rows),
@@ -251,6 +261,9 @@ def economics(lens):
             targets[position(a)].append(cls)
         totals[cls].update(dict(removed=1, added=len(group), old=len(old), new=len(token)*len(group),
                                paths=r['paths']))
+    assert sum(len(v)>1 for v in targets.values())==5
+    assert {k:v['old']-v['new'] for k,v in totals.items()}=={
+        'one-field':200,'each-item':231,'whole-list':217}
     show('cost', totals)
     show('legacy by scope',{c:Counter(r['old_check'] for r in lens if r['scope']==c)
                              for c in sorted({r['scope'] for r in lens})})
@@ -348,6 +361,7 @@ def envelopes(lens, counts):
     assert frame('V',b'X')==b'X' and frame('TV',b'X',b'T')==b'TX'
     assert take('TV',b'TXY',0,2,b'T')==(b'X',2)
     assert accept(take,'TV',b'TXY',0,2,b'Y') is None
+    assert stats['sites']==81 and stats['count_codes']==71600
     show('opaque frame tests', stats)
 
 
@@ -444,6 +458,7 @@ def lists():
                 if x is not None:
                     assert encode(y,counted)==a
                 stats['mutations_ok' if x is not None else 'mutations_reject'] += 1
+    assert stats==dict(pb_and_wire=314,truncated=3454,mutations_ok=6,mutations_reject=1530)
     show('S-NSSAI', stats)
 
 
