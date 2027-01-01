@@ -14936,3 +14936,129 @@ message Outer {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "pmlp0.Outer");
 }
+
+#[test]
+fn c4_table_peek_keys_require_all_receive_only_rows_and_reject_encode() {
+    let source = r#"syntax = "proto3";
+package pmlpt;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pmlpt.Outer"
+  SET: {
+    NAME: "peekkeys" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 1 RECEIVE_ONLY: true }
+    ROW: { ID: "b" KEY: 2 MEMBER: 2 RECEIVE_ONLY: true }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "peekkeys" KEY: { PEEK: { WIDTH: 8 } } };
+    uint32 a = 1 [(codec.BITS) = 8];
+    uint32 b = 2 [(codec.BITS) = 8];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmlpt.Outer").unwrap();
+    let (a, b) = (outer.fields[0].id, outer.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 1 }))
+    );
+    assert_eq!(fields.get(b), None);
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 24);
+    let decoded = decode_plan(&plan, &[0x02], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(a), None);
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 2 }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 25);
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 1).unwrap());
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 4);
+
+    let offset_source = source
+        .replace(
+            r#"KEY: { PEEK: { WIDTH: 8 } }"#,
+            r#"KEY: { PEEK: { OFFSET: 8 WIDTH: 8 } }"#,
+        )
+        .replace(
+            r#"    uint32 b = 2 [(codec.BITS) = 8];
+  }
+}
+"#,
+            r#"    uint32 b = 2 [(codec.BITS) = 8];
+  }
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#,
+        );
+    let (bytes, plan) = authoring_plan(&offset_source);
+    let outer = plan.contract.message("pmlpt.Outer").unwrap();
+    let a = outer.fields[0].id;
+    let tail = outer.fields[2].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA, 0x01], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::UInt { width: 8, value: 1 }))
+    );
+    assert_eq!(decoded.budget.usage().get(Dimension::EvaluationSteps), 33);
+    let mut input = EncodeInput::new();
+    input.insert(a, Value::uint(8, 0xAA).unwrap());
+    input.insert(tail, Value::uint(8, 1).unwrap());
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+
+    let mixed = source.replace(
+        r#"ROW: { ID: "b" KEY: 2 MEMBER: 2 RECEIVE_ONLY: true }"#,
+        r#"ROW: { ID: "b" KEY: 2 MEMBER: 2 }"#,
+    );
+    let bytes = compile_authoring(&mixed);
+    let error = PlanStore::default()
+        .load(
+            "peek-table-mixed.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "body.CHOICE.KEY");
+    let wrong_width = source.replace("PEEK: { WIDTH: 8 }", "PEEK: { WIDTH: 16 }");
+    let bytes = compile_authoring(&wrong_width);
+    let error = PlanStore::default()
+        .load(
+            "peek-table-width.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "body.CHOICE.KEY");
+}

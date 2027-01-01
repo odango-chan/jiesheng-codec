@@ -3325,6 +3325,7 @@ fn parse_profile_table(
 enum KeySelector {
     Ref(String),
     Constant(u64),
+    Peek { offset: u64, width: u64 },
 }
 
 fn parse_key_selector(value: &DecodedValue) -> Option<KeySelector> {
@@ -3343,6 +3344,34 @@ fn parse_key_selector(value: &DecodedValue) -> Option<KeySelector> {
             DecodedValue::Uint64(value) => Some(KeySelector::Constant(value)),
             _ => None,
         },
+        "PEEK" => {
+            let DecodedValue::Message {
+                fields: probe_fields,
+                ..
+            } = &fields[0].value
+            else {
+                return None;
+            };
+            let mut offset = None;
+            let mut width = None;
+            for field in probe_fields {
+                let value = match field.value {
+                    DecodedValue::Uint32(value) => u64::from(value),
+                    DecodedValue::Uint64(value) => value,
+                    _ => return None,
+                };
+                match field.name.as_str() {
+                    "OFFSET" if offset.is_none() => offset = Some(value),
+                    "WIDTH" if width.is_none() => width = Some(value),
+                    _ => return None,
+                }
+            }
+            let width = width.filter(|width| (1..=64).contains(width))?;
+            Some(KeySelector::Peek {
+                offset: offset.unwrap_or(0),
+                width,
+            })
+        }
         _ => None,
     }
 }
@@ -3463,6 +3492,19 @@ fn lower_table_choice(
                 format!("{}.CHOICE.KEY", oneof.name),
             ));
         }
+        if key_selectors
+            .iter()
+            .any(|selector| matches!(selector, KeySelector::Peek { .. }))
+            && table.rows.iter().any(|row| !row.receive_only)
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.CHOICE.KEY", oneof.name),
+            ));
+        }
         let mut selectors = Vec::with_capacity(key_selectors.len());
         for (selector, column) in key_selectors.iter().zip(&table.columns) {
             match selector {
@@ -3500,6 +3542,21 @@ fn lower_table_choice(
                         }
                     }
                 }
+                KeySelector::Peek { offset, width } => {
+                    if *width != *column {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.CHOICE.KEY", oneof.name),
+                        ));
+                    }
+                    selectors.push(TableSelector::Peek {
+                        offset: *offset,
+                        width: *width,
+                    });
+                }
                 KeySelector::Constant(value) => {
                     if *column < 64 && *value >= (1u64 << *column) {
                         return Err(plan_error(
@@ -3524,7 +3581,7 @@ fn lower_table_choice(
                 | TableSelector::EnumField(spec)
                 | TableSelector::BooleanField(spec)
                 | TableSelector::SignedField(spec) => Some(spec.name.clone()),
-                TableSelector::Constant { .. } => None,
+                TableSelector::Peek { .. } | TableSelector::Constant { .. } => None,
             })
             .unwrap_or_else(|| format!("{}.{}", contract_message.full_name, oneof.name));
         (selectors, selector_name, None)

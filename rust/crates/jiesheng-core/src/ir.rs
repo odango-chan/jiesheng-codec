@@ -155,6 +155,7 @@ pub enum TableSelector {
     EnumField(PrimitiveSpec),
     BooleanField(PrimitiveSpec),
     SignedField(PrimitiveSpec),
+    Peek { offset: u64, width: u64 },
     Constant { value: u64, width: u64 },
 }
 

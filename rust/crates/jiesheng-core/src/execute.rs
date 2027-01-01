@@ -1082,59 +1082,87 @@ fn table_selector_steps(selectors: &[TableSelector]) -> u64 {
                     | TableSelector::EnumField(_)
                     | TableSelector::BooleanField(_)
                     | TableSelector::SignedField(_)
+                    | TableSelector::Peek { .. }
             )
         })
         .count() as u64
 }
 
-fn decode_table_selector(selectors: &[TableSelector], fields: &FieldMap) -> Option<u64> {
+fn decode_one_table_selector(column: &TableSelector, fields: &FieldMap) -> Option<(u64, u64)> {
+    match column {
+        TableSelector::Field(spec) => {
+            let value = match fields.get(spec.field) {
+                Some(Presence::Present(Value::UInt { width, value }))
+                    if u64::from(*width) == spec.width =>
+                {
+                    *value
+                }
+                _ => return None,
+            };
+            Some((value, spec.width))
+        }
+        TableSelector::EnumField(spec) => {
+            let value = match fields.get(spec.field) {
+                Some(Presence::Present(Value::Enum { enum_id, number }))
+                    if Some(*enum_id) == spec.enum_id =>
+                {
+                    spec.enum_values
+                        .iter()
+                        .find(|entry| entry.number == *number)?
+                        .code
+                }
+                _ => return None,
+            };
+            Some((value, spec.width))
+        }
+        TableSelector::BooleanField(spec) => {
+            let value = match fields.get(spec.field) {
+                Some(Presence::Present(Value::Bool(value))) => u64::from(*value),
+                _ => return None,
+            };
+            Some((value, spec.width))
+        }
+        TableSelector::SignedField(spec) => {
+            let value = match fields.get(spec.field) {
+                Some(Presence::Present(Value::SInt { width, value }))
+                    if u64::from(*width) == spec.width =>
+                {
+                    u64::try_from(*value).ok()?
+                }
+                _ => return None,
+            };
+            Some((value, spec.width))
+        }
+        TableSelector::Constant { value, width } => Some((*value, *width)),
+        TableSelector::Peek { .. } => None,
+    }
+}
+
+fn decode_table_selector<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    frame: &Frame<'root>,
+    site: EventSite<'p>,
+    selectors: &[TableSelector],
+    fields: &FieldMap,
+) -> Result<Option<u64>, ExecError> {
     let mut selector = 0u64;
     for column in selectors {
         let (value, width) = match column {
-            TableSelector::Field(spec) => {
-                let value = match fields.get(spec.field) {
-                    Some(Presence::Present(Value::UInt { width, value }))
-                        if u64::from(*width) == spec.width =>
-                    {
-                        *value
+            TableSelector::Peek { offset, width } => {
+                match call.peek_relative(frame, site, *offset, *width) {
+                    Ok(value) => (value, *width),
+                    Err(diagnostic) => {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
                     }
-                    _ => return None,
-                };
-                (value, spec.width)
+                }
             }
-            TableSelector::EnumField(spec) => {
-                let value = match fields.get(spec.field) {
-                    Some(Presence::Present(Value::Enum { enum_id, number }))
-                        if Some(*enum_id) == spec.enum_id =>
-                    {
-                        spec.enum_values
-                            .iter()
-                            .find(|entry| entry.number == *number)?
-                            .code
-                    }
-                    _ => return None,
+            _ => {
+                let Some(value) = decode_one_table_selector(column, fields) else {
+                    return Ok(None);
                 };
-                (value, spec.width)
+                value
             }
-            TableSelector::BooleanField(spec) => {
-                let value = match fields.get(spec.field) {
-                    Some(Presence::Present(Value::Bool(value))) => u64::from(*value),
-                    _ => return None,
-                };
-                (value, spec.width)
-            }
-            TableSelector::SignedField(spec) => {
-                let value = match fields.get(spec.field) {
-                    Some(Presence::Present(Value::SInt { width, value }))
-                        if u64::from(*width) == spec.width =>
-                    {
-                        u64::try_from(*value).ok()?
-                    }
-                    _ => return None,
-                };
-                (value, spec.width)
-            }
-            TableSelector::Constant { value, width } => (*value, *width),
         };
         selector = if width == 64 {
             value
@@ -1142,7 +1170,7 @@ fn decode_table_selector(selectors: &[TableSelector], fields: &FieldMap) -> Opti
             (selector << width) | value
         };
     }
-    Some(selector)
+    Ok(Some(selector))
 }
 
 fn encode_table_selector(
@@ -1187,6 +1215,7 @@ fn encode_table_selector(
                 };
                 (value, spec.width)
             }
+            TableSelector::Peek { .. } => return None,
             TableSelector::Constant { value, width } => (*value, *width),
         };
         selector = if width == 64 {
@@ -2284,7 +2313,9 @@ fn decode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                let Some(selector) = decode_table_selector(&spec.selectors, fields) else {
+                let Some(selector) =
+                    decode_table_selector(call, frame, site, &spec.selectors, fields)?
+                else {
                     return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
                 };
                 selector
@@ -4302,6 +4333,18 @@ fn encode_node<'p, 'root>(
         PlanNode::TableChoice(spec) => {
             let site = named_site(plan, &spec.selector_name, next_event(event));
             let start = *offset;
+            if spec
+                .selectors
+                .iter()
+                .any(|selector| matches!(selector, TableSelector::Peek { .. }))
+            {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(start)),
+                ));
+            }
             let selector = if spec.prefix_bits.is_some() {
                 let mut supplied = spec.rows.iter().filter(|row| {
                     row.spec
