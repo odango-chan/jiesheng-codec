@@ -55,6 +55,19 @@ theorem correct (e : Env V) (send : Bool) (id : String) (t : Vocabulary.Tree)
         .ok true :=
   Found.approved _ _ _ (e.correct _ _ _) _ _ _ valid
 
+def composite (lim : Budget.Vector) (b : Budget.Book) (q : Check Unit)
+    (owner : Located.Site) (cap : Nat) (plan : Emission.Plan)
+    (s : PaidEmission.Output) :
+    Budget.Book × Exit PaidEmission.Output (Sum Verdict.Fault Dispatch.Stop) :=
+  match run lim b (lower q) with
+  | (u, Exit.refused i d) => (u, Exit.refused i d)
+  | (u, Exit.done (.error d)) => (u, Exit.done (.error (.inl d)))
+  | (u, Exit.done (.ok ())) =>
+    match run lim u (PaidEmission.write owner cap plan s) with
+    | (v, Exit.refused i d) => (v, Exit.refused i d)
+    | (v, Exit.done (.error d)) => (v, Exit.done (.error (.inr d)))
+    | (v, Exit.done (.ok t')) => (v, Exit.done (.ok t'))
+
 theorem once (e : Env V) (send : Bool) (id : String)
     (f : ExitTests.Formula) (facts : C2Gate.Facts)
     (owner : Located.Site) (cap : Nat) (plan : Emission.Plan)
@@ -116,6 +129,52 @@ theorem once (e : Env V) (send : Bool) (id : String)
         (PaidEmission.write owner cap plan s) = (c,Exit.done (.ok t)) :=
       (PaidEmission.paid _ _ _ _ _ _ _ _).mpr ⟨ticks,w⟩
     simp only [first,sent]
+
+theorem classified (e : Env V) (send : Bool) (id : String)
+    (f : ExitTests.Formula) (facts : C2Gate.Facts)
+    (owner : Located.Site) (cap : Nat) (plan : Emission.Plan)
+    (s : PaidEmission.Output) (lim : Budget.Vector) (b : Budget.Book) :
+    let q := rule e send id f facts
+    (∃ c i d, run lim b (lower q) = (c,Exit.refused i d) ∧
+      composite lim b q owner cap plan s = (c,Exit.refused i d)) ∨
+    (∃ c d, run lim b (lower q) = (c,Exit.done (.error d)) ∧
+      composite lim b q owner cap plan s = (c,Exit.done (.error (.inl d)))) ∨
+    ∃ u, run lim b (lower q) = (u,Exit.done (.ok ())) ∧
+      ((∃ c i d, run lim u (PaidEmission.write owner cap plan s) =
+          (c,Exit.refused i d) ∧
+          composite lim b q owner cap plan s = (c,Exit.refused i d)) ∨
+       (∃ c d, run lim u (PaidEmission.write owner cap plan s) =
+          (c,Exit.done (.error d)) ∧
+          composite lim b q owner cap plan s = (c,Exit.done (.error (.inr d)))) ∨
+       ∃ c t, run lim u (PaidEmission.write owner cap plan s) =
+          (c,Exit.done (.ok t)) ∧
+          composite lim b q owner cap plan s = (c,Exit.done (.ok t))) := by
+  dsimp only
+  cases h : run lim b (lower (rule e send id f facts)) with
+  | mk u first =>
+    cases first with
+    | refused i d =>
+      exact Or.inl ⟨u,i,d,rfl,by simp [composite,h]⟩
+    | done out =>
+      cases out with
+      | error d =>
+        exact Or.inr (Or.inl ⟨u,d,rfl,by simp [composite,h]⟩)
+      | ok unitValue =>
+        cases unitValue
+        cases hw : run lim u (PaidEmission.write owner cap plan s) with
+        | mk v second =>
+          cases second with
+          | refused i d =>
+            exact Or.inr (Or.inr ⟨u,rfl,Or.inl
+              ⟨v,i,d,hw,by simp [composite,h,hw]⟩⟩)
+          | done out2 =>
+            cases out2 with
+            | error d =>
+              exact Or.inr (Or.inr ⟨u,rfl,Or.inr (Or.inl
+                ⟨v,d,hw,by simp [composite,h,hw]⟩)⟩)
+            | ok t =>
+              exact Or.inr (Or.inr ⟨u,rfl,Or.inr (Or.inr
+                ⟨v,t,hw,by simp [composite,h,hw]⟩)⟩)
 
 theorem upper (a : Input V) (sp : Spec V) (ok : Correct a sp) (i : Site)
     (x : List Expressions.Child) (m : Checked) (n : Nat) (ps : List Site) (w : Site)
