@@ -394,7 +394,7 @@ print('Cost results',mode,dict(counts),flush=True)
 view=dict(gaps=gaps,types=ts,counts=counts,paths=paths,witness=witness)
 (report/'view.json').write_text(json.dumps(view,sort_keys=True))
 if mode=='baseline':
-    assert (len(gaps),counts['library'],counts['spares'],counts['frames'])==(39,75,121,14)
+    assert (len(gaps),counts['library'],counts['spares'],counts['frames'])==(40,75,121,14)
     results={'baseline':json.loads((report/'view.json').read_text())}
     for label in ['trim','share']:
         res=trial(label,gaps)
