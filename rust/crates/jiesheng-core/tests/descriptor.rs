@@ -9463,3 +9463,121 @@ message Unaligned {
             .is_ok()
     );
 }
+
+#[test]
+fn c3_prefix_frames_support_included_bits() {
+    let (bytes, plan) = authoring_plan(
+        &prefixed_octet_source().replace("PREFIX_BITS: 8", "PREFIX_BITS: 8 INCLUDED_BITS: 8"),
+    );
+    let message = plan.contract.message("pp.Item").unwrap();
+    let data = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[3, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    let octet_decode = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(octet_decode, 16);
+    let mut input = EncodeInput::new();
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![3, 0x12, 0x34]);
+    assert_eq!(
+        encoded.budget.usage().get(Dimension::EvaluationSteps),
+        octet_decode
+    );
+
+    for (unit, prefix_value) in [("", 3u8), (" UNIT: BITS", 24)] {
+        let source = prefixed_message_source().replace(
+            "PREFIX_BITS: 8",
+            &format!("PREFIX_BITS: 8{unit} INCLUDED_BITS: 8"),
+        );
+        let (bytes, plan) = authoring_plan(&source);
+        let outer = plan.contract.message("ppm.Outer").unwrap();
+        let inner = plan.contract.message("ppm.Inner").unwrap();
+        let child = outer.fields[0].id;
+        let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+        let limits = roomy_call(bytes.len());
+        let wire = [prefix_value, 0x12, 0x34];
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(24));
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, 35);
+        let mut input = EncodeInput::new();
+        input.insert(a, Value::uint(8, 0x12).unwrap());
+        input.insert(b, Value::uint(8, 0x34).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, decode_steps);
+        let _ = child;
+    }
+}
+
+fn prefix_included_octet_source() -> &'static str {
+    r#"syntax = "proto3";
+package ppc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".ppc.Item" };
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { PREFIX_BITS: 8 INCLUDED_BITS: 16 }];
+}
+"#
+}
+
+#[test]
+fn c3_prefix_included_bits_can_include_a_preceding_fixed_child() {
+    let (bytes, plan) = authoring_plan(prefix_included_octet_source());
+    let message = plan.contract.message("ppc.Item").unwrap();
+    let (head, data) = (message.fields[0].id, message.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA, 4, 0x12, 0x34], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(decode_steps, 25);
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAA).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAA, 4, 0x12, 0x34]);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, decode_steps);
+}
+
+#[test]
+fn c3_prefix_included_bits_rejects_partial_or_unbacked_spans_at_load() {
+    let octet = prefixed_octet_source();
+    let message = prefixed_message_source();
+    let cases = [
+        octet.replace("PREFIX_BITS: 8", "PREFIX_BITS: 8 INCLUDED_BITS: 7"),
+        octet.replace("PREFIX_BITS: 8", "PREFIX_BITS: 8 INCLUDED_BITS: 16"),
+        message.replace("PREFIX_BITS: 8", "PREFIX_BITS: 8 INCLUDED_BITS: 7"),
+        message.replace("PREFIX_BITS: 8", "PREFIX_BITS: 8 INCLUDED_BITS: 16"),
+    ];
+    for source in cases {
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "prefix-included.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    }
+}

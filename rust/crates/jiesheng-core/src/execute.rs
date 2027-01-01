@@ -1163,8 +1163,8 @@ fn decode_node<'p, 'root>(
         PlanNode::PrefixedMessageCall {
             full_name,
             prefix_bits,
-            unit_bits,
             region_bits,
+            length_units,
             body,
             ..
         } => {
@@ -1182,15 +1182,7 @@ fn decode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
-            let declared_bits = length.checked_mul(*unit_bits).ok_or_else(|| {
-                fail(
-                    call,
-                    &boundary_site,
-                    Code::ArithmeticOverflow,
-                    Some(prefix_start),
-                )
-            })?;
-            if declared_bits != *region_bits {
+            if length != *length_units {
                 return Err(fail(
                     call,
                     &boundary_site,
@@ -1561,7 +1553,22 @@ fn decode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
-            if prefix < spec.min_octets || prefix > spec.max_octets {
+            let total_bits = prefix.checked_mul(8).ok_or_else(|| {
+                fail(call, &boundary_site, Code::InvalidLength, Some(field_start))
+            })?;
+            let payload_bits = total_bits.checked_sub(spec.included_bits).ok_or_else(|| {
+                fail(call, &boundary_site, Code::InvalidLength, Some(field_start))
+            })?;
+            if payload_bits % 8 != 0 {
+                return Err(fail(
+                    call,
+                    &boundary_site,
+                    Code::InvalidLength,
+                    Some(field_start),
+                ));
+            }
+            let length = payload_bits / 8;
+            if length < spec.min_octets || length > spec.max_octets {
                 return Err(fail(
                     call,
                     &boundary_site,
@@ -1570,7 +1577,7 @@ fn decode_node<'p, 'root>(
                 ));
             }
             let child_site = named_site(plan, &spec.name, next_event(event));
-            let bytes = match call.read_octets(frame, child_site, prefix) {
+            let bytes = match call.read_octets(frame, child_site, length) {
                 Ok(bytes) => bytes,
                 Err(diagnostic) => {
                     let budget = call.budget();
@@ -2387,11 +2394,12 @@ fn encode_node<'p, 'root>(
             prefix_bits,
             unit_bits,
             region_bits,
+            length_units,
             body,
             ..
         } => {
             let start = *offset;
-            if *unit_bits == 0 || *region_bits % *unit_bits != 0 {
+            if *unit_bits == 0 {
                 let site = named_site(plan, full_name, next_event(event));
                 return Err(fail(
                     call,
@@ -2400,7 +2408,7 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
-            let length = *region_bits / *unit_bits;
+            let length = *length_units;
             let boundary_site = named_site(plan, full_name, next_event(event));
             if let Err(diagnostic) = call.charge_steps(boundary_site, 1) {
                 let budget = call.budget();
@@ -3235,7 +3243,16 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 )
             })?;
-            let fits_prefix = spec.prefix_bits == 64 || length < (1u64 << spec.prefix_bits);
+            let included_octets = spec.included_bits / 8;
+            let prefix_value = included_octets.checked_add(length).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let fits_prefix = spec.prefix_bits == 64 || prefix_value < (1u64 << spec.prefix_bits);
             if !fits_prefix || length < spec.min_octets || length > spec.max_octets {
                 return Err(fail(
                     call,
@@ -3254,7 +3271,7 @@ fn encode_node<'p, 'root>(
                 prefix_site,
                 frame.relative(start),
                 spec.prefix_bits,
-                length,
+                prefix_value,
             ) {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));

@@ -96,6 +96,7 @@ pub enum PlanNode {
         prefix_bits: u64,
         unit_bits: u64,
         region_bits: u64,
+        length_units: u64,
         body: NodeId,
     },
     SpanAssert {
@@ -1092,6 +1093,23 @@ fn contiguous_preceding_bits(children: &[CheckedNode]) -> Option<u64> {
     }
 }
 
+fn included_bits_match(
+    included: u64,
+    prefix_bits: Option<u64>,
+    preceding_bits: Option<u64>,
+) -> bool {
+    if included == 0 {
+        return true;
+    }
+    if let Some(prefix_bits) = prefix_bits {
+        included == prefix_bits
+            || preceding_bits.and_then(|preceding| prefix_bits.checked_add(preceding))
+                == Some(included)
+    } else {
+        preceding_bits == Some(included)
+    }
+}
+
 fn lower_octets(
     artifact: &str,
     budget: Budget,
@@ -1384,7 +1402,7 @@ fn lower_octets(
             format!("{}.FRAME.UNIT", contract_field.full_name),
         ));
     }
-    if included_bits.is_some() && length_ref.is_none() {
+    if included_bits.is_some() && length_ref.is_none() && prefix_bits.is_none() {
         return Err(plan_error(
             artifact,
             budget,
@@ -1394,8 +1412,7 @@ fn lower_octets(
         ));
     }
     if let Some(included) = included_bits
-        && included != 0
-        && preceding_bits != Some(included)
+        && !included_bits_match(included, prefix_bits, preceding_bits)
     {
         return Err(plan_error(
             artifact,
@@ -1412,9 +1429,33 @@ fn lower_octets(
             octets,
         })),
         (None, Some((min_octets, max_octets)), Some(prefix_bits), None) => {
+            let included_bits = included_bits.unwrap_or(0);
+            if included_bits % 8 != 0 {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            let prefix_capacity = if prefix_bits == 64 {
+                u64::MAX
+            } else {
+                (1u64 << prefix_bits) - 1
+            };
+            let Some(payload_capacity) = prefix_capacity.checked_sub(included_bits / 8) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ContradictoryOption,
+                    contract_field.full_name.clone(),
+                ));
+            };
             let max_octets = match max_octets {
                 Some(max) => max,
-                None if prefix_bits < 64 => (1u64 << prefix_bits) - 1,
+                None if prefix_bits < 64 => payload_capacity,
                 None => {
                     return Err(plan_error(
                         artifact,
@@ -1438,6 +1479,7 @@ fn lower_octets(
                 field: contract_field.id,
                 name: contract_field.full_name.clone(),
                 prefix_bits,
+                included_bits,
                 min_octets,
                 max_octets,
             }))
@@ -1815,7 +1857,7 @@ fn lower_message_call(
             contract_field.full_name.clone(),
         ));
     }
-    if included_bits.is_some() && length_ref.is_none() {
+    if included_bits.is_some() && length_ref.is_none() && prefix_bits.is_none() {
         return Err(plan_error(
             artifact,
             budget,
@@ -1825,8 +1867,7 @@ fn lower_message_call(
         ));
     }
     if let Some(included) = included_bits
-        && included != 0
-        && preceding_bits != Some(included)
+        && !included_bits_match(included, prefix_bits, preceding_bits)
     {
         return Err(plan_error(
             artifact,
@@ -1991,7 +2032,17 @@ fn lower_message_call(
         });
     }
     if let Some(prefix_bits) = prefix_bits {
-        if prefix_bits == 0 || prefix_bits > 64 || body_bits == 0 || body_bits % unit_bits != 0 {
+        let included_bits = included_bits.unwrap_or(0);
+        let total_bits = included_bits.checked_add(body_bits).ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::ArithmeticOverflow,
+                contract_field.full_name.clone(),
+            )
+        })?;
+        if prefix_bits == 0 || prefix_bits > 64 || body_bits == 0 || total_bits % unit_bits != 0 {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -2000,7 +2051,7 @@ fn lower_message_call(
                 contract_field.full_name.clone(),
             ));
         }
-        let length = body_bits / unit_bits;
+        let length = total_bits / unit_bits;
         if prefix_bits < 64 && length >= (1u64 << prefix_bits) {
             return Err(plan_error(
                 artifact,
@@ -2016,6 +2067,7 @@ fn lower_message_call(
             prefix_bits,
             unit_bits,
             region_bits: body_bits,
+            length_units: length,
             body: Box::new(body),
         });
     }
@@ -6363,6 +6415,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             prefix_bits,
             unit_bits,
             region_bits,
+            length_units,
             body,
         } => {
             let body = emit_plan(body, nodes);
@@ -6373,6 +6426,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 prefix_bits: *prefix_bits,
                 unit_bits: *unit_bits,
                 region_bits: *region_bits,
+                length_units: *length_units,
                 body,
             });
             id

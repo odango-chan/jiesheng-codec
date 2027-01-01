@@ -94,6 +94,7 @@ pub struct PrefixedOctetsSpec {
     pub field: FieldId,
     pub name: String,
     pub prefix_bits: u64,
+    pub included_bits: u64,
     pub min_octets: u64,
     pub max_octets: u64,
 }
@@ -292,6 +293,7 @@ pub enum CheckedNode {
         prefix_bits: u64,
         unit_bits: u64,
         region_bits: u64,
+        length_units: u64,
         body: Box<CheckedNode>,
     },
     SpanAssert {
