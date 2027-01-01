@@ -6243,6 +6243,14 @@ fn guaranteed_presence_leaf(node: &CheckedNode) -> Option<crate::value::FieldId>
     match node {
         CheckedNode::Primitive(spec) => Some(spec.field),
         CheckedNode::AtomicGroup { members, .. } => members.first().map(|spec| spec.field),
+        CheckedNode::Octets(spec) => Some(spec.field),
+        CheckedNode::Bits(spec) => Some(spec.field),
+        CheckedNode::PrefixedOctets(spec) => Some(spec.field),
+        CheckedNode::LengthOctets(spec) => Some(spec.field),
+        CheckedNode::RepeatedScalar(spec) => Some(spec.field),
+        CheckedNode::SpanAssert { carrier, .. } | CheckedNode::ScalarSpanAssert { carrier, .. } => {
+            Some(carrier.field)
+        }
         CheckedNode::MessageCall { body, .. }
         | CheckedNode::LengthMessageCall { body, .. }
         | CheckedNode::PrefixedMessageCall { body, .. } => guaranteed_presence_leaf(body),

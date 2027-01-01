@@ -14701,10 +14701,10 @@ message Inner { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) =
     assert_eq!(error.bit, Some(BitOffset(8)));
     assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
 
-    let witnessless = r#"syntax = "proto3";
-package pmlwn;
+    let repeated_source = r#"syntax = "proto3";
+package pmlwr;
 import "core/options.proto";
-option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlwn.Outer" };
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlwr.Outer" };
 message Outer {
   option (codec.SEQUENCE) = true;
   option (codec.CHECK) = { ID: "present" TEST_EXPR: { PRESENT: "child" } };
@@ -14713,6 +14713,71 @@ message Outer {
 message Inner {
   option (codec.SEQUENCE) = true;
   repeated uint32 xs = 1 [(codec.BITS) = 8, (codec.SEQUENCE_OF).COUNT.FIXED = 2];
+}
+"#;
+    let (bytes, plan) = authoring_plan(repeated_source);
+    let inner = plan.contract.message("pmlwr.Inner").unwrap();
+    let xs = inner.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA, 0xBB], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 29);
+    let mut input = EncodeInput::new();
+    input.insert(
+        xs,
+        Value::repeated(
+            xs,
+            vec![Value::uint(8, 0xAA).unwrap(), Value::uint(8, 0xBB).unwrap()],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAA, 0xBB]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 29);
+
+    let bytes_source = r#"syntax = "proto3";
+package pmlwb;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlwb.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "present" TEST_EXPR: { PRESENT: "child" } };
+  Inner child = 1 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  bytes data = 1 [(codec.OCTET_STRING).SIZE.FIXED = 1];
+}
+"#;
+    let (bytes, plan) = authoring_plan(bytes_source);
+    let inner = plan.contract.message("pmlwb.Inner").unwrap();
+    let data = inner.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA], limits).unwrap();
+    let ds = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(ds, 12);
+    let mut input = EncodeInput::new();
+    input.insert(data, Value::bytes_value(vec![0xAA]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAA]);
+    let es = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(es, 12);
+
+    let witnessless = r#"syntax = "proto3";
+package pmlwn;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlwn.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "present" TEST_EXPR: { PRESENT: "child" } };
+  Inner child = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  optional uint32 opt = 1 [(codec.BITS) = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { U: 1 } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { U: 1 } ARG: { U: 1 } }
+  }];
 }
 "#;
     let bytes = compile_authoring(witnessless);
