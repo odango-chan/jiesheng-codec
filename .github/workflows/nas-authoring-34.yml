@@ -24,28 +24,44 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y poppler-utils
           fi
-          pdftotext -layout -f 870 -l 1130 nas.pdf nas.txt
+          pdftotext -layout nas.pdf full.txt
           python - <<'PY'
           import re
-          pages=open('nas.txt').read().split('\f')
-          for i,page in enumerate(pages,870):
-              if not (874<=i<=877 or 887<=i<=902 or 1030<=i<=1033 or 1061<=i<=1068 or 1072<=i<=1076 or 1090<=i<=1120): continue
-              for j,line in enumerate(page.splitlines()):
-                  s=' '.join(line.split())
-                  if re.search(r'PCP|DEI|Remote UE ID|remote UE identity|UPPR|TPPR|IP.*port range|port.*IPv4|protocol used|shall be ignored|not recognized|unknown |unrecogn|unsupported|not supported|unassigned|spare.*coded|protection scheme|SUPI format|IMEI|SUCI|NAI|type of identity|shall ignore|9\.11\.(2\.10|3\.(4|98)|4\.(12|13|29|36))\b|reserved|not defined|all other|all the other',s,re.I) and s:
-                      print('P',i,j, s if not re.search('PCP|DEI',s) else line)
+          for i,page in enumerate(open('full.txt').read().split('\f'),1):
+              lines=page.splitlines()
+              hits=set()
+              for j,l in enumerate(lines):
+                  s=' '.join(l.split())
+                  if ((903<=i<=905 and re.search('scheme|operator|SUPI|NAI|interpreted|IMSI|All other|spare',s,re.I))
+                      or (1070<=i<=1081 and re.search(r'PCP|DEI|9\.11\.4\.13\.[78]\b|EDI field',s))
+                      or (1087<=i<=1092 and re.search(r'TPRI|UPRI|NOTE:|PRUK|HPLMN|[Ii]gnor|shall not|not used',s))
+                      or (910<=i<=990 and re.search(r'payload container type|9\.11\.3\.40\b|Type of payload|multiple payloads',s,re.I))
+                      or (500<=i<=870 and re.search(r'comprehension required|payload container type (?:IE |is |field)|shall set the payload container type',s,re.I))
+                      or (i in (1063,1110,876) and re.search('not supported|unknown IEI',s))
+                      or (i==1033 and re.search('IEI|identifier|TLV',s))):
+                      hits.update(range(max(0,j-1),min(len(lines),j+3)))
+              if 910<=i<=990 and any('9.11.3.40.1' in l for l in lines):
+                  hits.update(range(len(lines)))
+              for j in sorted(hits):
+                  if lines[j].strip():
+                      print('Q',i,j,lines[j] if i in range(1072,1082) else ' '.join(lines[j].split()))
           PY
-          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124000_124099/124008/19.05.00_60/ts_124008v190500p.pdf' -o pco.pdf
-          sha256sum pco.pdf
-          pdftotext -layout -f 649 -l 667 pco.pdf pco.txt
-          python - <<'PY'
+          for v in 19.00.00 19.01.00 18.00.00; do
+            if curl -fsSL --max-time 24 "https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/$(echo "$v")_60/ts_124007v$(echo "$v" | tr -d .)p.pdf" -o fmt.pdf; then
+              echo "Format $v"
+              sha256sum fmt.pdf
+              pdftotext -layout fmt.pdf fmt.txt
+              python - <<'PY'
           import re
-          for i,page in enumerate(open('pco.txt').read().split('\f'),649):
-              for j,line in enumerate(page.splitlines()):
-                  s=' '.join(line.split())
-                  if re.search(r'container identifier|recognized|recognised|unsupported|not supported|ignored|shall ignore|two octet|two byte|length of.*content|length of.*container|length of.*protocol|10.5.154|unknown|unassigned|reserved for|all other',s,re.I) and s:
-                      print('T',i,j,s)
+          for i,page in enumerate(open('fmt.txt').read().split('\f'),1):
+              for j,l in enumerate(page.splitlines()):
+                  s=' '.join(l.split())
+                  if re.search(r'comprehension required|comprehension is required|11\.2\.4|11\.2\.5|spare bits|IEI format|IEI values|to 1 1 1 1|1 1 1 1 1 1|0 1 1 1|1 1 1 0',s,re.I):
+                      print('F',i,j,s[:138])
           PY
+              break
+            fi
+          done
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
@@ -129,14 +145,6 @@ jobs:
           protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=../previous/all.pb --python_out=../previous $(find . -name '*.proto' | sort)
           cd "$GITHUB_WORKSPACE"
           python -B "$TESTS/protobuf_author.py" "$OUT" --compare
-      - name: List unresolved candidates at the pinned baseline
-        run: |
-          python - <<'PY'
-          import csv
-          for r in csv.DictReader(open('out-pb/baseline/review/choices.csv')):
-              if not r['key']:
-                  print('Arm',r['owner'],r['group'],r['arm'],r['historical_predicate'])
-          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
