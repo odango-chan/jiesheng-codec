@@ -984,4 +984,67 @@ theorem compiled_lookup_of_entry (a : Authority) (site : Operands.Site) (n : Nat
     exact ⟨r,⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩,
       hout,hlookup,rfl,rfl,rfl,fun _ => Iff.rfl⟩
 
+theorem compiled_chosen_value (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (k : ObjectRows.Key) (e : ObjectRows.Entry X)
+    (h : ObjectRows.lookup t.widths
+      (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback (some k) =
+        .chosen e) :
+    e.edge.action = .value L.arm := by
+  obtain ⟨_,heff⟩ := (ObjectRows.lookup_exact t.widths
+    (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback k e).mp h
+  have permit := specsOf_send_admitted a site n keys xs t ht L [] (fun _ => false)
+    (by intro q hq; simp at hq)
+    (by intro q hq; simp at hq)
+  obtain ⟨_,_,_,_,hbound⟩ := permit.1
+  rcases heff with ⟨pre,r,post,eq,no,yes,entryEq⟩ | ⟨noneRows,fbEq⟩
+  · have hm : r ∈ compile (specsOf (X := X) a site n keys xs t ht L) := by
+      rw [eq]
+      simp
+    have ha := hbound.1 r hm
+    rw [entryEq] at ha
+    exact ha
+  · exact hbound.2 e fbEq
+
+theorem selector_evaluate (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (x : Supply.Shape) (lim : Budget.Vector) (b c : Budget.Book)
+    (k : ObjectRows.Key) (e : ObjectRows.Entry X)
+    (hwidth : Supply.widths columns = t.widths)
+    (hpaid : Located.run lim b
+      (OneChoice.request (selector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) x) = (c,.done (.ok ⟨k,e⟩)))
+    (child : ObjectRows.Entry X → X → Bool)
+    (s : BoundRows.Instance X) (xv : X)
+    (hkey : s.keys s.whereAt = some k) (hbody : s.bodies s.whereAt = some xv) :
+    BoundRows.evaluate t.widths
+        (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback child s = true ↔
+      child e xv = true := by
+  have hsp := (selector_paid a site n keys xs t ht L columns staticOK
+    alias inverse forward entry x lim b c k e).mp hpaid
+  obtain ⟨ready,hq,fees⟩ := hsp
+  obtain ⟨q,hreq,hres,heff⟩ := hq
+  have hw := OneChoice.writable
+    (selector (X := X) a site n keys xs t ht L columns staticOK
+      alias inverse forward entry) q k hres
+  have hwithin : ObjectRows.within t.widths k = true := by
+    have h := hw.1
+    change ObjectRows.within (Supply.widths columns) k = true at h
+    rw [hwidth] at h
+    exact h
+  change ObjectRows.EffectiveRow
+    (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback k e at heff
+  have hlookup : ObjectRows.lookup t.widths
+      (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback (some k) =
+        .chosen e :=
+    (ObjectRows.lookup_exact t.widths
+      (compile (specsOf (X := X) a site n keys xs t ht L)) L.fallback k e).mpr
+        ⟨hwithin,heff⟩
+  have hact := compiled_chosen_value a site n keys xs t ht L k e hlookup
+  simp [BoundRows.evaluate,hkey,hbody,hlookup,hact]
+
 end ObjectAdmission
