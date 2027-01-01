@@ -1537,7 +1537,7 @@ fn lower_octets(
                     contract_field.full_name.clone(),
                 ));
             };
-            if fixed.is_some_and(|octets| octets > payload_capacity) {
+            if min_octets > payload_capacity {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -1675,6 +1675,15 @@ fn lower_octets(
                     },
                 )
             };
+            if min_octets > payload_cap_octets {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ContradictoryOption,
+                    contract_field.full_name.clone(),
+                ));
+            }
             if min_octets > max_octets {
                 return Err(plan_error(
                     artifact,

@@ -12204,3 +12204,25 @@ fn c3_prefixed_octets_admit_fixed_and_omitted_size_constraints() {
         .unwrap_err();
     assert_eq!(error.code, Code::ContradictoryOption);
 }
+
+#[test]
+fn c3_octet_size_min_beyond_frame_capacity_rejects_at_load() {
+    let range = "SIZE: { RANGE: { MIN: 1 MAX: 4 } }";
+    let too_high = "SIZE: { RANGE: { MIN: 256 MAX: 300 } }";
+    let sources = [
+        ("prefixed", prefixed_octet_source().replace(range, too_high)),
+        ("length", length_octet_source().replace(range, too_high)),
+    ];
+    for (name, source) in sources {
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                &format!("{name}-size-capacity.pb"),
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::ContradictoryOption, "{name}");
+    }
+}
