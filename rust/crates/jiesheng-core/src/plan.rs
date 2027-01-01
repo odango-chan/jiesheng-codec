@@ -114,6 +114,10 @@ pub enum PlanNode {
         max_units: Option<u64>,
         body: NodeId,
     },
+    AtBit {
+        at_bit: u64,
+        child: NodeId,
+    },
     SpanAssert {
         carrier: PrimitiveSpec,
         body: PrefixedOctetsSpec,
@@ -2230,11 +2234,9 @@ fn lower_message_call(
         )
     })?;
     if at_bit.is_some()
-        && (fixed.is_none()
-            || rest.is_some()
-            || prefix_bits.is_some()
-            || length_ref.is_some()
-            || included_bits.is_some())
+        && (rest.is_some()
+            || included_bits.is_some()
+            || (fixed.is_none() && prefix_bits.is_none() && length_ref.is_none()))
     {
         return Err(plan_error(
             artifact,
@@ -2373,6 +2375,7 @@ fn lower_message_call(
                     unit_bits,
                     included_bits,
                     length_units: Some(length_units),
+                    at_bit,
                     body: Box::new(body),
                 });
             }
@@ -2406,6 +2409,7 @@ fn lower_message_call(
                     unit_bits,
                     included_bits,
                     length_units: None,
+                    at_bit,
                     body: Box::new(body),
                 });
             }
@@ -2459,6 +2463,7 @@ fn lower_message_call(
                     length_units: Some(length),
                     min_units: None,
                     max_units: None,
+                    at_bit,
                     body: Box::new(body),
                 });
             }
@@ -2507,6 +2512,7 @@ fn lower_message_call(
                     length_units: None,
                     min_units: None,
                     max_units: None,
+                    at_bit,
                     body: Box::new(body),
                 });
             }
@@ -9515,6 +9521,25 @@ fn lower_sequence(
                 full_name,
                 ..
             } => at_bit.map(|at_bit| (at_bit, Some(*region_bits), full_name.as_str())),
+            CheckedNode::LengthMessageCall {
+                at_bit,
+                region_bits,
+                full_name,
+                ..
+            } => at_bit.map(|at_bit| (at_bit, *region_bits, full_name.as_str())),
+            CheckedNode::PrefixedMessageCall {
+                at_bit,
+                prefix_bits,
+                region_bits,
+                full_name,
+                ..
+            } => at_bit.map(|at_bit| {
+                (
+                    at_bit,
+                    region_bits.and_then(|region| prefix_bits.checked_add(region)),
+                    full_name.as_str(),
+                )
+            }),
             _ => None,
         };
         if let Some((at_bit, width, name)) = at {
@@ -10241,6 +10266,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             unit_bits,
             included_bits,
             length_units,
+            at_bit,
             body,
         } => {
             let body = emit_plan(body, nodes);
@@ -10258,7 +10284,13 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 length_units: *length_units,
                 body,
             });
-            id
+            if let Some(at_bit) = *at_bit {
+                let wrapped = NodeId(nodes.len() as u32);
+                nodes.push(PlanNode::AtBit { at_bit, child: id });
+                wrapped
+            } else {
+                id
+            }
         }
         CheckedNode::PrefixedMessageCall {
             message,
@@ -10272,6 +10304,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             length_units,
             min_units,
             max_units,
+            at_bit,
             body,
         } => {
             let body = emit_plan(body, nodes);
@@ -10290,7 +10323,13 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 max_units: *max_units,
                 body,
             });
-            id
+            if let Some(at_bit) = *at_bit {
+                let wrapped = NodeId(nodes.len() as u32);
+                nodes.push(PlanNode::AtBit { at_bit, child: id });
+                wrapped
+            } else {
+                id
+            }
         }
         CheckedNode::SpanAssert { carrier, body } => {
             let id = NodeId(nodes.len() as u32);

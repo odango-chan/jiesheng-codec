@@ -2343,6 +2343,7 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                             length_units: None,
                             min_units: Some(minimum),
                             max_units: Some(maximum),
+                            at_bit: None,
                             body: Box::new(body),
                         });
                     } else {

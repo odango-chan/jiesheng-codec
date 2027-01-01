@@ -486,6 +486,7 @@ pub enum CheckedNode {
         unit_bits: u64,
         included_bits: u64,
         length_units: Option<u64>,
+        at_bit: Option<u64>,
         body: Box<CheckedNode>,
     },
     PrefixedMessageCall {
@@ -500,6 +501,7 @@ pub enum CheckedNode {
         length_units: Option<u64>,
         min_units: Option<u64>,
         max_units: Option<u64>,
+        at_bit: Option<u64>,
         body: Box<CheckedNode>,
     },
     SpanAssert {

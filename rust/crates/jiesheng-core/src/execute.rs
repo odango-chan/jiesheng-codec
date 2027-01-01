@@ -1542,6 +1542,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
         PlanNode::TableChoice(spec) => named_site(plan, &spec.selector_name, event),
         PlanNode::GuardedScalar { spec, .. } => field_site(plan, spec, event),
         PlanNode::GuardedNode { child, .. } => node_site(plan, *child, event),
+        PlanNode::AtBit { child, .. } => node_site(plan, *child, event),
         PlanNode::RepeatedScalar(spec) => named_site(plan, &spec.name, event),
         PlanNode::RepeatedMessage { name, .. } => named_site(plan, name, event),
         PlanNode::RepeatedPrefixedMessage { name, .. } => named_site(plan, name, event),
@@ -1753,6 +1754,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .and_then(|bits| spec.prefix_bits.checked_add(bits)),
         PlanNode::LengthOctets(spec) => spec.max_octets.checked_mul(8),
         PlanNode::MessageCall { region_bits, .. } => Some(*region_bits),
+        PlanNode::AtBit { child, .. } => node_bits(plan, *child),
         PlanNode::LengthMessageCall {
             region_bits,
             length_width,
@@ -2329,6 +2331,37 @@ fn encode_rest_octets<'p, 'root>(
         )
     })?;
     Ok(())
+}
+
+fn decode_at_bit_node<'p, 'root>(
+    plan: &'p ProfilePlan,
+    at_bit: u64,
+    child: NodeId,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut Frame<'root>,
+    event: &mut u64,
+    fields: &mut FieldMap,
+) -> Result<(), ExecError> {
+    let site = node_site(plan, child, next_event(event));
+    assert_at_bit(call, frame, site, Some(at_bit))?;
+    decode_node(plan, child, call, frame, event, fields)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn encode_at_bit_node<'p, 'root>(
+    plan: &'p ProfilePlan,
+    at_bit: u64,
+    child: NodeId,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut Frame<'root>,
+    event: &mut u64,
+    offset: &mut u64,
+    values: &BTreeMap<FieldId, Value>,
+    consumed: &mut BTreeSet<FieldId>,
+) -> Result<(), ExecError> {
+    let site = node_site(plan, child, next_event(event));
+    assert_at_bit_offset(call, site, *offset, Some(at_bit))?;
+    encode_node(plan, child, call, frame, event, offset, values, consumed)
 }
 
 fn decode_node<'p, 'root>(
@@ -4042,6 +4075,9 @@ fn decode_node<'p, 'root>(
                 }),
             );
             Ok(())
+        }
+        PlanNode::AtBit { at_bit, child } => {
+            decode_at_bit_node(plan, *at_bit, *child, call, frame, event, fields)
         }
         PlanNode::GuardedNode { guard, child, .. } => {
             let site = node_site(plan, *child, next_event(event));
@@ -7398,6 +7434,9 @@ fn encode_node<'p, 'root>(
             consumed.insert(*field);
             Ok(())
         }
+        PlanNode::AtBit { at_bit, child } => encode_at_bit_node(
+            plan, *at_bit, *child, call, frame, event, offset, values, consumed,
+        ),
         PlanNode::GuardedNode {
             guard,
             child,
