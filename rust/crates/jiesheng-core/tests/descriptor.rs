@@ -9427,3 +9427,39 @@ fn c7_at_bit_rejects_statically_impossible_positions_at_load() {
         assert_eq!(error.code, Code::InvalidSource);
     }
 }
+
+#[test]
+fn c1_static_root_requires_octet_alignment_and_rejects_three_bit_root() {
+    let source = r#"syntax = "proto3";
+package pra;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pra.Unaligned" };
+message Unaligned {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 3];
+}
+"#;
+    let bytes = compile_authoring(source);
+    let error = PlanStore::default()
+        .load(
+            "root.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::InvalidSource);
+
+    // The existing 3+5-bit pair is octet-aligned and continues to load.
+    let bytes = compile_authoring(pair_source());
+    assert!(
+        PlanStore::default()
+            .load(
+                "pair.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .is_ok()
+    );
+}

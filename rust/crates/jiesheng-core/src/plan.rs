@@ -6129,6 +6129,17 @@ impl ProfilePlan {
             source,
             &tables,
         )?;
+        if let Some(bits) = fixed_bits(&node)
+            && !bits.is_multiple_of(8)
+        {
+            return Err(plan_error(
+                &artifact,
+                contract.budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                "root".to_string(),
+            ));
+        }
         let ir = CheckedIr {
             root: CheckedMessage {
                 message: contract_message.id,
