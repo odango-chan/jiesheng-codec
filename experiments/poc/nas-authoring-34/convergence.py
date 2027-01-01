@@ -96,6 +96,8 @@ def coords(f,prop,value,props):
             bits = (bits+7)//8*8
         assumed = True
     got = 1+bits//8 if prop=='bit_octet' else 8-bits%8
+    if got!=value and assumed:
+        return partial,f'conditional prefix gives {got}; requires active branch layout'
     if got!=value:
         return gap,f'prefix gives {got} at {bits} bits'
     return (partial if assumed else match),f'{bits} bits before field'+(' under placement assumptions' if assumed else '')
@@ -108,6 +110,9 @@ def interval(f):
     if t.startswith('Octets'):
         n = int(t[6:])
         return (n,n),'fixed octets'
+    if t=='ExtendedLadnInformation':
+        ie = f.message_type.GetOptions().Extensions[b.opt.IE]
+        return (ie.value_min_octets,ie.value_max_octets),'type-level IE only'
     if t=='Digit':
         return (0,9),'public decimal digit'
     if t=='bytes':
@@ -156,7 +161,8 @@ def dispatch(f,prop,props):
     ancestor = props.get('discriminator_source_message')
     if ancestor:
         parent, = uses[m.name]
-        assert parent[0]==ancestor.split('.')[-1] and parent[1].is_repeated
+        assert parent[0]==ancestor.split('.')[-1]
+        assert parent[1].is_repeated==(m.name=='Non3gppDevice')
         assert field in b.products[parent[0]].fields_by_name
         return partial,'unique parent candidate; no cross-level link in oneof'
     if not field:
@@ -166,7 +172,12 @@ def dispatch(f,prop,props):
         assert m.name=='ServiceLevelAaParameter'
         return partial,'AA key now in per-arm frames; unknown shape is separate'
     selector = m.fields_by_name[field]
-    assert selector.index < f.index
+    if selector.index >= f.index:
+        assert m.name in ('SorTransparentContainer','UeParametersUpdateTransparentContainer')
+        return partial,'later bit in the same octet; needs independent extraction'
+    if m.name=='Type6IeContainerEntry':
+        assert selector.name=='iei' and width(selector)==8
+        return partial,'embedded IEI; check extent and residual separately'
     if selector.enum_type and tag is not None:
         symbol = b.upper(selector.enum_type.name)+'_'+group.name.upper()+'_'+f.name.upper()
         v = selector.enum_type.values_by_name.get(symbol)
@@ -216,7 +227,11 @@ def evaluate(f,prop,p):
         return partial,'one Boolean plus three spare positions in TV4'
     if prop=='encoding_order':
         actual = [a.name for a in f.containing_type.fields if not a.name.startswith('spare_region_')]
-        assert actual.index(f.name)+1==v and actual[v-2]==p['count_source_field']
+        assert actual.index(f.name)+1==v
+        if 'count_source_field' in p:
+            assert actual[v-2]==p['count_source_field']
+        else:
+            assert role(f)[0]=='Count' and f.containing_type.fields_by_name[actual[v]].is_repeated
         return match,'relative ordinal after excluding added spare fields'
     raise AssertionError(prop)
 
@@ -291,9 +306,14 @@ def audit():
     side = [r for r in old if r['old_role']!='COMPONENT']
     print('Side',Counter(r['old_role'] for r in side),
           Counter(x for r in side for x in r['unchecked']),flush=True)
-    assert all(r['old_role'] in ('C','O','M') for r in side)
-    save('other-annotations',[dict(owner=r['owner'],field=r['field'],role=r['old_role'],
-        attributes=' '.join(r['unchecked'])) for r in side])
+    assert Counter(r['old_role'] for r in side)=={'C':120,'O':5}
+    retained = {(r['owner'],r['field']):r for r in members if r['unproven'] and r['new_number']}
+    assert set(retained)=={(r['owner'],r['field']) for r in old}
+    compare(comp,prior,coverage,'attribute',846)
+    compare(side,retained,coverage,'occurrence',296)
+
+
+def compare(comp,prior,coverage,label,expected):
     rows,sites = [],[]
     byprop = defaultdict(Counter)
     for r in comp:
@@ -310,15 +330,15 @@ def audit():
             outcomes[status] += 1
             byprop[prop][status] += 1
             rows.append(dict(owner=k,field=n,old_number=r['old_number'],new_number=f.number,
-                      type=kind(f),paths=coverage[k,n],attribute=prop,value=r['properties'][prop],
+                      role=r['old_role'],type=kind(f),paths=coverage[k,n],attribute=prop,value=r['properties'][prop],
                       status=status,reason=reason))
         worst = gap if outcomes[gap] else partial if outcomes[partial] else match
         sites.append(dict(owner=k,field=n,paths=coverage[k,n],status=worst,
                           local=outcomes[match],conditional=outcomes[partial],open=outcomes[gap]))
-    assert len(rows)==len({(r['owner'],r['field'],r['attribute']) for r in rows})==846
-    save('attribute-ledger',rows)
-    save('attribute-sites',sites)
-    save('attribute-gaps',[r for r in rows if r['status']==gap])
+    assert len(rows)==len({(r['owner'],r['field'],r['attribute']) for r in rows})==expected
+    save(label+'-ledger',rows)
+    save(label+'-sites',sites)
+    save(label+'-gaps',[r for r in rows if r['status']==gap])
     summary = {}
     for name,items in [('attributes',rows),('sites',sites)]:
         summary[name]=Counter(r['status'] for r in items)
@@ -326,9 +346,9 @@ def audit():
     summary['by_property']=byprop
     summary['open_fields_by_type']=Counter(dict(((r['owner'],r['field']),r['type'])
                                                for r in rows if r['status']==gap).values())
-    (report/'attribute-summary.json').write_text(json.dumps(summary,sort_keys=True,indent=2))
-    print('Ledger',json.dumps(summary,sort_keys=True),flush=True)
-    print('Local gaps',[(r['owner'],r['field'],r['reason']) for r in rows if r['status']==gap
+    (report/(label+'-summary.json')).write_text(json.dumps(summary,sort_keys=True,indent=2))
+    print('Ledger',label,json.dumps(summary,sort_keys=True),flush=True)
+    print('Local gaps',label,[(r['owner'],r['field'],r['reason']) for r in rows if r['status']==gap
                          and not r['attribute'].startswith('value_')],flush=True)
     print('Open endpoints',Counter(r['type'] for r in rows if r['status']==gap),flush=True)
 

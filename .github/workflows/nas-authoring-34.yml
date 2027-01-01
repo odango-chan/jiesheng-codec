@@ -12,6 +12,31 @@ on:
 permissions:
   contents: read
 jobs:
+  protocol-tables:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify selected TS 24.501 V19.6.2 table positions
+        run: |
+          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
+          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -y poppler-utils
+          fi
+          pdftotext -layout -f 875 -l 1126 nas.pdf pages.txt
+          python - <<'PY'
+          import re
+          for i,page in enumerate(open('pages.txt').read().split('\f'),875):
+              lines=page.splitlines()
+              show=set()
+              for j,s in enumerate(lines):
+                  if re.search(r'Type of identity|5GS mobile identity.*(GUTI|IMEI|SUCI|S-TMSI|MAC address|EUI-64)|Extended LADN information|9\.11\.3\.96|type of list|SUPI format \(octet|even indic|MAURI|spare.*SUPI',s,re.I):
+                      show.update(range(max(0,j-2),min(len(lines),j+5)))
+              for j in sorted(show):
+                  s=' '.join(lines[j].split())
+                  if s: print('Fact',i,j,s[:160])
+          PY
   admission-control:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
