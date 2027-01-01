@@ -27,6 +27,26 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03b ENVELOPE/RestOctets rerun (2027-01-01)
+
+Candidate `e3a955eb` produces [load-58-envelope-20270101.tsv](load-58-envelope-20270101.tsv).
+This is the current admission evidence:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 20 |
+| Load failure | 38 |
+| Not attempted | 0 |
+
+SecurityProtected5gsNasMessage is the new Load-success root and has a real
+round-trip test for its ENVELOPE metadata: selector-restricted security header,
+fixed MAC and sequence fields, and opaque payload extending to the envelope end
+via the generic RestOctets node. A short opaque payload rejects InvalidLength and
+plain security header value zero rejects the selector. The remaining 38 failures
+are still dominated by variable repeated/multi-field structures; no opaque
+fallback is used for those and 03c remains partial.
+
 ## 03b C/structured-carrier rerun (2027-01-01)
 
 Candidate `8a2f7f4d` produces [load-58-03b2-20270101.tsv](load-58-03b2-20270101.tsv).
