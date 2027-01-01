@@ -127,6 +127,79 @@ theorem first_failure (fs : List (Step V Q D E)) (s : State V Q)
     rw [run_append, (run_ok_iff _ _ _ _).mpr path]
     simp [bind, run, bad, prepend]
 
+theorem first_failure_prefix_unique (fs : List (Step V Q D E)) {s : State V Q}
+    {left left' : List (Step V Q D E)} {f f' : Step V Q D E}
+    {right right' : List (Step V Q D E)} {u u' : State V Q}
+    {xs xs' : List E} {ys ys' : List E} {d : D} {b : Q}
+    (eq : fs = left ++ (f :: right)) (eq' : fs = left' ++ (f' :: right'))
+    (path : Path left s u xs) (path' : Path left' s u' xs')
+    (fail : f u = .fail d b ys) (fail' : f' u' = .fail d b ys') :
+    left = left' ∧ f = f' ∧ right = right' ∧ u = u' ∧ xs = xs' ∧ ys = ys' := by
+  revert fs
+  induction left generalizing left' s u u' xs xs' with
+  | nil =>
+    intro fs eq eq'
+    obtain ⟨rfl,rfl⟩ := path
+    cases left' with
+    | nil =>
+      obtain ⟨rfl,rfl⟩ := path'
+      have hfs : f :: right = f' :: right' := by simpa using eq.symm.trans eq'
+      obtain ⟨rfl,rfl⟩ := List.cons.inj hfs
+      have hy : ys = ys' := by
+        have := fail.symm.trans fail'
+        exact (Result.fail.inj this).2.2
+      exact ⟨rfl,rfl,rfl,rfl,rfl,hy⟩
+    | cons a as =>
+      have hfs : f :: right = a :: (as ++ (f' :: right')) := by
+        simpa using eq.symm.trans eq'
+      obtain ⟨rfl,_⟩ := List.cons.inj hfs
+      obtain ⟨t,ts,rest,hok,hpath,rfl⟩ := path'
+      rw [fail] at hok
+      contradiction
+  | cons a as ih =>
+    intro fs eq eq'
+    obtain ⟨t,ts,rest,hok,hpath,rfl⟩ := path
+    cases left' with
+    | nil =>
+      have hfs : a :: (as ++ (f :: right)) = f' :: right' := by
+        simpa using eq.symm.trans eq'
+      obtain ⟨rfl,_⟩ := List.cons.inj hfs
+      obtain ⟨rfl,rfl⟩ := path'
+      rw [hok] at fail'
+      contradiction
+    | cons a' as' =>
+      have hfs : a :: (as ++ (f :: right)) = a' :: (as' ++ (f' :: right')) := by
+        simpa using eq.symm.trans eq'
+      obtain ⟨rfl,hrest⟩ := List.cons.inj hfs
+      obtain ⟨t',ts',rest',hok',hpath',rfl⟩ := path'
+      have same := hok.symm.trans hok'
+      obtain ⟨rfl,rfl⟩ := Result.ok.inj same
+      obtain ⟨hl,hf,hr,hu,hxs,hys⟩ :=
+        ih hpath hpath' fail fail' (as ++ f :: right) rfl hrest
+      exact ⟨congrArg (List.cons a) hl,hf,hr,hu,by rw [hxs],hys⟩
+
+theorem first_failure_unique (fs : List (Step V Q D E)) (s : State V Q)
+    (d : D) (b : Q) (zs : List E) (bad : run fs s = .fail d b zs) :
+    ∃ left f right u xs ys,
+      fs = left ++ (f :: right) ∧ Path left s u xs ∧
+      f u = .fail d b ys ∧ zs = xs ++ ys ∧
+      ∀ left' f' right' u' xs' ys',
+        fs = left' ++ (f' :: right') → Path left' s u' xs' →
+        f' u' = .fail d b ys' → zs = xs' ++ ys' →
+        left' = left ∧ f' = f ∧ right' = right ∧
+        u' = u ∧ xs' = xs ∧ ys' = ys := by
+  obtain ⟨left,f,right,u,xs,ys,eq,path,fail,join⟩ :=
+    (first_failure fs s d b zs).mp bad
+  refine ⟨left,f,right,u,xs,ys,eq,path,fail,join,?_⟩
+  intro left' f' right' u' xs' ys' eq' path' fail' _
+  obtain ⟨hl,hf,hr,hu,hxs,hys⟩ := first_failure_prefix_unique fs
+    (s := s) (left := left) (left' := left')
+    (f := f) (f' := f') (right := right) (right' := right')
+    (u := u) (u' := u') (xs := xs) (xs' := xs')
+    (ys := ys) (ys' := ys') (d := d) (b := b)
+    eq eq' path path' fail fail'
+  exact ⟨hl.symm,hf.symm,hr.symm,hu.symm,hxs.symm,hys.symm⟩
+
 /- A bounded transfer may bind new facts and spend budget. Require local
    preservation only at legal entries, in the direction under study. -/
 def Bounded (f : Step V Q D E) : Prop :=
