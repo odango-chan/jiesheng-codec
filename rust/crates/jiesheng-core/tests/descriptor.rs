@@ -17314,6 +17314,95 @@ message Item {
 }
 
 #[test]
+fn c2_match_absent_empty_distinguishes_guarded_absence_from_explicit_empty() {
+    let source = r#"syntax = "proto3";
+package prma;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prma.MatchAbsent" };
+message MatchAbsent {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "zero_if_absent"
+    TEST_EXPR: {
+      OP: EQ
+      ARG: {
+        MATCH: {
+          PATH: "items[]"
+          TEST: { OP: EQ ARG: { REF: "value" } ARG: { U: 1 } }
+          CAP: 2
+          ABSENT_EMPTY: true
+        }
+      }
+      ARG: { U: 0 }
+    }
+  };
+  uint32 flags = 1 [(codec.BITS) = 8];
+  repeated Item items = 3 [
+    (codec.WHEN) = {
+      SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    },
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 2 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prma.MatchAbsent").unwrap();
+    let item = plan.contract.message("prma.Item").unwrap();
+    let (flags, list_field) = (list.fields[0].id, list.fields[1].id);
+    let item_value = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let decoded = decode_plan(&plan, &[0x00], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    let decoded = decode_plan(&plan, &[0x01, 0x00], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let error = decode_plan(&plan, &[0x01, 0x02, 0x01, 0x01], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+
+    let mut absent = EncodeInput::new();
+    absent.insert(flags, Value::uint(8, 0).unwrap());
+    let encoded = encode_plan(&plan, &absent, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00]);
+
+    let mut explicit_empty = EncodeInput::new();
+    explicit_empty.insert(flags, Value::uint(8, 1).unwrap());
+    explicit_empty.insert(list_field, Value::repeated(list_field, Vec::new()));
+    let encoded = encode_plan(&plan, &explicit_empty, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x00]);
+
+    let mut present = EncodeInput::new();
+    present.insert(flags, Value::uint(8, 1).unwrap());
+    present.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(1), make_item(1)]),
+    );
+    let error = encode_plan(&plan, &present, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+
+    let strict = source.replace("          ABSENT_EMPTY: true\n", "");
+    let (_bytes, strict_plan) = authoring_plan(&strict);
+    let error = decode_plan(&strict_plan, &[0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+}
+
+#[test]
 fn c5_guarded_repeated_message_list_is_absent_or_executed_by_direction_guard() {
     let source = r#"syntax = "proto3";
 package prg;
