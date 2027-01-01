@@ -3610,14 +3610,17 @@ fn lower_table_arm(
             CheckedNode::PrefixedMessageCall {
                 prefix_bits,
                 unit_bits,
-                included_bits,
+                included_bits: 0,
                 region_bits,
                 body,
                 ..
-            } if unit_bits == 8 && included_bits == 0 => {
-                let (min_octets, max_octets) = match region_bits {
+            } => {
+                let (min_units, max_units) = match region_bits {
                     Some(bits) => {
-                        let Some(octets) = bits.checked_div(8).filter(|_| bits % 8 == 0) else {
+                        let Some(units) = bits
+                            .checked_div(unit_bits)
+                            .filter(|_| bits % unit_bits == 0)
+                        else {
                             return Err(plan_error(
                                 artifact,
                                 budget,
@@ -3626,7 +3629,7 @@ fn lower_table_arm(
                                 contract_field.full_name.clone(),
                             ));
                         };
-                        (octets, octets)
+                        (units, units)
                     }
                     None => (
                         0,
@@ -3637,7 +3640,7 @@ fn lower_table_arm(
                         },
                     ),
                 };
-                if min_octets > max_octets || max_octets.checked_mul(8).is_none() {
+                if min_units > max_units || max_units.checked_mul(unit_bits).is_none() {
                     return Err(plan_error(
                         artifact,
                         budget,
@@ -3650,8 +3653,9 @@ fn lower_table_arm(
                     field: contract_field.id,
                     name: contract_field.full_name.clone(),
                     prefix_bits,
-                    min_octets,
-                    max_octets,
+                    unit_bits,
+                    min_units,
+                    max_units,
                     body,
                     plan_node: None,
                 })

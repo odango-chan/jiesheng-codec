@@ -2987,8 +2987,9 @@ fn decode_node<'p, 'root>(
             if let TableArmSpec::PrefixedMessage {
                 plan_node,
                 prefix_bits,
-                min_octets,
-                max_octets,
+                unit_bits,
+                min_units,
+                max_units,
                 ..
             } = arm
             {
@@ -3008,7 +3009,7 @@ fn decode_node<'p, 'root>(
                         return Err(exec_error(&diagnostic, budget));
                     }
                 };
-                if length < *min_octets || length > *max_octets {
+                if length < *min_units || length > *max_units {
                     return Err(fail(
                         call,
                         &arm_site,
@@ -3016,7 +3017,7 @@ fn decode_node<'p, 'root>(
                         Some(prefix_start),
                     ));
                 }
-                let region_bits = length.checked_mul(8).ok_or_else(|| {
+                let region_bits = length.checked_mul(*unit_bits).ok_or_else(|| {
                     fail(
                         call,
                         &arm_site,
@@ -6166,8 +6167,9 @@ fn encode_node<'p, 'root>(
                 }
                 if let TableArmSpec::PrefixedMessage {
                     prefix_bits,
-                    min_octets,
-                    max_octets,
+                    unit_bits,
+                    min_units,
+                    max_units,
                     ..
                 } = arm
                 {
@@ -6202,7 +6204,7 @@ fn encode_node<'p, 'root>(
                                     Some(BitOffset(arm_start)),
                                 )
                             })?;
-                    let max_bits = max_octets.checked_mul(8).ok_or_else(|| {
+                    let max_bits = max_units.checked_mul(*unit_bits).ok_or_else(|| {
                         fail(
                             call,
                             &arm_site,
@@ -6248,7 +6250,7 @@ fn encode_node<'p, 'root>(
                         },
                         |diagnostic, budget| exec_error(diagnostic, budget),
                     )?;
-                    if local % 8 != 0 {
+                    if local % *unit_bits != 0 {
                         return Err(fail(
                             call,
                             &arm_site,
@@ -6256,8 +6258,8 @@ fn encode_node<'p, 'root>(
                             Some(BitOffset(arm_start)),
                         ));
                     }
-                    let length = local / 8;
-                    if length < *min_octets || length > *max_octets {
+                    let length = local / *unit_bits;
+                    if length < *min_units || length > *max_units {
                         return Err(fail(
                             call,
                             &arm_site,

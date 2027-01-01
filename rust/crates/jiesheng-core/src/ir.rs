@@ -212,8 +212,9 @@ pub enum TableArmSpec {
         field: crate::value::FieldId,
         name: String,
         prefix_bits: u64,
-        min_octets: u64,
-        max_octets: u64,
+        unit_bits: u64,
+        min_units: u64,
+        max_units: u64,
         body: Box<CheckedNode>,
         plan_node: Option<u32>,
     },
@@ -244,9 +245,10 @@ impl TableArmSpec {
             Self::LengthMessage { max_width, .. } => *max_width,
             Self::PrefixedMessage {
                 prefix_bits,
-                max_octets,
+                unit_bits,
+                max_units,
                 ..
-            } => prefix_bits.saturating_add(max_octets.saturating_mul(8)),
+            } => prefix_bits.saturating_add(max_units.saturating_mul(*unit_bits)),
         }
     }
 
