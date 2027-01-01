@@ -15994,6 +15994,45 @@ fn nas_library_extracts_versioned_metadata_for_authentication_reject_and_request
                     && rule.kind == 1
                     && rule.readiness != 0)
         );
+        let pco = library
+            .rules
+            .iter()
+            .find(|rule| rule.id == "R-EPCO-CONTAINER-LAYOUT")
+            .unwrap();
+        let layout = pco.element_layout.as_ref().unwrap();
+        assert_eq!(
+            layout.element_message.as_deref(),
+            Some("ca.protocol.nas.v1.ExtendedProtocolConfigurationOptions")
+        );
+        assert_eq!(layout.steps.len(), 4);
+        let options = layout
+            .steps
+            .iter()
+            .find(|step| step.id == "protocol-options")
+            .unwrap();
+        assert_eq!(options.kind, 6);
+        assert_eq!(
+            options.element_layout_rule_id.as_deref(),
+            Some("R-EPCO-PROTOCOL-OPTION-LAYOUT")
+        );
+        assert!(options.terminator_values.contains(&0x23));
+        let length = library
+            .rules
+            .iter()
+            .find(|rule| rule.id == "R-LENGTH-PCO-OPTION-CONTENTS")
+            .unwrap()
+            .length_derivation
+            .as_ref()
+            .unwrap();
+        assert_eq!(
+            length.message.as_deref(),
+            Some("ca.protocol.nas.v1.ProtocolConfigurationOption")
+        );
+        assert_eq!(length.field.as_deref(), Some("length"));
+        assert_eq!(
+            length.length_width_rule_id.as_deref(),
+            Some("R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH")
+        );
         assert_eq!(message.name, expected_name);
         assert_eq!(message.message_type_code, Some(expected_code));
         assert_eq!(message.extended_protocol_discriminator, 126);
