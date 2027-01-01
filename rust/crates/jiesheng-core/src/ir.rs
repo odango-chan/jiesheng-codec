@@ -143,6 +143,7 @@ pub struct TableChoiceArm {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TableSelector {
     Field(PrimitiveSpec),
+    EnumField(PrimitiveSpec),
     Constant { value: u64, width: u64 },
 }
 

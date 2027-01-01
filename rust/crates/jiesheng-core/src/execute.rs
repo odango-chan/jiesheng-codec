@@ -946,7 +946,12 @@ fn encode_check_operand(
 fn table_selector_steps(selectors: &[TableSelector]) -> u64 {
     selectors
         .iter()
-        .filter(|selector| matches!(selector, TableSelector::Field(_)))
+        .filter(|selector| {
+            matches!(
+                selector,
+                TableSelector::Field(_) | TableSelector::EnumField(_)
+            )
+        })
         .count() as u64
 }
 
@@ -960,6 +965,20 @@ fn decode_table_selector(selectors: &[TableSelector], fields: &FieldMap) -> Opti
                         if u64::from(*width) == spec.width =>
                     {
                         *value
+                    }
+                    _ => return None,
+                };
+                (value, spec.width)
+            }
+            TableSelector::EnumField(spec) => {
+                let value = match fields.get(spec.field) {
+                    Some(Presence::Present(Value::Enum { enum_id, number }))
+                        if Some(*enum_id) == spec.enum_id =>
+                    {
+                        spec.enum_values
+                            .iter()
+                            .find(|entry| entry.number == *number)?
+                            .code
                     }
                     _ => return None,
                 };
@@ -986,6 +1005,18 @@ fn encode_table_selector(
             TableSelector::Field(spec) => {
                 let value = match values.get(&spec.field) {
                     Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => *value,
+                    _ => return None,
+                };
+                (value, spec.width)
+            }
+            TableSelector::EnumField(spec) => {
+                let value = match values.get(&spec.field) {
+                    Some(Value::Enum { enum_id, number }) if Some(*enum_id) == spec.enum_id => {
+                        spec.enum_values
+                            .iter()
+                            .find(|entry| entry.number == *number)?
+                            .code
+                    }
                     _ => return None,
                 };
                 (value, spec.width)

@@ -3312,7 +3312,7 @@ fn lower_table_choice(
                             format!("{}.CHOICE.KEY", oneof.name),
                         ));
                     };
-                    if spec.primitive != PrimitiveType::Unsigned || spec.width != *column {
+                    if spec.width != *column {
                         return Err(plan_error(
                             artifact,
                             budget,
@@ -3321,7 +3321,23 @@ fn lower_table_choice(
                             format!("{}.CHOICE.KEY", oneof.name),
                         ));
                     }
-                    selectors.push(TableSelector::Field(spec.clone()));
+                    match spec.primitive {
+                        PrimitiveType::Unsigned => {
+                            selectors.push(TableSelector::Field(spec.clone()));
+                        }
+                        PrimitiveType::Enum => {
+                            selectors.push(TableSelector::EnumField(spec.clone()));
+                        }
+                        _ => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                format!("{}.CHOICE.KEY", oneof.name),
+                            ));
+                        }
+                    }
                 }
                 KeySelector::Constant(value) => {
                     if *column < 64 && *value >= (1u64 << *column) {
@@ -3343,7 +3359,9 @@ fn lower_table_choice(
         let selector_name = selectors
             .iter()
             .find_map(|selector| match selector {
-                TableSelector::Field(spec) => Some(spec.name.clone()),
+                TableSelector::Field(spec) | TableSelector::EnumField(spec) => {
+                    Some(spec.name.clone())
+                }
                 TableSelector::Constant { .. } => None,
             })
             .unwrap_or_else(|| format!("{}.{}", contract_message.full_name, oneof.name));

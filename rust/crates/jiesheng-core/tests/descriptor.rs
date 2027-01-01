@@ -12226,3 +12226,77 @@ fn c3_octet_size_min_beyond_frame_capacity_rejects_at_load() {
         assert_eq!(error.code, Code::ContradictoryOption, "{name}");
     }
 }
+
+#[test]
+fn c4_fact_key_tables_select_through_mapped_enum_values() {
+    let source = r#"syntax = "proto3";
+package pet;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pet.EnumTable"
+  SET: {
+    NAME: "enumtable" WIDTH: 4
+    ROW: { ID: "red" KEY: 5 MEMBER: 2 }
+    ROW: { ID: "green" KEY: 7 MEMBER: 3 }
+  }
+};
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message EnumTable {
+  option (codec.SEQUENCE) = true;
+  Color color = 1 [(codec.BITS) = 4];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "enumtable" KEY: { REF: "color" } };
+    uint32 a = 2 [(codec.BITS) = 4];
+    uint32 b = 3 [(codec.BITS) = 4];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pet.EnumTable").unwrap();
+    let color_id = plan.contract.enum_by_name("pet.Color").unwrap().id;
+    let (color, a, b) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    for (wire, enum_number, member, expected_decode, expected_encode) in
+        [(0x5Au8, 1i64, a, 17, 18), (0x7Au8, 2i64, b, 18, 19)]
+    {
+        let decoded = decode_plan(&plan, &[wire], limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(8));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(color),
+            Some(&Presence::Present(Value::Enum {
+                enum_id: color_id,
+                number: enum_number
+            }))
+        );
+        assert_eq!(
+            fields.get(member),
+            Some(&Presence::Present(Value::UInt {
+                width: 4,
+                value: 0xA
+            }))
+        );
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, expected_decode);
+
+        let mut input = EncodeInput::new();
+        input.insert(color, Value::enum_number(color_id, enum_number));
+        input.insert(member, Value::uint(4, 0xA).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, vec![wire]);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, expected_encode);
+    }
+}
