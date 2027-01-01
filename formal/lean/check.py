@@ -339,7 +339,8 @@ REQUIRED = {"CheckLink.same", "CheckLink.linked",
             "Declarations.compose_single", "Declarations.compose_accepts",
             "Declarations.compose_duplicate_explicit", "Declarations.agree_false_of_distinct",
             "Declarations.two_le_length_of_distinct_mem",
-            "Declarations.compose_selected", "Declarations.compose_conflicting_fallbacks"}
+            "Declarations.compose_selected", "Declarations.compose_success_exact",
+            "Declarations.compose_absent_exact", "Declarations.compose_conflicting_fallbacks"}
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 
 

@@ -241,6 +241,63 @@ theorem compose_selected [DecidableEq α] (ls : List (Attach α)) (x : α)
             exact ⟨List.all_eq_true.mp ok,Or.inl ⟨rfl,by simp⟩⟩
           · simp at h
 
+theorem compose_success_exact [DecidableEq α] (ls : List (Attach α)) (x : α) :
+    compose ls = some (some x) ↔
+      (∀ l ∈ ls, l.accepts x = true) ∧
+      ((ls.flatMap Attach.explicit = [x] ∧
+          (ls.filterMap Attach.fallback).length ≤ 1) ∨
+       (ls.flatMap Attach.explicit = [] ∧
+          ls.filterMap Attach.fallback = [x])) := by
+  constructor
+  · intro h
+    exact compose_selected ls x h
+  · rintro ⟨hacc,hcases⟩
+    have hall : ls.all (fun l => l.accepts x) = true :=
+      List.all_eq_true.mpr hacc
+    rcases hcases with ⟨hx,hlen⟩ | ⟨hx,hf⟩
+    · unfold compose
+      dsimp only
+      rw [hx]
+      cases hd : ls.filterMap Attach.fallback with
+      | nil => simp [hall]
+      | cons d rest =>
+        have hrest : rest = [] := by
+          have := hlen
+          rw [hd,List.length_cons] at this
+          have hzero : rest.length = 0 := by omega
+          exact List.length_eq_zero_iff.mp hzero
+        subst hrest
+        simp [hall]
+    · unfold compose
+      dsimp only
+      rw [hx,hf]
+      simp [hall]
+
+theorem compose_absent_exact [DecidableEq α] (ls : List (Attach α)) :
+    compose ls = some none ↔
+      ls.flatMap Attach.explicit = [] ∧
+        ls.filterMap Attach.fallback = [] := by
+  unfold compose
+  dsimp only
+  cases hx : ls.flatMap Attach.explicit with
+  | nil =>
+    cases hd : ls.filterMap Attach.fallback with
+    | nil => simp
+    | cons d rest =>
+      cases rest <;> simp
+  | cons x xs =>
+    cases xs with
+    | cons y ys => simp
+    | nil =>
+      cases hd : ls.filterMap Attach.fallback with
+      | nil =>
+        by_cases h : ls.all (fun l => l.accepts x) = true <;> simp [h]
+      | cons d rest =>
+        cases rest with
+        | cons d2 rest2 => simp
+        | nil =>
+          by_cases h : ls.all (fun l => l.accepts x) = true <;> simp [h]
+
 theorem agree_false_of_distinct [DecidableEq α] (xs : List α) {d e : α}
     (hd : d ∈ xs) (he : e ∈ xs) (hne : d ≠ e) : agree xs = false := by
   cases h : agree xs with
