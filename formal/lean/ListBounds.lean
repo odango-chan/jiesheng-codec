@@ -151,4 +151,18 @@ theorem product (env : AuthorFields.Environment) (depth : 4 ≤ env.depth) (gs :
   obtain ⟨free,place,elem,usage,policy⟩ := h x hx
   exact ⟨free,place,elem,usage,admissible env _ _ depth policy⟩
 
+theorem product_exact (env : AuthorFields.Environment) (depth : 4 ≤ env.depth)
+    (gs : List Nat) (xs ys : List AuthorFields.Intent)
+    (h : ∀ x ∈ xs, IntentOK env x) :
+    AuthorFields.product env gs (xs.map (AuthorFields.write env)) = some ys ↔
+      ys = xs ∧ MessageSlots.ready (xs.map AuthorFields.Intent.field) gs = true ∧
+        (MessageSlots.groupIds
+          (MessageSlots.collect (xs.map AuthorFields.Intent.field))).Nodup := by
+  have legal : ∀ x ∈ xs, AuthorFields.Legal env x := by
+    intro x hx
+    obtain ⟨free,place,elem,usage,policy⟩ := h x hx
+    have p := admissible env _ _ depth policy
+    exact ⟨free,place,elem,usage,p,DescriptorReady.generated env depth x elem usage p⟩
+  exact AuthorFields.product_exact env gs xs ys legal
+
 end ListBounds
