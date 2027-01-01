@@ -12,6 +12,31 @@ on:
 permissions:
   contents: read
 jobs:
+  protocol-tables:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify selected TS 24.501 V19.6.2 table positions
+        run: |
+          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
+          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -y poppler-utils
+          fi
+          pdftotext -layout -f 870 -l 1077 nas.pdf nas.txt
+          python - <<'PY'
+          import re
+          pages=open('nas.txt').read().split('\f')
+          for i in (875,876,880,881,1034,1035,1057,1058,1069,1070,1073,1074,1075,1076):
+              lines=pages[i-870].splitlines()
+              show=set()
+              for j,s in enumerate(lines):
+                  if re.search(r'NR CGI|300\b|UAS services|service.level.aa service status|PCP|DEI|1024|NR cell id|extended [cs].tag|maximum number of supported packet filters',s,re.I):
+                      show.update(range(max(0,j-2),min(len(lines),j+4)))
+              for j in sorted(show):
+                  print('Spec',i,j,' '.join(lines[j].split()))
+          PY
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
