@@ -2556,6 +2556,25 @@ fn decode_node<'p, 'root>(
                 },
                 RepeatTermination::End => {
                     while call.cursor_pos().0 < frame.region().end().0 {
+                        let remaining = frame
+                            .region()
+                            .end()
+                            .0
+                            .checked_sub(call.cursor_pos().0)
+                            .ok_or_else(|| {
+                                fail(call, &site, Code::InternalInvariantViolation, None)
+                            })?;
+                        if spec
+                            .finish_below_bits
+                            .is_some_and(|finish| remaining < finish)
+                        {
+                            let finish_site = named_site(plan, &spec.name, next_event(event));
+                            if let Err(diagnostic) = call.skip_bits(frame, finish_site, remaining) {
+                                let budget = call.budget();
+                                return Err(exec_error(&diagnostic, budget));
+                            }
+                            break;
+                        }
                         if u64::try_from(items.len()).unwrap_or(u64::MAX) >= spec.max_physical {
                             return Err(fail(
                                 call,

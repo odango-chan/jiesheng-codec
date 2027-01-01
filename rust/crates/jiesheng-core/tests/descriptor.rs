@@ -13943,3 +13943,93 @@ fn c5_guarded_message_children_accept_variable_length_and_prefix_bodies() {
     let absent_encode = encoded.budget.usage().get(Dimension::EvaluationSteps);
     assert_eq!(absent_encode, 25);
 }
+
+#[test]
+fn c6_end_finish_below_bits_consumes_short_residual_without_item() {
+    let make_source = |finish: u32| {
+        format!(
+            r#"syntax = "proto3";
+package pfin;
+import "core/options.proto";
+option (codec.PROFILE) = {{ VERSION: "RC1" ROOT: ".pfin.Fin" }};
+message Fin {{
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 3];
+  repeated uint32 xs = 2 [(codec.BITS) = 9, (codec.SEQUENCE_OF) = {{
+    END: true FINISH_BELOW_BITS: {finish} MAX_PHYSICAL: 5
+  }}];
+}}
+"#
+        )
+    };
+    let source = make_source(9);
+    let (bytes, plan) = authoring_plan(&source);
+    let message = plan.contract.message("pfin.Fin").unwrap();
+    let values = message.fields[1].id;
+    let limits = roomy_call(bytes.len());
+    let wire = [0xA0, 0x10, 0x10, 0x0C, 0x08, 0x05];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(48));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(values),
+        Some(&Presence::Present(Value::repeated(
+            values,
+            vec![
+                Value::uint(9, 1).unwrap(),
+                Value::uint(9, 2).unwrap(),
+                Value::uint(9, 3).unwrap(),
+                Value::uint(9, 4).unwrap(),
+                Value::uint(9, 5).unwrap(),
+            ]
+        )))
+    );
+    let exact_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(exact_steps, 59);
+
+    let mut residual = wire.to_vec();
+    residual.push(0xFF);
+    let decoded = decode_plan(&plan, &residual, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(56));
+    let residual_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(residual_steps, 67);
+
+    let mut input = EncodeInput::new();
+    input.insert(message.fields[0].id, Value::uint(3, 5).unwrap());
+    input.insert(
+        values,
+        Value::repeated(
+            values,
+            [1u64, 2, 3, 4, 5]
+                .into_iter()
+                .map(|value| Value::uint(9, value).unwrap())
+                .collect(),
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+    let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(encode_steps, 59);
+
+    let source = make_source(4);
+    let (_bytes, plan) = authoring_plan(&source);
+    let error = decode_plan(&plan, &residual, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidCount);
+    assert_eq!(error.bit, Some(BitOffset(48)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 58);
+
+    for bad in [make_source(0), make_source(10)] {
+        let bytes = compile_authoring(&bad);
+        let error = PlanStore::default()
+            .load(
+                "finish-below.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::InvalidSource);
+    }
+}

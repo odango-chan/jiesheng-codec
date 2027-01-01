@@ -78,6 +78,7 @@ pub struct RepeatedScalarSpec {
     pub max_physical: u64,
     pub size: Option<(u64, u64)>,
     pub allow_empty: bool,
+    pub finish_below_bits: Option<u64>,
     pub termination: RepeatTermination,
     pub element: PrimitiveSpec,
 }

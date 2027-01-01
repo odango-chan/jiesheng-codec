@@ -5263,6 +5263,7 @@ fn lower_repeated_scalar(
     let mut marker_value = None;
     let mut marker_parent = None;
     let mut end = None;
+    let mut finish_below_bits = None;
     let mut allow_empty = false;
     let mut little_endian = false;
     let mut lsb_first = false;
@@ -5694,6 +5695,23 @@ fn lower_repeated_scalar(
                                 ));
                             }
                         },
+                        "FINISH_BELOW_BITS" => match field.value {
+                            DecodedValue::Uint32(value) => {
+                                finish_below_bits = Some(u64::from(value));
+                            }
+                            _ => {
+                                return Err(plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::InvalidSource,
+                                    format!(
+                                        "{}.SEQUENCE_OF.FINISH_BELOW_BITS",
+                                        contract_field.full_name
+                                    ),
+                                ));
+                            }
+                        },
                         "MAX_PHYSICAL" => match field.value {
                             DecodedValue::Uint64(value) => max_physical = Some(value),
                             _ => {
@@ -5798,6 +5816,17 @@ fn lower_repeated_scalar(
             ));
         }
     };
+    if let Some(finish) = finish_below_bits
+        && (!matches!(termination, RepeatTermination::End) || finish == 0 || finish > width)
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            format!("{}.SEQUENCE_OF.FINISH_BELOW_BITS", contract_field.full_name),
+        ));
+    }
     let inferred_max = match termination {
         RepeatTermination::CountPrefix { prefix_bits } => Some(if prefix_bits == 64 {
             u64::MAX
@@ -5955,6 +5984,7 @@ fn lower_repeated_scalar(
         max_physical,
         size,
         allow_empty,
+        finish_below_bits,
         termination,
         element: PrimitiveSpec {
             field: contract_field.id,
