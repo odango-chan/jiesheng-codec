@@ -939,6 +939,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
         PlanNode::PrefixedOctets(spec) => named_site(plan, &spec.name, event),
         PlanNode::LengthOctets(spec) => named_site(plan, &spec.name, event),
         PlanNode::MessageCall { full_name, .. } => named_site(plan, full_name, event),
+        PlanNode::LengthMessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::PrefixedMessageCall { full_name, .. } => named_site(plan, full_name, event),
         PlanNode::SpanAssert { carrier, .. } => field_site(plan, carrier, event),
         PlanNode::ScalarSpanAssert { carrier, .. } => field_site(plan, carrier, event),
@@ -1074,6 +1075,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             .and_then(|bits| spec.prefix_bits.checked_add(bits)),
         PlanNode::LengthOctets(spec) => spec.max_octets.checked_mul(8),
         PlanNode::MessageCall { region_bits, .. } => Some(*region_bits),
+        PlanNode::LengthMessageCall { region_bits, .. } => Some(*region_bits),
         PlanNode::PrefixedMessageCall {
             prefix_bits,
             region_bits,
@@ -1233,6 +1235,51 @@ fn decode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
+            let call_site = named_site(plan, full_name, next_event(event));
+            call.with_child_exec(
+                frame,
+                region,
+                call_site,
+                |state, child_frame| decode_node(plan, *body, state, child_frame, event, fields),
+                |diagnostic, budget| exec_error(diagnostic, budget),
+            )?;
+            Ok(())
+        }
+        PlanNode::LengthMessageCall {
+            full_name,
+            region_bits,
+            length_field,
+            length_width,
+            length_units,
+            body,
+            ..
+        } => {
+            let site = named_site(plan, full_name, next_event(event));
+            let start = call.cursor_pos();
+            let declared = match fields.get(*length_field) {
+                Some(Presence::Present(Value::UInt { width, value }))
+                    if u64::from(*width) == *length_width =>
+                {
+                    *value
+                }
+                _ => {
+                    return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
+                }
+            };
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            if declared != *length_units {
+                return Err(fail(call, &site, Code::InvalidLength, Some(start)));
+            }
+            let end = start
+                .0
+                .checked_add(*region_bits)
+                .ok_or_else(|| fail(call, &site, Code::ArithmeticOverflow, Some(start)))?;
+            let Ok(region) = Region::new(start, BitPos(end)) else {
+                return Err(fail(call, &site, Code::InvalidSource, Some(start)));
+            };
             let call_site = named_site(plan, full_name, next_event(event));
             call.with_child_exec(
                 frame,
@@ -2483,6 +2530,105 @@ fn encode_node<'p, 'root>(
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
             }
+            let call_site = named_site(plan, full_name, next_event(event));
+            call.with_child_exec(
+                frame,
+                region,
+                call_site,
+                |state, child_frame| {
+                    let mut local = 0u64;
+                    encode_node(
+                        plan,
+                        *body,
+                        state,
+                        child_frame,
+                        event,
+                        &mut local,
+                        values,
+                        consumed,
+                    )?;
+                    if local != *region_bits {
+                        return Err(fail(
+                            state,
+                            &call_site,
+                            Code::InternalInvariantViolation,
+                            Some(BitOffset(start)),
+                        ));
+                    }
+                    Ok(())
+                },
+                |diagnostic, budget| exec_error(diagnostic, budget),
+            )?;
+            *offset = end;
+            Ok(())
+        }
+        PlanNode::LengthMessageCall {
+            full_name,
+            region_bits,
+            length_field,
+            length_width,
+            length_units,
+            body,
+            ..
+        } => {
+            let site = named_site(plan, full_name, next_event(event));
+            let start = *offset;
+            let declared = match values.get(length_field) {
+                Some(Value::UInt { width, value }) if u64::from(*width) == *length_width => *value,
+                _ => {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            };
+            if declared != *length_units {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidLength,
+                    Some(BitOffset(start)),
+                ));
+            }
+            if let Err(diagnostic) = call.charge_steps(site, 1) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            let end = start.checked_add(*region_bits).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let origin = frame.region().start().0;
+            let abs_start = origin.checked_add(start).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let abs_end = origin.checked_add(end).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
+                )
+            })?;
+            let Ok(region) = Region::new(BitPos(abs_start), BitPos(abs_end)) else {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidSource,
+                    Some(BitOffset(start)),
+                ));
+            };
             let call_site = named_site(plan, full_name, next_event(event));
             call.with_child_exec(
                 frame,

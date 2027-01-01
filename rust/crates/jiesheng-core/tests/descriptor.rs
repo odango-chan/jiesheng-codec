@@ -8861,3 +8861,148 @@ fn c3_length_octets_supports_bits_unit_and_checks_octet_alignment() {
         .unwrap_err();
     assert_eq!(error.code, Code::ContradictoryOption);
 }
+
+fn length_message_source() -> &'static str {
+    r#"syntax = "proto3";
+package plm;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".plm.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 length = 1 [(codec.BITS) = 8];
+  Inner inner = 2 [(codec.FRAME) = { LENGTH: { REF: "length" } }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#
+}
+
+#[test]
+fn c3_length_message_calls_validate_the_fixed_body_extent() {
+    for (unit, field_value) in [("", 2u64), (" UNIT: BITS", 16)] {
+        let source = length_message_source().replace(
+            "LENGTH: { REF: \"length\" }",
+            &format!("LENGTH: {{ REF: \"length\" }}{unit}"),
+        );
+        let (bytes, plan) = authoring_plan(&source);
+        let outer = plan.contract.message("plm.Outer").unwrap();
+        let inner = plan.contract.message("plm.Inner").unwrap();
+        let (length, tail) = (outer.fields[0].id, outer.fields[2].id);
+        let (a, b) = (inner.fields[0].id, inner.fields[1].id);
+        let limits = roomy_call(bytes.len());
+        let length_byte = field_value as u8;
+        let wire = [length_byte, 0x12, 0x34, 0x42];
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(32));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(a),
+            Some(&Presence::Present(Value::UInt {
+                width: 8,
+                value: 0x12
+            }))
+        );
+        assert_eq!(
+            fields.get(b),
+            Some(&Presence::Present(Value::UInt {
+                width: 8,
+                value: 0x34
+            }))
+        );
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, 45);
+
+        let mut input = EncodeInput::new();
+        input.insert(length, Value::uint(8, field_value).unwrap());
+        input.insert(a, Value::uint(8, 0x12).unwrap());
+        input.insert(b, Value::uint(8, 0x34).unwrap());
+        input.insert(tail, Value::uint(8, 0x42).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, decode_steps);
+
+        for bad in [0u8, field_value as u8 + 1] {
+            let error = decode_plan(&plan, &[bad, 0x12, 0x34, 0x42], limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidLength);
+            assert_eq!(error.bit, Some(BitOffset(8)));
+            assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 14);
+        }
+
+        let mut mismatch = EncodeInput::new();
+        mismatch.insert(length, Value::uint(8, field_value - 1).unwrap());
+        mismatch.insert(a, Value::uint(8, 0x12).unwrap());
+        mismatch.insert(b, Value::uint(8, 0x34).unwrap());
+        mismatch.insert(tail, Value::uint(8, 0x42).unwrap());
+        let error = encode_plan(&plan, &mismatch, limits).unwrap_err();
+        assert_eq!(error.code, Code::InvalidLength);
+        assert_eq!(error.bit, Some(BitOffset(8)));
+        assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
+    }
+}
+
+#[test]
+fn c3_length_message_rejects_unsupported_sources_and_variable_bodies_at_load() {
+    let base = length_message_source();
+    let unsupported = [
+        base.replace("REF: \"length\"", "REF: \"tail\""),
+        base.replace(
+            "LENGTH: { REF: \"length\" }",
+            "LENGTH: { U: 2 }",
+        ),
+        base.replace(
+            "LENGTH: { REF: \"length\" }",
+            "LENGTH: { REF: \"length\" } RESERVE_BITS: 8",
+        ),
+        base.replace(
+            "LENGTH: { REF: \"length\" }",
+            "LENGTH: { REF: \"length\" } INCLUDED_BITS: 8",
+        ),
+        base.replace("uint32 length = 1", "sint32 length = 1"),
+        base.replace(
+            "  uint32 a = 1 [(codec.BITS) = 8];\n  uint32 b = 2 [(codec.BITS) = 8];",
+            "  bytes b = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];",
+        ),
+        base.replace(
+            "  uint32 a = 1 [(codec.BITS) = 8];\n  uint32 b = 2 [(codec.BITS) = 8];",
+            "  uint32 a = 1 [(codec.BITS) = 4];",
+        ),
+        base.replace(
+            "Inner inner = 2 [(codec.FRAME) = { LENGTH: { REF: \"length\" } }];",
+            "Inner inner = 2 [(codec.FRAME) = { LENGTH: { REF: \"length\" } }, (codec.WHEN) = { SEND: { PRESENT: \"length\" } RECEIVE: { PRESENT: \"length\" } }];",
+        ),
+    ];
+    for source in unsupported {
+        let bytes = compile_authoring(&source);
+        let error = PlanStore::default()
+            .load(
+                "length.pb",
+                &bytes,
+                roomy_limits(bytes.len()),
+                DescriptorLimits::default(),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    }
+
+    let tiny = base.replace(
+        "uint32 length = 1 [(codec.BITS) = 8]",
+        "uint32 length = 1 [(codec.BITS) = 1]",
+    );
+    let bytes = compile_authoring(&tiny);
+    let error = PlanStore::default()
+        .load(
+            "length.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
+}

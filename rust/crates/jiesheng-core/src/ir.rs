@@ -274,6 +274,16 @@ pub enum CheckedNode {
         rest_reserve_bits: Option<u64>,
         body: Box<CheckedNode>,
     },
+    LengthMessageCall {
+        message: MessageId,
+        full_name: String,
+        region_bits: u64,
+        length_field: crate::value::FieldId,
+        length_width: u64,
+        unit_bits: u64,
+        length_units: u64,
+        body: Box<CheckedNode>,
+    },
     PrefixedMessageCall {
         message: MessageId,
         full_name: String,

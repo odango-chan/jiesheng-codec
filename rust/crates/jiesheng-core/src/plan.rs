@@ -78,6 +78,16 @@ pub enum PlanNode {
         region_bits: u64,
         body: NodeId,
     },
+    LengthMessageCall {
+        message: crate::value::MessageId,
+        full_name: String,
+        region_bits: u64,
+        length_field: crate::value::FieldId,
+        length_width: u64,
+        unit_bits: u64,
+        length_units: u64,
+        body: NodeId,
+    },
     PrefixedMessageCall {
         message: crate::value::MessageId,
         full_name: String,
@@ -1503,6 +1513,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         CheckedNode::PrefixedOctets(_) => None,
         CheckedNode::LengthOctets(_) => None,
         CheckedNode::MessageCall { region_bits, .. } => Some(*region_bits),
+        CheckedNode::LengthMessageCall { region_bits, .. } => Some(*region_bits),
         CheckedNode::PrefixedMessageCall {
             prefix_bits,
             region_bits,
@@ -1526,6 +1537,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lower_message_call(
     artifact: &str,
     budget: Budget,
@@ -1534,6 +1546,7 @@ fn lower_message_call(
     source: &crate::descriptor::FieldDescriptor,
     tables: &BTreeMap<String, TableSpec>,
     allow_guard: bool,
+    scalar_fields: Option<&BTreeMap<String, PrimitiveSpec>>,
 ) -> Result<CheckedNode, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || (contract_field.proto3_optional && !allow_guard)
@@ -1560,6 +1573,7 @@ fn lower_message_call(
     };
     let mut fixed = None;
     let mut prefix_bits = None;
+    let mut length_ref = None;
     let mut rest = None;
     let mut reserve_bits = None;
     let mut unit = None;
@@ -1615,6 +1629,36 @@ fn lower_message_call(
                         ));
                     }
                 },
+                "LENGTH" => {
+                    let DecodedValue::Message { fields: expr, .. } = &field.value else {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.FRAME.LENGTH", contract_field.full_name),
+                        ));
+                    };
+                    if expr.len() != 1 || expr[0].name != "REF" {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            format!("{}.FRAME.LENGTH", contract_field.full_name),
+                        ));
+                    }
+                    let DecodedValue::String(name) = &expr[0].value else {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::InvalidSource,
+                            format!("{}.FRAME.LENGTH.REF", contract_field.full_name),
+                        ));
+                    };
+                    length_ref = Some(name.clone());
+                }
                 "REST" => match field.value {
                     DecodedValue::Bool(value) => rest = Some(value),
                     _ => {
@@ -1668,6 +1712,11 @@ fn lower_message_call(
             && (reserve_bits.is_some() || fixed.is_some() || prefix_bits.is_some()))
         || (rest != Some(true) && reserve_bits.is_some())
         || (rest == Some(true) && (fixed.is_some() || prefix_bits.is_some() || unit.is_some()))
+        || (length_ref.is_some()
+            && (fixed.is_some()
+                || prefix_bits.is_some()
+                || rest.is_some()
+                || reserve_bits.is_some()))
     {
         return Err(plan_error(
             artifact,
@@ -1742,6 +1791,82 @@ fn lower_message_call(
             full_name: child.full_name.clone(),
             region_bits: body_bits,
             rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
+            body: Box::new(body),
+        });
+    }
+    if let Some(length_name) = length_ref {
+        if body_bits == 0 {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        let Some(scalar_fields) = scalar_fields else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        };
+        let Some(length) = scalar_fields.get(&length_name) else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        };
+        if length.primitive != PrimitiveType::Unsigned {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        let length_units = if unit_bits == 8 {
+            if body_bits % 8 != 0 {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            body_bits / 8
+        } else {
+            body_bits
+        };
+        let capacity = if length.width == 64 {
+            u64::MAX
+        } else {
+            (1u64 << length.width) - 1
+        };
+        if length_units > capacity {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::ContradictoryOption,
+                contract_field.full_name.clone(),
+            ));
+        }
+        return Ok(CheckedNode::LengthMessageCall {
+            message: message_id,
+            full_name: child.full_name.clone(),
+            region_bits: body_bits,
+            length_field: length.field,
+            length_width: length.width,
+            unit_bits,
+            length_units,
             body: Box::new(body),
         });
     }
@@ -4466,9 +4591,9 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
         CheckedNode::Bits(spec) => push_field(out, spec.field),
         CheckedNode::PrefixedOctets(spec) => push_field(out, spec.field),
         CheckedNode::LengthOctets(spec) => push_field(out, spec.field),
-        CheckedNode::MessageCall { body, .. } | CheckedNode::PrefixedMessageCall { body, .. } => {
-            collect_checked_fields(body, out)
-        }
+        CheckedNode::MessageCall { body, .. }
+        | CheckedNode::LengthMessageCall { body, .. }
+        | CheckedNode::PrefixedMessageCall { body, .. } => collect_checked_fields(body, out),
         CheckedNode::SpanAssert { carrier, body } => {
             push_field(out, carrier.field);
             push_field(out, body.field);
@@ -5218,6 +5343,7 @@ fn lower_sequence(
                     source_field,
                     tables,
                     true,
+                    None,
                 )?;
                 let mut body_fields = Vec::new();
                 collect_checked_fields(&child, &mut body_fields);
@@ -5427,6 +5553,7 @@ fn lower_sequence(
                 source_field,
                 tables,
                 false,
+                Some(&scalar_fields),
             )?);
             field_index += 1;
             continue;
@@ -5935,7 +6062,9 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         CheckedNode::Bits(_) => (1, 0),
         CheckedNode::PrefixedOctets(_) => (1, 0),
         CheckedNode::LengthOctets(_) => (1, 0),
-        CheckedNode::MessageCall { body, .. } | CheckedNode::PrefixedMessageCall { body, .. } => {
+        CheckedNode::MessageCall { body, .. }
+        | CheckedNode::LengthMessageCall { body, .. }
+        | CheckedNode::PrefixedMessageCall { body, .. } => {
             let (uses, edges) = count_ir(body);
             (uses + 1, edges + 1)
         }
@@ -6013,6 +6142,30 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 message: *message,
                 full_name: full_name.clone(),
                 region_bits: *region_bits,
+                body,
+            });
+            id
+        }
+        CheckedNode::LengthMessageCall {
+            message,
+            full_name,
+            region_bits,
+            length_field,
+            length_width,
+            unit_bits,
+            length_units,
+            body,
+        } => {
+            let body = emit_plan(body, nodes);
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::LengthMessageCall {
+                message: *message,
+                full_name: full_name.clone(),
+                region_bits: *region_bits,
+                length_field: *length_field,
+                length_width: *length_width,
+                unit_bits: *unit_bits,
+                length_units: *length_units,
                 body,
             });
             id
