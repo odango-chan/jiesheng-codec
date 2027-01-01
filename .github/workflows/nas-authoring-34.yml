@@ -27,33 +27,22 @@ jobs:
           pdftotext -layout nas.pdf nas.txt
           python - <<'PY'
           import re
-          for i,ls in enumerate(open('nas.txt').read().split('\f'),1):
-              for j,l in enumerate(ls.splitlines()):
+          for i,page in enumerate(open('nas.txt').read().split('\f'),1):
+              ls=page.splitlines()
+              for j,l in enumerate(ls):
                   s=' '.join(l.split())
-                  if s and ((i==771 and j>=24) or (i==772 and j<36) or (i==696 and 34<=j<=61) or (i==653 and j>=44) or (i==654 and j<=12) or (i==778 and 44<=j<=51) or (i==1088 and j<=48) or (i==1091 and 20<=j<=53) or (i==1 and j<=4) or (i in (585,589,643,744) and ('component' in s or 'filter' in s)) or (i in (1072,1073) and re.search(r'reserved|length of packet|identifi|component type',s,re.I)) or (i>=610 and i<=775 and re.search(r'filter.*invalid|invalid.*filter|unsupported.*filter|not support.*packet filter|unknown.*filter|component type identifier.*not|underst.*filter',s,re.I))):
-                      print('Detail',i,j,s)
+                  if not s: continue
+                  if (i in (1087,1089) and re.search('length|octet|protocol|remote UE context list|minimum',s,re.I)) or (i in (1111,1112,1113) and re.search('filter|9.11.4.37|ignore|non-3gpp delay|entry|present|number of|QFI',s,re.I)) or (655<=i<=770 and re.search(r'non-3gpp delay budget|reserved value for a packet filter component|syntactical errors in (?:the )?requested QoS',s,re.I)) or (i in (653,696,744) and re.search('reserved|filter|error|rule|diagnose',s,re.I)) or (i>=760 and i<=780 and re.search(r'(?:comprehension required|7.5.1|7.5.2|syntactically incorrect)',s,re.I)) or (i>=871 and i<=877 and re.search('included|contain only|order|as the first|parameters.*shall|type.*shall',s,re.I)):
+                      print('N',i,j,s)
           PY
-          for version in 124500_124599/124554/19.06.00 123000_123099/123003/19.08.00; do
-            name=$(echo "$version" | cut -d/ -f2)
-            num=$(echo "$version" | cut -d/ -f3 | tr -d .)
-            if curl -fsSL --retry 2 --max-time 70 "https://www.etsi.org/deliver/etsi_ts/$version"_60/ts_"$name"v"$num"p.pdf -o "$name.pdf"; then
-              sha256sum "$name.pdf"
-              pdftotext -layout "$name.pdf" "$name.txt"
-              python - "$name" <<'PY'
-          import sys,re
-          for i,page in enumerate(open(sys.argv[1]+'.txt').read().split('\f'),1):
-              if i<12: continue
-              lines=page.splitlines()
-              take=set()
-              for j,l in enumerate(lines):
-                  if re.search(r'(?:UP|CP)[- ]PRUK[- ]ID|PRUK identifier|PRUK[- ]ID.*format|(?:PRUK|64.bit).*NAI',l,re.I):
-                      if sys.argv[1]=='123003' or re.search(r'64.bit|format|NAI|shall be (?:coded|encoded)|length of |set to|NAI',l,re.I):
-                          take.update(range(max(0,j-1),min(len(lines),j+3)))
-              for j in sorted(take):
-                  if lines[j].strip(): print(sys.argv[1],i,j,' '.join(lines[j].split()))
+          curl -fsSL --retry 3 --max-time 60 https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf -o fmt.pdf
+          echo "708502ece5dc2233593f1bcf253e458c9c86b63bf02f561a88083018981ba3dd  fmt.pdf" | sha256sum -c -
+          pdftotext -layout -f 119 -l 120 fmt.pdf fmt.txt
+          python - <<'PY'
+          for n,ln in enumerate(open("fmt.txt")):
+              if 42<=n<=63 or 'spare bit' in ln.lower():
+                  print('F',n,' '.join(ln.split()))
           PY
-            fi
-          done
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
