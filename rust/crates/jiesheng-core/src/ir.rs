@@ -314,8 +314,8 @@ pub enum CheckedNode {
         full_name: String,
         prefix_bits: u64,
         unit_bits: u64,
-        region_bits: u64,
-        length_units: u64,
+        region_bits: Option<u64>,
+        length_units: Option<u64>,
         body: Box<CheckedNode>,
     },
     SpanAssert {

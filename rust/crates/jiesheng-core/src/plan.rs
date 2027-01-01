@@ -95,8 +95,8 @@ pub enum PlanNode {
         full_name: String,
         prefix_bits: u64,
         unit_bits: u64,
-        region_bits: u64,
-        length_units: u64,
+        region_bits: Option<u64>,
+        length_units: Option<u64>,
         body: NodeId,
     },
     SpanAssert {
@@ -1746,7 +1746,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
             prefix_bits,
             region_bits,
             ..
-        } => prefix_bits.checked_add(*region_bits),
+        } => region_bits.and_then(|region_bits| prefix_bits.checked_add(region_bits)),
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => None,
         CheckedNode::InlineChoice(spec) => Some(spec.arm_width),
         CheckedNode::RepeatedScalar(spec) => match spec.termination {
@@ -2188,53 +2188,72 @@ fn lower_message_call(
         }
     }
     if let Some(prefix_bits) = prefix_bits {
-        let Some(body_bits) = body_bits else {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                child.full_name.clone(),
-            ));
-        };
         let included_bits = included_bits.unwrap_or(0);
-        let total_bits = included_bits.checked_add(body_bits).ok_or_else(|| {
-            plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::ArithmeticOverflow,
-                contract_field.full_name.clone(),
-            )
-        })?;
-        if prefix_bits == 0 || prefix_bits > 64 || body_bits == 0 || total_bits % unit_bits != 0 {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                contract_field.full_name.clone(),
-            ));
+        match body_bits {
+            Some(body_bits) => {
+                let total_bits = included_bits.checked_add(body_bits).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ArithmeticOverflow,
+                        contract_field.full_name.clone(),
+                    )
+                })?;
+                if prefix_bits == 0
+                    || prefix_bits > 64
+                    || body_bits == 0
+                    || total_bits % unit_bits != 0
+                {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                let length = total_bits / unit_bits;
+                if prefix_bits < 64 && length >= (1u64 << prefix_bits) {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                return Ok(CheckedNode::PrefixedMessageCall {
+                    message: message_id,
+                    full_name: child.full_name.clone(),
+                    prefix_bits,
+                    unit_bits,
+                    region_bits: Some(body_bits),
+                    length_units: Some(length),
+                    body: Box::new(body),
+                });
+            }
+            None => {
+                if prefix_bits == 0 || prefix_bits > 64 || included_bits != 0 {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                return Ok(CheckedNode::PrefixedMessageCall {
+                    message: message_id,
+                    full_name: child.full_name.clone(),
+                    prefix_bits,
+                    unit_bits,
+                    region_bits: None,
+                    length_units: None,
+                    body: Box::new(body),
+                });
+            }
         }
-        let length = total_bits / unit_bits;
-        if prefix_bits < 64 && length >= (1u64 << prefix_bits) {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::InvalidSource,
-                contract_field.full_name.clone(),
-            ));
-        }
-        return Ok(CheckedNode::PrefixedMessageCall {
-            message: message_id,
-            full_name: child.full_name.clone(),
-            prefix_bits,
-            unit_bits,
-            region_bits: body_bits,
-            length_units: length,
-            body: Box::new(body),
-        });
     }
     let fixed = fixed.ok_or_else(|| {
         plan_error(

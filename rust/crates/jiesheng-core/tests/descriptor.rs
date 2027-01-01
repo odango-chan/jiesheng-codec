@@ -14037,3 +14037,74 @@ message Inner {
         }
     }
 }
+
+#[test]
+fn c8_prefixed_message_calls_accept_variable_bodies_with_octet_and_bit_units() {
+    let base = r#"syntax = "proto3";
+package ppv;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".ppv.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Inner inner = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+  uint32 tail = 2 [(codec.BITS) = 8];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 a = 1 [(codec.BITS) = 8];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 2 } } }, (codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#;
+    for (unit, prefix) in [("", 3u8), (" UNIT: BITS", 24)] {
+        let source = base.replace(
+            "Inner inner = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }]",
+            &format!("Inner inner = 1 [(codec.FRAME) = {{ PREFIX_BITS: 8{unit} }}]"),
+        );
+        let (bytes, plan) = authoring_plan(&source);
+        let outer = plan.contract.message("ppv.Outer").unwrap();
+        let inner = plan.contract.message("ppv.Inner").unwrap();
+        let tail = outer.fields[1].id;
+        let (a, data) = (inner.fields[0].id, inner.fields[1].id);
+        let limits = roomy_call(bytes.len());
+        let wire = [prefix, 0xAA, 0x01, 0xBB, 0xCC];
+
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        assert_eq!(decoded.end, BitOffset(40));
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(
+            fields.get(data),
+            Some(&Presence::Present(Value::bytes_value(vec![0xBB])))
+        );
+        let decode_steps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(decode_steps, 46);
+
+        let mut input = EncodeInput::new();
+        input.insert(a, Value::uint(8, 0xAA).unwrap());
+        input.insert(data, Value::bytes_value(vec![0xBB]));
+        input.insert(tail, Value::uint(8, 0xCC).unwrap());
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+        let encode_steps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+        assert_eq!(encode_steps, 46);
+
+        let unit_bits = if unit.is_empty() { 8u64 } else { 1u64 };
+        for bad in [prefix - 1, prefix + 1] {
+            let mut bad_wire = wire;
+            bad_wire[0] = bad;
+            let error = decode_plan(&plan, &bad_wire, limits).unwrap_err();
+            if bad < prefix {
+                assert_eq!(error.code, Code::OutOfRegion);
+                assert_eq!(error.bit, Some(BitOffset(8 + u64::from(bad) * unit_bits)));
+                assert_eq!(error.path, "ppv.Inner.data");
+                assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 34);
+            } else {
+                assert_eq!(error.code, Code::TrailingInput);
+                assert_eq!(error.bit, Some(BitOffset(32)));
+                assert_eq!(error.path, ".ppv.Outer");
+                assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 36);
+            }
+        }
+    }
+}
