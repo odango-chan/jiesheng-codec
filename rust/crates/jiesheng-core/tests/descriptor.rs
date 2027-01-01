@@ -9973,14 +9973,79 @@ fn c3_rest_octets_consume_the_fixed_payload_before_a_fixed_suffix() {
 }
 
 #[test]
+fn c3_variable_rest_octets_consume_remaining_minus_reserve_with_bounds() {
+    let source = r#"syntax = "proto3";
+package prv;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prv.RestOctet" };
+message RestOctet {
+  option (codec.SEQUENCE) = true;
+  uint32 head = 1 [(codec.BITS) = 8];
+  bytes data = 2 [(codec.OCTET_STRING) = { SIZE: { RANGE: { MIN: 1 MAX: 4 } } }, (codec.FRAME) = { REST: true RESERVE_BITS: 8 }];
+  uint32 tail = 3 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("prv.RestOctet").unwrap();
+    let (head, data, tail) = (
+        message.fields[0].id,
+        message.fields[1].id,
+        message.fields[2].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0xAB, 0x12, 0x34, 0x56], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(data),
+        Some(&Presence::Present(Value::bytes_value(vec![0x12, 0x34])))
+    );
+    assert_eq!(
+        fields.get(tail),
+        Some(&Presence::Present(Value::uint(8, 0x56).unwrap()))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(head, Value::uint(8, 0xAB).unwrap());
+    input.insert(data, Value::bytes_value(vec![0x12, 0x34]));
+    input.insert(tail, Value::uint(8, 0x56).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0xAB, 0x12, 0x34, 0x56]);
+
+    let error = decode_plan(&plan, &[0xAB, 0x56], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    let error =
+        decode_plan(&plan, &[0xAB, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+
+    let mut too_long = EncodeInput::new();
+    too_long.insert(head, Value::uint(8, 0xAB).unwrap());
+    too_long.insert(data, Value::bytes_value(vec![0x12, 0x34, 0x56, 0x78, 0x9A]));
+    too_long.insert(tail, Value::uint(8, 0xBC).unwrap());
+    let error = encode_plan(&plan, &too_long, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+
+    let mismatch = source.replace("RESERVE_BITS: 8", "RESERVE_BITS: 16");
+    let bytes = compile_authoring(&mismatch);
+    let error = PlanStore::default()
+        .load(
+            "variable-rest-octet-mismatch.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
+#[test]
 fn c3_rest_octets_reject_variable_or_mismatched_shapes_at_load() {
     let base = rest_octet_source();
     let tail = "  uint32 tail = 3 [(codec.BITS) = 8];\n";
     let cases = [
-        base.replace(
-            "SIZE: { FIXED: 2 }",
-            "SIZE: { RANGE: { MIN: 1 MAX: 4 } }",
-        ),
         base.replace(
             "REST: true RESERVE_BITS: 8",
             "REST: true RESERVE_BITS: 8 UNIT: BITS",

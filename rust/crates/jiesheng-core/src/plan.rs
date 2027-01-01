@@ -996,6 +996,7 @@ enum OctetLowering {
     Fixed(OctetStringSpec),
     Prefixed(PrefixedOctetsSpec),
     Length(LengthOctetsSpec),
+    Rest(RestOctetsSpec),
 }
 
 fn lower_bit_string(
@@ -1513,8 +1514,7 @@ fn lower_octets(
     if rest.is_some_and(|value| !value)
         || (rest != Some(true) && reserve_bits.is_some())
         || (rest == Some(true)
-            && (fixed.is_none()
-                || range.is_some()
+            && ((fixed.is_none() && range.is_none())
                 || prefix_bits.is_some()
                 || length_ref.is_some()
                 || included_bits.is_some()
@@ -1529,7 +1529,15 @@ fn lower_octets(
         ));
     }
     if rest == Some(true) {
-        let Some(octets) = fixed else {
+        if let Some(octets) = fixed {
+            return Ok(OctetLowering::Fixed(OctetStringSpec {
+                field: contract_field.id,
+                name: contract_field.full_name.clone(),
+                octets,
+                rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
+            }));
+        }
+        let Some((min_octets, max_octets)) = range else {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -1538,11 +1546,12 @@ fn lower_octets(
                 contract_field.full_name.clone(),
             ));
         };
-        return Ok(OctetLowering::Fixed(OctetStringSpec {
+        return Ok(OctetLowering::Rest(RestOctetsSpec {
             field: contract_field.id,
             name: contract_field.full_name.clone(),
-            octets,
-            rest_reserve_bits: Some(reserve_bits.unwrap_or(0)),
+            min_octets,
+            max_octets: max_octets.unwrap_or(u64::MAX),
+            reserve_bits: reserve_bits.unwrap_or(0),
         }));
     }
     match (fixed, range, prefix_bits, length_ref) {
@@ -8570,6 +8579,7 @@ fn lower_sequence(
                         OctetLowering::Fixed(spec) => CheckedNode::Octets(spec),
                         OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
                         OctetLowering::Length(spec) => CheckedNode::LengthOctets(spec),
+                        OctetLowering::Rest(spec) => CheckedNode::RestOctets(spec),
                     }
                 };
                 children.push(CheckedNode::GuardedNode {
@@ -8827,6 +8837,15 @@ fn lower_sequence(
                             next_field.full_name.clone(),
                         ));
                     }
+                    OctetLowering::Rest(_) => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            next_field.full_name.clone(),
+                        ));
+                    }
                 };
                 if body.prefix_bits % 8 != 0 {
                     return Err(plan_error(
@@ -9011,6 +9030,13 @@ fn lower_sequence(
                         contract_field.id,
                     );
                     children.push(CheckedNode::LengthOctets(spec));
+                }
+                OctetLowering::Rest(spec) => {
+                    presence_fields.insert(
+                        short_field_name(&contract_field.name).to_string(),
+                        contract_field.id,
+                    );
+                    children.push(CheckedNode::RestOctets(spec));
                 }
             }
             field_index += 1;
@@ -9243,6 +9269,46 @@ fn lower_sequence(
                     name.clone(),
                 ));
             }
+        }
+    }
+    for (index, child) in children.iter().enumerate() {
+        let spec = match child {
+            CheckedNode::RestOctets(spec) => spec,
+            CheckedNode::GuardedNode { child, .. } => match child.as_ref() {
+                CheckedNode::RestOctets(spec) => spec,
+                _ => continue,
+            },
+            _ => continue,
+        };
+        let mut suffix_bits = 0u64;
+        for next in &children[index + 1..] {
+            let Some(bits) = fixed_bits(next) else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    spec.name.clone(),
+                ));
+            };
+            suffix_bits = suffix_bits.checked_add(bits).ok_or_else(|| {
+                plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::ArithmeticOverflow,
+                    spec.name.clone(),
+                )
+            })?;
+        }
+        if suffix_bits != spec.reserve_bits {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                spec.name.clone(),
+            ));
         }
     }
     let mut fixed_offset = Some(0u64);

@@ -57,6 +57,7 @@ pub struct RestOctetsSpec {
     pub name: String,
     pub min_octets: u64,
     pub max_octets: u64,
+    pub reserve_bits: u64,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
