@@ -601,6 +601,74 @@ theorem nested_frame_failure (lim : Vector) (f g : Frame) (child : Action V)
     (.boundary s.pos :: ys) qF epF paidF fitF (by simpa [s1] using innerFail)
   exact ⟨outer.1,outer.2.1,outer.2.2⟩
 
+theorem frame_failure_cases (lim : Vector) (f : Frame) (child : Action V)
+    (s : State V Book) (d : Fault) (b : Book) (xs : List Event)
+    (bad : frame lim f child s = .fail d b xs) :
+    (∃ dim, Budget.scan lim s.book (fee (.boundary s.pos)) order = some dim ∧
+      d = .denied s.pos dim ∧ b = s.book ∧ xs = [.boundary s.pos]) ∨
+    (Budget.scan lim s.book (fee (.boundary s.pos)) order = none ∧
+      endpoint f s = none ∧ d = .invalidBoundary s.pos ∧
+      b = commit s.book (fee (.boundary s.pos)) ∧ xs = [.boundary s.pos]) ∨
+    (∃ q u ys, Budget.scan lim s.book (fee (.boundary s.pos)) order = none ∧
+      endpoint f s = some q ∧ child (narrow s (.boundary s.pos) q) = .ok u ys ∧
+      ¬ (s.pos ≤ u.pos ∧ u.pos ≤ q ∧ u.cap = q) ∧
+      d = .invariant u.pos ∧ b = u.book ∧ xs = .boundary s.pos :: ys) ∨
+    (∃ q u ys, Budget.scan lim s.book (fee (.boundary s.pos)) order = none ∧
+      endpoint f s = some q ∧ child (narrow s (.boundary s.pos) q) = .ok u ys ∧
+      (s.pos ≤ u.pos ∧ u.pos ≤ q ∧ u.cap = q) ∧ u.pos ≠ q ∧
+      d = .trailing u.pos ∧ b = u.book ∧ xs = .boundary s.pos :: ys) ∨
+    (∃ q d₀ b₀ ys, Budget.scan lim s.book (fee (.boundary s.pos)) order = none ∧
+      endpoint f s = some q ∧
+      child (narrow s (.boundary s.pos) q) = .fail d₀ b₀ ys ∧
+      d = d₀ ∧ b = b₀ ∧ xs = .boundary s.pos :: ys) := by
+  cases pay : Budget.scan lim s.book (fee (.boundary s.pos)) order with
+  | some dim =>
+    simp only [frame,pay] at bad
+    obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+    left
+    exact ⟨dim,rfl,rfl,rfl,rfl⟩
+  | none =>
+    cases ep : endpoint f s with
+    | none =>
+      simp only [frame,pay,ep] at bad
+      obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+      right; left
+      exact ⟨rfl,rfl,rfl,rfl,rfl⟩
+    | some q =>
+      have hu : 0 < f.unit := by
+        apply Classical.byContradiction
+        intro h
+        have zero : f.unit = 0 := by omega
+        simp [endpoint,Regions.receive,Frames.decodeEnd,zero] at ep
+      have got := (Regions.receive_exact _ _ _ _ _ _ _ _ _ hu).mp ep
+      have fit : s.pos ≤ q ∧ q ≤ s.cap ∧ 0 ≤ q - s.pos := by omega
+      simp only [frame,pay,ep,invoke,if_pos fit] at bad
+      cases call : child (narrow s (.boundary s.pos) q) with
+      | fail d₀ b₀ ys =>
+        simp only [call] at bad
+        obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+        right; right; right; right
+        exact ⟨q,d₀,b₀,ys,rfl,rfl,call,rfl,rfl,rfl⟩
+      | ok u ys =>
+        simp only [call] at bad
+        by_cases good : s.pos ≤ u.pos ∧ u.pos ≤ q ∧ u.cap = q
+        · have good' : s.pos + 0 ≤ u.pos ∧ u.pos ≤ q ∧ u.cap = q := by omega
+          rw [if_pos good'] at bad
+          by_cases endOk : u.pos = q
+          · rw [if_neg (show ¬ (True ∧ u.pos ≠ q) by omega)] at bad
+            simp at bad
+          · rw [if_pos (show True ∧ u.pos ≠ q from ⟨trivial,endOk⟩)] at bad
+            obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+            right; right; right; left
+            exact ⟨q,u,ys,rfl,rfl,call,good,endOk,rfl,rfl,rfl⟩
+        · have good' : ¬ (s.pos + 0 ≤ u.pos ∧ u.pos ≤ q ∧ u.cap = q) := by
+            intro h
+            exact good ⟨by omega,h.2.1,h.2.2⟩
+          rw [if_neg good'] at bad
+          obtain ⟨rfl,rfl,rfl⟩ := Result.fail.inj bad
+          right; right; left
+          exact ⟨q,u,ys,rfl,rfl,call,good,rfl,rfl,rfl⟩
+
 def wrap (lim : Vector) : List Frame → Action V → Action V
   | [], child => child
   | f :: fs, child => frame lim f (wrap lim fs child)
