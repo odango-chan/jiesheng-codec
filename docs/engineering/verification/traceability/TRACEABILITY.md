@@ -383,6 +383,8 @@ Apply these scoped cases to the existing rows. Preserve prior evidence and depen
 
 **A3-COMMON-014 · schedules (PARTIAL).** [Causal](../../../../formal/lean/Causal.lean) checks finite ordered Boolean producers in one guarded context. `schedule_progress` uses prior availability and sufficient read steps. `causal_replay` uses the actual reads at arbitrary budgets. `unique_target` relates the chosen row to the effective domain. Dynamic calls, forward reads, measurement and repeated instances remain open.
 
+**A3-COMMON-014 · causal contract (PARTIAL).** [CausalContract](../../../../formal/lean/CausalContract.lean) packages the existing finite causal schedule and decision results. `schedule_contract` proves that certified, ready, sufficiently-funded execution completes every guard with the same list length, satisfies `Publication.Ordered`, has no `EdgePath` cycle, and gives every read an earlier rank than its output; `decision_contract` proves equal `decideRows` results and unique effective rows for two stores agreeing on the actually read facts; `stable_decision_contract` applies the same uniqueness under evidence extension with settled guards. Dynamic calls, typed expression evaluation, forward reads, measurement and repeated-instance/root derivation remain open; no parent promotion is implied.
+
 **A3-COMMON-002 · scalar orders (PARTIAL).** [ScalarOrder](../../../../formal/lean/ScalarOrder.lean) uses field-relative chunks, little-endian reversal only on whole octets, and a short last chunk for bit order. `put_spec` and `get_spec` precede the two conditional identities. The type constraints and charging are separate layers of the proof. Independent review pending for these additions. [Prior run](https://github.com/odango-chan/jiesheng-codec/actions/runs/52972797739) required an explicit list index type and reduction of the selected reply case before splitting.
 
 **A3-COMMON-001/011 · finite scheduled root (PARTIAL).** [Root](../../../../formal/lean/Root.lean) instantiates the lifting lemma for concrete successive transfers of the staged [sequence](../../../../formal/lean/Sequences.lean). `enabled` compares a rule relation with one executable step. `local_rule` transfers exact success paths and first failure prefixes, including rollback to the original staged state with surviving charges. `root_safe` uses pending list length even at a zero-width step. Each action must be total and locally bounded. Construction of the list and the internal transitions of dynamically selected actions remain obligations.
@@ -697,7 +699,7 @@ One navigation anchor per parent. Each anchor is a subresult. The [original rows
 - `A3-COMMON-011` · PARTIAL · `Transaction.abort`
 - `A3-COMMON-012` · PARTIAL · `Funding.first_refusal`
 - `A3-COMMON-013` · PARTIAL · `Adjacent.join_correct`
-- `A3-COMMON-014` · PARTIAL · `Publication.ordered_exact`
+- `A3-COMMON-014` · PARTIAL · `CausalContract.schedule_contract`
 - `A3-COMMON-015` · PARTIAL · `Extents.joined_exact`
 - `A3-COMMON-016` · PARTIAL · `BoundRows.admitted_execution_contract`
 - `A3-COMMON-017` · PARTIAL · `Matches.scan_exact`
