@@ -73,8 +73,8 @@ Raw output: [load-58-20270101.tsv](load-58-20270101.tsv). It is the unedited
 58-root diagnostic output. Because Load fails, every Decode and Encode row is
 `UNEXECUTED_LOAD_FAILED`, not a passing or expected-recovery result.
 
-A rerun on code candidate `4d4cec60` (after the generic `REMAINING_BITS` and
-prefixed-octet table-arm groups) produced byte-identical 58-root output: all
+A rerun on code candidate `f105b4ab` (after the generic `REMAINING_BITS`,
+prefixed-octet and length-framed table-arm groups) produced byte-identical 58-root output: all
 58 roots still fail with the same projection blocker. Those groups unlock no
 real NAS entry yet; they are not counted as NAS admission progress.
 
