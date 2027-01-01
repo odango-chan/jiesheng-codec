@@ -27,6 +27,27 @@ snapshot under `examples/NAS`, and the frozen NAS field/dependency audits under
   only the entry files carry `codec.PROFILE`.
 - No owner-schema, generated-schema or source-snapshot file was modified.
 
+## 03b repeated-message correction rerun (2027-01-01)
+
+Candidate `ffe9fb8a` produces [load-58-repeated-20270101.tsv](load-58-repeated-20270101.tsv).
+This corrects the over-admission in the prior 27-root count:
+
+| Scope | Count |
+|---|---:|
+| Message roots attempted | 58 |
+| Load success | 26 |
+| Load failure | 32 |
+| Not attempted | 0 |
+
+RemoteUeReport is no longer accepted. Its remote_ue_context_connected field is a
+count-prefixed repeated list of variable-length RemoteUeContext records; the
+earlier nested-structure fallback ignored that repeated field and therefore
+false-admitted the root. The new repeated-message path supports only fixed-width
+records (and adds a regression test requiring RemoteUeReport rejection).
+ServiceAccept advances from the reactivation list to a later forbidden-TA field,
+showing the fixed record list itself is represented, but no new root reaches
+Load success. The prior 27-root claim is superseded by this 26-root evidence.
+
 ## 03b Boolean wireset rerun (2027-01-01)
 
 Candidate `4b29b36b` produces [load-58-bool-20270101.tsv](load-58-bool-20270101.tsv).
