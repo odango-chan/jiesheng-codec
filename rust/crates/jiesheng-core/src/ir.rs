@@ -60,6 +60,12 @@ pub struct RestOctetsSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PaddingBitsSpec {
+    pub bits: u64,
+    pub value: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RepeatedMessageSpec {
     pub field: FieldId,
     pub message: crate::value::MessageId,
@@ -439,6 +445,7 @@ pub enum CheckedNode {
     },
     RepeatedScalar(RepeatedScalarSpec),
     RepeatedMessage(RepeatedMessageSpec),
+    PaddingBits(PaddingBitsSpec),
     GuardedNode {
         guard: GuardSpec,
         child: Box<CheckedNode>,

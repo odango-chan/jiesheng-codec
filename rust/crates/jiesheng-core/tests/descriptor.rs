@@ -16876,3 +16876,64 @@ fn nas_real_relay_key_accept_round_trips_fixed_bytes_and_rest_tail() {
         "RelayKeyResponseParameters needs its declared 49-octet minimum"
     );
 }
+
+#[test]
+fn nas_real_service_request_round_trips_padding_and_optional_paging_masks() {
+    let bytes = nas_entry_descriptor("ServiceRequest");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "ServiceRequest.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let paging = plan
+        .contract
+        .message("ca.protocol.nas.v1.PagingRestriction")
+        .unwrap();
+    let paging_type = paging
+        .fields
+        .iter()
+        .find(|f| f.name == "paging_restriction_type")
+        .unwrap()
+        .id;
+    let masks = plan
+        .contract
+        .message("ca.protocol.nas.v1.PagingRestrictionPduSessionMasks")
+        .unwrap();
+    let psi1 = masks.fields.iter().find(|f| f.name == "psi_1").unwrap().id;
+    let limits = roomy_call(bytes.len());
+
+    for (tail, expects_masks) in [
+        (vec![0x28, 0x01, 0x01], false),
+        (vec![0x28, 0x03, 0x03, 0x02, 0x00], true),
+    ] {
+        let mut wire = vec![
+            0x7E, 0x00, 0x4C, 0x00, 0x00, 0x07, 0xF4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        ];
+        wire.extend_from_slice(&tail);
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        let Value::Message { fields, .. } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert!(fields.get(paging_type).is_some());
+        if expects_masks {
+            assert_eq!(
+                fields.get(psi1),
+                Some(&Presence::Present(Value::Bool(true)))
+            );
+        } else {
+            assert!(fields.get(psi1).is_none());
+        }
+        let mut input = EncodeInput::new();
+        for (id, presence) in fields.iter() {
+            if let Presence::Present(value) = presence {
+                input.insert(*id, value.clone());
+            }
+        }
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+    }
+}

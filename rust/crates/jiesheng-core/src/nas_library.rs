@@ -653,6 +653,7 @@ fn push_node_fields(node: &CheckedNode, out: &mut Vec<FieldId>) {
 fn node_fixed_bits(node: &CheckedNode) -> Option<u64> {
     match node {
         CheckedNode::Primitive(spec) => Some(spec.width),
+        CheckedNode::PaddingBits(spec) => Some(spec.bits),
         CheckedNode::Sequence { children, .. } => children.iter().try_fold(0u64, |total, child| {
             total.checked_add(node_fixed_bits(child)?)
         }),
@@ -676,6 +677,11 @@ fn nested_structured_body(
             ocutets: u64,
             spec: OctetStringSpec,
         },
+        Padding {
+            start: u64,
+            bits: u64,
+            value: u64,
+        },
     }
     let TypeRef::Message(message_id) = wrapper.type_ref? else {
         return None;
@@ -687,9 +693,13 @@ fn nested_structured_body(
         .iter()
         .find(|file| file.name == message.file)?;
     let source = find_message(&file.messages, &message.full_name)?;
+    if source.fields.iter().any(|field| field.real_oneof.is_some()) {
+        return None;
+    }
     let mut entries = Vec::new();
     let mut repeated = None;
     let mut tail_bytes = None;
+    let mut tail_message = None;
     let mut seen_repeated = false;
     for source_field in source
         .fields
@@ -701,7 +711,11 @@ fn nested_structured_body(
             .iter()
             .find(|candidate| candidate.number == source_field.number)?;
         if source_field.label == crate::descriptor::Label::Repeated {
-            if seen_repeated || tail_bytes.is_some() || contract_field.kind != FieldKind::Message {
+            if seen_repeated
+                || tail_bytes.is_some()
+                || tail_message.is_some()
+                || contract_field.kind != FieldKind::Message
+            {
                 return None;
             }
             seen_repeated = true;
@@ -721,16 +735,34 @@ fn nested_structured_body(
                 selected = Some((component, optional));
             }
         }
-        let (component_option, optional) = selected?;
+        let Some((component_option, optional)) = selected else {
+            if contract_field.kind == FieldKind::Bytes
+                && source_field.label != crate::descriptor::Label::Repeated
+                && source
+                    .fields
+                    .last()
+                    .is_some_and(|field| field.number == source_field.number)
+            {
+                continue;
+            }
+            return None;
+        };
         let component = parse_component(component_option).ok()?;
         if contract_field.kind == FieldKind::Bytes && component.bit_width.is_none() {
-            if tail_bytes.is_some() || optional {
+            if tail_bytes.is_some() || tail_message.is_some() || optional {
                 return None;
             }
             tail_bytes = Some(contract_field);
             continue;
         }
-        if tail_bytes.is_some() {
+        if contract_field.kind == FieldKind::Message && component.bit_width.is_none() {
+            if tail_message.is_some() || tail_bytes.is_some() || !optional {
+                return None;
+            }
+            tail_message = Some(contract_field);
+            continue;
+        }
+        if tail_bytes.is_some() || tail_message.is_some() {
             return None;
         }
         let width = component.bit_width?;
@@ -766,13 +798,70 @@ fn nested_structured_body(
             });
         }
     }
+    if let Some(structure) = option(&source.options, &format!("{NAS_PREFIX}STRUCTURE")) {
+        let structure_fields = fields_of(structure).ok()?;
+        let max_end = entries
+            .iter()
+            .filter_map(|piece| match piece {
+                Piece::Scalar { start, width, .. } => start.checked_add(*width),
+                Piece::Bytes { start, ocutets, .. } => start.checked_add(ocutets.checked_mul(8)?),
+                Piece::Padding { .. } => None,
+            })
+            .max()?;
+        for region in structure_fields
+            .iter()
+            .filter(|field| field.name == "fixed_bit_regions")
+        {
+            let DecodedValue::Message {
+                fields: region_fields,
+                ..
+            } = &region.value
+            else {
+                return None;
+            };
+            let width = uint_field(region_fields, "bit_width", &message.full_name).ok()??;
+            let octet = uint_field(region_fields, "bit_octet", &message.full_name).ok()??;
+            let msb = uint_field(region_fields, "bit_msb", &message.full_name).ok()??;
+            let value = uint_field(region_fields, "value", &message.full_name)
+                .ok()?
+                .unwrap_or(0);
+            if width == 0 || octet == 0 || msb == 0 || msb > 8 {
+                return None;
+            }
+            if width < 64 && value >= (1u64 << width) {
+                return None;
+            }
+            let start = (octet - 1)
+                .checked_mul(8)?
+                .checked_add(8u64.checked_sub(msb)?)?;
+            if start < max_end {
+                entries.push(Piece::Padding {
+                    start,
+                    bits: width,
+                    value,
+                });
+            }
+        }
+    }
     entries.sort_by_key(|piece| match piece {
-        Piece::Scalar { start, .. } | Piece::Bytes { start, .. } => *start,
+        Piece::Scalar { start, .. } | Piece::Bytes { start, .. } | Piece::Padding { start, .. } => {
+            *start
+        }
     });
     let mut children = Vec::new();
     let mut cursor = 0u64;
     for piece in entries {
         match piece {
+            Piece::Padding { start, bits, value } => {
+                if start != cursor {
+                    return None;
+                }
+                cursor = cursor.checked_add(bits)?;
+                children.push(CheckedNode::PaddingBits(crate::ir::PaddingBitsSpec {
+                    bits,
+                    value,
+                }));
+            }
             Piece::Bytes {
                 start,
                 ocutets,
@@ -821,6 +910,28 @@ fn nested_structured_body(
             min_octets: 0,
             max_octets: u16::MAX as u64,
         }));
+    } else if let Some(contract_field) = tail_message {
+        let body = nested_structured_body(contract, contract_field)?;
+        let fixed = node_fixed_bits(&body)?;
+        let mut body_fields = Vec::new();
+        push_node_fields(&body, &mut body_fields);
+        let first = *body_fields.first()?;
+        let guard = GuardSpec {
+            send: GuardExpr::General(Box::new(BoolExpr::Present(first))),
+            receive: GuardExpr::Not(CheckTest {
+                left: CheckOperand::RemainingBits,
+                right: CheckOperand::Unsigned(fixed),
+                comparison: ComparisonOp::Lt,
+                signed: false,
+            }),
+        };
+        children.push(CheckedNode::GuardedNode {
+            guard,
+            child: Box::new(body),
+            field: contract_field.id,
+            body_fields,
+            direct_field: false,
+        });
     } else if let Some(contract_field) = repeated {
         let Some(TypeRef::Message(child_id)) = contract_field.type_ref else {
             return None;

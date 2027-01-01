@@ -130,6 +130,10 @@ pub enum PlanNode {
         element_bits: u64,
         body: NodeId,
     },
+    PaddingBits {
+        bits: u64,
+        value: u64,
+    },
     GuardedNode {
         guard: GuardSpec,
         child: NodeId,
@@ -1748,6 +1752,7 @@ fn lower_octets(
 fn fixed_bits(node: &CheckedNode) -> Option<u64> {
     match node {
         CheckedNode::Primitive(spec) => Some(spec.width),
+        CheckedNode::PaddingBits(spec) => Some(spec.bits),
         CheckedNode::AtomicGroup { width, .. } => Some(*width),
         CheckedNode::Octets(spec) => spec.octets.checked_mul(8),
         CheckedNode::RestOctets(_) => None,
@@ -5719,6 +5724,7 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
         CheckedNode::Primitive(spec) | CheckedNode::GuardedScalar { spec, .. } => {
             push_field(out, spec.field);
         }
+        CheckedNode::PaddingBits(_) => {}
         CheckedNode::RepeatedScalar(spec) => push_field(out, spec.field),
         CheckedNode::RepeatedMessage(spec) => push_field(out, spec.field),
         CheckedNode::AtomicGroup { members, .. } => {
@@ -8220,7 +8226,7 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         }
         CheckedNode::SpanAssert { .. } | CheckedNode::ScalarSpanAssert { .. } => (2, 0),
         CheckedNode::InlineChoice(spec) => (spec.arms.len() as u64, 0),
-        CheckedNode::RepeatedScalar(_) => (2, 0),
+        CheckedNode::RepeatedScalar(_) | CheckedNode::PaddingBits(_) => (1, 0),
         CheckedNode::RepeatedMessage(spec) => {
             let (uses, edges) = count_ir(&spec.body);
             (uses + 1, edges + 1)
@@ -8390,6 +8396,14 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::RepeatedScalar(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::RepeatedScalar(spec.clone()));
+            id
+        }
+        CheckedNode::PaddingBits(spec) => {
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::PaddingBits {
+                bits: spec.bits,
+                value: spec.value,
+            });
             id
         }
         CheckedNode::RepeatedMessage(spec) => {

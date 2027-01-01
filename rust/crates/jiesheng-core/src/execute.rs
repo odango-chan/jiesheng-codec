@@ -1395,6 +1395,7 @@ fn check_ordered_keys<'root, 'p>(
 fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'p> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::Primitive(spec) => field_site(plan, spec, event),
+        PlanNode::PaddingBits { .. } => root_site(plan, event),
         PlanNode::AtomicGroup { members, .. } => members
             .first()
             .map(|spec| field_site(plan, spec, event))
@@ -1614,6 +1615,7 @@ fn encode_raw_width(spec: &crate::ir::PrimitiveSpec, value: &Value) -> Option<u6
 fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
     match &plan.nodes[node.0 as usize] {
         PlanNode::Primitive(spec) => Some(spec.width),
+        PlanNode::PaddingBits { bits, .. } => Some(*bits),
         PlanNode::AtomicGroup { width, .. } => Some(*width),
         PlanNode::Octets(spec) => spec.octets.checked_mul(8),
         PlanNode::RestOctets(spec) => spec.max_octets.checked_mul(8),
@@ -2301,6 +2303,21 @@ fn decode_node<'p, 'root>(
                 }
             };
             fields.insert(spec.field, Presence::Present(Value::Bytes(bytes)));
+            Ok(())
+        }
+        PlanNode::PaddingBits { bits, value } => {
+            let site = root_site(plan, next_event(event));
+            let start = call.cursor_pos();
+            let raw = match call.read_bits(frame, site, *bits) {
+                Ok(raw) => raw,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            if raw != *value {
+                return Err(fail(call, &site, Code::InvalidStructuredValue, Some(start)));
+            }
             Ok(())
         }
         PlanNode::RestOctets(spec) => {
@@ -4250,6 +4267,25 @@ fn encode_node<'p, 'root>(
                     &site,
                     Code::ArithmeticOverflow,
                     Some(BitOffset(*offset)),
+                )
+            })?;
+            Ok(())
+        }
+        PlanNode::PaddingBits { bits, value } => {
+            let site = root_site(plan, next_event(event));
+            let start = *offset;
+            if let Err(diagnostic) =
+                call.write_bits(frame, site, frame.relative(start), *bits, *value)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
+            *offset = start.checked_add(*bits).ok_or_else(|| {
+                fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(BitOffset(start)),
                 )
             })?;
             Ok(())
