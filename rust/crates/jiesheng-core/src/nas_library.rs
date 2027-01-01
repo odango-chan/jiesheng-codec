@@ -80,6 +80,11 @@ pub struct NasComponent {
     pub bit_msb: Option<u64>,
     pub bit_width: Option<u64>,
     pub condition_rule_id: Option<String>,
+    pub placement_rule_id: Option<String>,
+    pub length_width_rule_id: Option<String>,
+    pub count_rule_id: Option<String>,
+    pub length_derivation_rule_id: Option<String>,
+    pub consistency_rule_id: Option<String>,
     pub repetition: Option<i32>,
     pub element_layout_rule_id: Option<String>,
     pub count_source_field: Option<String>,
@@ -194,6 +199,13 @@ fn parse_component(
         bit_msb: uint_field(fields, "bit_msb", path)?,
         bit_width: uint_field(fields, "bit_width", path)?,
         condition_rule_id: string_field(fields, "condition_rule_id", path)?.map(str::to_string),
+        placement_rule_id: string_field(fields, "placement_rule_id", path)?.map(str::to_string),
+        length_width_rule_id: string_field(fields, "length_width_rule_id", path)?
+            .map(str::to_string),
+        count_rule_id: string_field(fields, "count_rule_id", path)?.map(str::to_string),
+        length_derivation_rule_id: string_field(fields, "length_derivation_rule_id", path)?
+            .map(str::to_string),
+        consistency_rule_id: string_field(fields, "consistency_rule_id", path)?.map(str::to_string),
         repetition: enum_field(fields, "repetition", path)?,
         element_layout_rule_id: string_field(fields, "element_layout_rule_id", path)?
             .map(str::to_string),
@@ -386,18 +398,23 @@ pub fn inspect(
         });
     }
     for field in &fields {
-        for (_, reference) in [
-            ("condition", field.component.condition_rule_id.as_deref()),
-            (
-                "element_layout",
-                field.component.element_layout_rule_id.as_deref(),
-            ),
-            ("delegation", field.component.delegation_rule_id.as_deref()),
+        for (expected_kind, reference) in [
+            (1, field.component.condition_rule_id.as_deref()),
+            (2, field.component.element_layout_rule_id.as_deref()),
+            (3, field.component.placement_rule_id.as_deref()),
+            (4, field.component.length_width_rule_id.as_deref()),
+            (6, field.component.count_rule_id.as_deref()),
+            (7, field.component.length_derivation_rule_id.as_deref()),
+            (8, field.component.consistency_rule_id.as_deref()),
+            (9, field.component.delegation_rule_id.as_deref()),
         ] {
-            if let Some(reference) = reference
-                && !rule_ids.contains(reference)
-            {
-                return Err(error("missing_registry_rule", &field.full_name));
+            if let Some(reference) = reference {
+                let Some(rule) = rules.iter().find(|rule| rule.id == reference) else {
+                    return Err(error("missing_registry_rule", &field.full_name));
+                };
+                if rule.kind != expected_kind {
+                    return Err(error("registry_rule_kind_mismatch", &field.full_name));
+                }
             }
         }
     }
