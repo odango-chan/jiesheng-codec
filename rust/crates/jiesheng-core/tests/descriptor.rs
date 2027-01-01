@@ -14348,3 +14348,86 @@ message Inner {
         assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 13);
     }
 }
+
+#[test]
+fn c2_present_can_observe_direct_and_guarded_message_leaf_fields() {
+    let direct_source = r#"syntax = "proto3";
+package pmlp;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlp.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "present" TEST_EXPR: { PRESENT: "value" } };
+  Inner child = 1 [(codec.FRAME) = { FIXED: 8 UNIT: BITS }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let bytes = compile_authoring(direct_source);
+    let plan = match PlanStore::default().load(
+        "leaf.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    ) {
+        Ok(plan) => plan,
+        Err(error) => panic!("direct leaf presence load failed: {:?}", error),
+    };
+    let inner = plan.contract.message("pmlp.Inner").unwrap();
+    let value = inner.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0xAA], limits).unwrap();
+    let dsteps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(dsteps, 19);
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    let esteps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(esteps, 19);
+
+    let guarded_source = r#"syntax = "proto3";
+package pmlg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pmlg.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "present" TEST_EXPR: { PRESENT: "value" } };
+  uint32 flags = 1 [(codec.BITS) = 8];
+  Inner child = 2 [(codec.FRAME).PREFIX_BITS = 8, (codec.WHEN) = {
+    SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+  }];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(guarded_source);
+    let outer = plan.contract.message("pmlg.Outer").unwrap();
+    let inner = plan.contract.message("pmlg.Inner").unwrap();
+    let (flags, value) = (outer.fields[0].id, inner.fields[0].id);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0x01, 0xAA], limits).unwrap();
+    let dsteps = decoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(dsteps, 39);
+    let error = decode_plan(&plan, &[0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(value, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x01, 0xAA]);
+    let esteps = encoded.budget.usage().get(Dimension::EvaluationSteps);
+    assert_eq!(esteps, 39);
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 17);
+}

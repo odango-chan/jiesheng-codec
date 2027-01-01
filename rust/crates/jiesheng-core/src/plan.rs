@@ -6216,6 +6216,33 @@ fn record_unconditional_scalar(
     presence_fields.insert(name, spec.field);
 }
 
+fn register_message_leaf_presence(
+    contract: &SourceContract,
+    contract_message: &ContractMessage,
+    fields: &[crate::value::FieldId],
+    presence_fields: &mut BTreeMap<String, crate::value::FieldId>,
+) {
+    for field in fields {
+        let Some(name) = contract
+            .messages
+            .iter()
+            .flat_map(|message| message.fields.iter())
+            .find(|candidate| candidate.id == *field)
+            .map(|candidate| short_field_name(&candidate.name).to_string())
+        else {
+            continue;
+        };
+        if contract_message
+            .fields
+            .iter()
+            .any(|candidate| candidate.id != *field && short_field_name(&candidate.name) == name)
+        {
+            continue;
+        }
+        presence_fields.entry(name).or_insert(*field);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn lower_sequence(
     artifact: &str,
@@ -6386,6 +6413,12 @@ fn lower_sequence(
                 )?;
                 let mut body_fields = Vec::new();
                 collect_checked_fields(&child, &mut body_fields);
+                register_message_leaf_presence(
+                    contract,
+                    contract_message,
+                    &body_fields,
+                    &mut presence_fields,
+                );
                 children.push(CheckedNode::GuardedNode {
                     guard,
                     child: Box::new(child),
@@ -6666,7 +6699,7 @@ fn lower_sequence(
                     contract_message.full_name.clone(),
                 ));
             }
-            children.push(lower_message_call(
+            let child = lower_message_call(
                 artifact,
                 budget,
                 contract,
@@ -6677,7 +6710,16 @@ fn lower_sequence(
                 Some(&scalar_fields),
                 Some(&presence_fields),
                 &contiguous_preceding_suffixes(&children),
-            )?);
+            )?;
+            let mut body_fields = Vec::new();
+            collect_checked_fields(&child, &mut body_fields);
+            register_message_leaf_presence(
+                contract,
+                contract_message,
+                &body_fields,
+                &mut presence_fields,
+            );
+            children.push(child);
             field_index += 1;
             continue;
         }
