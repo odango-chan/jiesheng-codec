@@ -4822,7 +4822,6 @@ fn lower_repeated_scalar(
         || contract_field.real_oneof.is_some()
         || contract_field.extendee.is_some()
         || contract_field.type_ref.is_some()
-        || !matches!(contract_field.kind, FieldKind::Uint32 | FieldKind::Uint64)
     {
         return Err(plan_error(
             artifact,
@@ -4832,6 +4831,22 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         ));
     }
+    let primitive = match contract_field.kind {
+        FieldKind::Uint32 | FieldKind::Uint64 => PrimitiveType::Unsigned,
+        FieldKind::Int32 | FieldKind::Int64 | FieldKind::Sint32 | FieldKind::Sint64 => {
+            PrimitiveType::Signed
+        }
+        FieldKind::Bool => PrimitiveType::Boolean,
+        _ => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+    };
     let mut width = None;
     let mut count_prefix_bits = None;
     let mut fixed_count = None;
@@ -4842,6 +4857,7 @@ fn lower_repeated_scalar(
     let mut end = None;
     let mut allow_empty = false;
     let mut integer = None;
+    let mut boolean = None;
     let mut size = None;
     let mut max_physical = None;
     for option in &source.options.decoded {
@@ -4875,6 +4891,26 @@ fn lower_repeated_scalar(
                         Phase::Lower,
                         Code::InvalidSource,
                         format!("{}.INTEGER", contract_field.full_name),
+                    ));
+                }
+            }
+            "BOOLEAN" => {
+                let Some(parsed) = parse_boolean_constraint(&option.value) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("{}.BOOLEAN", contract_field.full_name),
+                    ));
+                };
+                if boolean.replace(parsed).is_some() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.BOOLEAN", contract_field.full_name),
                     ));
                 }
             }
@@ -5355,7 +5391,7 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         ));
     }
-    if width == 0 || width > 64 {
+    if width == 0 || width > 64 || (primitive == PrimitiveType::Boolean && width != 1) {
         return Err(plan_error(
             artifact,
             budget,
@@ -5364,9 +5400,8 @@ fn lower_repeated_scalar(
             contract_field.full_name.clone(),
         ));
     }
-    let constraint = match integer {
-        None => None,
-        Some(ParsedInteger::Unsigned(min, max)) => {
+    let constraint = match (primitive, integer, boolean) {
+        (PrimitiveType::Unsigned, Some(ParsedInteger::Unsigned(min, max)), None) => {
             let type_max = if width == 64 {
                 u64::MAX
             } else {
@@ -5385,13 +5420,35 @@ fn lower_repeated_scalar(
             }
             Some(ScalarConstraint::Unsigned { min, max })
         }
-        Some(ParsedInteger::Signed(_, _)) => {
+        (PrimitiveType::Signed, Some(ParsedInteger::Signed(min, max)), None) => {
+            let (type_min, type_max) = if width == 64 {
+                (i64::MIN, i64::MAX)
+            } else {
+                let bound = 1i64 << (width - 1);
+                (-bound, bound - 1)
+            };
+            let min = min.unwrap_or(type_min);
+            let max = max.unwrap_or(type_max);
+            if min > max || min < type_min || max > type_max {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    format!("{}.INTEGER", contract_field.full_name),
+                ));
+            }
+            Some(ScalarConstraint::Signed { min, max })
+        }
+        (PrimitiveType::Boolean, None, Some(value)) => Some(ScalarConstraint::Boolean { value }),
+        (_, None, None) => None,
+        _ => {
             return Err(plan_error(
                 artifact,
                 budget,
                 Phase::Lower,
                 Code::UnsupportedRequiredConstruct,
-                format!("{}.INTEGER", contract_field.full_name),
+                contract_field.full_name.clone(),
             ));
         }
     };
@@ -5428,7 +5485,7 @@ fn lower_repeated_scalar(
             field: contract_field.id,
             name: contract_field.full_name.clone(),
             width,
-            primitive: PrimitiveType::Unsigned,
+            primitive,
             byte_order: ByteOrder::Big,
             bit_order: BitOrder::MsbFirst,
             at_bit: None,
