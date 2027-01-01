@@ -175,6 +175,13 @@ def member(t, name):
 
 
 width = member(types[prefix+'AdditionalParameter'], 'length').options.Extensions[nas.M].bit_width // 8
+# TS 24.008 figure 10.5.136, two-octet keys in each direction.
+epco = reg['R-EPCO-CONTAINER-LENGTH-WIDTH'].length_width
+assert epco.default_width == nas.NAS_LENGTH_INDICATOR_ONE_OCTET
+for direction, ids in [(nas.NAS_MESSAGE_DIRECTION_MS_TO_NETWORK, {0x41, 0x51, 0x56}),
+                       (nas.NAS_MESSAGE_DIRECTION_NETWORK_TO_MS, {0x23, 0x24, 0x30, 0x31, 0x32, 0x41, 0x51, 0x56})]:
+    assert {c.when_value for c in epco.cases if c.direction == direction and
+            c.width == nas.NAS_LENGTH_INDICATOR_TWO_OCTETS} == ids
 ul = bytes.fromhex('00 23 00 00 24 00')
 dl = bytes.fromhex('00 23 00 04 01 00 01 40')
 assert width == 1 and ul[2] == 0 and ul[2+width:] == bytes.fromhex('00 24 00')
@@ -273,7 +280,7 @@ with tempfile.TemporaryDirectory() as temp:
         copy = base/path
         copy.rename(base/'omitted')
         p = subprocess.run(cmd, cwd=base, capture_output=True, text=True)
-        assert p.returncode and path+': File not found' in p.stderr, (path, p.stderr[:500])
+        assert p.returncode and f'Import "{path}" was not found' in p.stderr, (path, p.stderr[:500])
         (base/'omitted').rename(copy)
 print('Removed each of eight non-entry sources in isolation, all eight imports failed as expected')
 unused = [r['symbol'] for r in inventory if not r['message_roots'] and not r['independent']]
@@ -334,6 +341,10 @@ for suffix, expected in [('PRECEDENCE', [(1, 2)]), ('QFI-OCTET', [(2,), (2,)])]:
 
 # Historical service-level AA pairing is directional. Repeated preserves
 # order, including orders that missed the historical adjacency constraint.
+aa_width = reg['R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH'].length_width
+assert {c.when_value: c.width for c in aa_width.cases} == {
+    10: nas.NAS_LENGTH_INDICATOR_NONE, 112: nas.NAS_LENGTH_INDICATOR_TWO_OCTETS,
+    **{i: nas.NAS_LENGTH_INDICATOR_ONE_OCTET for i in (16, 32, 48, 64, 80)}}
 pairing = reg['R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING'].consistency.sequence_pairing
 assert pairing.adjacent and not pairing.one_to_one
 assert list(pairing.first_values) == [64] and list(pairing.second_values) == [112]
