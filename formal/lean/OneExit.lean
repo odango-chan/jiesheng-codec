@@ -104,6 +104,45 @@ theorem failed (r : Site) (bound value cap : Nat) (xs : List Write)
     send r bound value cap xs s lim b = (c,.done (.error (.inl d))) := by
   rw [send,h]
 
+theorem classified (r : Site) (bound value cap : Nat) (xs : List Write)
+    (s : PaidEmission.Output) (lim : Vector) (b : Book) :
+    let a := assertion r bound value s.pos xs
+    let w := fun _ => PaidEmission.write r cap (output xs) s
+    (∃ c i d, run lim b (lower a) = (c,.refused i d) ∧
+      send r bound value cap xs s lim b = (c,.refused i d)) ∨
+    (∃ c d, run lim b (lower a) = (c,.done (.error d)) ∧
+      send r bound value cap xs s lim b = (c,.done (.error (.inl d)))) ∨
+    ∃ u, run lim b (lower a) = (u,.done (.ok ())) ∧
+      ((∃ c i d, run lim u (w u) = (c,.refused i d) ∧
+          send r bound value cap xs s lim b = (c,.refused i d)) ∨
+       (∃ c d, run lim u (w u) = (c,.done (.error d)) ∧
+          send r bound value cap xs s lim b = (c,.done (.error (.inr d)))) ∨
+       ∃ c t, run lim u (w u) = (c,.done (.ok t)) ∧
+          send r bound value cap xs s lim b = (c,.done (.ok t))) := by
+  dsimp only
+  cases h : run lim b (lower (assertion r bound value s.pos xs)) with
+  | mk u first =>
+    cases first with
+    | refused i d =>
+      exact Or.inl ⟨u,i,d,rfl,by simp [send,h]⟩
+    | done out =>
+      cases out with
+      | error d =>
+        exact Or.inr (Or.inl ⟨u,d,rfl,by simp [send,h]⟩)
+      | ok unitValue =>
+        cases unitValue
+        cases hw : run lim u (PaidEmission.write r cap (output xs) s) with
+        | mk v second =>
+          cases second with
+          | refused i d =>
+            exact Or.inr (Or.inr ⟨u,rfl,Or.inl ⟨v,i,d,hw,by simp [send,h,hw]⟩⟩)
+          | done out2 =>
+            cases out2 with
+            | error d =>
+              exact Or.inr (Or.inr ⟨u,rfl,Or.inr (Or.inl ⟨v,d,hw,by simp [send,h,hw]⟩)⟩)
+            | ok t =>
+              exact Or.inr (Or.inr ⟨u,rfl,Or.inr (Or.inr ⟨v,t,hw,by simp [send,h,hw]⟩)⟩)
+
 def word : Emission.Plan := .word ⟨false,false⟩ 8 7
 def frame : List (Occurrences.Item Emission.Plan) :=
   [⟨some 4,some 0,0,8,.skip 1 0⟩,⟨some 4,some 1,8,16,.keep word⟩]

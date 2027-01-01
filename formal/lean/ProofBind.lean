@@ -1,5 +1,6 @@
 import Found
 import ExitSchedule
+import PaidEmission
 
 namespace ProofBind
 open Verdict Located Reached MatchInputs
@@ -53,6 +54,68 @@ theorem correct (e : Env V) (send : Bool) (id : String) (t : Vocabulary.Tree)
       ExitTests.run (Found.mathematical (e.input send i facts) (e.spec send i facts)) false f =
         .ok true :=
   Found.approved _ _ _ (e.correct _ _ _) _ _ _ valid
+
+theorem once (e : Env V) (send : Bool) (id : String)
+    (f : ExitTests.Formula) (facts : C2Gate.Facts)
+    (owner : Located.Site) (cap : Nat) (plan : Emission.Plan)
+    (s t : PaidEmission.Output) (lim : Budget.Vector)
+    (b c : Budget.Book) :
+    let q := rule e send id f facts
+    let fees := bill (sites q)
+    ((match run lim b (lower q) with
+     | (u, Exit.refused i d) => (u, Exit.refused i d)
+     | (u, Exit.done (.error d)) => (u, Exit.done (.error (.inl d)))
+     | (u, Exit.done (.ok ())) =>
+       match run lim u (PaidEmission.write owner cap plan s) with
+       | (v, Exit.refused i d) => (v, Exit.refused i d)
+       | (v, Exit.done (.error d)) => (v, Exit.done (.error (.inr d)))
+       | (v, Exit.done (.ok t')) => (v, Exit.done (.ok t'))) :
+        Budget.Book × Exit PaidEmission.Output (Sum Verdict.Fault Dispatch.Stop)) =
+      (c, Exit.done (.ok t)) ↔
+    (∀ d, Prefixes.required b fees d ≤ lim d) ∧
+    result q = .ok () ∧
+    ∃ ticks, PaidEmission.Written owner cap plan s t ticks ∧
+      (∀ d, Prefixes.required (Prefixes.finish b fees)
+        (ticks.map Tick.cost) d ≤ lim d) ∧
+      Prefixes.finish (Prefixes.finish b fees)
+        (ticks.map Tick.cost) = c := by
+  dsimp only
+  constructor
+  · intro ok
+    cases h : run lim b (lower (rule e send id f facts)) with
+    | mk u first =>
+      cases first with
+      | refused i d => simp [h] at ok
+      | done out =>
+        cases out with
+        | error d => simp [h] at ok
+        | ok unitValue =>
+          cases unitValue
+          obtain ⟨fits,uEq,pass⟩ := (Verdict.complete _ _ _ _ _).mp h
+          subst uEq
+          simp only [h] at ok
+          cases hw : run lim (Prefixes.finish b
+              (bill (sites (rule e send id f facts))))
+              (PaidEmission.write owner cap plan s) with
+          | mk v second =>
+            cases second with
+            | refused i d => simp [hw] at ok
+            | done out =>
+              cases out with
+              | error d => simp [hw] at ok
+              | ok t' =>
+                simp only [hw,Prod.mk.injEq,Exit.done.injEq,Except.ok.injEq] at ok
+                obtain ⟨rfl,rfl⟩ := ok
+                exact ⟨fits,pass,(PaidEmission.paid _ _ _ _ _ _ _ _).mp hw⟩
+  · rintro ⟨fits,pass,ticks,w⟩
+    have first : run lim b (lower (rule e send id f facts)) =
+        (Prefixes.finish b (bill (sites (rule e send id f facts))),Exit.done (.ok ())) :=
+      (Verdict.complete _ _ _ _ _).mpr ⟨fits,rfl,pass⟩
+    have sent : run lim (Prefixes.finish b
+        (bill (sites (rule e send id f facts))))
+        (PaidEmission.write owner cap plan s) = (c,Exit.done (.ok t)) :=
+      (PaidEmission.paid _ _ _ _ _ _ _ _).mpr ⟨ticks,w⟩
+    simp only [first,sent]
 
 theorem upper (a : Input V) (sp : Spec V) (ok : Correct a sp) (i : Site)
     (x : List Expressions.Child) (m : Checked) (n : Nat) (ps : List Site) (w : Site)

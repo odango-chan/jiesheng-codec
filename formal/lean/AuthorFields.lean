@@ -134,6 +134,68 @@ theorem structural (env : Environment) (gs : List Nat) (xs : List Intent)
   rw [bodyOK]
   exact ordered env xs h
 
+theorem product_gate (fs : List Field) (gs : List Nat) :
+    (body fs gs (groupIds (collect fs)) (some true) []).isSome = true ↔
+      ready fs gs = true ∧ (groupIds (collect fs)).Nodup := by
+  unfold body
+  by_cases ok : ready fs gs = true ∧
+      paired (groupIds (collect fs)) (groupIds (collect fs)) = true
+  · rw [if_pos ok]
+    have hp := (paired_exact _ _).mp ok.2
+    simp only [Headers.read,Option.isSome_some,true_iff]
+    exact ⟨ok.1,hp.1⟩
+  · rw [if_neg ok]
+    simp only [Option.isSome_none,Bool.false_eq_true,false_iff,not_and]
+    intro host real
+    exact ok ⟨host,(paired_exact _ _).mpr ⟨real,fun _ => Iff.rfl⟩⟩
+
+theorem sequence_write_unique (env : Environment) (xs ys : List Intent)
+    (h : ∀ x ∈ xs, Legal env x)
+    (hs : sequence env (xs.map (write env)) = some ys) : ys = xs := by
+  induction xs generalizing ys with
+  | nil =>
+    simp [sequence] at hs
+    exact hs
+  | cons x xs ih =>
+    have head := round env x (h x (by simp))
+    simp only [List.map_cons,sequence,head,Option.bind_some] at hs
+    cases ht : sequence env (xs.map (write env)) with
+    | none => simp [ht] at hs
+    | some zs =>
+      simp only [ht,Option.map_some,Option.some.injEq] at hs
+      have tail := ih zs (fun y hy => h y (List.mem_cons_of_mem _ hy)) ht
+      rw [← hs,tail]
+
+theorem product_exact (env : Environment) (gs : List Nat) (xs ys : List Intent)
+    (h : ∀ x ∈ xs, Legal env x) :
+    product env gs (xs.map (write env)) = some ys ↔
+      ys = xs ∧ ready (xs.map Intent.field) gs = true ∧
+        (groupIds (collect (xs.map Intent.field))).Nodup := by
+  have same : (xs.map (write env)).map Member.field = xs.map Intent.field := by
+    rw [List.map_map]
+    rfl
+  constructor
+  · intro hp
+    unfold product at hp
+    rw [same] at hp
+    dsimp only at hp
+    by_cases gate : (body (xs.map Intent.field) gs
+        (groupIds (collect (xs.map Intent.field))) (some true) []).isSome = true
+    · rw [if_pos gate] at hp
+      have hg := (product_gate _ _).mp gate
+      have hy := sequence_write_unique env xs ys h hp
+      exact ⟨hy,hg.1,hg.2⟩
+    · rw [if_neg gate] at hp
+      contradiction
+  · rintro ⟨hy,host,real⟩
+    subst ys
+    have gate := (product_gate _ _).mpr ⟨host,real⟩
+    unfold product
+    rw [same]
+    dsimp only
+    rw [if_pos gate]
+    exact ordered env xs h
+
 theorem no_direct_list_arm (env : Environment) (m : Member) (g : Nat)
     (group : m.field.role = .arm g) (rep : m.term.site = .repeated) : read env m = none := by
   simp [read,group,rep,compatible]
