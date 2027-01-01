@@ -80,7 +80,7 @@ def evidence(m,f):
 def inventory():
     assert mode=='reference'
     rows={}
-    for file in (root/'source').glob('*.proto'):
+    for file in (root/'source'/'nas.proto',root/'source'/'nas_ies.proto'):
         owner=None
         for i,line in enumerate(file.read_text().splitlines(),1):
             if line.startswith('message '):
