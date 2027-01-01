@@ -172,6 +172,57 @@ theorem read_root_of_transfer (lim : Vector) (maxPos j p n : Nat)
   · rw [posCap]
     exact halign
 
+theorem slice_write (base w : Bytes) (p n : Nat) (x : List Bool)
+    (hlen : x.length = n) (hfit : p+n ≤ base.length*8)
+    (hstream : stream w = (stream base).take p ++
+      (x ++ (stream base).drop (p+x.length))) :
+    slice w p n = x := by
+  unfold slice
+  rw [hstream]
+  have hbase : p ≤ (stream base).length := by
+    unfold stream
+    rw [view_size]
+    omega
+  have htakeLen : ((stream base).take p).length = p := by
+    rw [List.length_take,Nat.min_eq_left hbase]
+  rw [List.drop_append_of_le_length (by omega),
+    List.drop_eq_nil_of_le (by omega)]
+  simp only [List.nil_append]
+  rw [List.take_append_of_le_length (by omega),
+    List.take_of_length_le (by omega)]
+
+theorem write_root_slice (lim : Vector) (maxPos i p n : Nat)
+    (base : Bytes) (x : List Bool) (w : Bytes)
+    (hfit : p+n ≤ base.length*8)
+    (hw : WriteRoot lim maxPos i p n base x w) :
+    slice w p n = x := by
+  obtain ⟨hlen,t,xs,runEq,wEq⟩ := hw
+  obtain ⟨spec,_,_⟩ := (root lim maxPos (fun _ => .write x) (.field i)
+    (start base p n) t xs).mp runEq
+  have tx : transfer lim maxPos i (.write x) (start base p n) t xs := by
+    simpa [build,ports,Denotation.spec] using spec
+  unfold transfer at tx
+  obtain ⟨fit,paid,content,eq,ev⟩ := tx
+  have hstream : stream w = (stream base).take p ++
+      (x ++ (stream base).drop (p+x.length)) := by
+    rw [← wEq]
+    exact content.2
+  exact slice_write base w p n x hlen hfit hstream
+
+theorem read_root_value (lim : Vector) (maxPos j p n : Nat)
+    (w : Bytes) (x : List Bool)
+    (hw : ReadRoot lim maxPos j p n w x) :
+    x = PlacementProof.readBitsLoop (stream w) p n := by
+  obtain ⟨hlen,t,xs,runEq,xEq⟩ := hw
+  obtain ⟨spec,_,_⟩ := (root lim maxPos (fun _ => .read n) (.field j)
+    (start w p n) t xs).mp runEq
+  have tx : transfer lim maxPos j (.read n) (start w p n) t xs := by
+    simpa [build,ports,Denotation.spec] using spec
+  unfold transfer at tx
+  obtain ⟨fit,paid,content,eq,ev⟩ := tx
+  rw [← xEq]
+  exact content.2
+
 theorem failure (lim : Vector) (p : Node View) (s : State View Book)
     (d : Fault) (b : Book) (xs : List Event)
     (bad : run (Transaction.plan [eval lim p] Fault.trailing) s = .fail d b xs) :
