@@ -156,6 +156,10 @@ jobs:
           python -B "$TESTS/option_trials.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
       - name: Reverse audit existing NAS options and recover disposable descriptors
         run: python -B "$TESTS/reverse_options.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - name: Compile the review copy without SEND and compare isolated Python bindings
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/without_send.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
