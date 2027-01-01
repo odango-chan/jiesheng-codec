@@ -1459,3 +1459,121 @@ theorem field_delegate_of_link (s : Authoring) (items : List OptionTrees.Item)
   unfold ClosureProgram.field
   dsimp only [toInput]
   simp [hfit,hext,hlink]
+
+def requestsWithDelegates (s : Authoring) (delegates : List DelegateDecl) :
+    List OptionTrees.Request :=
+  requests s ++ delegates.flatMap delegateRequests
+
+theorem delegateRequests_owner (x : DelegateDecl) :
+    ∀ r ∈ delegateRequests x, r.owner = x.owner := by
+  intro r hr
+  simp [delegateRequests] at hr
+  rcases hr with rfl | rfl <;> rfl
+
+theorem requests_filter_other_none (s : Authoring) (owner : Nat)
+    (hu : FieldsUnowned s)
+    (hfield : owner ∈ fieldIds s)
+    (hdisj : ∀ y ∈ s.intents, y.field.id ≠ owner) :
+    (requests s).filter (fun r => decide (r.owner = owner)) = [] := by
+  unfold requests
+  rw [List.filter_append]
+  have hhead : s.declarationRequests.filter
+      (fun r => decide (r.owner = owner)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro r hr htrue
+    have howner : r.owner = owner := of_decide_eq_true htrue
+    exact hu r hr (by rw [howner]; exact hfield)
+  rw [hhead,List.nil_append,List.filter_flatMap]
+  rw [List.flatMap_eq_nil_iff]
+  intro y hy
+  rw [List.filter_eq_nil_iff]
+  intro r hr htrue
+  have hro := intentRequests_owner s y r hr
+  have : y.field.id = owner := by
+    rw [← hro]
+    exact of_decide_eq_true htrue
+  exact (hdisj y hy) this
+
+theorem byOwner_delegate_items (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item) (x : DelegateDecl) (hx : x ∈ delegates)
+    (hnd : delegates.Nodup)
+    (huniq : ∀ y ∈ delegates, y.owner = x.owner → y = x)
+    (hfield : x.owner ∈ fieldIds s)
+    (hu : FieldsUnowned s)
+    (hdisj : ∀ y ∈ s.intents, y.field.id ≠ x.owner)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
+    (hdel : Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+      x.file x.delegateSpelling = [.delegate])
+    (hframe : Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+      x.file x.frameSpelling = [.frame])
+    (howner : (s.sites x.owner).owner = x.owner) :
+    NativeFields.byOwner (s.sites x.owner) items =
+      [delegateAtomItem x,frameAtomItem x] := by
+  have hfull := hv.2.2.2.1
+  have hfilt := binds_filter_owner hfull x.owner
+  have hbase := requests_filter_other_none s x.owner hu hfield hdisj
+  have hsingle := flatMap_eq_single delegates x
+    (fun y => List.filter (fun r => decide (r.owner = x.owner))
+      (delegateRequests y)) hnd hx
+  have hzero : ∀ y ∈ delegates, y ≠ x →
+      List.filter (fun r => decide (r.owner = x.owner)) (delegateRequests y) = [] := by
+    intro y hy hne
+    rw [List.filter_eq_nil_iff]
+    intro r hr htrue
+    have hro := delegateRequests_owner y r hr
+    have heq : y.owner = x.owner := by
+      rw [← hro]
+      exact of_decide_eq_true htrue
+    exact hne (huniq y hy heq)
+  have hdelFilter : List.filter (fun r => decide (r.owner = x.owner))
+      (delegateRequests x) = delegateRequests x := by
+    apply List.filter_eq_self.mpr
+    intro r hr
+    rw [delegateRequests_owner x r hr]
+    simp
+  have hreq : (requestsWithDelegates s delegates).filter
+      (fun r => decide (r.owner = x.owner)) = delegateRequests x := by
+    unfold requestsWithDelegates
+    rw [List.filter_append,hbase,List.nil_append,List.filter_flatMap,hsingle hzero]
+    exact hdelFilter
+  rw [hreq] at hfilt
+  have hb1 := (OptionGroups.binding_exact _ _ _).mp hfilt
+  have hb2 := delegateRequests_bind _ x hdel hframe
+  have heq := Option.some.inj (hb1.symm.trans hb2)
+  simpa [NativeFields.byOwner,howner] using heq
+
+theorem field_delegate_of_valid (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item) (x : DelegateDecl) (hx : x ∈ delegates)
+    (hnd : delegates.Nodup)
+    (huniq : ∀ y ∈ delegates, y.owner = x.owner → y = x)
+    (hfield : x.owner ∈ fieldIds s)
+    (hu : FieldsUnowned s)
+    (hdisj : ∀ y ∈ s.intents, y.field.id ≠ x.owner)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
+    (hdel : Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+      x.file x.delegateSpelling = [.delegate])
+    (hframeSpell : Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+      x.file x.frameSpelling = [.frame])
+    (hsiteOwner : (s.sites x.owner).owner = x.owner)
+    (f : MessageSlots.Field) (hfid : f.id = x.owner)
+    (hfit : ClosureProgram.fits f (s.sites f.id) = true)
+    (hext : s.externalUse f.id = some x.use)
+    (hsite : (s.sites f.id).site = .singular ∧
+      (s.sites f.id).carrier = x.use.carrier ∧
+      DelegateRules.Operation.decode ∈ x.use.required)
+    (hframe : ∃ ys, x.frameTree = .node ys ∧
+      FrameRules.load (s.sites f.id).here s.environment.depth ys =
+        some (FrameRules.Parameters.mk .rest none none none none))
+    (hresolve : DelegateRules.resolve s.contracts x.use = some c) :
+    ∃ c : DelegateRules.Contract,
+      ClosureProgram.field (toInput s) items f = some (.delegated c) := by
+  have hby := byOwner_delegate_items s delegates items x hx hnd huniq hfield hu hdisj
+    hv hdel hframeSpell hsiteOwner
+  refine ⟨c,?_⟩
+  have hby' : NativeFields.byOwner (s.sites f.id) items =
+      [delegateAtomItem x,frameAtomItem x] := by
+    rw [hfid]
+    exact hby
+  exact field_delegate_of_link s items f x c hfit hext hby' hsite hframe hresolve
