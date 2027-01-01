@@ -62,6 +62,7 @@ def inventory():
     for k in starts:
         walk(k, k, ())
     assert stats['all_paths'] == 10950
+    assert (stats['residual_paths'],stats['vlan_paths']) == (152,136)
     assert {(r['owner'], r['group'], r['arm']) for r in evidence} == unresolved | vlan
     save('choice-reach', evidence)
     return evidence
@@ -136,6 +137,8 @@ def vlan_cases():
             dei = bool(octet & 1) if not ext or octet & 16 else None
             state = tuple(getattr(y, field).value if y.HasField(field) else None for field in ('pcp','dei'))
             assert state == (pcp, dei)
+            if ext and octet in (0,16,17,32):
+                assert state == {0:(None,None),16:(None,False),17:(None,True),32:(0,None)}[octet]
             domain.add(state)
             canonical = 0
             for field, shift, flag in shifts:
@@ -153,6 +156,7 @@ def vlan_cases():
                 stats['vlan_wrong_presence'] += 1
                 stats['vlan_wrong_bytes'] += int(bool(octet & 1))
         assert len(domain) == (27 if ext else 16)
+    assert (stats['vlan_headers'], stats['vlan_canonical']) == (1024, 86)
     assert (stats['vlan_wrong_presence'], stats['vlan_wrong_bytes']) == (256, 128)
 
 def identity():
@@ -289,6 +293,7 @@ def remote(examples):
     save('remote-domains', snapshots)
     assert [stats['remote_'+k] for k in ('reserved','undefined','non_ipv4_flags',
                                          'mobile_format_one','sample')] == [352,20,84,16,40]
+    return snapshots
 
 def payload():
     # Type at the containing message, not at a preceding arbitrary offset.
@@ -320,6 +325,19 @@ def payload():
             assert selected(y.payload_container, 'content', 'payload_content').payload_content == raw
             stats['opaque_shapes'] += 1
     assert stats['opaque_shapes'] == 26
+    # A missing type is a third state. Neither reserved zero nor raw bytes
+    # determine the discriminant, even if PB round-trips the fragment.
+    sample = b'\x01\x00\x00'
+    x = b.messages.RegistrationRequest()
+    x.payload_container.payload_content = sample
+    assert not x.HasField('payload_container_type')
+    x.payload_container_type.payload_container_type_value = 0
+    assert x.payload_container_type.HasField('payload_container_type_value')
+    assert x.payload_container_type.payload_container_type_value not in opaque
+    for code in (10,15):
+        x.payload_container_type.payload_container_type_value = code
+        assert direct(ies.PayloadContainer)[code] != selected(
+            x.payload_container, 'content', 'payload_content').WhichOneof('content')
 
 
 def epco():
@@ -457,17 +475,79 @@ def open_cases():
             x.unknown.contents.value = raw[2:]
             y = selected(x,'value','unknown')
             assert frames(y.unknown.parameter_type,1,y.unknown.contents.value) == raw
+    assert stats['aa_known_full'] == 6
     assert [stats['aa_unlisted_'+str(i)] for i in range(3)] == [112,107,15]
     assert stats['aa_reserved'] == stats['aa_pending'] == 8
+
+
+
+def cross_check(remote_rows):
+    # Compare the finite historical truth sets AFTER generating the examples.
+    # Only the ten specified archive rows are read. No parser for a rule language.
+    prior = {(r['choice'].split('.')[0],r['member']):r for r in read_rows(archive/'choices-v8.csv')}
+    comparisons = []
+    for k,g,arm in sorted(unresolved):
+        actual = set()
+        if k == 'FiveGsMobileIdentity':
+            actual = {3,5}
+        elif k == 'SuciIdentity':
+            actual = {1,2,3}
+        elif k == 'SuciImsiContent':
+            actual = {1,2,12,13,14,15}
+        elif k == 'RemoteUeId':
+            actual = {r['id_header'] for r in remote_rows if r['id_arm']==arm}
+        elif k == 'RemoteUeProtocolAndAddressInformation':
+            actual = {r['address_header'] for r in remote_rows if r['ipv4_arm']==arm}
+        else:
+            continue
+        row = prior[k,arm]
+        terms = dict(t.split('=') for t in row['predicate'].split('&'))
+        field, = [name for name in terms if name == row['selector'].split('.')[-1]]
+        base = {int(v) for v in terms.pop(field).split('|')}
+        if k == 'RemoteUeId':
+            formats = terms.pop('remote_ue_id_format','0|1')
+            expected = {t+8*int(f) for t in base for f in formats.split('|')}
+        elif k == 'RemoteUeProtocolAndAddressInformation':
+            udp = int(terms.pop('udp_port_range_for_ipv4_indicator'))
+            tcp = int(terms.pop('tcp_port_range_for_ipv4_indicator'))
+            expected = {t+16*udp+8*tcp for t in base}
+        else:
+            expected = base
+        assert not terms and actual == expected and len(actual) == int(row['hits'])
+        comparisons.append(dict(owner=k,arm=arm,source=row['selector'],
+                                predicate=row['predicate'],headers=sorted(actual)))
+    assert len(comparisons) == 10
+    save('choice-domains',comparisons)
+    # Raw code cannot be recovered from an arm shared by several keys.
+    # Conversely PB can carry an inconsistent code and a valid oneof.
+    for cls,field,group,arm,codes in [
+            (ies.FiveGsMobileIdentity,'type_of_identity','identity','imei_or_imeisv',(3,5,1)),
+            (ies.SuciImsiContent,'protection_scheme_id','scheme_output','encrypted_scheme_output',(1,2,0))]:
+        same = []
+        for code in codes:
+            x = cls()
+            setattr(x,field,code)
+            if cls == ies.SuciImsiContent:
+                setattr(x,arm,b'\x01')
+            else:
+                getattr(x,arm).identity_digits = b'\x21'
+            y = selected(x,group,arm)
+            assert y.HasField(field) and getattr(y,field) == code
+            y.ClearField(field)
+            same.append(y.SerializeToString())
+        assert len(set(same)) == 1
+        assert codes[-1] in direct(cls) and direct(cls)[codes[-1]] != arm
+        stats['noninvertible_arms'] += 1
 
 
 def main():
     paths = inventory()
     vlan_cases()
-    remote(identity())
+    headers = remote(identity())
     payload()
     epco()
     open_cases()
+    cross_check(headers)
     assert (unresolved | vlan) <= touched, (unresolved | vlan)-touched
     # Historical linkage happens after the probes, never as a lookup for encoding.
     previous = read_rows(archive/'choice-open-v8.csv')
