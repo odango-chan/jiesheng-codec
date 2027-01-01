@@ -57,11 +57,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `b253e295`: 281 tests in debug and 281 in release.
-  - `budget` 10, `call` 12, `descriptor` 231, `error` 7, `records` 13, `value` 8.
+- Local Rust 1.101.0 on code candidate `6f627911`: 282 tests in debug and 282 in release.
+  - `budget` 10, `call` 12, `descriptor` 232, `error` 7, `records` 13, `value` 8.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `b253e295`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `6f627911`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -167,6 +167,8 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 Real upstream and authoring NAS descriptors are read and typed options are retained. Batch 06 NAS execution is not admitted: constructor coverage is still partial. Admitted execution currently includes C1 constraints/enums/bitstrings, C3 prefix/fixed frames, REF-backed LENGTH octets (OCTETS/BITS, including guarded bytes), fixed-body message LENGTH, fixed-length REST octets and fixed-body REST message calls with fixed suffix reserves, C4 inline CASE and fact/prefix tables with masks/policy/EMPTY/RECEIVE_ONLY/framed-SKIP, static VALUE row frames, multi-column REF fact keys and prefix Unique masks, C5 directional/mixed Boolean EQ/LT guards, C6 repeated scalar lists with fixed/prefix/FIELD_REF/marker/END termination, SIZE, ALLOW_EMPTY, enum WIRE_VALUE mappings, matching INTEGER/BOOLEAN element constraints and admitted element LAYOUT byte/bit order, C7 atomic groups, C8 fixed/prefixed calls, C9 fixed octets and A-F2 scalar span asserts, plus C2 recursive/mixed EQ/LT checks and scalar-list FOLLOWED_BY/ADJACENT_PAIRS. Section 9 lists the remaining gaps. The current Presence audit wording is 691 explicit additions and 406 retained implicit exceptions (raw descriptor statistics are separate); the Rust profile projection has not been recomputed. Earlier 638/459 projections remain historical evidence only. Diagnostic preflight on the 58 generated entries is recorded in [nas-preflight/README.md](nas-preflight/README.md): on candidate `d3de5920`, all 58 fail Load at the root because the generated NAS messages carry NAS native metadata and no Codec-language projection; 0 Decode/Encode attempts. The linked matrix gives the static C1–C11 potential. This is not batch 06 validation.
 
 - 05 C11 static dispatch: constant key1 over ENTRY A/B binds root .pdstat.A and round-trips AA in13/13 steps; two matching priority rows reject InvalidSource at profile.DISPATCH.TABLE; ROOT+DISPATCH rejects at profile.ROOT; MEMBER rows reject profile.DISPATCH.ENTRY; PEEK keys and no-match constants reject. Key9 with OTHERWISE ENTRY A binds root .pdstat.A.
+
+- 03a initial native NAS metadata stage: `core::nas_library` recognizes the fixed native extension family, validates MODULE 2.4.0 and Registry v8, extracts MESSAGE identity/direction/type/EPD and M/O/C/COMPONENT field parameters with source spans, and is called by Load only for native MESSAGE roots. Real AuthenticationReject/Request metadata tests pass. Rule expansion into CoreSyntax/Checked IR remains absent, so 03c is not yet met and 58-root Load remains 0/58.
 
 ## 8. Dependencies, provenance and proof
 
