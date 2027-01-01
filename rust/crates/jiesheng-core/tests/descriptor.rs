@@ -16767,3 +16767,112 @@ fn nas_remote_ue_report_rejects_counted_variable_repeated_records() {
         "ca.protocol.nas.v1.RemoteUeReport.remote_ue_context_connected"
     );
 }
+
+#[test]
+fn nas_real_relay_key_accept_round_trips_fixed_bytes_and_rest_tail() {
+    let bytes = nas_entry_descriptor("RelayKeyAccept");
+    let mut store = PlanStore::default();
+    let plan = store
+        .load(
+            "RelayKeyAccept.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap();
+    let root = plan
+        .contract
+        .message("ca.protocol.nas.v1.RelayKeyAccept")
+        .unwrap();
+    let epd = root.fields[0].id;
+    let security = root.fields[1].id;
+    let spare = root.fields[2].id;
+    let code = root.fields[3].id;
+    let prti = plan
+        .contract
+        .message("ca.protocol.nas.v1.ProSeRelayTransactionIdentity")
+        .unwrap()
+        .fields[0]
+        .id;
+    let response = plan
+        .contract
+        .message("ca.protocol.nas.v1.RelayKeyResponseParameters")
+        .unwrap();
+    let key = response
+        .fields
+        .iter()
+        .find(|f| f.name == "key_knr_prose")
+        .unwrap()
+        .id;
+    let nonce = response
+        .fields
+        .iter()
+        .find(|f| f.name == "nonce_2")
+        .unwrap()
+        .id;
+    let cp = response
+        .fields
+        .iter()
+        .find(|f| f.name == "cp_pruk_id")
+        .unwrap()
+        .id;
+    let epd_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.ExtendedProtocolDiscriminator")
+        .unwrap()
+        .id;
+    let security_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.SecurityHeaderType")
+        .unwrap()
+        .id;
+    let message_type_enum = plan
+        .contract
+        .enum_by_name("ca.protocol.nas.v1.Nas5gmmMessageType")
+        .unwrap()
+        .id;
+    let limits = roomy_call(bytes.len());
+    let mut wire = vec![0x7E, 0x00, 0x6A, 0x05, 0x00, 0x31];
+    wire.extend(std::iter::repeat_n(0xAA, 32));
+    wire.extend(std::iter::repeat_n(0xBB, 16));
+    wire.push(0xCC);
+
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(key),
+        Some(&Presence::Present(Value::Bytes(vec![0xAA; 32])))
+    );
+    assert_eq!(
+        fields.get(nonce),
+        Some(&Presence::Present(Value::Bytes(vec![0xBB; 16])))
+    );
+    assert_eq!(
+        fields.get(cp),
+        Some(&Presence::Present(Value::Bytes(vec![0xCC])))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(epd, Value::enum_number(epd_enum, 126));
+    input.insert(security, Value::enum_number(security_enum, 0));
+    input.insert(spare, Value::uint(4, 0).unwrap());
+    input.insert(code, Value::enum_number(message_type_enum, 106));
+    input.insert(prti, Value::uint(8, 5).unwrap());
+    input.insert(key, Value::Bytes(vec![0xAA; 32]));
+    input.insert(nonce, Value::Bytes(vec![0xBB; 16]));
+    input.insert(cp, Value::Bytes(vec![0xCC]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+
+    let mut short = wire[..6].to_vec();
+    short[5] = 0x30;
+    short.extend(std::iter::repeat_n(0xAA, 32));
+    short.extend(std::iter::repeat_n(0xBB, 16));
+    let err = decode_plan(&plan, &short, limits).unwrap_err();
+    assert_eq!(
+        err.code,
+        Code::InvalidLength,
+        "RelayKeyResponseParameters needs its declared 49-octet minimum"
+    );
+}

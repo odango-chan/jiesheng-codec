@@ -664,6 +664,19 @@ fn nested_structured_body(
     contract: &SourceContract,
     wrapper: &ContractField,
 ) -> Option<CheckedNode> {
+    enum Piece {
+        Scalar {
+            start: u64,
+            width: u64,
+            spec: PrimitiveSpec,
+            optional: bool,
+        },
+        Bytes {
+            start: u64,
+            ocutets: u64,
+            spec: OctetStringSpec,
+        },
+    }
     let TypeRef::Message(message_id) = wrapper.type_ref? else {
         return None;
     };
@@ -676,6 +689,7 @@ fn nested_structured_body(
     let source = find_message(&file.messages, &message.full_name)?;
     let mut entries = Vec::new();
     let mut repeated = None;
+    let mut tail_bytes = None;
     let mut seen_repeated = false;
     for source_field in source
         .fields
@@ -687,7 +701,7 @@ fn nested_structured_body(
             .iter()
             .find(|candidate| candidate.number == source_field.number)?;
         if source_field.label == crate::descriptor::Label::Repeated {
-            if seen_repeated || contract_field.kind != FieldKind::Message {
+            if seen_repeated || tail_bytes.is_some() || contract_field.kind != FieldKind::Message {
                 return None;
             }
             seen_repeated = true;
@@ -709,6 +723,16 @@ fn nested_structured_body(
         }
         let (component_option, optional) = selected?;
         let component = parse_component(component_option).ok()?;
+        if contract_field.kind == FieldKind::Bytes && component.bit_width.is_none() {
+            if tail_bytes.is_some() || optional {
+                return None;
+            }
+            tail_bytes = Some(contract_field);
+            continue;
+        }
+        if tail_bytes.is_some() {
+            return None;
+        }
         let width = component.bit_width?;
         let octet = component.bit_octet?;
         let msb = component.bit_msb?;
@@ -718,36 +742,86 @@ fn nested_structured_body(
         let start = (octet - 1)
             .checked_mul(8)?
             .checked_add(8u64.checked_sub(msb)?)?;
-        let spec = primitive(contract, contract_field, width, None)?;
-        entries.push((start, width, spec, optional));
+        if contract_field.kind == FieldKind::Bytes {
+            if optional || !width.is_multiple_of(8) {
+                return None;
+            }
+            entries.push(Piece::Bytes {
+                start,
+                ocutets: width / 8,
+                spec: OctetStringSpec {
+                    field: contract_field.id,
+                    name: contract_field.full_name.clone(),
+                    octets: width / 8,
+                    rest_reserve_bits: None,
+                },
+            });
+        } else {
+            let spec = primitive(contract, contract_field, width, None)?;
+            entries.push(Piece::Scalar {
+                start,
+                width,
+                spec,
+                optional,
+            });
+        }
     }
-    entries.sort_by_key(|(start, _, _, _)| *start);
+    entries.sort_by_key(|piece| match piece {
+        Piece::Scalar { start, .. } | Piece::Bytes { start, .. } => *start,
+    });
     let mut children = Vec::new();
     let mut cursor = 0u64;
-    for (start, width, spec, optional) in entries {
-        if start != cursor {
-            return None;
-        }
-        cursor = cursor.checked_add(width)?;
-        if optional {
-            let guard = GuardSpec {
-                send: GuardExpr::General(Box::new(BoolExpr::Present(spec.field))),
-                receive: GuardExpr::Not(CheckTest {
-                    left: CheckOperand::RemainingBits,
-                    right: CheckOperand::Unsigned(width),
-                    comparison: ComparisonOp::Lt,
-                    signed: false,
-                }),
-            };
-            children.push(CheckedNode::GuardedScalar { spec, guard });
-        } else {
-            children.push(CheckedNode::Primitive(spec));
+    for piece in entries {
+        match piece {
+            Piece::Bytes {
+                start,
+                ocutets,
+                spec,
+            } => {
+                if start != cursor {
+                    return None;
+                }
+                cursor = cursor.checked_add(ocutets.checked_mul(8)?)?;
+                children.push(CheckedNode::Octets(spec));
+            }
+            Piece::Scalar {
+                start,
+                width,
+                spec,
+                optional,
+            } => {
+                if start != cursor {
+                    return None;
+                }
+                cursor = cursor.checked_add(width)?;
+                if optional {
+                    let guard = GuardSpec {
+                        send: GuardExpr::General(Box::new(BoolExpr::Present(spec.field))),
+                        receive: GuardExpr::Not(CheckTest {
+                            left: CheckOperand::RemainingBits,
+                            right: CheckOperand::Unsigned(width),
+                            comparison: ComparisonOp::Lt,
+                            signed: false,
+                        }),
+                    };
+                    children.push(CheckedNode::GuardedScalar { spec, guard });
+                } else {
+                    children.push(CheckedNode::Primitive(spec));
+                }
+            }
         }
     }
-    if let Some(contract_field) = repeated {
-        if !cursor.is_multiple_of(8) {
-            return None;
-        }
+    if !cursor.is_multiple_of(8) {
+        return None;
+    }
+    if let Some(contract_field) = tail_bytes {
+        children.push(CheckedNode::RestOctets(RestOctetsSpec {
+            field: contract_field.id,
+            name: contract_field.full_name.clone(),
+            min_octets: 0,
+            max_octets: u16::MAX as u64,
+        }));
+    } else if let Some(contract_field) = repeated {
         let Some(TypeRef::Message(child_id)) = contract_field.type_ref else {
             return None;
         };
@@ -764,7 +838,7 @@ fn nested_structured_body(
             body: Box::new(body),
         }));
     }
-    if children.is_empty() || !cursor.is_multiple_of(8) {
+    if children.is_empty() {
         return None;
     }
     Some(CheckedNode::Sequence {
