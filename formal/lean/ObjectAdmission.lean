@@ -394,6 +394,17 @@ theorem compiled_identity_resolves_source {specs : List (RowSpec ws X)}
   refine ⟨s,hs,hid,?_⟩
   simp [hs]
 
+theorem compiled_tests_exact (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : Lowering t.widths X t)
+    {j : Nat} {r : ObjectRows.Rule X}
+    (h : (compile (specsOf (X := X) a site n keys xs t ht L))[j]? = some r) :
+    ∃ s : RowSpec t.widths X, (specsOf (X := X) a site n keys xs t ht L)[j]? = some s ∧
+      r.tests = s.tests ∧
+      TableKeys.ordinary t.widths s.row.key s.row.mask = some s.tests := by
+  obtain ⟨s,hs,_,htests,_,_,_,_⟩ := compile_lookup h
+  exact ⟨s,hs,htests,s.testExact⟩
+
 theorem compiled_send_admitted (specs : List (RowSpec ws X))
     (dom : List ObjectRows.Key) (arm : Inverse.Arm)
     (evidence : ObjectRows.Key → Bool)
