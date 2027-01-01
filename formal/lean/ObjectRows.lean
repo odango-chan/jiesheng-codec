@@ -112,6 +112,40 @@ theorem lookup_exact (ws : List Nat) (rs : List (Rule X)) (fallback : Option (En
   simp only [lookup,EffectiveRow,← indexed,← missing]
   cases within ws k <;> cases first k rs <;> cases fallback <;> simp
 
+theorem lookup_malformed_iff (ws : List Nat) (rs : List (Rule X))
+    (fallback : Option (Entry X)) (k : Key) :
+    lookup ws rs fallback (some k) = .malformed ↔ within ws k = false := by
+  unfold lookup
+  by_cases h : within ws k = true
+  · simp only [h,if_true]
+    cases hf : first k rs <|> fallback <;> simp
+  · have hf : within ws k = false := by
+      cases hh : within ws k <;> simp_all
+    simp [hf]
+
+theorem lookup_miss_iff (ws : List Nat) (rs : List (Rule X))
+    (fallback : Option (Entry X)) (k : Key) :
+    lookup ws rs fallback (some k) = .miss ↔
+      within ws k = true ∧ (∀ r ∈ rs, ¬ matchesKey r.tests k) ∧
+        fallback = none := by
+  unfold lookup
+  by_cases h : within ws k = true
+  · simp only [h,if_true]
+    constructor
+    · intro hm
+      cases hfirst : first k rs with
+      | none =>
+        cases hfb : fallback with
+        | none => exact ⟨trivial,(missing rs k).mp hfirst,rfl⟩
+        | some e => simp [hfirst,hfb] at hm
+      | some v => simp [hfirst] at hm
+    · rintro ⟨_,hnone,hfb⟩
+      have hfirst := (missing rs k).mpr hnone
+      simp [hfirst,hfb]
+  · have hf : within ws k = false := by
+      cases hh : within ws k <;> simp_all
+    simp [hf]
+
 def Payload (x : X) (e : Entry X) : Prop :=
   (∃ a, e.edge.action = .value a) ∧ e.accepts x
 
@@ -214,6 +248,43 @@ theorem payload_after_choice (ws : List Nat) (rs : List (Rule X)) (fb : Option (
   · rintro ⟨⟨hd,hk,e,h,ok⟩,rel⟩
     have sel := (lookup_exact ws rs fb k e).mpr ⟨fit,h⟩
     exact ⟨hd,hk,e,h,ok,((same_row _ _ _ _ _ _ sel).mp rel).2⟩
+
+theorem send_exact (ws : List Nat) (rs : List (Rule X)) (fb : Option (Entry X))
+    (dom : List Key) (arm : Arm) (evidence : Key → Bool) (k : Key) (x : X)
+    (fit : within ws k = true) :
+    Send rs fb dom arm evidence k x ↔
+      k ∈ index (table rs fb) dom (.data arm) evidence ∧
+        ∃ e, lookup ws rs fb (some k) = .chosen e ∧ Payload x e := by
+  rw [payload_after_choice ws rs fb dom arm evidence k x fit]
+  constructor
+  · rintro ⟨hidx,rel⟩
+    have candidates' := hidx
+    rw [candidates] at candidates'
+    obtain ⟨_,_,e,he,_⟩ := candidates'
+    have hit := (lookup_exact ws rs fb k e).mpr ⟨fit,he⟩
+    exact ⟨hidx,e,hit,(same_row ws rs fb k e x hit).mp rel⟩
+  · rintro ⟨hidx,e,hit,pay⟩
+    exact ⟨hidx,(same_row ws rs fb k e x hit).mpr pay⟩
+
+theorem object_correspondence (ws : List Nat) (rs : List (Rule X))
+    (fb : Option (Entry X)) (dom : List Key) (arm : Arm)
+    (evidence : Key → Bool) :
+    (∀ k, lookup ws rs fb (some k) = .malformed ↔ within ws k = false) ∧
+    (∀ k, lookup ws rs fb (some k) = .miss ↔
+      within ws k = true ∧ (∀ r ∈ rs, ¬ matchesKey r.tests k) ∧ fb = none) ∧
+    (∀ k e, lookup ws rs fb (some k) = .chosen e ↔
+      within ws k = true ∧ EffectiveRow rs fb k e) ∧
+    (∀ k x, within ws k = true →
+      (Send rs fb dom arm evidence k x ↔
+        k ∈ index (table rs fb) dom (.data arm) evidence ∧
+          ∃ e, lookup ws rs fb (some k) = .chosen e ∧ Payload x e)) ∧
+    (∀ k inv n left edge,
+      (Forward.forward (table rs fb) k inv n).result = .handoff k edge left ↔
+        (∃ e, EffectiveRow rs fb k e ∧ e.edge = edge) ∧
+          (visits k (rs.map bare)).length + left = n) := by
+  exact ⟨lookup_malformed_iff ws rs fb,lookup_miss_iff ws rs fb,
+    lookup_exact ws rs fb,send_exact ws rs fb dom arm evidence,
+    paid_choice rs fb⟩
 
 def row (id a b : Nat) : Rule Nat :=
   ⟨[⟨a,3⟩,⟨b,3⟩],⟨id,[7,0],none,⟨.value (.member 7 4),true,5⟩,fun v => v = id⟩⟩
