@@ -3492,22 +3492,83 @@ fn lower_table_arm(
             None,
             &[],
         )?;
-        let CheckedNode::MessageCall { region_bits, .. } = &child else {
-            return Err(plan_error(
+        return match child {
+            CheckedNode::MessageCall {
+                message,
+                full_name,
+                region_bits,
+                rest_reserve_bits,
+                body,
+            } => Ok(TableArmSpec::Message {
+                field: contract_field.id,
+                name: contract_field.full_name.clone(),
+                width: region_bits,
+                body: Box::new(CheckedNode::MessageCall {
+                    message,
+                    full_name,
+                    region_bits,
+                    rest_reserve_bits,
+                    body,
+                }),
+                plan_node: None,
+            }),
+            CheckedNode::PrefixedMessageCall {
+                prefix_bits,
+                unit_bits,
+                included_bits,
+                region_bits,
+                body,
+                ..
+            } if unit_bits == 8 && included_bits == 0 => {
+                let (min_octets, max_octets) = match region_bits {
+                    Some(bits) => {
+                        let Some(octets) = bits.checked_div(8).filter(|_| bits % 8 == 0) else {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                contract_field.full_name.clone(),
+                            ));
+                        };
+                        (octets, octets)
+                    }
+                    None => (
+                        0,
+                        if prefix_bits == 64 {
+                            u64::MAX
+                        } else {
+                            (1u64 << prefix_bits) - 1
+                        },
+                    ),
+                };
+                if min_octets > max_octets || max_octets.checked_mul(8).is_none() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                Ok(TableArmSpec::PrefixedMessage {
+                    field: contract_field.id,
+                    name: contract_field.full_name.clone(),
+                    prefix_bits,
+                    min_octets,
+                    max_octets,
+                    body,
+                    plan_node: None,
+                })
+            }
+            _ => Err(plan_error(
                 artifact,
                 budget,
                 Phase::Lower,
                 Code::UnsupportedRequiredConstruct,
                 contract_field.full_name.clone(),
-            ));
+            )),
         };
-        return Ok(TableArmSpec::Message {
-            field: contract_field.id,
-            name: contract_field.full_name.clone(),
-            width: *region_bits,
-            body: Box::new(child),
-            plan_node: None,
-        });
     }
     if contract_field.kind == FieldKind::Bytes {
         if let Some(bits) = lower_bit_string(artifact, budget, &field, source, false)? {
@@ -3827,7 +3888,11 @@ fn lower_table_choice(
         };
         if matches!(
             &spec,
-            Some(TableArmSpec::PrefixedOctets(_) | TableArmSpec::LengthOctets(_))
+            Some(
+                TableArmSpec::PrefixedOctets(_)
+                    | TableArmSpec::LengthOctets(_)
+                    | TableArmSpec::PrefixedMessage { .. }
+            )
         ) && row.frame_prefix_bits.is_some()
         {
             return Err(plan_error(
@@ -3862,7 +3927,8 @@ fn lower_table_choice(
             }
         }
         let body_fields = match &spec {
-            Some(TableArmSpec::Message { body, .. }) => {
+            Some(TableArmSpec::Message { body, .. })
+            | Some(TableArmSpec::PrefixedMessage { body, .. }) => {
                 let mut fields = Vec::new();
                 collect_checked_fields(body, &mut fields);
                 fields

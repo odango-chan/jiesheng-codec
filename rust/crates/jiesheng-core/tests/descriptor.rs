@@ -16006,11 +16006,11 @@ message ChildB { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) 
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "body");
-    let variable = source.replace(
+    let unequal = source.replace(
         r#"ChildA a = 2 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }]"#,
         r#"ChildA a = 2 [(codec.FRAME) = { PREFIX_BITS: 8 }]"#,
     );
-    let variable_bytes = compile_authoring(&variable);
+    let variable_bytes = compile_authoring(&unequal);
     let error = PlanStore::default()
         .load(
             "message-arm-variable.pb",
@@ -16020,7 +16020,197 @@ message ChildB { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) 
         )
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
-    assert_eq!(error.path, "pmltpm.Outer.a");
+    assert_eq!(error.path, "pmltpm.Outer.b");
+}
+
+#[test]
+fn c4_prefix_framed_message_arms_support_nested_choice() {
+    let source = r#"syntax = "proto3";
+package pmx;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pmx.Outer"
+  SET: {
+    NAME: "msgs" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 2 MEMBER: 3 }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "msgs" KEY: { REF: "key" } };
+    ChildA a = 2 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+    ChildB b = 3 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+  }
+}
+message ChildA {
+  option (codec.SEQUENCE) = true;
+  oneof pick {
+    option (codec.CHOICE) = { BIT_WIDTH: 4 };
+    uint32 x = 1 [(codec.CASE) = 1, (codec.BITS) = 8];
+    uint32 y = 2 [(codec.CASE) = 2, (codec.BITS) = 8];
+  }
+}
+message ChildB {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmx.Outer").unwrap();
+    let child_a = plan.contract.message("pmx.ChildA").unwrap();
+    let child_b = plan.contract.message("pmx.ChildB").unwrap();
+    let key = outer.fields[0].id;
+    let (x, y) = (child_a.fields[0].id, child_a.fields[1].id);
+    let b_value = child_b.fields[0].id;
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x01, 0x1A], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(x),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0x1A
+        }))
+    );
+    assert_eq!(fields.get(y), None);
+    assert_eq!(fields.get(b_value), None);
+
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b_value),
+        Some(&Presence::Present(Value::UInt {
+            width: 8,
+            value: 0xAA
+        }))
+    );
+    assert_eq!(fields.get(x), None);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(x, Value::uint(8, 0x1A).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x01, 0x1A]);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 2).unwrap());
+    input.insert(b_value, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0xAA]);
+
+    let mut crossed = EncodeInput::new();
+    crossed.insert(key, Value::uint(8, 1).unwrap());
+    crossed.insert(b_value, Value::uint(8, 0xAA).unwrap());
+    let error = encode_plan(&plan, &crossed, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+
+    let unequal = source.replace(
+        "uint32 value = 1 [(codec.BITS) = 8];",
+        "uint32 value = 1 [(codec.BITS) = 16];",
+    );
+    let bytes = compile_authoring(&unequal);
+    let error = PlanStore::default()
+        .load(
+            "unequal-prefixed-message-arm.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
+#[test]
+fn c4_prefix_framed_message_arms_round_trip_heterogeneous_child_lengths() {
+    let source = r#"syntax = "proto3";
+package pmx;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pmx.Outer"
+  SET: {
+    NAME: "msgs" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 }
+    ROW: { ID: "b" KEY: 2 MEMBER: 3 }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "msgs" KEY: { REF: "key" } };
+    ChildA a = 2 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+    ChildB b = 3 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+  }
+}
+message ChildA {
+  option (codec.SEQUENCE) = true;
+  bytes payload = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+message ChildB {
+  option (codec.SEQUENCE) = true;
+  bytes payload = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pmx.Outer").unwrap();
+    let child_a = plan.contract.message("pmx.ChildA").unwrap();
+    let child_b = plan.contract.message("pmx.ChildB").unwrap();
+    let (key, a_payload, b_payload) = (
+        outer.fields[0].id,
+        child_a.fields[0].id,
+        child_b.fields[0].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a_payload),
+        Some(&Presence::Present(Value::Bytes(vec![0xAA])))
+    );
+    assert_eq!(fields.get(b_payload), None);
+
+    let decoded = decode_plan(&plan, &[0x02, 0x03, 0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b_payload),
+        Some(&Presence::Present(Value::Bytes(vec![0xAA, 0xBB])))
+    );
+    assert_eq!(fields.get(a_payload), None);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(a_payload, Value::Bytes(vec![0xAA]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0x01, 0xAA]);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 2).unwrap());
+    input.insert(b_payload, Value::Bytes(vec![0xAA, 0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x03, 0x02, 0xAA, 0xBB]);
+
+    let mut crossed = EncodeInput::new();
+    crossed.insert(key, Value::uint(8, 1).unwrap());
+    crossed.insert(b_payload, Value::Bytes(vec![0xAA, 0xBB]));
+    let error = encode_plan(&plan, &crossed, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
 }
 
 fn nas_entry_descriptor(name: &str) -> Vec<u8> {
