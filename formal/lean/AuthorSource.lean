@@ -1577,3 +1577,80 @@ theorem field_delegate_of_valid (s : Authoring) (delegates : List DelegateDecl)
     rw [hfid]
     exact hby
   exact field_delegate_of_link s items f x c hfit hext hby' hsite hframe hresolve
+
+theorem delegate_items_formed (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item) (x : DelegateDecl) (hx : x ∈ delegates)
+    (hnd : delegates.Nodup)
+    (huniq : ∀ y ∈ delegates, y.owner = x.owner → y = x)
+    (hfield : x.owner ∈ fieldIds s)
+    (hu : FieldsUnowned s)
+    (hdisj : ∀ y ∈ s.intents, y.field.id ≠ x.owner)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
+    (hdel : Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+      x.file x.delegateSpelling = [.delegate])
+    (hframe : Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+      x.file x.frameSpelling = [.frame])
+    (howner : (s.sites x.owner).owner = x.owner) :
+    OptionTrees.Formed s.environment.depth (delegateAtomItem x) ∧
+    OptionTrees.Formed s.environment.depth (frameAtomItem x) := by
+  have hby := byOwner_delegate_items s delegates items x hx hnd huniq hfield hu hdisj
+    hv hdel hframe howner
+  have hmem : ∀ y, y ∈ NativeFields.byOwner (s.sites x.owner) items →
+      y ∈ items := by
+    intro y hy
+    exact (List.mem_filter.mp hy).1
+  have hform := hv.2.2.2.2.2
+  refine ⟨hform _ (hmem _ ?_),hform _ (hmem _ ?_)⟩
+  · rw [hby]; simp
+  · rw [hby]; simp
+
+theorem requestsWithDelegates_valid_of_parts (s : Authoring)
+    (delegates : List DelegateDecl) (items delItems : List OptionTrees.Item)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requests s) items)
+    (hdelBinds : OptionGroups.Binds
+      (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph))
+      (delegates.flatMap delegateRequests) delItems)
+    (hroutesDel : ∀ x ∈ delegates.flatMap delegateRequests,
+      Imports.Route s.source.graph .closure s.source.root x.file)
+    (hformedDel : ∀ y ∈ delItems, OptionTrees.Formed s.environment.depth y)
+    (hnodup : (OptionTrees.singletonKeys (items ++ delItems)).Nodup) :
+    OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth
+      (requestsWithDelegates s delegates) (items ++ delItems) := by
+  obtain ⟨hver,hroot,hroutes,hbinds,_,hformed⟩ := hv
+  unfold requestsWithDelegates
+  refine ⟨hver,hroot,?_ ,binds_append hbinds hdelBinds,hnodup,?_⟩
+  · intro x hx
+    rcases List.mem_append.mp hx with h | h
+    · exact hroutes x h
+    · exact hroutesDel x h
+  · intro y hy
+    rcases List.mem_append.mp hy with h | h
+    · exact hformed y h
+    · exact hformedDel y h
+
+theorem delegateAtomItem_formed (n : Nat) (x : DelegateDecl)
+    (hname : x.use.id.name ≠ "") :
+    OptionTrees.Formed (n+1) (delegateAtomItem x) := by
+  unfold OptionTrees.Formed
+  refine ⟨rfl,?_,?_⟩
+  · simp [OptionTrees.localRule,delegateAtomItem,hname]
+  · change Vocabulary.Typed (n+1) .text (.atom (.name x.use.id.name))
+    exact Vocabulary.Typed.leaf rfl
+
+theorem frameAtomItem_formed (depth : Nat) (x : DelegateDecl)
+    (htyped : Vocabulary.Typed depth (.obj .frame) x.frameTree) :
+    OptionTrees.Formed depth (frameAtomItem x) := by
+  unfold OptionTrees.Formed
+  refine ⟨rfl,?_,?_⟩
+  · simp [OptionTrees.localRule,frameAtomItem]
+  · simpa [frameAtomItem] using htyped
+
+theorem delegate_items_formed_of_data (n : Nat) (x : DelegateDecl)
+    (hname : x.use.id.name ≠ "")
+    (htyped : Vocabulary.Typed (n+1) (.obj .frame) x.frameTree) :
+    OptionTrees.Formed (n+1) (delegateAtomItem x) ∧
+    OptionTrees.Formed (n+1) (frameAtomItem x) :=
+  ⟨delegateAtomItem_formed n x hname,frameAtomItem_formed (n+1) x htyped⟩
