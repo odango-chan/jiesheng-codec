@@ -225,6 +225,85 @@ def boundaries(stats):
                 assert (n>=a.send_min_octets)==(n>=5)
                 stats['delay_bounds']+=1
 
+
+def paired(f,x,v,allowed,stats):
+    """Local transfer with an already encoded V. Does not validate opaque children."""
+    label,fmt=occurrence(f)
+    a=f.GetOptions().Extensions[getattr(opt,label)]
+    meta=f.message_type.GetOptions().Extensions[opt.IE]
+    lo=max(meta.value_min_octets,a.value_min_octets)
+    hi=min(meta.value_max_octets,a.value_max_octets if a.HasField('value_max_octets') else 65535)
+    tag=bytes([a.iei]) if label=='O' else b''
+    n=2 if fmt.endswith('_E') else 1
+    original_bytes=tag+len(v).to_bytes(n,'big')+v
+    old=original_bytes if lo<=len(v)<=hi and allowed else None
+    new=frame(fmt,v,tag) if candidate(f,x) and len(v) in range(lo,hi+1) else None
+    assert old==new
+    stats['local_send_ok' if old else 'local_send_reject']+=1
+    # No send predicate is part of the receiver's envelope decision.
+    transfer(f,v,stats)
+    if lo<=len(v)<=hi and not allowed:
+        stats['in_bounds_without_send_match']+=1
+
+def from_headers(f,stats):
+    import csv
+    t=kind(f)
+    if t=='FiveGsMobileIdentity':
+        # Reuse the prior independent header and discriminator ledger.
+        with (b.report/'identity-headers.csv').open() as stream:
+            for r in csv.DictReader(stream):
+                h=int(r['octet'],16)
+                code=int(r['low'])
+                width={0:1,2:11,3:8,4:7,5:9,6:7,7:9}.get(code)
+                if not width:
+                    continue  # SUCI has no one fixed length
+                x=ies.FiveGsMobileIdentity(type_of_identity=code)
+                getattr(x,r['physical_arm']).SetInParent()
+                assert (h//8)*8+x.type_of_identity==h
+                yield x,bytes([h])+bytes(width-1)
+    elif t=='PduAddress':
+        for code,arm,width in [(1,'pdu_address_ipv4',4),(2,'pdu_address_ipv6',8),
+                               (3,'pdu_address_ipv4v6',12)]:
+            for extra in (False,True):
+                head=code+8*extra
+                x=ies.PduAddress(pdu_session_type_value=head&7)
+                x.si6lla.value=bool(head&8)
+                getattr(x,arm).SetInParent()
+                if extra:
+                    x.smf_ipv6_link_local_address.value=bytes(16)
+                assert head==(x.si6lla.value<<3)|x.pdu_session_type_value
+                yield x,bytes([head])+bytes(width+16*extra)
+    elif t=='SorTransparentContainer':
+        for code,arm,n in [(0,'update_data',19),(1,'acknowledgement_data',17)]:
+            x=ies.SorTransparentContainer(sor_data_type=code)
+            getattr(x,arm).SetInParent()
+            yield x,bytes([code])+bytes(n-1)
+
+def placement(stats):
+    # Check the reverse inference against the observed NAS type roles and
+    # independently extracted widths. Never infer C vs O from an IEI.
+    from boundary_audit import span
+    for k in b.roots:
+        m=b.all_types[k]
+        meta=m.GetOptions().Extensions[opt.MESSAGE]
+        for f in m.fields:
+            label,fmt=occurrence(f)
+            a=f.GetOptions().Extensions[getattr(opt,label)]
+            if fmt=='TV' and span(kind(f))==(4,4):
+                bits=span(kind(f))[0]
+                assert a.value_bits==bits
+                for value in range(1<<bits):
+                    old=bytes([(a.iei<<a.value_bits)|value])
+                    new=(a.iei*(1<<bits)+value).to_bytes(1,'big')
+                    assert old==new and divmod(new[0],1<<bits)==(a.iei,value)
+                    stats['tv4']+=1
+            if a.wire_role in (opt.EPD,opt.MESSAGE_CODE):
+                old=(meta.extended_protocol_discriminator if a.wire_role==opt.EPD else meta.message_type_code)
+                new=(meta.extended_protocol_discriminator if kind(f)=='ExtendedProtocolDiscriminator'
+                     else meta.message_type_code)
+                assert bytes([old])==bytes([new]) and b.basic(f)['bits']==8
+                stats['header_octets']+=1
+
 def check_all():
     stats=Counter()
     results=[]
@@ -245,14 +324,20 @@ def check_all():
                 assert x==y
                 checked+=1
                 passed+=old
-                if v is not None:
-                    transfer(f,v,stats)
                 if kind(f)=='FiveGsMobileIdentity' and f.name=='imeisv':
                     stats['arm_only_false_positive']+=int(y.HasField('imei_or_imeisv') and not old)
                 if kind(f)=='Snssai' and v is not None and len(v)<=4 and not old:
                     stats['length_only_false_positive']+=1
                 if kind(f)=='Nssai' and 2<=len(v)<=72 and not old:
                     stats['octets_only_false_positive']+=1
+                if v is not None:
+                    paired(f,y,v,old,stats)
+            for x,v in from_headers(f,stats):
+                y=type(x).FromString(x.SerializeToString())
+                passed_guard=any(original(y,r) for r in rules)
+                assert candidate(f,y)==passed_guard
+                paired(f,y,v,passed_guard,stats)
+                stats['header_shapes']+=1
             assert 0<passed<checked
             results.append(dict(owner=owner,field=f.name,rows=len(rules),checks=checked,passed=passed))
             stats['states']+=checked
@@ -261,4 +346,5 @@ def check_all():
     assert stats['arm_only_false_positive']==8 and stats['length_only_false_positive']==3
     save('reverse-predicates',results)
     boundaries(stats)
+    placement(stats)
     return stats

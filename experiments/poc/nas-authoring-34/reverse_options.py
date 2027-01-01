@@ -62,7 +62,12 @@ def inventory():
                     if kind(f) in roles:
                         assert a.HasField('wire_role') and roles[kind(f)]==a.wire_role and name=='M'
                     if fmt=='TV':
-                        assert (span(kind(f))==(4,4))==a.HasField('value_bits'),(k,f.name,span(kind(f)))
+                        if span(kind(f))==(4,4):
+                            assert a.HasField('value_bits') and a.value_bits==4
+                        elif a.HasField('value_bits'):
+                            assert a.value_bits==4 and span(kind(f))==(8,8)
+                            assert len(f.message_type.fields)==1 and kind(f.message_type.fields[0])=='Octets1'
+                            hits['keep TV4.'+kind(f)]+=1
                     if a.HasField('wire_role'):
                         hits['role.'+opt.NasWireRole.Name(a.wire_role)]+=1
                 else:
@@ -121,7 +126,16 @@ def compare():
         data=FileDescriptorSet.FromString(raw)
         restored=restore(data,stage)
         original=FileDescriptorSet.FromString((root/'bindings'/'nas.pb').read_bytes())
-        assert data==original,stage
+        if data!=original:
+            for x,y in zip(data.file,original.file):
+                if x!=y:
+                    print('File mismatch',x.name,y.name,flush=True)
+                    for r,s in zip(x.message_type,y.message_type):
+                        if r!=s:
+                            print(r.name,str(r.options)[:260],[(u.name,str(u.options)[:180],str(v.options)[:180])
+                                  for u,v in zip(r.field,s.field) if u!=v][:2],flush=True)
+                            break
+            raise AssertionError(stage)
         delta=measure(sources)-measure(current)
         assert delta==sum(cost.values())
         result.append(dict(stage=stage,source=measure(current),saved=delta,descriptor=len(raw),
@@ -168,7 +182,7 @@ def compare():
             current[filename]=''.join(lines)
         compile_and_measure(phase)
     assert count=={'IE table':175,'fixed IE bounds':120,'occurrence bounds':3,
-                   'MESSAGE table':58,'typed header roles':115,'TV widths':35,'same V minimum':4,
+                   'MESSAGE table':58,'typed header roles':115,'TV widths':31,'same V minimum':4,
                    'arm code':8,'remaining SEND':16,'direction arguments':6,'list member':1},count
     save('reverse-costs',[dict(item=k,units=count[k],bytes=n) for k,n in cost.items()])
     save('reverse-results',result)
