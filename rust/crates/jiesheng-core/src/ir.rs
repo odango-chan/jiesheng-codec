@@ -192,6 +192,11 @@ pub enum CheckOperand {
         left: Box<CheckOperand>,
         right: Box<CheckOperand>,
     },
+    If {
+        condition: Box<BoolExpr>,
+        then_branch: Box<CheckOperand>,
+        else_branch: Box<CheckOperand>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -173,6 +173,7 @@ fn check_operand_references(operand: &CheckOperand) -> u64 {
         CheckOperand::Arithmetic { left, right, .. } => {
             check_operand_references(left) + check_operand_references(right)
         }
+        CheckOperand::If { .. } => 0,
     }
 }
 
@@ -203,12 +204,154 @@ fn charge_check_test<'root, 'p>(
     Ok(())
 }
 
+fn operand_has_if(operand: &CheckOperand) -> bool {
+    match operand {
+        CheckOperand::Field(_) | CheckOperand::Unsigned(_) => false,
+        CheckOperand::Arithmetic { left, right, .. } => {
+            operand_has_if(left) || operand_has_if(right)
+        }
+        CheckOperand::If { .. } => true,
+    }
+}
+
+fn test_has_operand_if(test: &CheckTest) -> bool {
+    operand_has_if(&test.left) || operand_has_if(&test.right)
+}
+
+fn charge_eval_steps<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    steps: u64,
+) -> Result<(), ExecError> {
+    if let Err(diagnostic) = call.charge_steps(site, steps) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
+    Ok(())
+}
+
+fn decode_check_operand_charged<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    operand: &CheckOperand,
+    fields: &FieldMap,
+) -> Result<u64, ExecError> {
+    match operand {
+        CheckOperand::Field(_) => {
+            charge_eval_steps(call, site, 1)?;
+            match decode_check_operand(operand, fields) {
+                Ok(value) => Ok(value),
+                Err(CheckEvalError::Missing) => Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidConditionState,
+                    Some(call.cursor_pos()),
+                )),
+                Err(CheckEvalError::Arithmetic) => Err(fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(call.cursor_pos()),
+                )),
+            }
+        }
+        CheckOperand::Unsigned(value) => Ok(*value),
+        CheckOperand::Arithmetic { op, left, right } => {
+            let left = decode_check_operand_charged(call, site, left, fields)?;
+            let right = decode_check_operand_charged(call, site, right, fields)?;
+            match apply_arithmetic(*op, left, right) {
+                Ok(value) => Ok(value),
+                Err(CheckEvalError::Missing) => Err(fail(
+                    call,
+                    &site,
+                    Code::InvalidConditionState,
+                    Some(call.cursor_pos()),
+                )),
+                Err(CheckEvalError::Arithmetic) => Err(fail(
+                    call,
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(call.cursor_pos()),
+                )),
+            }
+        }
+        CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            if decode_bool_expr(call, site, condition, fields)? {
+                decode_check_operand_charged(call, site, then_branch, fields)
+            } else {
+                decode_check_operand_charged(call, site, else_branch, fields)
+            }
+        }
+    }
+}
+
+fn encode_check_operand_charged<'root, 'p>(
+    call: &mut CallState<'root, 'p>,
+    site: EventSite<'p>,
+    operand: &CheckOperand,
+    values: &BTreeMap<FieldId, Value>,
+    bit: BitOffset,
+) -> Result<u64, ExecError> {
+    match operand {
+        CheckOperand::Field(_) => {
+            charge_eval_steps(call, site, 1)?;
+            match encode_check_operand(operand, values) {
+                Ok(value) => Ok(value),
+                Err(CheckEvalError::Missing) => {
+                    Err(fail(call, &site, Code::InvalidConditionState, Some(bit)))
+                }
+                Err(CheckEvalError::Arithmetic) => {
+                    Err(fail(call, &site, Code::ArithmeticOverflow, Some(bit)))
+                }
+            }
+        }
+        CheckOperand::Unsigned(value) => Ok(*value),
+        CheckOperand::Arithmetic { op, left, right } => {
+            let left = encode_check_operand_charged(call, site, left, values, bit)?;
+            let right = encode_check_operand_charged(call, site, right, values, bit)?;
+            match apply_arithmetic(*op, left, right) {
+                Ok(value) => Ok(value),
+                Err(CheckEvalError::Missing) => {
+                    Err(fail(call, &site, Code::InvalidConditionState, Some(bit)))
+                }
+                Err(CheckEvalError::Arithmetic) => {
+                    Err(fail(call, &site, Code::ArithmeticOverflow, Some(bit)))
+                }
+            }
+        }
+        CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            if encode_bool_expr(call, site, condition, values, bit)? {
+                encode_check_operand_charged(call, site, then_branch, values, bit)
+            } else {
+                encode_check_operand_charged(call, site, else_branch, values, bit)
+            }
+        }
+    }
+}
+
 fn eval_decode_test<'root, 'p>(
     call: &mut CallState<'root, 'p>,
     site: EventSite<'p>,
     test: &CheckTest,
     fields: &FieldMap,
 ) -> Result<bool, ExecError> {
+    if test_has_operand_if(test) {
+        charge_eval_steps(call, site, 1)?;
+        let left = decode_check_operand_charged(call, site, &test.left, fields)?;
+        let right = decode_check_operand_charged(call, site, &test.right, fields)?;
+        return Ok(match test.comparison {
+            ComparisonOp::Eq => left == right,
+            ComparisonOp::Lt => left < right,
+        });
+    }
     charge_check_test(call, site, test)?;
     match decode_check_test(test, fields) {
         Ok(passed) => Ok(passed),
@@ -234,6 +377,15 @@ fn eval_encode_test<'root, 'p>(
     values: &BTreeMap<FieldId, Value>,
     bit: BitOffset,
 ) -> Result<bool, ExecError> {
+    if test_has_operand_if(test) {
+        charge_eval_steps(call, site, 1)?;
+        let left = encode_check_operand_charged(call, site, &test.left, values, bit)?;
+        let right = encode_check_operand_charged(call, site, &test.right, values, bit)?;
+        return Ok(match test.comparison {
+            ComparisonOp::Eq => left == right,
+            ComparisonOp::Lt => left < right,
+        });
+    }
     charge_check_test(call, site, test)?;
     match encode_check_test(test, values) {
         Ok(passed) => Ok(passed),
@@ -361,6 +513,41 @@ fn decode_check_test(test: &CheckTest, fields: &FieldMap) -> Result<bool, CheckE
     })
 }
 
+fn decode_bool_expr_value(expr: &BoolExpr, fields: &FieldMap) -> Result<bool, CheckEvalError> {
+    match expr {
+        BoolExpr::Comparison(test) => decode_check_test(test, fields),
+        BoolExpr::Present(field) => Ok(decode_check_present(*field, fields)),
+        BoolExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            if decode_bool_expr_value(condition, fields)? {
+                decode_bool_expr_value(then_branch, fields)
+            } else {
+                decode_bool_expr_value(else_branch, fields)
+            }
+        }
+        BoolExpr::Or(children) => {
+            for child in children {
+                if decode_bool_expr_value(child, fields)? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        BoolExpr::And(children) => {
+            for child in children {
+                if !decode_bool_expr_value(child, fields)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        BoolExpr::Not(child) => Ok(!decode_bool_expr_value(child, fields)?),
+    }
+}
+
 fn decode_bool_expr<'root, 'p>(
     call: &mut CallState<'root, 'p>,
     site: EventSite<'p>,
@@ -472,6 +659,44 @@ fn encode_check_test(
     })
 }
 
+fn encode_bool_expr_value(
+    expr: &BoolExpr,
+    values: &BTreeMap<FieldId, Value>,
+) -> Result<bool, CheckEvalError> {
+    match expr {
+        BoolExpr::Comparison(test) => encode_check_test(test, values),
+        BoolExpr::Present(field) => Ok(encode_check_present(*field, values)),
+        BoolExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            if encode_bool_expr_value(condition, values)? {
+                encode_bool_expr_value(then_branch, values)
+            } else {
+                encode_bool_expr_value(else_branch, values)
+            }
+        }
+        BoolExpr::Or(children) => {
+            for child in children {
+                if encode_bool_expr_value(child, values)? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        BoolExpr::And(children) => {
+            for child in children {
+                if !encode_bool_expr_value(child, values)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        BoolExpr::Not(child) => Ok(!encode_bool_expr_value(child, values)?),
+    }
+}
+
 fn check_site<'p>(plan: &'p ProfilePlan, check: &'p ExitCheck, event: u64) -> EventSite<'p> {
     EventSite {
         owner: plan.identity.root.as_str(),
@@ -521,6 +746,17 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64
             let right = decode_check_operand(right, fields)?;
             apply_arithmetic(*op, left, right)
         }
+        CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            if decode_bool_expr_value(condition, fields)? {
+                decode_check_operand(then_branch, fields)
+            } else {
+                decode_check_operand(else_branch, fields)
+            }
+        }
     }
 }
 
@@ -538,6 +774,17 @@ fn encode_check_operand(
             let left = encode_check_operand(left, values)?;
             let right = encode_check_operand(right, values)?;
             apply_arithmetic(*op, left, right)
+        }
+        CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            if encode_bool_expr_value(condition, values)? {
+                encode_check_operand(then_branch, values)
+            } else {
+                encode_check_operand(else_branch, values)
+            }
         }
     }
 }

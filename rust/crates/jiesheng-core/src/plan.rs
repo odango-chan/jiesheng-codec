@@ -3349,6 +3349,7 @@ fn parse_check_operand(
     contract_message: &ContractMessage,
     value: &DecodedValue,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    presence_fields: &BTreeMap<String, crate::value::FieldId>,
 ) -> Result<(CheckOperand, u64), DescriptorError> {
     let DecodedValue::Message { fields, .. } = value else {
         return Err(plan_error(
@@ -3364,11 +3365,12 @@ fn parse_check_operand(
         .any(|field| matches!(field.name.as_str(), "OP" | "ARG"))
     {
         let mut arithmetic = None;
+        let mut conditional = false;
         let mut args = Vec::new();
         for field in fields {
             match field.name.as_str() {
                 "OP" => {
-                    if arithmetic.is_some() {
+                    if arithmetic.is_some() || conditional {
                         return Err(plan_error(
                             artifact,
                             budget,
@@ -3392,6 +3394,10 @@ fn parse_check_operand(
                         (7, _) | (_, Some("MUL")) => Some(ArithmeticOp::Mul),
                         (8, _) | (_, Some("DIV_EXACT")) => Some(ArithmeticOp::DivExact),
                         (9, _) | (_, Some("MASK")) => Some(ArithmeticOp::Mask),
+                        (10, _) | (_, Some("IF")) => {
+                            conditional = true;
+                            None
+                        }
                         _ => {
                             return Err(plan_error(
                                 artifact,
@@ -3415,6 +3421,49 @@ fn parse_check_operand(
                 }
             }
         }
+        if conditional {
+            let [condition, then_branch, else_branch] = args.as_slice() else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_message.full_name.clone(),
+                ));
+            };
+            let condition = parsed_bool_expr(parse_check_tree(
+                artifact,
+                budget,
+                contract_message,
+                condition,
+                scalar_fields,
+                presence_fields,
+            )?);
+            let (then_branch, _) = parse_check_operand(
+                artifact,
+                budget,
+                contract_message,
+                then_branch,
+                scalar_fields,
+                presence_fields,
+            )?;
+            let (else_branch, _) = parse_check_operand(
+                artifact,
+                budget,
+                contract_message,
+                else_branch,
+                scalar_fields,
+                presence_fields,
+            )?;
+            return Ok((
+                CheckOperand::If {
+                    condition: Box::new(condition),
+                    then_branch: Box::new(then_branch),
+                    else_branch: Box::new(else_branch),
+                },
+                0,
+            ));
+        }
         let (Some(op), true) = (arithmetic, args.len() == 2) else {
             return Err(plan_error(
                 artifact,
@@ -3424,10 +3473,22 @@ fn parse_check_operand(
                 contract_message.full_name.clone(),
             ));
         };
-        let (left, left_refs) =
-            parse_check_operand(artifact, budget, contract_message, args[0], scalar_fields)?;
-        let (right, right_refs) =
-            parse_check_operand(artifact, budget, contract_message, args[1], scalar_fields)?;
+        let (left, left_refs) = parse_check_operand(
+            artifact,
+            budget,
+            contract_message,
+            args[0],
+            scalar_fields,
+            presence_fields,
+        )?;
+        let (right, right_refs) = parse_check_operand(
+            artifact,
+            budget,
+            contract_message,
+            args[1],
+            scalar_fields,
+            presence_fields,
+        )?;
         return Ok((
             CheckOperand::Arithmetic {
                 op,
@@ -3505,6 +3566,7 @@ fn parse_check_expr(
     contract_message: &ContractMessage,
     value: &DecodedValue,
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
+    presence_fields: &BTreeMap<String, crate::value::FieldId>,
 ) -> Result<CheckTest, DescriptorError> {
     let DecodedValue::Message { fields, .. } = value else {
         return Err(plan_error(
@@ -3561,12 +3623,25 @@ fn parse_check_expr(
             contract_message.full_name.clone(),
         ));
     }
-    let (left, _left_refs) =
-        parse_check_operand(artifact, budget, contract_message, args[0], scalar_fields)?;
-    let (right, _right_refs) =
-        parse_check_operand(artifact, budget, contract_message, args[1], scalar_fields)?;
+    let (left, _left_refs) = parse_check_operand(
+        artifact,
+        budget,
+        contract_message,
+        args[0],
+        scalar_fields,
+        presence_fields,
+    )?;
+    let (right, _right_refs) = parse_check_operand(
+        artifact,
+        budget,
+        contract_message,
+        args[1],
+        scalar_fields,
+        presence_fields,
+    )?;
     match (&left, &right) {
         (CheckOperand::Arithmetic { .. }, _) | (_, CheckOperand::Arithmetic { .. }) => {}
+        (CheckOperand::If { .. }, _) | (_, CheckOperand::If { .. }) => {}
         (CheckOperand::Field(_), CheckOperand::Field(_)) => {}
         (CheckOperand::Field(field), CheckOperand::Unsigned(value))
         | (CheckOperand::Unsigned(value), CheckOperand::Field(field)) => {
@@ -3696,6 +3771,7 @@ fn parse_check_tree(
             contract_message,
             value,
             scalar_fields,
+            presence_fields,
         )?))),
         2 if args.len() >= 2 => {
             let mut children = Vec::new();
