@@ -12,6 +12,45 @@ on:
 permissions:
   contents: read
 jobs:
+  protocol-tables:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify selected TS 24.501 V19.6.2 table positions
+        run: |
+          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
+          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -y poppler-utils
+          fi
+          curl -fsSL --retry 3 --max-time 85 https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf -o fmt.pdf
+          echo "708502ece5dc2233593f1bcf253e458c9c86b63bf02f561a88083018981ba3dd  fmt.pdf" | sha256sum -c -
+          pdftotext -layout nas.pdf full.txt
+          pdftotext -layout fmt.pdf fmt.txt
+          python - <<'PY'
+          import re
+          for i,page in enumerate(open('full.txt').read().split('\f'),1):
+              ls=page.splitlines()
+              if i<48: continue
+              active=set()
+              for j,s in enumerate(ls):
+                  if re.search(r'Remote UE ID format|Remote UE ID type|CP-PRUK ID|UP-PRUK ID|UPRI4I|TPRI4I|port range for IPv4|unknown packet filter|syntactical error[s]? in (?:the |a )?packet filter|packet filter component type|syntax error.*packet filter|packet filter.*syntax error|packet filter.*syntactical|packet filter.*(unsupported|not supported)|unrecognised.*filter|ignore.*service.level.AA parameter|service.level.AA parameter.*ignore|unrecognised.*component',s,re.I):
+                      active.update(range(max(0,j-2),min(len(ls),j+4)))
+                  if (i==876 and 25<=j<=60) or (i in (777,778,779) and re.search(r'length|error|ignored|unknown|shall ignore',s,re.I)) or (i==1091 and j<55):
+                      active.add(j)
+              for j in sorted(active):
+                  s=' '.join(ls[j].split())
+                  if s: print('NAS',i,j,s)
+          for i,page in enumerate(open('fmt.txt').read().split('\f'),1):
+              for j,line in enumerate(page.splitlines()):
+                  s=' '.join(line.split())
+                  if s and ((i in (115,116)) or (99<=i<=125 and re.search('reserved value|spare bit|syntax error|syntactically|ignore.*IE|bit 8 of the IEI',s,re.I))):
+                      print('FMT',i,j,s)
+          PY
+          for path in 124500_124599/124554 123000_123099/123003; do
+            curl -fsSL --max-time 15 "https://www.etsi.org/deliver/etsi_ts/$path/" | grep -oE '19\.[0-9]+\.[0-9]+_60' | sort -u | tail || true
+          done
   protobuf:
     env:
       TESTS: experiments/poc/nas-authoring-34
