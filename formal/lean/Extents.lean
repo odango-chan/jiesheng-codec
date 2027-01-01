@@ -135,6 +135,28 @@ def product : List (Shape W) → Shape W
   | [] => .atom (fun _ => [[]])
   | a :: rest => .pair a (product rest)
 
+def repeated (n : Nat) (a : Shape W) : Shape W := product (List.replicate n a)
+
+theorem repeated_emits (w : W) (n : Nat) (a : Shape W) (parts : List Bits)
+    (length : parts.length = n) (each : ∀ x ∈ parts, Emits w a x) :
+    Emits w (repeated n a) parts.flatten := by
+  induction parts generalizing n with
+  | nil =>
+      cases n with
+      | zero =>
+          simpa [repeated,product] using
+            (Emits.atom (w := w) (members := fun _ => [[]]) (x := []) (by simp))
+      | succ n => simp at length
+  | cons x xs ih =>
+      cases n with
+      | zero => simp at length
+      | succ n =>
+          have hlen : xs.length = n := by simpa using length
+          have hx : Emits w a x := each x (by simp)
+          have hxs : ∀ y ∈ xs, Emits w a y := fun y hy => each y (by simp [hy])
+          simpa [repeated,product,List.replicate_succ] using
+            (Emits.pair hx (ih n hlen hxs))
+
 theorem reconstruct (w : W) (items : List (Shape W)) (wire : Bits)
     (ok : Emits w (product items) wire) :
     ∃ parts : List Bits, parts.length = items.length ∧ parts.flatten = wire ∧
