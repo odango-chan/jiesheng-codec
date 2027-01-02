@@ -233,6 +233,8 @@ pub struct CallState<'root, 'ctx> {
     delegate_replay: usize,
     measured_tokens: Vec<MeasuredToken>,
     measured_replay: usize,
+    decisions: Vec<u64>,
+    decision_replay: usize,
 }
 
 impl<'root, 'ctx> CallState<'root, 'ctx> {
@@ -294,6 +296,8 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             delegate_replay: 0,
             measured_tokens: Vec::new(),
             measured_replay: 0,
+            decisions: Vec::new(),
+            decision_replay: 0,
         })
     }
 
@@ -922,6 +926,18 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         }
         self.measured_replay += 1;
         Some(token.start)
+    }
+
+    /// Record one Boolean guard outcome or selected table-row index during
+    /// measurement so emission reuses the decision without re-selecting.
+    pub fn record_decision(&mut self, value: u64) {
+        self.decisions.push(value);
+    }
+
+    pub fn replay_decision(&mut self) -> Option<u64> {
+        let value = *self.decisions.get(self.decision_replay)?;
+        self.decision_replay += 1;
+        Some(value)
     }
 
     /// Require the current cursor to be exactly at the active frame end. The

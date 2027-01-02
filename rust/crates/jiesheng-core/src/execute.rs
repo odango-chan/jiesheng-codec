@@ -7306,15 +7306,32 @@ fn encode_node_inner<'p, 'root>(
             let start = *offset;
             let supplied = values.check_value(spec.field);
             let presence_values = encode_effective_values(plan, values);
-            if !encode_guard_expr(
-                call,
-                site,
-                &guard.send,
-                presence_values
-                    .as_ref()
-                    .map_or(values, |map| map as &dyn CheckFields),
-                BitOffset(start),
-            )? {
+            let active = if call.is_emission() {
+                let Some(decision) = call.replay_decision() else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                decision != 0
+            } else {
+                let active = encode_guard_expr(
+                    call,
+                    site,
+                    &guard.send,
+                    presence_values
+                        .as_ref()
+                        .map_or(values, |map| map as &dyn CheckFields),
+                    BitOffset(start),
+                )?;
+                if call.is_measurement() {
+                    call.record_decision(u64::from(active));
+                }
+                active
+            };
+            if !active {
                 if supplied.is_some() {
                     return Err(fail(
                         call,
@@ -7444,109 +7461,143 @@ fn encode_node_inner<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
-            let selector = if spec.prefix_bits.is_some() {
-                let all_supplied: Vec<_> = spec
-                    .rows
-                    .iter()
-                    .filter(|row| {
-                        row.body_fields
-                            .iter()
-                            .any(|field| values.check_present(*field) && !consumed.contains(field))
-                    })
-                    .collect();
-                let writable_supplied: Vec<_> = all_supplied
-                    .iter()
-                    .copied()
-                    .filter(|row| !row.receive_only)
-                    .collect();
-                let mut supplied = if writable_supplied.is_empty() {
-                    all_supplied.into_iter()
-                } else {
-                    writable_supplied.into_iter()
-                };
-                let supplied_row = supplied.next();
-                if supplied.next().is_some() {
+            let row = if call.is_emission() {
+                let Some(index) = call.replay_decision() else {
                     return Err(fail(
                         call,
                         &site,
-                        Code::InvalidStructuredValue,
+                        Code::InternalInvariantViolation,
                         Some(BitOffset(start)),
                     ));
-                }
-                match supplied_row {
-                    Some(row) => row.case,
-                    None => match spec.rows.iter().find(|row| {
-                        row.otherwise
-                            && row.spec.is_none()
-                            && !row.skip
-                            && !row.unsupported
-                            && !row.denied
-                    }) {
-                        Some(row) => row.case,
-                        None => {
-                            return Err(fail(
-                                call,
-                                &site,
-                                Code::MissingRequiredField,
-                                Some(BitOffset(start)),
-                            ));
-                        }
-                    },
-                }
+                };
+                let Some(row) = usize::try_from(index)
+                    .ok()
+                    .and_then(|index| spec.rows.get(index))
+                else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                row
             } else {
-                let selector_steps = table_selector_steps(&spec.selectors);
-                if let Err(diagnostic) = call.charge_steps(site, selector_steps) {
+                let selector = if spec.prefix_bits.is_some() {
+                    let all_supplied: Vec<_> = spec
+                        .rows
+                        .iter()
+                        .filter(|row| {
+                            row.body_fields.iter().any(|field| {
+                                values.check_present(*field) && !consumed.contains(field)
+                            })
+                        })
+                        .collect();
+                    let writable_supplied: Vec<_> = all_supplied
+                        .iter()
+                        .copied()
+                        .filter(|row| !row.receive_only)
+                        .collect();
+                    let mut supplied = if writable_supplied.is_empty() {
+                        all_supplied.into_iter()
+                    } else {
+                        writable_supplied.into_iter()
+                    };
+                    let supplied_row = supplied.next();
+                    if supplied.next().is_some() {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidStructuredValue,
+                            Some(BitOffset(start)),
+                        ));
+                    }
+                    match supplied_row {
+                        Some(row) => row.case,
+                        None => match spec.rows.iter().find(|row| {
+                            row.otherwise
+                                && row.spec.is_none()
+                                && !row.skip
+                                && !row.unsupported
+                                && !row.denied
+                        }) {
+                            Some(row) => row.case,
+                            None => {
+                                return Err(fail(
+                                    call,
+                                    &site,
+                                    Code::MissingRequiredField,
+                                    Some(BitOffset(start)),
+                                ));
+                            }
+                        },
+                    }
+                } else {
+                    let selector_steps = table_selector_steps(&spec.selectors);
+                    if let Err(diagnostic) = call.charge_steps(site, selector_steps) {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    let effective_values = encode_effective_values(plan, values);
+                    let Some(selector) = encode_table_selector(
+                        &spec.selectors,
+                        effective_values
+                            .as_ref()
+                            .map_or(values, |map| map as &dyn CheckFields),
+                    ) else {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InvalidConditionState,
+                            Some(BitOffset(start)),
+                        ));
+                    };
+                    selector
+                };
+                let inverse_site =
+                    ruled_site(plan, &spec.selector_name, "inverse", next_event(event));
+                if let Err(diagnostic) = call.charge_steps(inverse_site, 1) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
-                let effective_values = encode_effective_values(plan, values);
-                let Some(selector) = encode_table_selector(
-                    &spec.selectors,
-                    effective_values
-                        .as_ref()
-                        .map_or(values, |map| map as &dyn CheckFields),
-                ) else {
+                let mut selected = None;
+                for row in &spec.rows {
+                    if row.otherwise {
+                        continue;
+                    }
+                    let row_site =
+                        ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
+                    if let Err(diagnostic) = call.charge_steps(row_site, 1) {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
+                    if (selector & row.mask) == row.case {
+                        selected = Some(row);
+                        break;
+                    }
+                }
+                if selected.is_none() {
+                    selected = spec.rows.iter().find(|row| row.otherwise);
+                }
+                let Some(row) = selected else {
                     return Err(fail(
                         call,
                         &site,
-                        Code::InvalidConditionState,
+                        Code::UnknownWireDiscriminator,
                         Some(BitOffset(start)),
                     ));
                 };
-                selector
+                if call.is_measurement() {
+                    let index = spec
+                        .rows
+                        .iter()
+                        .position(|candidate| std::ptr::eq(candidate, row))
+                        .unwrap_or(0);
+                    call.record_decision(index as u64);
+                }
+                row
             };
-            let inverse_site = ruled_site(plan, &spec.selector_name, "inverse", next_event(event));
-            if let Err(diagnostic) = call.charge_steps(inverse_site, 1) {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
-            }
-            let mut selected = None;
-            for row in &spec.rows {
-                if row.otherwise {
-                    continue;
-                }
-                let row_site =
-                    ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
-                if let Err(diagnostic) = call.charge_steps(row_site, 1) {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
-                }
-                if (selector & row.mask) == row.case {
-                    selected = Some(row);
-                    break;
-                }
-            }
-            if selected.is_none() {
-                selected = spec.rows.iter().find(|row| row.otherwise);
-            }
-            let Some(row) = selected else {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::UnknownWireDiscriminator,
-                    Some(BitOffset(start)),
-                ));
-            };
+            let selector = row.case;
             if row.unsupported {
                 return Err(fail(call, &site, Code::Unsupported, Some(BitOffset(start))));
             }
@@ -8911,15 +8962,32 @@ fn encode_node_inner<'p, 'root>(
             let site = node_site(plan, *child, next_event(event));
             let start = *offset;
             let presence_values = encode_effective_values(plan, values);
-            if !encode_guard_expr(
-                call,
-                site,
-                &guard.send,
-                presence_values
-                    .as_ref()
-                    .map_or(values, |map| map as &dyn CheckFields),
-                BitOffset(start),
-            )? {
+            let active = if call.is_emission() {
+                let Some(decision) = call.replay_decision() else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                decision != 0
+            } else {
+                let active = encode_guard_expr(
+                    call,
+                    site,
+                    &guard.send,
+                    presence_values
+                        .as_ref()
+                        .map_or(values, |map| map as &dyn CheckFields),
+                    BitOffset(start),
+                )?;
+                if call.is_measurement() {
+                    call.record_decision(u64::from(active));
+                }
+                active
+            };
+            if !active {
                 if body_fields
                     .iter()
                     .any(|body_field| values.check_present(*body_field))
