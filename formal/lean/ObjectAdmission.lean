@@ -3948,4 +3948,10 @@ theorem gselector_empty_contract_admitted
     right; right; right; right
     exact ⟨tb,k,e,r,hr,hact,hr',hmatch,hwrit,hfalse⟩
 
+theorem boundrows_evaluate_absent (ws : List Nat) (rs : List (ObjectRows.Rule X))
+    (fb : Option (ObjectRows.Entry X)) (child : ObjectRows.Entry X → X → Bool)
+    (s : BoundRows.Instance X) (h : s.bodies s.whereAt = none) :
+    BoundRows.evaluate ws rs fb child s = true := by
+  simp [BoundRows.evaluate,h]
+
 end ObjectAdmission

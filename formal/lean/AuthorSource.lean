@@ -2544,3 +2544,23 @@ theorem closed_of_attribution (s : SchemaOwners.Source)
     SchemaOwners.closed s items = true := by
   rw [SchemaOwners.scope]
   exact ⟨hd.1,hd.2,hfiles,hattr⟩
+
+theorem messageOrder_of_no_refs (s : SchemaOwners.Source)
+    (ints : List AuthorFields.Intent)
+    (h : ∀ x ∈ ints, ∀ t, x.element ≠ .message t) :
+    MessageOrder s ints := by
+  refine ⟨fun _ => 0,?_⟩
+  intro m hm f hf x hx hxf t hxt
+  exact (h x hx t hxt).elim
+
+theorem dispatch_of_root (i : ClosureProgram.Input) (p : ClosureProgram.Program)
+    (d : TextLookup.Decl) (h : p.entry.selected = .root d) :
+    LinkedSchema.dispatch i p = true := by
+  simp [LinkedSchema.dispatch,h]
+
+theorem dispatch_of_dispatch (i : ClosureProgram.Input) (p : ClosureProgram.Program)
+    (mode : ChoiceSources.KindOf) (t : ObjectSets.Table)
+    (h : p.entry.selected = .dispatch mode t)
+    (hkeys : i.entryKeys = KeySpace.domain t.widths) :
+    LinkedSchema.dispatch i p = true := by
+  simp [LinkedSchema.dispatch,h,hkeys]
