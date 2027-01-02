@@ -1,11 +1,14 @@
 """Compile the illustrative X.680 module, compare PB excerpts to compiled sources."""
 from pathlib import Path
 import sys
+import subprocess
 import re
 import asn1tools
 
 dst=Path(sys.argv[1])
 doc=Path('examples/NAS-Protobuf/syntax-examples.md').read_text()
+snippet,=re.findall(r'^```python\n(.*?)\n```',doc,re.M|re.S)
+subprocess.run([sys.argv[2],'-B','-c',snippet],cwd=dst/'bindings',check=True)
 sources=[p.read_text() for p in (dst/'source').glob('*.proto')]
 blocks=re.findall(r'^```protobuf\n(.*?)\n```',doc,re.M|re.S)
 assert len(blocks)==5

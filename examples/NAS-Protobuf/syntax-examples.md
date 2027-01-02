@@ -6,6 +6,28 @@
 
 作者只维护 Protobuf 结构和已有 NAS 布局信息。下面的 ASN.1 模块只用于说明可表示的值域，不要求作者另写一份文件。收发差异由指定版本的 NAS 规则处理。若缺少相应规则，这份副本不足以独立替换当前作者稿。
 
+[完整五份源文件与生成类](https://github.com/odango-chan/jiesheng-codec/actions/runs/53219949529/artifacts/18433852417) · [编译与差分日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53219949529/job/164807920186)
+
+### 如何阅读完整五文件副本
+
+下载并解压后，source/nas.proto 是消息，nas_ies.proto 是 IE 和辅助结构，nas_options.proto 只定义原有五项扩展，nas_types.proto 与 nas_numbers.proto 提供基础类型和协议枚举。以下摘录保留原字段号、类型和选项，来自两个业务文件。每个代码块都可在完整文件中逐字定位。若要直接检查生成类，在 bindings 目录、安装 protobuf 7.37.1 的环境中运行下例。这里只验证结构值和缺席语义，PB 序列化不生成 NAS 字节。
+
+```python
+import nas_pb2 as nas
+
+msg = nas.NetworkSliceSpecificAuthenticationCommand()
+msg.extended_protocol_discriminator = 0x7E
+msg.security_header_type = 0
+msg.message_type = 0x50
+msg.s_nssai.sst.value = 1
+assert not msg.s_nssai.HasField("sd")
+msg.s_nssai.sd.value = 0
+msg.eap_message.value = bytes.fromhex("01 07 00 05 01")
+copy = type(msg).FromString(msg.SerializeToString())
+assert copy.s_nssai.HasField("sd") and copy.s_nssai.sd.HasField("value")
+assert copy.s_nssai.sd.value == 0
+```
+
 ## 1. 同一个 S-NSSAI 的三个使用方式
 
 ### IE 与列表

@@ -164,7 +164,7 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/asn-review"
           "$RUNNER_TEMP/asn-review/bin/python" -m pip install asn1tools==0.167.0 pyparsing==3.2.3 bitstruct==8.21.0
-          "$RUNNER_TEMP/asn-review/bin/python" -B "$TESTS/review_examples.py" "$GITHUB_WORKSPACE/out-pb/trials/without-send"
+          "$RUNNER_TEMP/asn-review/bin/python" -B "$TESTS/review_examples.py" "$GITHUB_WORKSPACE/out-pb/trials/without-send" "$(command -v python)"
       - uses: actions/upload-artifact@v4
         with:
           name: nas-without-send-review
