@@ -210,11 +210,55 @@ def compare(moves):
     assert new==a['nas_ies.proto']
 
 
+def shared_wrappers(h,product_name):
+    # Compare complete signatures including field numbers, options and reservations.
+    # Only the isolated trial considers folding value wrappers of this product type.
+    messages=ds(out/'H')['nas_ies.proto'].message_type
+    typed={m.name for m in messages if m.options.HasExtension(ie.TYPE_CONSTRAINT)}
+    groups={}
+    for m in messages:
+        if len(m.field)!=1 or m.field[0].type_name.split('.')[-1] not in typed:
+            continue
+        f=m.field[0]
+        if not f.options.HasExtension(o.M) or f.options.Extensions[o.M].format!=o.LV:
+            continue
+        key=pb.DescriptorProto()
+        key.CopyFrom(m)
+        key.ClearField('name')
+        groups.setdefault(key.SerializeToString(deterministic=True),[]).append(m.name)
+    pairs=[names for names in groups.values() if len(names)>1]
+    assert len(pairs)==2 and all(len(p)==2 for p in pairs)
+    changes=[]
+    for a,b in pairs:
+        m,=[x for x in messages if x.name==a]
+        name=product_name if m.field[0].options.HasExtension(ie.CONSTRAINT) else a
+        h,n=re.subn(r'(?ms)^message '+b+r' \{.*?^\}\n\n','',h)
+        assert n==1
+        h=re.sub(r'\b(?:'+a+'|'+b+r')\b',name,h)
+        changes.append((a,b,name))
+    return h,changes
+
+
+def check_fold(changes):
+    before=ds(out/'H')['nas_ies.proto']
+    after=ds(out/'J')['nas_ies.proto']
+    for a,b,name in changes:
+        other,=[m for m in before.message_type if m.name==b]
+        before.message_type.remove(other)
+        for m in before.message_type:
+            if m.name==a:
+                m.name=name
+            for f in m.field:
+                if f.type_name.split('.')[-1] in (a,b):
+                    f.type_name=f.type_name.rsplit('.',1)[0]+'.'+name
+    assert before==after
+
+
 def main():
     moves,stats=inventory()
     doc=Path('examples/NAS-Protobuf/nested-review.md').read_text()
     sample,=re.findall(r'^'+'```protobuf\n(.*?)\n'+'```',doc,re.M|re.S)
-    blocks,=re.findall(r'^~~~protobuf\n(.*?)\n~~~',doc,re.M|re.S)
+    blocks,common=re.findall(r'^~~~protobuf\n(.*?)\n~~~',doc,re.M|re.S)
     original=(src/'nas_ies.proto').read_text()
     g=replace(original,moves)
     assert sample in re.sub(r'  //.*','',g)
@@ -225,10 +269,15 @@ def main():
     stats['costs']={'F':[sum(p.stat().st_size for p in src.glob('*.proto')),(old/'bindings'/'nas.pb').stat().st_size],
                     'G':build('G',g),'H':build('H',h)}
     compare(moves)
+    j,changes=shared_wrappers(h,common.split()[1])
+    assert common in j
+    stats['costs']['J']=build('J',j)
+    check_fold(changes)
+    print('Nested folds',changes,flush=True)
     print('Nested costs',stats['costs'],flush=True)
     stats['examples']=[[a,b,f.number,t.name,t.number,fmt] for (a,b),(f,t,fmt) in moves.items()]
     (out/'summary.json').write_text(json.dumps(stats,indent=2))
-    for variant in ['G','H']:
+    for variant in ['G','H','J']:
         subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('nested_probe.py')),
                         str(out/variant),str(old)],check=True,timeout=100)
 

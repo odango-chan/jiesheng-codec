@@ -42,6 +42,11 @@ def envelopes(control):
             if f.GetOptions().HasExtension(o.M) and attribute(f).HasField('format'):
                 sites[m.name,f.number]=width(f)
     for owner,_,_,_,number,fmt in control['examples']:
+        if (owner,number) not in sites:
+            # The driver has verified the descriptor quotient for J.
+            require(root.name=='J')
+            stats['folded']+=1
+            continue
         n=sites.pop((owner,number))
         assert n=={'LV':1,'LV_E':2}[fmt]
         top=256**n-1
@@ -60,6 +65,7 @@ def envelopes(control):
             stats['frames']+=1
         rejects(write,n,bytes(top+1))
         stats['overflow']+=1
+    assert stats['folded']==int(root.name=='J')
     return sites
 
 
@@ -121,6 +127,7 @@ def lists(oracle):
 
 
 def grouped(extra):
+    used=set()
     # Structural test for the two ways the enclosing list ends.
     for m in ie.DESCRIPTOR.message_types_by_name.values():
         for r in m.fields:
@@ -133,7 +140,9 @@ def grouped(extra):
             c=opts.Extensions[ie.CONSTRAINT]
             if not c.with_components:
                 continue
-            n=extra.pop((r.message_type.name,member.number))
+            key=(r.message_type.name,member.number)
+            n=extra[key]
+            used.add(key)
             body=member.message_type
             counted=r.index>0
             if counted:
@@ -179,11 +188,91 @@ def grouped(extra):
                     read.append(product_write(x))
                 assert tuple(read)==values and pos==end==len(raw)
                 stats['products']+=1
-    assert not extra and stats['products']==314
+    assert used==set(extra) and stats['products']==314
+
+
+def check_headers():
+    for m in ie.DESCRIPTOR.message_types_by_name.values():
+        for f in m.fields:
+            t=f.message_type
+            if t is None or t.fields:
+                continue
+            if 'Count' in t.enum_types_by_name:
+                bits=t.enum_types_by_name['Count'].values_by_name['BITS'].number
+                enum=t.enum_types_by_name.get('Size')
+                low,high=(enum.values_by_name[x].number for x in ['MIN','MAX']) if enum else (0,(1<<bits)-1)
+                target=next(x for x in m.fields[f.index+1:] if x.is_repeated)
+                if target.GetOptions().HasExtension(ie.CONSTRAINT):
+                    (a,b),=intervals(target.GetOptions().Extensions[ie.CONSTRAINT].size)
+                    low,high=max(low,a),min(high,b)
+                for n in {0,low,max(0,low-1),max(0,high-1),high,high+1}:
+                    # Physical list shapes. Empty item placeholders test cardinality only.
+                    obj=message_factory.GetMessageClass(m)()
+                    rows=getattr(obj,target.name)
+                    assert target.message_type is not None
+                    for _ in range(n):
+                        rows.add()
+                    value=type(obj).FromString(obj.SerializeToString())
+                    count=len(getattr(value,target.name))
+                    assert count==n and not value.HasField(f.name)
+                    if low<=count<=high:
+                        assert count<1<<bits
+                        assert ((count<<3)|5)>>3==n
+                        stats['count_in']+=1
+                    else:
+                        stats['count_out']+=1
+                stats['counts']+=1
+            if f.index!=0 or len(m.fields)!=2 or not m.fields[1].GetOptions().HasExtension(o.M):
+                continue
+            if 'Selector' not in t.enum_types_by_name:
+                continue
+            tagbits=t.enum_types_by_name['Selector'].values_by_name['BITS'].number
+            assert tagbits in (8,16)
+            size=width(m.fields[1])
+            for key in range(1<<tagbits):
+                tag=key.to_bytes(tagbits//8,'big')
+                payload=bytes([key&255])
+                actual=tag+write(size,payload)
+                before=bytes([key>>8,key&255] if tagbits==16 else [key])+bytes(size-1)+b'\1'+payload
+                assert actual==before
+                assert int.from_bytes(actual[:len(tag)],'big')==key
+                assert take(size,actual+b'!',len(tag),len(actual))==(payload,len(actual))
+                stats['tag_headers']+=1
+            stats['tag_sites']+=1
+    assert stats['counts']==32 and stats['tag_sites']==12
+
+
+def embedded():
+    # All singular references to a shared, ordinary LV product, including siblings.
+    for m in ie.DESCRIPTOR.message_types_by_name.values():
+        for f in m.fields:
+            row=f.message_type
+            if f.is_repeated or row is None or len(row.fields)!=1:
+                continue
+            member,=row.fields
+            t=member.message_type
+            if not member.GetOptions().HasExtension(o.M) or t is None:
+                continue
+            if not t.GetOptions().HasExtension(ie.TYPE_CONSTRAINT):
+                continue
+            n=width(member)
+            for size in shapes(t,shared):
+                v=bytes(range(size))
+                x=message_factory.GetMessageClass(m)()
+                child=getattr(getattr(x,f.name),member.name)
+                child.CopyFrom(product_read(t,v,shared))
+                y=type(x).FromString(x.SerializeToString())
+                actual=product_write(getattr(getattr(y,f.name),member.name))
+                assert write(n,actual)==bytes([size])+v
+                assert take(n,bytes([size])+v+b'!',0,size+1)==(v,size+1)
+                stats['embedded']+=1
+    assert stats['embedded']==30
 
 
 def main():
     control=json.loads((root.parent/'summary.json').read_text())
+    check_headers()
+    embedded()
     extra=envelopes(control)
     lists(json.loads((Path(sys.argv[2])/'extent.json').read_text())['lists'])
     if extra:

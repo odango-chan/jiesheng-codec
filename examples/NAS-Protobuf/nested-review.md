@@ -38,3 +38,19 @@ message NsagSnssai {
   ];
 }
 ~~~
+
+## J · 相同值类型只定义一次
+
+复用 G 的 SnssaiValue，覆盖原 EmbeddedSnssai 的六个使用点。H 中两份完全相同的受限值改用下列共同类型。只有作为单次试验的两个候选组做归并。选项、字段号、字段类型、名称和保留号均参与比对，没有按业务名称或字符串路径决定编码行为。
+
+~~~protobuf
+message UnmappedSnssaiValue {
+  reserved 1, 2, 3;
+  Snssai value = 4 [
+    (M) = {format: LV},
+    (CONSTRAINT) = {with_components: {absent: {slice: {
+      mapped_hplmn_sst: {} mapped_hplmn_sd: {}
+    }}}}
+  ];
+}
+~~~
