@@ -2446,7 +2446,6 @@ fn lower_message_call(
             || length_ref.is_some()
             || rest.is_some()
             || included_bits.is_some()
-            || at_bit.is_some()
             || unit.is_some()
         {
             return Err(plan_error(
@@ -2472,7 +2471,7 @@ fn lower_message_call(
                 )
             })?,
             constraint: None,
-            at_bit: None,
+            at_bit,
         });
     }
     let child_source = find_message(contract, &child.full_name).ok_or_else(|| {
@@ -4103,6 +4102,8 @@ fn lower_table_arm(
     let mut field = contract_field.clone();
     field.real_oneof = None;
     if contract_field.kind == FieldKind::Message {
+        let table_delegate =
+            delegate_option_name(artifact, budget, source, &contract_field.full_name)?.is_some();
         let child = lower_message_call(
             artifact,
             budget,
@@ -4111,7 +4112,7 @@ fn lower_table_arm(
             source,
             tables,
             false,
-            false,
+            table_delegate,
             row_frame,
             Some(scalar_fields),
             None,
@@ -4147,6 +4148,7 @@ fn lower_table_arm(
                 delegate,
                 value_type,
                 input_bits,
+                at_bit,
                 ..
             } => {
                 if input_bits == 0 || input_bits % 8 != 0 {
@@ -4169,7 +4171,7 @@ fn lower_table_arm(
                         value_type,
                         input_bits,
                         constraint: None,
-                        at_bit: None,
+                        at_bit,
                     }),
                     plan_node: None,
                 })
