@@ -3645,4 +3645,98 @@ theorem gselector_empty_outcomes
     · left; exact ⟨tb,i,d,hr⟩
     · right; left; exact ⟨tb,d,hcode,hr⟩
 
+theorem gselector_value_contract
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (arm : Inverse.Arm)
+    (lim : Budget.Vector) (b : Budget.Book)
+    (hwidth : Supply.widths columns = t.widths)
+    (child : ObjectRows.Entry X → X → Bool)
+    (s : BoundRows.Instance X) (xv : X) :
+    (∃ (tbook : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .refused i d)) ∨
+    (∃ (tbook : Budget.Book) (d : Dispatch.Stop),
+      prepareFirstError columns = some d ∧
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .done (.error d))) ∨
+    (∃ tbook : Budget.Book,
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .done (.error .inverse))) ∨
+    (∃ (tbook : Budget.Book) (k : ObjectRows.Key) (e : ObjectRows.Entry X),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .done (.ok ⟨k,e⟩)) ∧ e.edge.action = .value arm ∧
+      (s.keys s.whereAt = some k → s.bodies s.whereAt = some xv →
+        (BoundRows.evaluate t.widths
+          (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback child s = true ↔
+          child e xv = true))) := by
+  rcases gselector_value_outcomes a site n keys xs t ht L columns staticOK
+      alias inverse forward entry arm lim b with
+    ⟨tb,i,d,hr⟩ | ⟨tb,d,hcode,hr⟩ | ⟨tb,hr⟩ | ⟨tb,k,e,hr,hact⟩
+  · left; exact ⟨tb,i,d,hr⟩
+  · right; left; exact ⟨tb,d,hcode,hr⟩
+  · right; right; left; exact ⟨tb,hr⟩
+  · right; right; right
+    refine ⟨tb,k,e,hr,hact,?_⟩
+    exact fun hkey hbody =>
+      (gselector_evaluate_value_admitted
+        a site n keys xs t ht L columns staticOK alias inverse forward entry
+        arm lim b tb k e hwidth hr child s xv hkey hbody).choose_spec.2.2.2.2
+
+theorem gselector_empty_contract
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (slot : Nat)
+    (lim : Budget.Vector) (b : Budget.Book)
+    (hwidth : Supply.widths columns = t.widths)
+    (child : ObjectRows.Entry X → X → Bool)
+    (s : BoundRows.Instance X) (xv : X) :
+    (∃ (tbook : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .refused i d)) ∨
+    (∃ (tbook : Budget.Book) (d : Dispatch.Stop),
+      prepareFirstError columns = some d ∧
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .done (.error d))) ∨
+    (∃ tbook : Budget.Book,
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .done (.error .unavailable))) ∨
+    (∃ tbook : Budget.Book,
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .done (.error .inverse))) ∨
+    (∃ (tbook : Budget.Book) (k : ObjectRows.Key) (e : ObjectRows.Entry X),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .done (.ok ⟨k,e⟩)) ∧ e.edge.action = .empty slot ∧
+      (s.keys s.whereAt = some k → s.bodies s.whereAt = some xv →
+        BoundRows.evaluate t.widths
+          (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback child s = false)) := by
+  rcases gselector_empty_outcomes a site n keys xs t ht L columns staticOK
+      alias inverse forward entry slot lim b with
+    ⟨tb,i,d,hr⟩ | ⟨tb,d,hcode,hr⟩ | ⟨tb,hr⟩ | ⟨tb,hr⟩ | ⟨tb,k,e,hr,hact⟩
+  · left; exact ⟨tb,i,d,hr⟩
+  · right; left; exact ⟨tb,d,hcode,hr⟩
+  · right; right; left; exact ⟨tb,hr⟩
+  · right; right; right; left; exact ⟨tb,hr⟩
+  · right; right; right; right
+    refine ⟨tb,k,e,hr,hact,?_⟩
+    exact fun hkey hbody =>
+      (gselector_evaluate_empty_admitted
+        a site n keys xs t ht L columns staticOK alias inverse forward entry
+        slot lim b tb k e hwidth hr child s xv hkey hbody).choose_spec.2.2.2.2
+
 end ObjectAdmission
