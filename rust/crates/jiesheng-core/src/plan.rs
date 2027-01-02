@@ -16,11 +16,11 @@ use crate::descriptor::{
 use crate::error::{Code, Phase};
 use crate::ir::{
     ArithmeticOp, BitStringSpec, BoolExpr, CheckOperand, CheckTest, CheckedIr, CheckedMessage,
-    CheckedNode, ChoiceArm, ComparisonOp, ExitCheck, ExitCheckOp, GuardExpr, GuardSpec,
-    InlineChoiceSpec, LengthOctetsSpec, MatchSpec, MatchStep, OctetStringSpec, PrefixedOctetsSpec,
-    PrimitiveSpec, PrimitiveType, RepeatTermination, RepeatedMessageSpec,
-    RepeatedPrefixedMessageSpec, RepeatedScalarSpec, RestOctetsSpec, ScalarConstraint,
-    SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
+    CheckedNode, ChoiceArm, ComparisonOp, EntryDispatchRow, EntryDispatchSpec, ExitCheck,
+    ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec, LengthOctetsSpec, MatchSpec, MatchStep,
+    OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatTermination,
+    RepeatedMessageSpec, RepeatedPrefixedMessageSpec, RepeatedScalarSpec, RestOctetsSpec,
+    ScalarConstraint, SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -67,6 +67,25 @@ struct TableSpec {
     width: u64,
     columns: Vec<u64>,
     rows: Vec<TableRowSpec>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlanEntryDispatchSpec {
+    pub selectors: Vec<TableSelector>,
+    pub rows: Vec<PlanEntryDispatchRow>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PlanEntryDispatchRow {
+    pub case: u64,
+    pub mask: u64,
+    pub otherwise: bool,
+    pub receive_only: bool,
+    pub unsupported: bool,
+    pub denied: bool,
+    pub entry: Option<MessageId>,
+    pub full_name: String,
+    pub node: Option<NodeId>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -140,6 +159,7 @@ pub enum PlanNode {
     },
     InlineChoice(InlineChoiceSpec),
     TableChoice(TableChoiceSpec),
+    EntryDispatch(PlanEntryDispatchSpec),
     GuardedScalar {
         spec: PrimitiveSpec,
         guard: GuardSpec,
@@ -1931,6 +1951,7 @@ fn fixed_bits(node: &CheckedNode) -> Option<u64> {
         CheckedNode::LengthOctets(_) => None,
         CheckedNode::MessageCall { region_bits, .. } => Some(*region_bits),
         CheckedNode::Delegate { input_bits, .. } => Some(*input_bits),
+        CheckedNode::EntryDispatch(_) => None,
         CheckedNode::LengthMessageCall { region_bits, .. } => *region_bits,
         CheckedNode::PrefixedMessageCall {
             prefix_bits,
@@ -6488,6 +6509,13 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
         CheckedNode::PrefixedOctets(spec) => push_field(out, spec.field),
         CheckedNode::LengthOctets(spec) => push_field(out, spec.field),
         CheckedNode::Delegate { field, .. } => push_field(out, *field),
+        CheckedNode::EntryDispatch(spec) => {
+            for row in &spec.rows {
+                if let Some(body) = &row.body {
+                    collect_checked_fields(body, out);
+                }
+            }
+        }
         CheckedNode::MessageCall {
             field,
             scoped: true,
@@ -9778,6 +9806,402 @@ fn lower_sequence(
     })
 }
 
+fn lower_root_node(
+    artifact: &str,
+    budget: Budget,
+    contract: &SourceContract,
+    tables: &BTreeMap<String, TableSpec>,
+    normalized: &str,
+) -> Result<(CheckedNode, MessageId, String), DescriptorError> {
+    let contract_message = contract.message(normalized).ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnresolvedReference,
+            format!("profile.ROOT[{normalized}]"),
+        )
+    })?;
+    if contract.root_is_acyclic(normalized) != Some(true) {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("recursive_root[{normalized}]"),
+        ));
+    }
+    let source = find_message(contract, normalized).ok_or_else(|| {
+        plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InternalInvariantViolation,
+            normalized.to_string(),
+        )
+    })?;
+    let native = source
+        .options
+        .decoded
+        .iter()
+        .any(|option| option.extension == "ca.protocol.nas.MESSAGE");
+    let node = if native {
+        crate::nas_library::lower_root(contract, normalized).map_err(|error| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                error.path,
+            )
+        })?
+    } else {
+        lower_sequence(
+            artifact,
+            budget,
+            contract,
+            contract_message,
+            source,
+            tables,
+            None,
+            None,
+        )?
+    };
+    if let Some(bits) = fixed_bits(&node)
+        && !bits.is_multiple_of(8)
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            "root".to_string(),
+        ));
+    }
+    Ok((
+        node,
+        contract_message.id,
+        contract_message.full_name.clone(),
+    ))
+}
+
+fn dynamic_entry_dispatch(
+    artifact: &str,
+    budget: Budget,
+    value: &DecodedValue,
+    contract: &SourceContract,
+    tables: &BTreeMap<String, TableSpec>,
+) -> Result<Option<(EntryDispatchSpec, MessageId, String)>, DescriptorError> {
+    let DecodedValue::Message { fields, .. } = value else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::InvalidSource,
+            "profile.DISPATCH".to_string(),
+        ));
+    };
+    let mut table_name = None;
+    let mut selectors = Vec::new();
+    for field in fields {
+        match field.name.as_str() {
+            "TABLE" => match &field.value {
+                DecodedValue::String(value) if table_name.is_none() => {
+                    table_name = Some(value.clone());
+                }
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        "profile.DISPATCH.TABLE".to_string(),
+                    ));
+                }
+            },
+            "KEY" => {
+                let Some(selector) = parse_key_selector(&field.value) else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        "profile.DISPATCH.KEY".to_string(),
+                    ));
+                };
+                selectors.push(selector);
+            }
+            other => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("profile.DISPATCH.{other}"),
+                ));
+            }
+        }
+    }
+    if !selectors
+        .iter()
+        .any(|selector| matches!(selector, KeySelector::Peek { .. }))
+    {
+        return Ok(None);
+    }
+    let Some(table_name) = table_name.filter(|name| !name.is_empty()) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.DISPATCH.TABLE".to_string(),
+        ));
+    };
+    let Some(table) = tables.get(&table_name) else {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnresolvedReference,
+            format!("profile.DISPATCH.TABLE[{table_name}]"),
+        ));
+    };
+    if selectors.len() != table.columns.len() || selectors.is_empty() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.DISPATCH.KEY".to_string(),
+        ));
+    }
+    let mut table_selectors = Vec::with_capacity(selectors.len());
+    for (selector, column) in selectors.iter().zip(&table.columns) {
+        match selector {
+            KeySelector::Peek { offset, width } => {
+                if *width != *column {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        "profile.DISPATCH.KEY".to_string(),
+                    ));
+                }
+                if offset.checked_add(*width).is_none() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ArithmeticOverflow,
+                        "profile.DISPATCH.KEY".to_string(),
+                    ));
+                }
+                table_selectors.push(TableSelector::Peek {
+                    offset: *offset,
+                    width: *width,
+                });
+            }
+            KeySelector::Constant(value) => {
+                if *column < 64 && *value >= (1u64 << *column) {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        "profile.DISPATCH.KEY".to_string(),
+                    ));
+                }
+                table_selectors.push(TableSelector::Constant {
+                    value: *value,
+                    width: *column,
+                });
+            }
+            KeySelector::Ref(_) => {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    "profile.DISPATCH.KEY".to_string(),
+                ));
+            }
+        }
+    }
+    for row in &table.rows {
+        if row.member.is_some() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                "profile.DISPATCH.ENTRY".to_string(),
+            ));
+        }
+        if row.priority.is_some() || row.skip || row.frame_prefix_bits.is_some() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                "profile.DISPATCH.TABLE".to_string(),
+            ));
+        }
+        if row.entry.is_some() && (row.unsupported || row.denied) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                "profile.DISPATCH.ENTRY".to_string(),
+            ));
+        }
+        if row.entry.is_none() && !row.unsupported && !row.denied {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                "profile.DISPATCH.ENTRY".to_string(),
+            ));
+        }
+        if let Some(entry) = &row.entry
+            && (!entry.starts_with('.')
+                || contract.message(entry.trim_start_matches('.')).is_none())
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnresolvedReference,
+                format!("profile.DISPATCH.ENTRY[{entry}]"),
+            ));
+        }
+    }
+    let ordinary: Vec<_> = table.rows.iter().filter(|row| !row.otherwise).collect();
+    for index in 0..ordinary.len() {
+        for other in &ordinary[index + 1..] {
+            let first = ordinary[index];
+            let first_mask = first.mask.unwrap_or(0);
+            let other_mask = other.mask.unwrap_or(0);
+            if ((first.case ^ other.case) & first_mask & other_mask) == 0 {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InvalidSource,
+                    "profile.DISPATCH.TABLE".to_string(),
+                ));
+            }
+        }
+    }
+    let mut saw_entry = false;
+    let mut seen_entries = BTreeMap::new();
+    for row in &table.rows {
+        let Some(entry) = &row.entry else {
+            continue;
+        };
+        saw_entry = true;
+        if seen_entries.insert(entry.clone(), ()).is_some() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::AmbiguousReference,
+                format!("profile.DISPATCH.ENTRY[{entry}]"),
+            ));
+        }
+    }
+    if !saw_entry {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            "profile.DISPATCH.ENTRY".to_string(),
+        ));
+    }
+    let mut bodies: BTreeMap<String, CheckedNode> = BTreeMap::new();
+    let mut entry_meta: BTreeMap<String, (MessageId, String)> = BTreeMap::new();
+    for row in &table.rows {
+        let Some(entry) = &row.entry else {
+            continue;
+        };
+        if bodies.contains_key(entry) {
+            continue;
+        }
+        let normalized = entry.trim_start_matches('.');
+        let (body, message, full_name) =
+            lower_root_node(artifact, budget, contract, tables, normalized)?;
+        bodies.insert(entry.clone(), body);
+        entry_meta.insert(entry.clone(), (message, full_name));
+    }
+    let mut rows = Vec::with_capacity(table.rows.len());
+    for row in &table.rows {
+        let (entry, full_name, body) = if let Some(name) = &row.entry {
+            let (message, full_name) = entry_meta.get(name).cloned().ok_or_else(|| {
+                plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::InternalInvariantViolation,
+                    format!("profile.DISPATCH.ENTRY[{name}]"),
+                )
+            })?;
+            (
+                Some(message),
+                full_name,
+                Some(Box::new(bodies.get(name).cloned().ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InternalInvariantViolation,
+                        format!("profile.DISPATCH.ENTRY[{name}]"),
+                    )
+                })?)),
+            )
+        } else {
+            (None, String::new(), None)
+        };
+        rows.push(EntryDispatchRow {
+            case: row.case,
+            mask: row.mask.unwrap_or(0),
+            otherwise: row.otherwise,
+            receive_only: row.receive_only,
+            unsupported: row.unsupported,
+            denied: row.denied,
+            entry,
+            full_name,
+            body,
+        });
+    }
+    let first = rows
+        .iter()
+        .find_map(|row| {
+            row.entry
+                .as_ref()
+                .map(|message| (*message, row.full_name.clone()))
+        })
+        .ok_or_else(|| {
+            plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                "profile.DISPATCH.ENTRY".to_string(),
+            )
+        })?;
+    Ok(Some((
+        EntryDispatchSpec {
+            selectors: table_selectors,
+            rows,
+        },
+        first.0,
+        first.1,
+    )))
+}
+
 fn static_dispatch_root(
     artifact: &str,
     budget: Budget,
@@ -10102,10 +10526,41 @@ impl ProfilePlan {
                 "profile.VERSION".to_string(),
             ));
         }
-        let root = match (root, dispatch) {
-            (Some(root), None) => root,
+        let (node, root_message, root_full_name, root) = match (root, dispatch) {
+            (Some(root), None) => {
+                let normalized = root.strip_prefix('.').unwrap_or(&root);
+                let (node, message, full_name) =
+                    lower_root_node(&artifact, contract.budget, &contract, &tables, normalized)?;
+                (node, message, full_name, root)
+            }
             (None, Some(dispatch)) => {
-                static_dispatch_root(&artifact, contract.budget, dispatch, &contract, &tables)?
+                if let Some((spec, message, full_name)) = dynamic_entry_dispatch(
+                    &artifact,
+                    contract.budget,
+                    dispatch,
+                    &contract,
+                    &tables,
+                )? {
+                    let root = format!(".{full_name}");
+                    (CheckedNode::EntryDispatch(spec), message, full_name, root)
+                } else {
+                    let root = static_dispatch_root(
+                        &artifact,
+                        contract.budget,
+                        dispatch,
+                        &contract,
+                        &tables,
+                    )?;
+                    let normalized = root.strip_prefix('.').unwrap_or(&root);
+                    let (node, message, full_name) = lower_root_node(
+                        &artifact,
+                        contract.budget,
+                        &contract,
+                        &tables,
+                        normalized,
+                    )?;
+                    (node, message, full_name, root)
+                }
             }
             (None, None) => {
                 return Err(plan_error(
@@ -10126,76 +10581,10 @@ impl ProfilePlan {
                 ));
             }
         };
-        let normalized = root.strip_prefix('.').unwrap_or(&root);
-        let contract_message = contract.message(normalized).ok_or_else(|| {
-            plan_error(
-                &artifact,
-                contract.budget,
-                Phase::Lower,
-                Code::UnresolvedReference,
-                format!("profile.ROOT[{root}]"),
-            )
-        })?;
-        if contract.root_is_acyclic(normalized) != Some(true) {
-            return Err(plan_error(
-                &artifact,
-                contract.budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                format!("recursive_root[{normalized}]"),
-            ));
-        }
-        let source = find_message(&contract, normalized).ok_or_else(|| {
-            plan_error(
-                &artifact,
-                contract.budget,
-                Phase::Lower,
-                Code::InternalInvariantViolation,
-                normalized.to_string(),
-            )
-        })?;
-        let native = source
-            .options
-            .decoded
-            .iter()
-            .any(|option| option.extension == "ca.protocol.nas.MESSAGE");
-        let node = if native {
-            crate::nas_library::lower_root(&contract, normalized).map_err(|error| {
-                plan_error(
-                    &artifact,
-                    contract.budget,
-                    Phase::Lower,
-                    Code::UnsupportedRequiredConstruct,
-                    error.path,
-                )
-            })?
-        } else {
-            lower_sequence(
-                &artifact,
-                contract.budget,
-                &contract,
-                contract_message,
-                source,
-                &tables,
-                None,
-                None,
-            )?
-        };
-        if let Some(bits) = fixed_bits(&node)
-            && !bits.is_multiple_of(8)
-        {
-            return Err(plan_error(
-                &artifact,
-                contract.budget,
-                Phase::Lower,
-                Code::InvalidSource,
-                "root".to_string(),
-            ));
-        }
         let ir = CheckedIr {
             root: CheckedMessage {
-                message: contract_message.id,
-                full_name: contract_message.full_name.clone(),
+                message: root_message,
+                full_name: root_full_name,
                 node,
             },
         };
@@ -10306,6 +10695,14 @@ fn validate_delegate_nodes(
     budget: Budget,
 ) -> Result<(), DescriptorError> {
     match node {
+        CheckedNode::EntryDispatch(spec) => {
+            for row in &spec.rows {
+                if let Some(body) = &row.body {
+                    validate_delegate_nodes(body, bindings, artifact, budget)?;
+                }
+            }
+            Ok(())
+        }
         CheckedNode::Delegate {
             name,
             delegate,
@@ -10424,6 +10821,18 @@ fn count_ir(node: &CheckedNode) -> (u64, u64) {
         CheckedNode::PrefixedOctets(_) => (1, 0),
         CheckedNode::LengthOctets(_) => (1, 0),
         CheckedNode::Delegate { .. } => (1, 0),
+        CheckedNode::EntryDispatch(spec) => {
+            let mut uses = 0u64;
+            let mut edges = 0u64;
+            for row in &spec.rows {
+                if let Some(body) = &row.body {
+                    let (body_uses, body_edges) = count_ir(body);
+                    uses = uses.saturating_add(body_uses);
+                    edges = edges.saturating_add(body_edges);
+                }
+            }
+            (uses.saturating_add(1), edges.saturating_add(1))
+        }
         CheckedNode::MessageCall { body, .. }
         | CheckedNode::LengthMessageCall { body, .. }
         | CheckedNode::PrefixedMessageCall { body, .. } => {
@@ -10502,6 +10911,29 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::LengthOctets(spec) => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::LengthOctets(spec.clone()));
+            id
+        }
+        CheckedNode::EntryDispatch(spec) => {
+            let mut rows = Vec::with_capacity(spec.rows.len());
+            for row in &spec.rows {
+                let node = row.body.as_ref().map(|body| emit_plan(body, nodes));
+                rows.push(PlanEntryDispatchRow {
+                    case: row.case,
+                    mask: row.mask,
+                    otherwise: row.otherwise,
+                    receive_only: row.receive_only,
+                    unsupported: row.unsupported,
+                    denied: row.denied,
+                    entry: row.entry,
+                    full_name: row.full_name.clone(),
+                    node,
+                });
+            }
+            let id = NodeId(nodes.len() as u32);
+            nodes.push(PlanNode::EntryDispatch(PlanEntryDispatchSpec {
+                selectors: spec.selectors.clone(),
+                rows,
+            }));
             id
         }
         CheckedNode::Delegate {

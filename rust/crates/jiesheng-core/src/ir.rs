@@ -314,6 +314,25 @@ pub struct TableChoiceSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EntryDispatchSpec {
+    pub selectors: Vec<TableSelector>,
+    pub rows: Vec<EntryDispatchRow>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EntryDispatchRow {
+    pub case: u64,
+    pub mask: u64,
+    pub otherwise: bool,
+    pub receive_only: bool,
+    pub unsupported: bool,
+    pub denied: bool,
+    pub entry: Option<crate::value::MessageId>,
+    pub full_name: String,
+    pub body: Option<Box<CheckedNode>>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum GuardExpr {
     Comparison(CheckTest),
     Or(Vec<CheckTest>),
@@ -526,6 +545,7 @@ pub enum CheckedNode {
     },
     InlineChoice(InlineChoiceSpec),
     TableChoice(TableChoiceSpec),
+    EntryDispatch(EntryDispatchSpec),
     GuardedScalar {
         spec: PrimitiveSpec,
         guard: GuardSpec,

@@ -18,8 +18,8 @@ use crate::ir::{
     GuardExpr, MatchStep, PrimitiveType, RepeatTermination, RepeatedScalarSpec, RestOctetsSpec,
     ScalarConstraint, SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
 };
-use crate::plan::{NodeId, PlanNode, ProfilePlan};
-use crate::value::{FieldId, FieldMap, Presence, Value};
+use crate::plan::{NodeId, PlanEntryDispatchRow, PlanEntryDispatchSpec, PlanNode, ProfilePlan};
+use crate::value::{FieldId, FieldMap, MessageId, Presence, Value};
 use crate::wire::{BitPos, Frame, Region, Scalar, with_root};
 use crate::{BitOffset, ErrorBit, UseSite};
 use std::collections::{BTreeMap, BTreeSet};
@@ -41,6 +41,7 @@ pub struct EncodedPlan {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct EncodeInput {
     pub fields: BTreeMap<FieldId, Value>,
+    pub entry: Option<MessageId>,
 }
 
 impl EncodeInput {
@@ -50,6 +51,15 @@ impl EncodeInput {
 
     pub fn insert(&mut self, field: FieldId, value: Value) -> Option<Value> {
         self.fields.insert(field, value)
+    }
+
+    pub fn with_entry(mut self, entry: MessageId) -> Self {
+        self.entry = Some(entry);
+        self
+    }
+
+    pub fn set_entry(&mut self, entry: MessageId) {
+        self.entry = Some(entry);
     }
 }
 
@@ -1542,6 +1552,7 @@ fn node_site<'p>(plan: &'p ProfilePlan, node: NodeId, event: u64) -> EventSite<'
             .map(|arm| field_site(plan, &arm.spec, event))
             .unwrap_or_else(|| root_site(plan, event)),
         PlanNode::TableChoice(spec) => named_site(plan, &spec.selector_name, event),
+        PlanNode::EntryDispatch(_) => root_site(plan, event),
         PlanNode::GuardedScalar { spec, .. } => field_site(plan, spec, event),
         PlanNode::GuardedNode { child, .. } => node_site(plan, *child, event),
         PlanNode::AtBit { child, .. } => node_site(plan, *child, event),
@@ -1877,6 +1888,7 @@ fn node_bits(plan: &ProfilePlan, node: NodeId) -> Option<u64> {
             }
             Some(total)
         }
+        PlanNode::EntryDispatch(_) => None,
     }
 }
 
@@ -2412,6 +2424,193 @@ fn fail_budget<'root, 'p>(
     );
     let budget = call.budget();
     exec_error(&diagnostic, budget)
+}
+
+fn entry_error(plan: &ProfilePlan, code: Code, bit: ErrorBit, limits: Limits) -> ExecError {
+    ExecError {
+        code,
+        dimension: None,
+        bit,
+        path: "profile.DISPATCH.ENTRY".to_string(),
+        owner: plan.identity.root.clone(),
+        operation: Operation::Encode,
+        budget: Budget::new(limits),
+    }
+}
+
+fn decode_entry_dispatch<'p, 'root>(
+    plan: &'p ProfilePlan,
+    spec: &'p PlanEntryDispatchSpec,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut Frame<'root>,
+    event: &mut u64,
+    fields: &mut FieldMap,
+) -> Result<MessageId, ExecError> {
+    let site = root_site(plan, next_event(event));
+    let start = call.cursor_pos();
+    if let Err(diagnostic) = call.charge_steps(site, table_selector_steps(&spec.selectors)) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
+    let Some(selector) = decode_table_selector(call, frame, site, &spec.selectors, fields)? else {
+        return Err(fail(call, &site, Code::InvalidConditionState, Some(start)));
+    };
+    let mut selected = None;
+    for row in &spec.rows {
+        if row.otherwise {
+            continue;
+        }
+        if let Err(diagnostic) = call.charge_steps(site, 1) {
+            let budget = call.budget();
+            return Err(exec_error(&diagnostic, budget));
+        }
+        if (selector & row.mask) == row.case {
+            selected = Some(row);
+            break;
+        }
+    }
+    if selected.is_none() {
+        selected = spec.rows.iter().find(|row| row.otherwise);
+    }
+    let Some(row) = selected else {
+        return Err(fail(
+            call,
+            &site,
+            Code::UnknownWireDiscriminator,
+            Some(start),
+        ));
+    };
+    if row.unsupported {
+        return Err(fail(call, &site, Code::Unsupported, Some(start)));
+    }
+    if row.denied {
+        return Err(fail(call, &site, Code::InvalidStructuredValue, Some(start)));
+    }
+    let Some(entry) = row.entry else {
+        return Err(fail(call, &site, Code::InvalidStructuredValue, Some(start)));
+    };
+    let Some(node) = row.node else {
+        return Err(fail(
+            call,
+            &site,
+            Code::InternalInvariantViolation,
+            Some(start),
+        ));
+    };
+    decode_node(plan, node, call, frame, event, fields)?;
+    Ok(entry)
+}
+
+fn select_entry_for_encode<'p>(
+    plan: &'p ProfilePlan,
+    spec: &'p PlanEntryDispatchSpec,
+    input: &EncodeInput,
+    limits: Limits,
+) -> Result<&'p PlanEntryDispatchRow, ExecError> {
+    let Some(entry) = input.entry else {
+        return Err(entry_error(
+            plan,
+            Code::MissingRequiredField,
+            Some(BitOffset(0)),
+            limits,
+        ));
+    };
+    let mut selected = None;
+    for row in &spec.rows {
+        if row.entry == Some(entry) {
+            if selected.is_some() {
+                return Err(entry_error(
+                    plan,
+                    Code::InvalidStructuredValue,
+                    Some(BitOffset(0)),
+                    limits,
+                ));
+            }
+            selected = Some(row);
+        }
+    }
+    let Some(row) = selected else {
+        return Err(entry_error(
+            plan,
+            Code::InvalidStructuredValue,
+            Some(BitOffset(0)),
+            limits,
+        ));
+    };
+    if row.receive_only || row.unsupported || row.denied || row.node.is_none() {
+        return Err(entry_error(
+            plan,
+            Code::InvalidStructuredValue,
+            Some(BitOffset(0)),
+            limits,
+        ));
+    }
+    Ok(row)
+}
+
+fn peek_staged_bits(call: &CallState<'_, '_>, offset: u64, width: u64) -> Option<u64> {
+    if width == 0 || width > 64 {
+        return None;
+    }
+    let image = call.staged_output();
+    let end = offset.checked_add(width)?;
+    if end > call.output_extent_bits() {
+        return None;
+    }
+    let mut value = 0u64;
+    for bit in offset..end {
+        let byte = *image.get(usize::try_from(bit / 8).ok()?)?;
+        value = (value << 1) | u64::from((byte >> (7 - (bit % 8))) & 1);
+    }
+    Some(value)
+}
+
+fn check_entry_forward(
+    plan: &ProfilePlan,
+    spec: &PlanEntryDispatchSpec,
+    row: &PlanEntryDispatchRow,
+    call: &CallState<'_, '_>,
+    limits: Limits,
+) -> Result<(), ExecError> {
+    let mut key = 0u64;
+    for selector in &spec.selectors {
+        let (value, width) = match selector {
+            TableSelector::Constant { value, width } => (*value, *width),
+            TableSelector::Peek { offset, width } => {
+                let Some(value) = peek_staged_bits(call, *offset, *width) else {
+                    return Err(entry_error(
+                        plan,
+                        Code::OutOfRegion,
+                        Some(BitOffset(*offset)),
+                        limits,
+                    ));
+                };
+                (value, *width)
+            }
+            _ => {
+                return Err(entry_error(
+                    plan,
+                    Code::InternalInvariantViolation,
+                    Some(BitOffset(0)),
+                    limits,
+                ));
+            }
+        };
+        key = if width == 64 {
+            value
+        } else {
+            (key << width) | value
+        };
+    }
+    if (key & row.mask) != row.case {
+        return Err(entry_error(
+            plan,
+            Code::InvalidStructuredValue,
+            Some(BitOffset(0)),
+            limits,
+        ));
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -4445,6 +4644,15 @@ fn decode_node<'p, 'root>(
                 }),
             );
             Ok(())
+        }
+        PlanNode::EntryDispatch(_) => {
+            let site = root_site(plan, next_event(event));
+            Err(fail(
+                call,
+                &site,
+                Code::InternalInvariantViolation,
+                Some(call.cursor_pos()),
+            ))
         }
         PlanNode::Delegate {
             field,
@@ -7822,6 +8030,15 @@ fn encode_node<'p, 'root>(
             consumed.insert(*field);
             Ok(())
         }
+        PlanNode::EntryDispatch(_) => {
+            let site = root_site(plan, next_event(event));
+            Err(fail(
+                call,
+                &site,
+                Code::InternalInvariantViolation,
+                Some(BitOffset(*offset)),
+            ))
+        }
         PlanNode::Delegate {
             field,
             name,
@@ -8421,14 +8638,20 @@ fn decode_plan_in_region_with_host<'a>(
         }
         let mut fields = FieldMap::new();
         let mut event = 1u64;
-        decode_node(plan, plan.root, &mut call, frame, &mut event, &mut fields)?;
+        let mut message_id = plan.entry.message;
+        if let PlanNode::EntryDispatch(spec) = &plan.nodes[plan.root.0 as usize] {
+            message_id =
+                decode_entry_dispatch(plan, spec, &mut call, frame, &mut event, &mut fields)?;
+        } else {
+            decode_node(plan, plan.root, &mut call, frame, &mut event, &mut fields)?;
+        }
         let end = call.cursor_pos();
         if let Err(diagnostic) = call.commit() {
             let budget = call.budget();
             return Err(exec_error(&diagnostic, budget));
         }
         Ok(DecodedPlan {
-            value: Value::message(plan.entry.message, fields),
+            value: Value::message(message_id, fields),
             end,
             budget: call.budget(),
         })
@@ -8472,7 +8695,27 @@ fn encode_plan_at_with_host<'a>(
     limits: Limits,
     delegates: Option<&'a mut dyn crate::delegate::DelegateHost>,
 ) -> Result<EncodedPlan, ExecError> {
-    let total_bits = node_bits(plan, plan.root).ok_or_else(|| ExecError {
+    let entry_dispatch = match &plan.nodes[plan.root.0 as usize] {
+        PlanNode::EntryDispatch(spec) => Some(spec),
+        _ => None,
+    };
+    let selected_entry = if let Some(spec) = entry_dispatch {
+        Some(select_entry_for_encode(plan, spec, input, limits)?)
+    } else {
+        if let Some(entry) = input.entry
+            && entry != plan.entry.message
+        {
+            return Err(entry_error(
+                plan,
+                Code::InvalidStructuredValue,
+                Some(BitOffset(0)),
+                limits,
+            ));
+        }
+        None
+    };
+    let root_node = selected_entry.and_then(|row| row.node).unwrap_or(plan.root);
+    let total_bits = node_bits(plan, root_node).ok_or_else(|| ExecError {
         code: Code::ArithmeticOverflow,
         dimension: None,
         bit: None,
@@ -8532,7 +8775,7 @@ fn encode_plan_at_with_host<'a>(
         let mut consumed = BTreeSet::new();
         encode_node(
             plan,
-            plan.root,
+            root_node,
             &mut call,
             frame,
             &mut event,
@@ -8540,6 +8783,9 @@ fn encode_plan_at_with_host<'a>(
             &input.fields,
             &mut consumed,
         )?;
+        if let (Some(spec), Some(row)) = (entry_dispatch, selected_entry) {
+            check_entry_forward(plan, spec, row, &call, limits)?;
+        }
         let extra = input
             .fields
             .keys()

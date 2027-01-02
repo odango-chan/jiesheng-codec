@@ -16788,21 +16788,6 @@ message B { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 16]
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "profile.DISPATCH.ENTRY");
-    let peek_dispatch = source.replace(
-        r#"KEY: { U: 1 }"#,
-        r#"KEY: { PEEK: { OFFSET: 0 WIDTH: 8 } }"#,
-    );
-    let bytes = compile_authoring(&peek_dispatch);
-    let error = PlanStore::default()
-        .load(
-            "dispatch-peek.pb",
-            &bytes,
-            roomy_limits(bytes.len()),
-            DescriptorLimits::default(),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
-    assert_eq!(error.path, "profile.DISPATCH.KEY");
     let miss = source.replace("KEY: { U: 1 }", "KEY: { U: 9 }");
     let bytes = compile_authoring(&miss);
     let error = PlanStore::default()
@@ -21499,4 +21484,110 @@ fn c10_delegate_binding_rejections_are_explicit() {
         )
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
+#[test]
+fn c11_peek_dispatch_decodes_selects_entry_and_checks_forward_on_encode() {
+    let source = r#"syntax = "proto3";
+package pddyn;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  DISPATCH: { TABLE: "entries" KEY: { PEEK: { OFFSET: 0 WIDTH: 8 } } }
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 ENTRY: ".pddyn.A" }
+    ROW: { ID: "b" KEY: 2 ENTRY: ".pddyn.B" }
+    ROW: { ID: "cut" KEY: 3 ACTION: UNSUPPORTED }
+  }
+};
+message A {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8];
+}
+message B {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    assert!(matches!(
+        &plan.nodes[plan.root.0 as usize],
+        PlanNode::EntryDispatch(_)
+    ));
+    let a = plan.contract.message("pddyn.A").unwrap();
+    let b = plan.contract.message("pddyn.B").unwrap();
+    let (a_kind, a_value) = (a.fields[0].id, a.fields[1].id);
+    let (b_kind, b_value) = (b.fields[0].id, b.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0xAA], limits).unwrap();
+    let Value::Message { message_id, fields } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(*message_id, a.id);
+    assert_eq!(
+        fields.get(a_kind),
+        Some(&Presence::Present(Value::uint(8, 1).unwrap()))
+    );
+    assert_eq!(
+        fields.get(a_value),
+        Some(&Presence::Present(Value::uint(8, 0xAA).unwrap()))
+    );
+    let decoded = decode_plan(&plan, &[0x02, 0xBB], limits).unwrap();
+    let Value::Message { message_id, fields } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(*message_id, b.id);
+    assert_eq!(
+        fields.get(b_kind),
+        Some(&Presence::Present(Value::uint(8, 2).unwrap()))
+    );
+    assert_eq!(
+        fields.get(b_value),
+        Some(&Presence::Present(Value::uint(8, 0xBB).unwrap()))
+    );
+
+    let error = decode_plan(&plan, &[0x03, 0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::Unsupported);
+    let error = decode_plan(&plan, &[0x04, 0x00], limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    let error = decode_plan(&plan, &[], limits).unwrap_err();
+    assert_eq!(error.code, Code::TruncatedInput);
+
+    let mut input = EncodeInput::new();
+    input.insert(a_kind, Value::uint(8, 1).unwrap());
+    input.insert(a_value, Value::uint(8, 0xAA).unwrap());
+    input.set_entry(a.id);
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA]);
+
+    let mut input = EncodeInput::new();
+    input.insert(b_kind, Value::uint(8, 2).unwrap());
+    input.insert(b_value, Value::uint(8, 0xBB).unwrap());
+    input.set_entry(b.id);
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xBB]);
+
+    let mut missing = EncodeInput::new();
+    missing.insert(a_kind, Value::uint(8, 1).unwrap());
+    missing.insert(a_value, Value::uint(8, 0xAA).unwrap());
+    let error = encode_plan(&plan, &missing, limits).unwrap_err();
+    assert_eq!(error.code, Code::MissingRequiredField);
+
+    let mut mismatch = EncodeInput::new();
+    mismatch.insert(a_kind, Value::uint(8, 2).unwrap());
+    mismatch.insert(a_value, Value::uint(8, 0xAA).unwrap());
+    mismatch.set_entry(a.id);
+    let error = encode_plan(&plan, &mismatch, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+
+    let mut unknown = EncodeInput::new();
+    unknown.insert(a_kind, Value::uint(8, 1).unwrap());
+    unknown.insert(a_value, Value::uint(8, 0xAA).unwrap());
+    unknown.set_entry(MessageId(0));
+    let error = encode_plan(&plan, &unknown, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
 }
