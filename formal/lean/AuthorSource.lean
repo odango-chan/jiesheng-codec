@@ -2123,3 +2123,28 @@ theorem assemblyDelegated_of_mixed (s : Authoring) (delegates : List DelegateDec
       hu hdisjDel hv hintents hspell hsite htype hlocalUse hdelegateCover
       hdelNodup hdelUniq hdelField hdelDisjLocal hdelSpell hdelSiteOwner
       hdelFits hdelSite hdelFrame hdelResolve)
+
+theorem assemblyDelegated_unique {s : Authoring} {delegates : List DelegateDecl}
+    {items : List OptionTrees.Item}
+    (a b : AssemblyDelegated s delegates items) : a = b := by
+  cases a with
+  | mk ae aeOK aen aenOK am amOK asl aslOK =>
+    cases b with
+    | mk be beOK ben benOK bm bmOK bsl bslOK =>
+      have he : ae = be := by
+        rw [aeOK] at beOK
+        exact Option.some.inj beOK
+      have hen : aen = ben := by
+        rw [aenOK] at benOK
+        exact Option.some.inj benOK
+      have hm : am = bm := by
+        rw [amOK] at bmOK
+        exact Option.some.inj bmOK
+      have hsl : asl = bsl := by
+        rw [aslOK] at bslOK
+        exact Option.some.inj bslOK
+      subst he
+      subst hen
+      subst hm
+      subst hsl
+      rfl
