@@ -1,0 +1,19 @@
+edition = "2023";
+package nas.study;
+import "nas_options.proto";
+import "core/options.proto";
+message Evidence {
+  repeated bytes ll = 1 [(M) = {format: LV sequence_of: {format: LV}}];
+  repeated bytes lt = 2 [(M) = {format: LV sequence_of: {format: TLV iei: 0x15}}];
+  repeated bytes tl = 3 [(M) = {format: TLV iei: 0x30 sequence_of: {format: LV}}];
+  repeated bytes tt = 4 [(M) = {format: TLV_E iei: 0x01 sequence_of: {format: TLV_E iei: 0x02}}];
+  repeated bytes triple = 5 [(M) = {format: LV sequence_of: {format: LV count: {PREFIX_BITS: 8}}}];
+  repeated bytes tags = 6 [(M) = {format: TLV iei: 0x00 sequence_of: {format: TLV_E iei: 0x80 count: {PREFIX_BITS: 8}}}];
+  repeated bytes no_tag = 7 [(M) = {format: TLV}];
+  repeated bytes extra_tag = 8 [(M) = {format: LV sequence_of: {format: LV iei: 0}}];
+  repeated bytes duplicate = 9 [(M) = {sequence_of: {format: LV}}, (codec.FRAME) = {PREFIX_BITS: 8}];
+  repeated bytes no_source = 10 [(M) = {sequence_of: {count: {}}}];
+  repeated bytes zero_width = 11 [(M) = {sequence_of: {count: {PREFIX_BITS: 0}}}];
+  repeated bytes no_stop = 12 [(M) = {format: LV}];
+  repeated bytes conflicting = 13 [(M) = {sequence_of: {format: LV}}, (codec.SEQUENCE_OF) = {END: true}];
+}

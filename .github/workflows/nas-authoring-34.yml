@@ -271,6 +271,32 @@ jobs:
           name: nas-preview-scoped
           path: out-pb/preview-scoped/
           if-no-files-found: error
+      - name: Check implicit stop, item and whole LV/TLV and count in the isolated preview
+        run: |
+          base="$GITHUB_WORKSPACE/out-pb"
+          dest="$base/preview-unified"
+          prior="$base/trials/combined"
+          mkdir -p "$dest"/{scoped/bindings,no-end}
+          cp -R "$TESTS/preview-unified/." "$dest/scoped/"
+          cp "$prior"/{index,plan}.json "$dest/"
+          cp "$TESTS/unified_controls.proto" "$dest/"
+          (
+            cd "$dest/scoped"
+            src=(core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto)
+            protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings "${src[@]}"
+            protoc -I. -I.. -I"$RUNNER_TEMP/pb/include" --descriptor_set_out=../evidence.pb ../unified_controls.proto
+            cd ../no-end
+            cp -R "$base/preview-scoped"/{core,*.proto} .
+            sed -i '/(codec.FRAME) = /{s/,$//;n;/(codec.SEQUENCE_OF) = {END: true}/d;}' nas_ies.proto
+            protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=nas.pb "${src[@]}"
+          )
+          python -B "$TESTS/unified_scope.py" "$dest/scoped" "$base/trials/extent/F" "$base/preview-scoped/generated/nas.pb" "$prior/scoped"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-unified-scope
+          path: out-pb/preview-unified/
+          if-no-files-found: error
       - name: Check documented examples in an isolated environment
         run: |
           python -m venv "$RUNNER_TEMP/asn-review"
