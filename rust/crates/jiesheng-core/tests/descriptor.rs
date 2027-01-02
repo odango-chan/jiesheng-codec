@@ -24644,3 +24644,59 @@ message Outer {
     assert_eq!(encoded.bytes, vec![0x01, 0x00, 0x2B]);
     assert_eq!(host.calls, 1);
 }
+
+#[test]
+fn c11_peek_entry_variable_prefix_round_trips() {
+    let source = r#"syntax = "proto3";
+package pdepdynv;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  DISPATCH: { TABLE: "entries" KEY: { PEEK: { OFFSET: 8 WIDTH: 8 } } }
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 ENTRY: ".pdepdynv.A" FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message A {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  bytes payload = 2 [
+    (codec.OCTET_STRING).SIZE.RANGE = { MIN: 0 MAX: 4 },
+    (codec.FRAME) = { PREFIX_BITS: 8 }
+  ];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let a = plan.contract.message("pdepdynv.A").unwrap();
+    let kind = a.fields[0].id;
+    let payload = a
+        .fields
+        .iter()
+        .find(|field| field.name == "payload")
+        .unwrap()
+        .id;
+    let limits = roomy_call(bytes.len());
+
+    let wire = [0x04, 0x01, 0x02, 0xAA, 0xBB];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(40));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(kind),
+        Some(&Presence::Present(Value::uint(8, 1).unwrap()))
+    );
+    assert_eq!(
+        fields.get(payload),
+        Some(&Presence::Present(Value::Bytes(vec![0xAA, 0xBB])))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(kind, Value::uint(8, 1).unwrap());
+    input.insert(payload, Value::Bytes(vec![0xAA, 0xBB]));
+    input.set_entry(a.id);
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+}
