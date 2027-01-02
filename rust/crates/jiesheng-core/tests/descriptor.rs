@@ -22331,3 +22331,111 @@ message Inner {
     assert_eq!(error.code, Code::InvalidLength);
     assert_eq!(host.calls, 0);
 }
+
+#[test]
+fn c10_guarded_repeated_delegate_list_skips_or_calls_per_item() {
+    let source = r#"syntax = "proto3";
+package pdelgr;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdelgr.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  repeated Inner payloads = 2 [
+    (codec.FRAME) = { FIXED: 2 },
+    (codec.DELEGATE) = "rev7",
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 },
+    (codec.WHEN) = {
+      SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    }
+  ];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 16];
+}
+"#;
+    let bytes = compile_authoring(source);
+    let descriptor = read_descriptor(
+        "guarded-repeated-delegate.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    )
+    .unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let outer = contract.message("pdelgr.Outer").unwrap();
+    let inner = contract.message("pdelgr.Inner").unwrap();
+    let (flags, list_field) = (outer.fields[0].id, outer.fields[1].id);
+    let inner_value = inner.fields[0].id;
+    let binding = delegate_binding(inner.id);
+    let bindings = delegate_bindings(binding);
+    let plan = PlanStore::default()
+        .load_with_delegates(
+            "guarded-repeated-delegate.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &bindings,
+        )
+        .unwrap();
+    let limits = roomy_call(bytes.len());
+    let mut host = ScriptedDelegateHost {
+        message: inner.id,
+        field: inner_value,
+        mode: DelegateMode::default(),
+        calls: 0,
+    };
+    let make_inner = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            inner_value,
+            Presence::Present(Value::uint(16, value).unwrap()),
+        );
+        Value::Message {
+            message_id: inner.id,
+            fields,
+        }
+    };
+
+    let absent = decode_plan_with_delegate(&plan, &[0x00], limits, &mut host).unwrap();
+    assert_eq!(absent.end, BitOffset(8));
+    assert_eq!(host.calls, 0);
+    let Value::Message { fields, .. } = &absent.value else {
+        panic!("message expected");
+    };
+    assert_eq!(fields.get(list_field), None);
+
+    let wire = [0x01, 0x02, 0x00, 0x02, 0x00, 0x03];
+    let decoded = decode_plan_with_delegate(&plan, &wire, limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(48));
+    assert_eq!(host.calls, 2);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(list_field),
+        Some(&Presence::Present(Value::repeated(
+            list_field,
+            vec![make_inner(2), make_inner(3)]
+        )))
+    );
+
+    host.calls = 0;
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00]);
+    assert_eq!(host.calls, 0);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_inner(2), make_inner(3)]),
+    );
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, wire);
+    assert_eq!(host.calls, 2);
+}
