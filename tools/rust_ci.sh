@@ -15,6 +15,20 @@ fetch() {
 fetch https://github.com/astral-sh/uv/releases/download/0.10.9/uv-x86_64-unknown-linux-gnu.tar.gz uv.tar.gz \
     20d79708222611fa540b5c9ed84f352bcd3937740e51aacc0f8b15b271c57594
 tar -xzf "$work/uv.tar.gz" -C "$work/bin" --strip-components=1 uv-x86_64-unknown-linux-gnu/uv
+fetch https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip protoc.zip \
+    46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8
+python - "$work/protoc.zip" "$work/protoc" <<'PY'
+from pathlib import Path
+import sys
+import zipfile
+
+with zipfile.ZipFile(Path(sys.argv[1])) as archive:
+    archive.extractall(Path(sys.argv[2]))
+PY
+chmod +x "$work/protoc/bin/protoc"
+export PROTOC="$work/protoc/bin/protoc"
+export PROTOC_INCLUDE="$work/protoc/include"
+"$PROTOC" --version
 fetch https://github.com/EmbarkStudios/cargo-deny/releases/download/0.19.0/cargo-deny-0.19.0-x86_64-unknown-linux-musl.tar.gz deny.tar.gz \
     0e8c2aa59128612c90d9e09c02204e912f29a5b8d9a64671b94608cbe09e064f
 tar -xzf "$work/deny.tar.gz" -C "$work/bin" --strip-components=1 cargo-deny-0.19.0-x86_64-unknown-linux-musl/cargo-deny

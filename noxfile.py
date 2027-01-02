@@ -16,10 +16,15 @@ def check_graph(session):
     metadata = json.loads(subprocess.check_output(command))
     root = Path("rust/crates/jiesheng-core/Cargo.toml").resolve()
     core, = [p for p in metadata["packages"] if Path(p["manifest_path"]) == root]
+    targets = sorted(
+        (t["name"], kind) for t in core["targets"] for kind in t["kind"])
     if (metadata["workspace_members"] != [core["id"]]
             or core["name"] != "jiesheng-core" or core["publish"] != []
             or core["features"] or core["edition"] != "2024"
-            or sorted(t["kind"] for t in core["targets"]) != [["lib"], ["test"]]):
+            or targets != [
+                ("budget", "test"), ("call", "test"), ("descriptor", "test"),
+                ("error", "test"), ("jiesheng_core", "lib"), ("nas_preflight", "example"),
+                ("records", "test"), ("value", "test")]):
         session.error("Unexpected workspace, feature, publication or target")
     registry = "registry+https://github.com/rust-lang/crates.io-index"
     if [(d["name"], d["kind"], d["source"]) for d in core["dependencies"]] != [

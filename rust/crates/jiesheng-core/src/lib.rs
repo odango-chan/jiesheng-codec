@@ -25,3 +25,16 @@ pub struct UseSite<'a> {
 
 /// A missing coordinate is distinct from the first bit.
 pub type ErrorBit = Option<BitOffset>;
+
+pub mod budget;
+pub mod call;
+pub mod contract;
+pub mod delegate;
+pub mod descriptor;
+pub mod error;
+pub mod execute;
+pub mod ir;
+pub mod nas_library;
+pub mod plan;
+pub mod value;
+pub mod wire;
