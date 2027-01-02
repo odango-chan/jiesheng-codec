@@ -22522,3 +22522,75 @@ message InnerB {
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
 }
+
+#[test]
+fn c4_row_framed_bare_size_range_octets_round_trip() {
+    let source = r#"syntax = "proto3";
+package prbo;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".prbo.Outer"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "alpha" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    bytes alpha = 2 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 0 MAX: 4 }];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("prbo.Outer").unwrap();
+    let alpha = outer.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(alpha),
+        Some(&Presence::Present(Value::Bytes(vec![0xAA, 0xBB])))
+    );
+    let decoded = decode_plan(&plan, &[0x01, 0x00], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(alpha),
+        Some(&Presence::Present(Value::Bytes(Vec::new())))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(alpha, Value::Bytes(vec![0xAA, 0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0xAA, 0xBB]);
+    let mut input = EncodeInput::new();
+    input.insert(alpha, Value::Bytes(Vec::new()));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x00]);
+
+    let error = decode_plan(&plan, &[0x01, 0x05, 0, 0, 0, 0, 0], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    let mut input = EncodeInput::new();
+    input.insert(alpha, Value::Bytes(vec![0; 5]));
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+
+    let without_row = source.replace(" FRAME: { PREFIX_BITS: 8 }", "");
+    let without_bytes = compile_authoring(&without_row);
+    let error = PlanStore::default()
+        .load(
+            "bare-range-without-row.pb",
+            &without_bytes,
+            roomy_limits(without_bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}

@@ -20,7 +20,8 @@ use crate::ir::{
     ExitCheckOp, GuardExpr, GuardSpec, InlineChoiceSpec, LengthOctetsSpec, MatchSpec, MatchStep,
     OctetStringSpec, PrefixedOctetsSpec, PrimitiveSpec, PrimitiveType, RepeatTermination,
     RepeatedMessageSpec, RepeatedPrefixedMessageSpec, RepeatedScalarSpec, RestOctetsSpec,
-    ScalarConstraint, SequenceTail, TableArmSpec, TableChoiceArm, TableChoiceSpec, TableSelector,
+    RowBoundedOctetsSpec, ScalarConstraint, SequenceTail, TableArmSpec, TableChoiceArm,
+    TableChoiceSpec, TableSelector,
 };
 use crate::value::MessageId;
 use crate::wire::{BitOrder, ByteOrder};
@@ -1050,6 +1051,7 @@ enum OctetLowering {
     Prefixed(PrefixedOctetsSpec),
     Length(LengthOctetsSpec),
     Rest(RestOctetsSpec),
+    RowBounded(RowBoundedOctetsSpec),
 }
 
 fn lower_bit_string(
@@ -1274,6 +1276,7 @@ fn lower_octets(
     source: &crate::descriptor::FieldDescriptor,
     allow_guard: bool,
     allow_at_bit: bool,
+    allow_row_bounded: bool,
     scalar_fields: Option<&BTreeMap<String, PrimitiveSpec>>,
     preceding_suffixes: &[u64],
 ) -> Result<OctetLowering, DescriptorError> {
@@ -1927,6 +1930,24 @@ fn lower_octets(
                 min_octets,
                 max_octets,
                 at_bit,
+            }))
+        }
+        (None, Some((min_octets, max_octets)), None, None) if allow_row_bounded => {
+            let max_octets = max_octets.unwrap_or(u64::MAX);
+            if min_octets > max_octets || max_octets.checked_mul(8).is_none() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            Ok(OctetLowering::RowBounded(RowBoundedOctetsSpec {
+                field: contract_field.id,
+                name: contract_field.full_name.clone(),
+                min_octets,
+                max_octets,
             }))
         }
         _ => Err(plan_error(
@@ -4052,6 +4073,7 @@ fn lower_table_arm(
             source,
             false,
             false,
+            row_frame,
             Some(scalar_fields),
             &[],
         )? {
@@ -4069,6 +4091,9 @@ fn lower_table_arm(
             }
             OctetLowering::Length(spec) if spec.max_octets.checked_mul(8).is_some() => {
                 Ok(TableArmSpec::LengthOctets(spec))
+            }
+            OctetLowering::RowBounded(spec) if spec.max_octets.checked_mul(8).is_some() => {
+                Ok(TableArmSpec::RowBoundedOctets(spec))
             }
             _ => Err(plan_error(
                 artifact,
@@ -9019,6 +9044,7 @@ fn lower_sequence(
                         source_field,
                         true,
                         true,
+                        false,
                         Some(&scalar_fields),
                         &contiguous_preceding_suffixes(&children),
                     )? {
@@ -9026,6 +9052,15 @@ fn lower_sequence(
                         OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
                         OctetLowering::Length(spec) => CheckedNode::LengthOctets(spec),
                         OctetLowering::Rest(spec) => CheckedNode::RestOctets(spec),
+                        OctetLowering::RowBounded(_) => {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::UnsupportedRequiredConstruct,
+                                contract_field.full_name.clone(),
+                            ));
+                        }
                     }
                 };
                 children.push(CheckedNode::GuardedNode {
@@ -9262,6 +9297,7 @@ fn lower_sequence(
                     next_source,
                     false,
                     false,
+                    false,
                     None,
                     &[],
                 )? {
@@ -9285,6 +9321,15 @@ fn lower_sequence(
                         ));
                     }
                     OctetLowering::Rest(_) => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            next_field.full_name.clone(),
+                        ));
+                    }
+                    OctetLowering::RowBounded(_) => {
                         return Err(plan_error(
                             artifact,
                             budget,
@@ -9457,6 +9502,7 @@ fn lower_sequence(
                 source_field,
                 false,
                 true,
+                false,
                 Some(&scalar_fields),
                 &contiguous_preceding_suffixes(&children),
             )? {
@@ -9487,6 +9533,15 @@ fn lower_sequence(
                         contract_field.id,
                     );
                     children.push(CheckedNode::RestOctets(spec));
+                }
+                OctetLowering::RowBounded(_) => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
                 }
             }
             field_index += 1;

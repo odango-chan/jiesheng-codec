@@ -177,6 +177,14 @@ pub struct LengthOctetsSpec {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RowBoundedOctetsSpec {
+    pub field: FieldId,
+    pub name: String,
+    pub min_octets: u64,
+    pub max_octets: u64,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChoiceArm {
     pub case: u64,
     pub spec: PrimitiveSpec,
@@ -197,6 +205,7 @@ pub enum TableArmSpec {
     Bits(BitStringSpec),
     PrefixedOctets(PrefixedOctetsSpec),
     LengthOctets(LengthOctetsSpec),
+    RowBoundedOctets(RowBoundedOctetsSpec),
     Message {
         field: crate::value::FieldId,
         name: String,
@@ -238,6 +247,7 @@ impl TableArmSpec {
             Self::Bits(spec) => spec.field,
             Self::PrefixedOctets(spec) => spec.field,
             Self::LengthOctets(spec) => spec.field,
+            Self::RowBoundedOctets(spec) => spec.field,
             Self::Message { field, .. }
             | Self::LengthMessage { field, .. }
             | Self::PrefixedMessage { field, .. } => *field,
@@ -251,6 +261,7 @@ impl TableArmSpec {
             Self::Bits(spec) => spec.octets * 8,
             Self::PrefixedOctets(spec) => spec.prefix_bits + spec.max_octets * 8,
             Self::LengthOctets(spec) => spec.max_octets * 8,
+            Self::RowBoundedOctets(spec) => spec.max_octets.saturating_mul(8),
             Self::Message { width, .. } => *width,
             Self::LengthMessage { max_width, .. } => *max_width,
             Self::PrefixedMessage {
@@ -272,6 +283,7 @@ impl TableArmSpec {
             Self::Bits(spec) => spec.name.as_str(),
             Self::PrefixedOctets(spec) => spec.name.as_str(),
             Self::LengthOctets(spec) => spec.name.as_str(),
+            Self::RowBoundedOctets(spec) => spec.name.as_str(),
             Self::Message { name, .. }
             | Self::LengthMessage { name, .. }
             | Self::PrefixedMessage { name, .. } => name.as_str(),

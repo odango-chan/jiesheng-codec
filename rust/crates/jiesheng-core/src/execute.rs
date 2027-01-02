@@ -1638,6 +1638,9 @@ enum PreparedTableArm<'a> {
         bytes: &'a [u8],
         expected_length: u64,
     },
+    RowBoundedOctets {
+        bytes: &'a [u8],
+    },
 }
 
 fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<PreparedTableArm<'a>> {
@@ -1683,6 +1686,15 @@ fn prepare_table_arm<'a>(arm: &TableArmSpec, value: &'a Value) -> Option<Prepare
         TableArmSpec::Message { .. }
         | TableArmSpec::LengthMessage { .. }
         | TableArmSpec::PrefixedMessage { .. } => None,
+        TableArmSpec::RowBoundedOctets(spec) => match value {
+            Value::Bytes(bytes) => {
+                let length = u64::try_from(bytes.len()).ok()?;
+                (spec.min_octets..=spec.max_octets)
+                    .contains(&length)
+                    .then_some(PreparedTableArm::RowBoundedOctets { bytes })
+            }
+            _ => None,
+        },
         TableArmSpec::LengthOctets(spec) => match value {
             Value::Bytes(bytes) => {
                 let length = u64::try_from(bytes.len()).ok()?;
@@ -2001,6 +2013,29 @@ fn decode_table_variable_octets<'root, 'p>(
             };
             Ok(Value::Bytes(bytes))
         }
+        TableArmSpec::RowBoundedOctets(spec) => {
+            let remaining = frame
+                .region()
+                .end()
+                .0
+                .checked_sub(call.cursor_pos().0)
+                .ok_or_else(|| fail(call, &arm_site, Code::InvalidLength, Some(start)))?;
+            if remaining % 8 != 0 {
+                return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+            }
+            let length = remaining / 8;
+            if length < spec.min_octets || length > spec.max_octets {
+                return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+            }
+            let bytes = match call.read_octets(frame, arm_site, length) {
+                Ok(bytes) => bytes,
+                Err(diagnostic) => {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            };
+            Ok(Value::Bytes(bytes))
+        }
         _ => Err(fail(
             call,
             &arm_site,
@@ -2084,7 +2119,9 @@ fn encode_table_row_prefix<'p, 'root>(
     }
     if !matches!(
         arm,
-        TableArmSpec::PrefixedOctets(_) | TableArmSpec::LengthOctets(_)
+        TableArmSpec::PrefixedOctets(_)
+            | TableArmSpec::LengthOctets(_)
+            | TableArmSpec::RowBoundedOctets(_)
     ) {
         let octets = arm.width().checked_div(8).ok_or_else(|| {
             fail(
@@ -3920,7 +3957,9 @@ fn decode_node<'p, 'root>(
                 }
                 if matches!(
                     arm,
-                    TableArmSpec::PrefixedOctets(_) | TableArmSpec::LengthOctets(_)
+                    TableArmSpec::PrefixedOctets(_)
+                        | TableArmSpec::LengthOctets(_)
+                        | TableArmSpec::RowBoundedOctets(_)
                 ) {
                     return decode_row_framed_variable_octets(
                         plan,
@@ -4248,7 +4287,8 @@ fn decode_node<'p, 'root>(
                 }
                 TableArmSpec::Message { .. }
                 | TableArmSpec::LengthMessage { .. }
-                | TableArmSpec::PrefixedMessage { .. } => {
+                | TableArmSpec::PrefixedMessage { .. }
+                | TableArmSpec::RowBoundedOctets(_) => {
                     return Err(fail(
                         call,
                         &arm_site,
@@ -7391,7 +7431,8 @@ fn encode_node<'p, 'root>(
                         return Err(exec_error(&diagnostic, budget));
                     }
                 }
-                PreparedTableArm::LengthOctets { bytes, .. } => {
+                PreparedTableArm::LengthOctets { bytes, .. }
+                | PreparedTableArm::RowBoundedOctets { bytes } => {
                     if let Err(diagnostic) =
                         call.write_octets(frame, arm_site, frame.relative(arm_start), bytes)
                     {
@@ -7474,7 +7515,9 @@ fn encode_node<'p, 'root>(
             if let Some(frame_bits) = row.frame_prefix_bits
                 && matches!(
                     arm,
-                    TableArmSpec::PrefixedOctets(_) | TableArmSpec::LengthOctets(_)
+                    TableArmSpec::PrefixedOctets(_)
+                        | TableArmSpec::LengthOctets(_)
+                        | TableArmSpec::RowBoundedOctets(_)
                 )
             {
                 write_deferred_row_prefix(
