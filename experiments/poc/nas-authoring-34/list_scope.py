@@ -272,6 +272,17 @@ def verify(plan,variant):
 
 if __name__=='__main__':
     plan,direct,shared=prepare()
+    doc=Path('examples/NAS-Protobuf/list-scope.md').read_text()
+    def compact(s):
+        return ''.join(re.sub(r'//.*','',s).split())
+    parts=re.findall(r'^```protobuf\n(.*?)\n```',doc,re.S|re.M)
+    assert len(parts)==3
+    for section,source in zip(parts,[direct,direct,shared]):
+        for sample in re.split(r'\n\n(?=message )',section):
+            assert compact(sample) in compact(source),sample
+    with (out/'positions.csv').open() as fp:
+        index=[r['owner.field'] for r in csv.DictReader(fp)]
+    assert len(index)==67 and all(doc.count('['+k+'](')==1 for k in index)
     plan['bytes']={k:build(k,v) for k,v in [('direct',direct),('shared',shared)]}
     plan['intact']={k:verify(plan,k) for k in plan['bytes']}
     print('List scope costs',plan['bytes'],flush=True)
