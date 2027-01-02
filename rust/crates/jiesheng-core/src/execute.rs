@@ -10,7 +10,7 @@
 #![allow(clippy::result_large_err)]
 
 use crate::budget::{Budget, BudgetFailure, Demand, Dimension, Limits};
-use crate::call::{CallStart, CallState, EventSite};
+use crate::call::{CallStart, CallState, EventSite, ExecutionMode};
 use crate::delegate::{
     DelegateBinding, DelegateOutcome, DelegateRequest, DelegateUsage, DelegateValueType,
 };
@@ -272,8 +272,22 @@ fn visit_match_items<'a, E>(
     let Some((step, rest)) = path.split_first() else {
         return visitor(fields).map_err(MatchWalkError::Visit);
     };
-    let MatchStep::Repeated(field) = step else {
-        return visit_match_items(fields, rest, absent_empty, visitor);
+    let field = match step {
+        MatchStep::Singular(field) => {
+            // A single message with a unique type is flattened into its owner,
+            // while two independent instances of the same message type keep
+            // their scoped Value::Message representation. Follow the scoped
+            // instance when present instead of falling back to a sibling.
+            return match fields.check_value(*field) {
+                Some(Value::Message {
+                    fields: child_fields,
+                    ..
+                }) => visit_match_items(child_fields, rest, absent_empty, visitor),
+                Some(_) => Err(MatchWalkError::Path(CheckEvalError::Missing)),
+                None => visit_match_items(fields, rest, absent_empty, visitor),
+            };
+        }
+        MatchStep::Repeated(field) => field,
     };
     let items = match fields.check_value(*field) {
         Some(Value::Repeated { items, .. }) => items,
@@ -478,6 +492,117 @@ fn test_has_operand_remaining(test: &CheckTest) -> bool {
     operand_has_remaining(&test.left) || operand_has_remaining(&test.right)
 }
 
+fn bool_expr_has_match(expr: &BoolExpr) -> bool {
+    match expr {
+        BoolExpr::Comparison(test) => {
+            operand_has_match(&test.left) || operand_has_match(&test.right)
+        }
+        BoolExpr::Present(_) => false,
+        BoolExpr::If {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            bool_expr_has_match(condition)
+                || bool_expr_has_match(then_branch)
+                || bool_expr_has_match(else_branch)
+        }
+        BoolExpr::Or(children) | BoolExpr::And(children) => {
+            children.iter().any(bool_expr_has_match)
+        }
+        BoolExpr::Not(child) => bool_expr_has_match(child),
+    }
+}
+
+fn operand_has_match(operand: &CheckOperand) -> bool {
+    match operand {
+        CheckOperand::Match(_) => true,
+        CheckOperand::Field(_)
+        | CheckOperand::BooleanField(_)
+        | CheckOperand::Boolean(_)
+        | CheckOperand::SignedField(_)
+        | CheckOperand::Signed(_)
+        | CheckOperand::EnumField(_)
+        | CheckOperand::Unsigned(_)
+        | CheckOperand::Peek { .. }
+        | CheckOperand::RemainingBits => false,
+        CheckOperand::Arithmetic { left, right, .. }
+        | CheckOperand::SignedArithmetic { left, right, .. } => {
+            operand_has_match(left) || operand_has_match(right)
+        }
+        CheckOperand::If {
+            condition,
+            then_branch,
+            else_branch,
+        }
+        | CheckOperand::SignedIf {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            bool_expr_has_match(condition)
+                || operand_has_match(then_branch)
+                || operand_has_match(else_branch)
+        }
+    }
+}
+
+fn test_has_operand_match(test: &CheckTest) -> bool {
+    operand_has_match(&test.left) || operand_has_match(&test.right)
+}
+
+/// Required saturation thresholds for a MATCH operand. A direct comparison
+/// with a constant supplies the exact critical thresholds; nested expressions
+/// use the declared cap as their only guaranteed threshold.
+fn match_thresholds(operand: &CheckOperand, other: &CheckOperand, test: &CheckTest) -> Vec<u64> {
+    let CheckOperand::Match(spec) = operand else {
+        return Vec::new();
+    };
+    let constant = match other {
+        CheckOperand::Unsigned(value) => Some(*value),
+        CheckOperand::Boolean(value) => Some(u64::from(*value)),
+        CheckOperand::Signed(value) => Some(*value as u64),
+        _ => None,
+    };
+    let mut thresholds = Vec::new();
+    let Some(value) = constant else {
+        thresholds.push(spec.cap);
+        return thresholds;
+    };
+    let operand_is_left = std::ptr::eq(operand, &test.left);
+    match (operand_is_left, test.comparison) {
+        (true, ComparisonOp::Eq) => {
+            if value == 0 {
+                thresholds.push(1);
+            } else {
+                thresholds.push(value);
+                thresholds.push(value.saturating_add(1));
+            }
+        }
+        (false, ComparisonOp::Eq) => {
+            if value == 0 {
+                thresholds.push(1);
+            } else {
+                thresholds.push(value);
+                thresholds.push(value.saturating_add(1));
+            }
+        }
+        (true, ComparisonOp::Lt) => {
+            thresholds.push(value.max(1));
+        }
+        (false, ComparisonOp::Lt) => {
+            thresholds.push(value.saturating_add(1));
+        }
+    }
+    thresholds.retain(|threshold| *threshold > 0 && *threshold <= spec.cap);
+    thresholds.sort_unstable();
+    thresholds.dedup();
+    if thresholds.is_empty() {
+        thresholds.push(spec.cap);
+    }
+    thresholds
+}
+
 fn charge_eval_steps<'root, 'p>(
     call: &mut CallState<'root, 'p>,
     site: EventSite<'p>,
@@ -496,6 +621,7 @@ fn decode_check_operand_charged<'root, 'p>(
     site: EventSite<'p>,
     operand: &CheckOperand,
     fields: &dyn CheckFields,
+    thresholds: Option<&[u64]>,
 ) -> Result<u64, ExecError> {
     match operand {
         CheckOperand::Field(_)
@@ -547,11 +673,26 @@ fn decode_check_operand_charged<'root, 'p>(
         }
         CheckOperand::Match(spec) => {
             let mut count = 0u64;
+            let mut witnessed = Vec::new();
+            let default_thresholds = [spec.cap];
+            let required = thresholds.unwrap_or(&default_thresholds);
             let result =
                 visit_match_items(fields, &spec.path, spec.absent_empty, &mut |item_fields| {
                     charge_eval_steps(call, site, 1)?;
                     if decode_bool_expr(call, frame, site, &spec.test, item_fields)? {
                         count = count.saturating_add(1).min(spec.cap);
+                        for threshold in required {
+                            if count >= *threshold
+                                && !witnessed.contains(threshold)
+                                && *threshold <= spec.cap
+                            {
+                                if let Err(diagnostic) = call.acquire_match_witness(site) {
+                                    let budget = call.budget();
+                                    return Err(exec_error(&diagnostic, budget));
+                                }
+                                witnessed.push(*threshold);
+                            }
+                        }
                     }
                     Ok(())
                 });
@@ -569,8 +710,8 @@ fn decode_check_operand_charged<'root, 'p>(
             Ok(count)
         }
         CheckOperand::Arithmetic { op, left, right } => {
-            let left = decode_check_operand_charged(call, frame, site, left, fields)?;
-            let right = decode_check_operand_charged(call, frame, site, right, fields)?;
+            let left = decode_check_operand_charged(call, frame, site, left, fields, None)?;
+            let right = decode_check_operand_charged(call, frame, site, right, fields, None)?;
             match apply_arithmetic(*op, left, right) {
                 Ok(value) => Ok(value),
                 Err(CheckEvalError::Missing) => Err(fail(
@@ -588,8 +729,8 @@ fn decode_check_operand_charged<'root, 'p>(
             }
         }
         CheckOperand::SignedArithmetic { op, left, right } => {
-            let left = decode_check_operand_charged(call, frame, site, left, fields)?;
-            let right = decode_check_operand_charged(call, frame, site, right, fields)?;
+            let left = decode_check_operand_charged(call, frame, site, left, fields, None)?;
+            let right = decode_check_operand_charged(call, frame, site, right, fields, None)?;
             match apply_signed_arithmetic(*op, left, right) {
                 Ok(value) => Ok(value),
                 Err(CheckEvalError::Missing) => Err(fail(
@@ -617,9 +758,9 @@ fn decode_check_operand_charged<'root, 'p>(
             else_branch,
         } => {
             if decode_bool_expr(call, frame, site, condition, fields)? {
-                decode_check_operand_charged(call, frame, site, then_branch, fields)
+                decode_check_operand_charged(call, frame, site, then_branch, fields, None)
             } else {
-                decode_check_operand_charged(call, frame, site, else_branch, fields)
+                decode_check_operand_charged(call, frame, site, else_branch, fields, None)
             }
         }
     }
@@ -631,6 +772,7 @@ fn encode_check_operand_charged<'root, 'p>(
     operand: &CheckOperand,
     values: &dyn CheckFields,
     bit: BitOffset,
+    thresholds: Option<&[u64]>,
 ) -> Result<u64, ExecError> {
     match operand {
         CheckOperand::Field(_)
@@ -659,11 +801,26 @@ fn encode_check_operand_charged<'root, 'p>(
         )),
         CheckOperand::Match(spec) => {
             let mut count = 0u64;
+            let mut witnessed = Vec::new();
+            let default_thresholds = [spec.cap];
+            let required = thresholds.unwrap_or(&default_thresholds);
             let result =
                 visit_match_items(values, &spec.path, spec.absent_empty, &mut |item_fields| {
                     charge_eval_steps(call, site, 1)?;
                     if encode_bool_expr(call, site, &spec.test, item_fields, bit)? {
                         count = count.saturating_add(1).min(spec.cap);
+                        for threshold in required {
+                            if count >= *threshold
+                                && !witnessed.contains(threshold)
+                                && *threshold <= spec.cap
+                            {
+                                if let Err(diagnostic) = call.acquire_match_witness(site) {
+                                    let budget = call.budget();
+                                    return Err(exec_error(&diagnostic, budget));
+                                }
+                                witnessed.push(*threshold);
+                            }
+                        }
                     }
                     Ok(())
                 });
@@ -678,8 +835,8 @@ fn encode_check_operand_charged<'root, 'p>(
             Ok(count)
         }
         CheckOperand::Arithmetic { op, left, right } => {
-            let left = encode_check_operand_charged(call, site, left, values, bit)?;
-            let right = encode_check_operand_charged(call, site, right, values, bit)?;
+            let left = encode_check_operand_charged(call, site, left, values, bit, None)?;
+            let right = encode_check_operand_charged(call, site, right, values, bit, None)?;
             match apply_arithmetic(*op, left, right) {
                 Ok(value) => Ok(value),
                 Err(CheckEvalError::Missing) => {
@@ -691,8 +848,8 @@ fn encode_check_operand_charged<'root, 'p>(
             }
         }
         CheckOperand::SignedArithmetic { op, left, right } => {
-            let left = encode_check_operand_charged(call, site, left, values, bit)?;
-            let right = encode_check_operand_charged(call, site, right, values, bit)?;
+            let left = encode_check_operand_charged(call, site, left, values, bit, None)?;
+            let right = encode_check_operand_charged(call, site, right, values, bit, None)?;
             match apply_signed_arithmetic(*op, left, right) {
                 Ok(value) => Ok(value),
                 Err(CheckEvalError::Missing) => {
@@ -714,9 +871,9 @@ fn encode_check_operand_charged<'root, 'p>(
             else_branch,
         } => {
             if encode_bool_expr(call, site, condition, values, bit)? {
-                encode_check_operand_charged(call, site, then_branch, values, bit)
+                encode_check_operand_charged(call, site, then_branch, values, bit, None)
             } else {
-                encode_check_operand_charged(call, site, else_branch, values, bit)
+                encode_check_operand_charged(call, site, else_branch, values, bit, None)
             }
         }
     }
@@ -738,11 +895,30 @@ fn eval_decode_test<'root, 'p>(
     test: &CheckTest,
     fields: &dyn CheckFields,
 ) -> Result<bool, ExecError> {
-    if test_has_operand_if(test) || test_has_operand_peek(test) || test_has_operand_remaining(test)
+    if test_has_operand_if(test)
+        || test_has_operand_peek(test)
+        || test_has_operand_remaining(test)
+        || test_has_operand_match(test)
     {
         charge_eval_steps(call, site, 1)?;
-        let left = decode_check_operand_charged(call, frame, site, &test.left, fields)?;
-        let right = decode_check_operand_charged(call, frame, site, &test.right, fields)?;
+        let left_thresholds = match_thresholds(&test.left, &test.right, test);
+        let right_thresholds = match_thresholds(&test.right, &test.left, test);
+        let left = decode_check_operand_charged(
+            call,
+            frame,
+            site,
+            &test.left,
+            fields,
+            (!left_thresholds.is_empty()).then_some(left_thresholds.as_slice()),
+        )?;
+        let right = decode_check_operand_charged(
+            call,
+            frame,
+            site,
+            &test.right,
+            fields,
+            (!right_thresholds.is_empty()).then_some(right_thresholds.as_slice()),
+        )?;
         return Ok(compare_check_test(test, left, right));
     }
     charge_check_test(call, site, test)?;
@@ -770,10 +946,26 @@ fn eval_encode_test<'root, 'p>(
     values: &dyn CheckFields,
     bit: BitOffset,
 ) -> Result<bool, ExecError> {
-    if test_has_operand_if(test) {
+    if test_has_operand_if(test) || test_has_operand_match(test) {
         charge_eval_steps(call, site, 1)?;
-        let left = encode_check_operand_charged(call, site, &test.left, values, bit)?;
-        let right = encode_check_operand_charged(call, site, &test.right, values, bit)?;
+        let left_thresholds = match_thresholds(&test.left, &test.right, test);
+        let right_thresholds = match_thresholds(&test.right, &test.left, test);
+        let left = encode_check_operand_charged(
+            call,
+            site,
+            &test.left,
+            values,
+            bit,
+            (!left_thresholds.is_empty()).then_some(left_thresholds.as_slice()),
+        )?;
+        let right = encode_check_operand_charged(
+            call,
+            site,
+            &test.right,
+            values,
+            bit,
+            (!right_thresholds.is_empty()).then_some(right_thresholds.as_slice()),
+        )?;
         return Ok(compare_check_test(test, left, right));
     }
     charge_check_test(call, site, test)?;
@@ -2906,38 +3098,81 @@ fn encode_delegate_node<'p, 'root>(
     }
     let octets = input_bits / 8;
     let start = *offset;
-    let handoff = delegate_handoff_demand().map_err(|_| {
-        fail(
-            call,
-            &site,
-            Code::ArithmeticOverflow,
-            Some(BitOffset(start)),
-        )
-    })?;
-    let child = delegate_child_hold(binding).map_err(|_| {
-        fail(
-            call,
-            &site,
-            Code::ArithmeticOverflow,
-            Some(BitOffset(start)),
-        )
-    })?;
-    let demand = handoff.combine(child).map_err(|_| {
-        fail(
-            call,
-            &site,
-            Code::ArithmeticOverflow,
-            Some(BitOffset(start)),
-        )
-    })?;
-    let reservation = match call.delegate_precharge(demand) {
-        Ok(reservation) => reservation,
-        Err(failure) => return Err(fail_budget(call, &site, failure, Some(BitOffset(start)))),
-    };
-    let reply = match call.delegate_invoke(binding, DelegateRequest::Encode { value }) {
-        Some(reply) => reply,
-        None => {
-            let _ = call.delegate_release(reservation);
+    let reply = if call.is_emission() {
+        match call.delegate_invoke(binding, DelegateRequest::Encode { value }) {
+            Some(reply) => reply,
+            None => {
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::DelegateContractViolation,
+                    Some(BitOffset(start)),
+                ));
+            }
+        }
+    } else {
+        let handoff = delegate_handoff_demand().map_err(|_| {
+            fail(
+                call,
+                &site,
+                Code::ArithmeticOverflow,
+                Some(BitOffset(start)),
+            )
+        })?;
+        let child = delegate_child_hold(binding).map_err(|_| {
+            fail(
+                call,
+                &site,
+                Code::ArithmeticOverflow,
+                Some(BitOffset(start)),
+            )
+        })?;
+        let demand = handoff.combine(child).map_err(|_| {
+            fail(
+                call,
+                &site,
+                Code::ArithmeticOverflow,
+                Some(BitOffset(start)),
+            )
+        })?;
+        let reservation = match call.delegate_precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(failure) => return Err(fail_budget(call, &site, failure, Some(BitOffset(start)))),
+        };
+        let reply = match call.delegate_invoke(binding, DelegateRequest::Encode { value }) {
+            Some(reply) => reply,
+            None => {
+                let _ = call.delegate_release(reservation);
+                return Err(fail(
+                    call,
+                    &site,
+                    Code::DelegateContractViolation,
+                    Some(BitOffset(start)),
+                ));
+            }
+        };
+        let (actual, peak_release, usage_verified) = match delegate_verified_actual(binding, &reply)
+        {
+            Some((actual, peak)) => (actual, peak, true),
+            None => (demand, delegate_peak_limits(binding), false),
+        };
+        if call.delegate_settle(reservation, actual).is_err() {
+            return Err(fail(
+                call,
+                &site,
+                Code::InternalInvariantViolation,
+                Some(BitOffset(start)),
+            ));
+        }
+        if call.delegate_release_live(peak_release).is_err() {
+            return Err(fail(
+                call,
+                &site,
+                Code::InternalInvariantViolation,
+                Some(BitOffset(start)),
+            ));
+        }
+        if !usage_verified {
             return Err(fail(
                 call,
                 &site,
@@ -2945,35 +3180,8 @@ fn encode_delegate_node<'p, 'root>(
                 Some(BitOffset(start)),
             ));
         }
+        reply
     };
-    let (actual, peak_release, usage_verified) = match delegate_verified_actual(binding, &reply) {
-        Some((actual, peak)) => (actual, peak, true),
-        None => (demand, delegate_peak_limits(binding), false),
-    };
-    if call.delegate_settle(reservation, actual).is_err() {
-        return Err(fail(
-            call,
-            &site,
-            Code::InternalInvariantViolation,
-            Some(BitOffset(start)),
-        ));
-    }
-    if call.delegate_release_live(peak_release).is_err() {
-        return Err(fail(
-            call,
-            &site,
-            Code::InternalInvariantViolation,
-            Some(BitOffset(start)),
-        ));
-    }
-    if !usage_verified {
-        return Err(fail(
-            call,
-            &site,
-            Code::DelegateContractViolation,
-            Some(BitOffset(start)),
-        ));
-    }
     match &reply.outcome {
         DelegateOutcome::Encoded { bytes } => {
             if bytes.len() as u64 != octets {
@@ -5429,14 +5637,61 @@ fn decode_node<'p, 'root>(
                         )?;
                     }
                 }
+                if let Err(diagnostic) = call.release_match_witnesses(site) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
             }
             Ok(())
         }
     }
 }
 
+fn node_measures_token(node: &PlanNode) -> bool {
+    !matches!(
+        node,
+        PlanNode::AtomicGroup { .. }
+            | PlanNode::GuardedScalar { .. }
+            | PlanNode::GuardedNode { .. }
+            | PlanNode::MessageCall { .. }
+            | PlanNode::LengthMessageCall { .. }
+            | PlanNode::PrefixedMessageCall { .. }
+            | PlanNode::EntryDispatch(_)
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 fn encode_node<'p, 'root>(
+    plan: &'p ProfilePlan,
+    node: NodeId,
+    call: &mut CallState<'root, 'p>,
+    frame: &mut crate::wire::Frame<'root>,
+    event: &mut u64,
+    offset: &mut u64,
+    values: &BTreeMap<FieldId, Value>,
+    consumed: &mut BTreeSet<FieldId>,
+) -> Result<(), ExecError> {
+    let token = node_measures_token(&plan.nodes[node.0 as usize]);
+    if token && call.is_emission() {
+        let site = node_site(plan, node, 0);
+        if let Err(diagnostic) = call.charge_emission_token(site, BitOffset(*offset)) {
+            let budget = call.budget();
+            return Err(exec_error(&diagnostic, budget));
+        }
+    }
+    encode_node_inner(plan, node, call, frame, event, offset, values, consumed)?;
+    if token && call.is_measurement() {
+        let site = node_site(plan, node, 0);
+        if let Err(diagnostic) = call.acquire_measured_token(site) {
+            let budget = call.budget();
+            return Err(exec_error(&diagnostic, budget));
+        }
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn encode_node_inner<'p, 'root>(
     plan: &'p ProfilePlan,
     node: NodeId,
     call: &mut CallState<'root, 'p>,
@@ -6743,6 +6998,13 @@ fn encode_node<'p, 'root>(
             let mut member_offset = start;
             for member in members {
                 let member_site = field_site(plan, member, next_event(event));
+                if call.is_emission()
+                    && let Err(diagnostic) =
+                        call.charge_emission_token(member_site, BitOffset(member_offset))
+                {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
                 let Some(value) = values.get(&member.field) else {
                     return Err(fail(
                         call,
@@ -6751,7 +7013,9 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(member_offset)),
                     ));
                 };
-                if let Err(diagnostic) = call.charge_steps(member_site, 1) {
+                if !call.is_emission()
+                    && let Err(diagnostic) = call.charge_steps(member_site, 1)
+                {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
@@ -6764,6 +7028,12 @@ fn encode_node<'p, 'root>(
                     ));
                 };
                 consumed.insert(member.field);
+                if call.is_measurement()
+                    && let Err(diagnostic) = call.acquire_measured_token(member_site)
+                {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
                 word = word.checked_shl(member.width as u32).ok_or_else(|| {
                     fail(
                         call,
@@ -6919,6 +7189,12 @@ fn encode_node<'p, 'root>(
                 }
                 return Ok(());
             }
+            if call.is_emission()
+                && let Err(diagnostic) = call.charge_emission_token(site, BitOffset(start))
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
             if let Some(at) = spec.at_bit {
                 let assertion_site = field_site(plan, spec, next_event(event));
                 if let Err(diagnostic) = call.charge_steps(assertion_site, 1) {
@@ -6954,6 +7230,12 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 )
             })?;
+            if call.is_measurement()
+                && let Err(diagnostic) = call.acquire_measured_token(site)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
             let scalar = Scalar {
                 width: spec.width,
                 bytes: spec.byte_order,
@@ -8884,6 +9166,10 @@ fn encode_node<'p, 'root>(
                         )?;
                     }
                 }
+                if let Err(diagnostic) = call.release_match_witnesses(site) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
             }
             Ok(())
         }
@@ -9084,16 +9370,6 @@ fn encode_plan_at_with_host<'a>(
         operation: Operation::Encode,
         budget: Budget::new(limits),
     })?;
-    let octets =
-        usize::try_from(end / 8 + u64::from(!end.is_multiple_of(8))).map_err(|_| ExecError {
-            code: Code::ArithmeticOverflow,
-            dimension: None,
-            bit: Some(origin),
-            path: "plan".to_string(),
-            owner: plan.identity.root.clone(),
-            operation: Operation::Encode,
-            budget: Budget::new(limits),
-        })?;
     let region = Region::new(origin, BitPos(end)).map_err(|error| ExecError {
         code: Code::InvalidSource,
         dimension: None,
@@ -9112,7 +9388,7 @@ fn encode_plan_at_with_host<'a>(
             CallStart {
                 operation: Operation::Encode,
                 limits,
-                output_staging_octets: octets,
+                output_staging_octets: 0,
                 cursor: origin,
                 entry,
             },
@@ -9121,6 +9397,7 @@ fn encode_plan_at_with_host<'a>(
         if let Some(host) = delegates {
             call.set_delegate_host(host);
         }
+        call.set_execution_mode(ExecutionMode::Measure);
         let mut event = 1u64;
         let mut offset = 0u64;
         let mut consumed = BTreeSet::new();
@@ -9134,9 +9411,7 @@ fn encode_plan_at_with_host<'a>(
             &input.fields,
             &mut consumed,
         )?;
-        if let (Some(spec), Some(row)) = (entry_dispatch, selected_entry) {
-            check_entry_forward(plan, spec, row, &call, limits)?;
-        }
+        let measured_bits = offset;
         let extra = input
             .fields
             .keys()
@@ -9151,7 +9426,67 @@ fn encode_plan_at_with_host<'a>(
                 Some(BitOffset(0)),
             ));
         }
-        if offset > total_bits {
+        if measured_bits > total_bits {
+            let site = root_site(plan, next_event(&mut event));
+            return Err(fail(
+                &mut call,
+                &site,
+                Code::InternalInvariantViolation,
+                Some(BitOffset(measured_bits)),
+            ));
+        }
+        let measured_end = origin.0.checked_add(measured_bits).ok_or_else(|| {
+            fail(
+                &mut call,
+                &root_site(plan, next_event(&mut event)),
+                Code::ArithmeticOverflow,
+                Some(origin),
+            )
+        })?;
+        let octets = usize::try_from(measured_end / 8 + u64::from(!measured_end.is_multiple_of(8)))
+            .map_err(|_| {
+                fail(
+                    &mut call,
+                    &root_site(plan, next_event(&mut event)),
+                    Code::ArithmeticOverflow,
+                    Some(origin),
+                )
+            })?;
+        let reserve_site = root_site(plan, next_event(&mut event));
+        if let Err(diagnostic) = call.reserve_output(octets, reserve_site) {
+            let budget = call.budget();
+            return Err(exec_error(&diagnostic, budget));
+        }
+        match frame.cursor(origin) {
+            Ok(cursor) => call.restore_cursor(cursor),
+            Err(error) => {
+                let site = root_site(plan, next_event(&mut event));
+                return Err(fail(
+                    &mut call,
+                    &site,
+                    Code::InternalInvariantViolation,
+                    error.bit,
+                ));
+            }
+        }
+        call.set_execution_mode(ExecutionMode::Emit);
+        event = 1;
+        offset = 0;
+        consumed.clear();
+        encode_node(
+            plan,
+            root_node,
+            &mut call,
+            frame,
+            &mut event,
+            &mut offset,
+            &input.fields,
+            &mut consumed,
+        )?;
+        if let (Some(spec), Some(row)) = (entry_dispatch, selected_entry) {
+            check_entry_forward(plan, spec, row, &call, limits)?;
+        }
+        if offset != measured_bits {
             let site = root_site(plan, next_event(&mut event));
             return Err(fail(
                 &mut call,

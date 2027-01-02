@@ -28,6 +28,13 @@ use crate::{ErrorBit, UseSite};
 const ROOT_SCRATCH_BYTES: u64 = 4_096;
 const FRAME_BYTES: u64 = 128;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExecutionMode {
+    Normal,
+    Measure,
+    Emit,
+}
+
 /// The immutable identity supplied for a scheduled event. The caller owns the
 /// event ordinal and original decision identity.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -184,6 +191,7 @@ pub struct Checkpoint<'root> {
     value_mark: usize,
     checked_mark: usize,
     fact_mark: usize,
+    retained_logical_bytes: u64,
     budget: BudgetCheckpoint,
 }
 
@@ -205,6 +213,11 @@ pub struct CallState<'root, 'ctx> {
     committed: bool,
     row_policy_scopes: Vec<std::collections::BTreeMap<FieldId, u64>>,
     row_skip: bool,
+    witnesses: u64,
+    mode: ExecutionMode,
+    retained_logical_bytes: u64,
+    delegate_cache: Vec<DelegateReply>,
+    delegate_replay: usize,
 }
 
 impl<'root, 'ctx> CallState<'root, 'ctx> {
@@ -259,7 +272,28 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             committed: false,
             row_policy_scopes: Vec::new(),
             row_skip: false,
+            witnesses: 0,
+            mode: ExecutionMode::Normal,
+            retained_logical_bytes: 0,
+            delegate_cache: Vec::new(),
+            delegate_replay: 0,
         })
+    }
+
+    pub fn set_execution_mode(&mut self, mode: ExecutionMode) {
+        self.mode = mode;
+    }
+
+    pub const fn execution_mode(&self) -> ExecutionMode {
+        self.mode
+    }
+
+    pub const fn is_measurement(&self) -> bool {
+        matches!(self.mode, ExecutionMode::Measure)
+    }
+
+    pub const fn is_emission(&self) -> bool {
+        matches!(self.mode, ExecutionMode::Emit)
     }
 
     pub const fn operation(&self) -> Operation {
@@ -339,9 +373,21 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         binding: &DelegateBinding,
         request: DelegateRequest<'_>,
     ) -> Option<DelegateReply> {
-        self.delegate_host
+        if self.is_emission() {
+            let reply = self.delegate_cache.get(self.delegate_replay).cloned();
+            if reply.is_some() {
+                self.delegate_replay += 1;
+            }
+            return reply;
+        }
+        let reply = self
+            .delegate_host
             .as_mut()
-            .map(|host| (**host).invoke(binding, request))
+            .map(|host| (**host).invoke(binding, request))?;
+        if self.is_measurement() {
+            self.delegate_cache.push(reply.clone());
+        }
+        Some(reply)
     }
 
     pub fn frozen_error(&self) -> Option<&Diagnostic<'ctx>> {
@@ -416,6 +462,7 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             value_mark: self.values.mark(),
             checked_mark: self.checked.mark(),
             fact_mark: self.facts.mark(),
+            retained_logical_bytes: self.retained_logical_bytes,
             budget: self.budget.checkpoint(),
         }
     }
@@ -468,8 +515,18 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             return Ok(());
         }
         let entry = self.entry;
-        let expected = root_live_expectation();
-        if expected != Some(self.budget.live()) || self.budget.holds() != Holds::ZERO {
+        let Some(base) = root_live_expectation() else {
+            return Err(self.record(&entry, Code::InternalInvariantViolation, None, None));
+        };
+        let mut expected_values = *base.values();
+        let retained = expected_values[Dimension::PeakLiveBytes.index()]
+            .checked_add(self.retained_logical_bytes);
+        let Some(retained) = retained else {
+            return Err(self.record(&entry, Code::InternalInvariantViolation, None, None));
+        };
+        expected_values[Dimension::PeakLiveBytes.index()] = retained;
+        let expected = Live::new(expected_values);
+        if expected != self.budget.live() || self.budget.holds() != Holds::ZERO {
             return Err(self.record(&entry, Code::InternalInvariantViolation, None, None));
         }
         self.budget.restore(self.entry_budget);
@@ -602,6 +659,9 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         site: EventSite<'ctx>,
         steps: u64,
     ) -> Result<(), Diagnostic<'ctx>> {
+        if self.is_emission() {
+            return Ok(());
+        }
         self.begin(&site)?;
         let demand = match Demand::ZERO.add(Dimension::EvaluationSteps, steps) {
             Ok(demand) => demand,
@@ -614,6 +674,175 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         self.charge(&site, demand, Some(bit))
     }
 
+    /// Acquire one required MATCH threshold witness atomically: one evaluation
+    /// step and 32 logical bytes that remain live until the owner check
+    /// decides. A denied acquisition stores no witness.
+    pub fn acquire_match_witness(&mut self, site: EventSite<'ctx>) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let bit = self.cursor.pos();
+        let demand = match Demand::ZERO
+            .add(Dimension::EvaluationSteps, 1)
+            .and_then(|demand| demand.add(Dimension::CumulativeAllocatedBytes, 32))
+            .and_then(|demand| demand.add(Dimension::PeakLiveBytes, 32))
+        {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        let reservation = match self.budget.precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(failure) => {
+                let (code, dimension) = budget_failure(failure);
+                return Err(self.record(&site, code, Some(bit), dimension));
+            }
+        };
+        if self.budget.settle(reservation, demand).is_err() {
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(bit), None));
+        }
+        self.witnesses = self.witnesses.saturating_add(1);
+        Ok(())
+    }
+
+    /// Transfer or release all currently held threshold witnesses once the
+    /// owner check succeeds. On a failed check the caller leaves them live for
+    /// the diagnostic snapshot.
+    pub fn release_match_witnesses(
+        &mut self,
+        site: EventSite<'ctx>,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        if self.witnesses == 0 {
+            return Ok(());
+        }
+        let bytes = match self.witnesses.checked_mul(32) {
+            Some(bytes) => bytes,
+            None => {
+                return Err(self.record(
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(self.cursor.pos()),
+                    None,
+                ));
+            }
+        };
+        let occupancy = match Demand::ZERO.add(Dimension::PeakLiveBytes, bytes) {
+            Ok(occupancy) => occupancy,
+            Err(_) => {
+                return Err(self.record(
+                    &site,
+                    Code::ArithmeticOverflow,
+                    Some(self.cursor.pos()),
+                    None,
+                ));
+            }
+        };
+        if self.budget.release_live(occupancy).is_err() {
+            return Err(self.record(
+                &site,
+                Code::InternalInvariantViolation,
+                Some(self.cursor.pos()),
+                None,
+            ));
+        }
+        self.witnesses = 0;
+        Ok(())
+    }
+
+    /// Retain the 64-byte private measurement record for one successful node
+    /// occurrence. It stays live until root exit and is charged once.
+    pub fn acquire_measured_token(
+        &mut self,
+        site: EventSite<'ctx>,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let bit = self.cursor.pos();
+        let demand = match Demand::ZERO
+            .add(Dimension::CumulativeAllocatedBytes, 64)
+            .and_then(|demand| demand.add(Dimension::PeakLiveBytes, 64))
+        {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        let reservation = match self.budget.precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(failure) => {
+                let (code, dimension) = budget_failure(failure);
+                return Err(self.record(&site, code, Some(bit), dimension));
+            }
+        };
+        if self.budget.settle(reservation, demand).is_err() {
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(bit), None));
+        }
+        self.retained_logical_bytes = self.retained_logical_bytes.saturating_add(64);
+        Ok(())
+    }
+
+    /// First read of one retained measured occurrence during the single
+    /// emission traversal. Exactly one evaluation step is charged.
+    pub fn charge_emission_token(
+        &mut self,
+        site: EventSite<'ctx>,
+        bit: crate::BitOffset,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let demand = match Demand::ZERO.add(Dimension::EvaluationSteps, 1) {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        self.charge(&site, demand, Some(bit))
+    }
+
+    /// Reserve the exact output image and ownership mask after measurement,
+    /// before any emission. The storage demand is atomic and no byte becomes
+    /// covered until an emission transfer writes it.
+    pub fn reserve_output(
+        &mut self,
+        octets: usize,
+        site: EventSite<'ctx>,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        self.begin(&site)?;
+        let bit = self.cursor.pos();
+        let bytes = match u64::try_from(octets)
+            .ok()
+            .and_then(|octets| octets.checked_mul(2))
+        {
+            Some(bytes) => bytes,
+            None => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        let demand = match Demand::ZERO
+            .add(Dimension::CumulativeAllocatedBytes, bytes)
+            .and_then(|demand| demand.add(Dimension::PeakLiveBytes, bytes))
+        {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        let reservation = match self.budget.precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(failure) => {
+                let (code, dimension) = budget_failure(failure);
+                return Err(self.record(&site, code, Some(bit), dimension));
+            }
+        };
+        let Some(output) = OutputStaging::new(octets) else {
+            let _ = self.budget.release(reservation);
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(bit), None));
+        };
+        if self.budget.settle(reservation, demand).is_err() {
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(bit), None));
+        }
+        self.output = output;
+        self.retained_logical_bytes = self.retained_logical_bytes.saturating_add(bytes);
+        Ok(())
+    }
+
     /// Require the current cursor to be exactly at the active frame end. The
     /// exit comparison is one charged plan step.
     pub fn exact(
@@ -621,6 +850,9 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         frame: &Frame<'root>,
         site: EventSite<'ctx>,
     ) -> Result<(), Diagnostic<'ctx>> {
+        if self.is_emission() {
+            return Ok(());
+        }
         self.begin(&site)?;
         let bit = self.cursor.pos();
         let demand = match Demand::ZERO.add(Dimension::EvaluationSteps, 1) {
@@ -640,6 +872,9 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
     /// Charge one repeat instance: one evaluation step and one repeat instance
     /// in a single atomic demand.
     pub fn charge_repeat_step(&mut self, site: EventSite<'ctx>) -> Result<(), Diagnostic<'ctx>> {
+        if self.is_emission() {
+            return Ok(());
+        }
         self.begin(&site)?;
         let bit = self.cursor.pos();
         let demand = match Demand::ZERO
@@ -714,6 +949,29 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         bytes: &[Octet],
     ) -> Result<(), Diagnostic<'ctx>> {
         self.begin(&site)?;
+        if self.is_measurement() {
+            if bytes.is_empty() {
+                if let Err(error) = frame.to_abs(coord, 0) {
+                    let (code, bit) = wire_failure(error);
+                    return Err(self.record(&site, code, bit, None));
+                }
+                return Ok(());
+            }
+            let width_bits = match u64::try_from(bytes.len())
+                .ok()
+                .and_then(|octets| octets.checked_mul(8))
+            {
+                Some(bits) => bits,
+                None => {
+                    return Err(self.record(&site, Code::ArithmeticOverflow, None, None));
+                }
+            };
+            if let Err(error) = frame.to_abs(coord, width_bits) {
+                let (code, bit) = wire_failure(error);
+                return Err(self.record(&site, code, bit, None));
+            }
+            return Ok(());
+        }
         let octets = match u64::try_from(bytes.len()) {
             Ok(octets) => octets,
             Err(_) => {
@@ -888,6 +1146,15 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         value: u64,
     ) -> Result<(), Diagnostic<'ctx>> {
         self.begin(&site)?;
+        if self.is_measurement() {
+            return match frame.preflight_write(coord, scalar, value, BitPos(u64::MAX)) {
+                Ok(_) => Ok(()),
+                Err(error) => {
+                    let (code, bit) = wire_failure(error);
+                    Err(self.record(&site, code, bit, None))
+                }
+            };
+        }
         let (start, end) = match frame.preflight_write(coord, scalar, value, BitPos(u64::MAX)) {
             Ok(span) => span,
             Err(error) => {
@@ -1000,21 +1267,27 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
     ) -> Result<T, Diagnostic<'ctx>> {
         self.begin(&site)?;
         let checkpoint = self.checkpoint();
-        let demand = match message_call_demand() {
-            Ok(demand) => demand,
-            Err(_) => {
+        let demand = if self.is_emission() {
+            Demand::ZERO
+        } else {
+            match message_call_demand() {
+                Ok(demand) => demand,
+                Err(_) => {
+                    return Err(self.record(&site, Code::InternalInvariantViolation, None, None));
+                }
+            }
+        };
+        if !self.is_emission() {
+            let reservation = match self.budget.precharge(demand) {
+                Ok(reservation) => reservation,
+                Err(failure) => {
+                    let (code, dimension) = budget_failure(failure);
+                    return Err(self.record(&site, code, None, dimension));
+                }
+            };
+            if self.budget.settle(reservation, demand).is_err() {
                 return Err(self.record(&site, Code::InternalInvariantViolation, None, None));
             }
-        };
-        let reservation = match self.budget.precharge(demand) {
-            Ok(reservation) => reservation,
-            Err(failure) => {
-                let (code, dimension) = budget_failure(failure);
-                return Err(self.record(&site, code, None, dimension));
-            }
-        };
-        if self.budget.settle(reservation, demand).is_err() {
-            return Err(self.record(&site, Code::InternalInvariantViolation, None, None));
         }
 
         let result = match frame.child_scope(region, |frame| {
@@ -1039,12 +1312,16 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         match result {
             Ok(value) => {
                 let end = self.cursor.pos();
-                if !self.child_return_is_balanced(checkpoint, demand) {
+                if !self.is_emission() && !self.child_return_is_balanced(checkpoint, demand) {
                     let error = self.record(&site, Code::InternalInvariantViolation, None, None);
                     self.restore(checkpoint);
                     return Err(error);
                 }
-                self.budget.restore(checkpoint.budget);
+                if !self.restore_child_budget(checkpoint) {
+                    let error = self.record(&site, Code::InternalInvariantViolation, None, None);
+                    self.restore(checkpoint);
+                    return Err(error);
+                }
                 match frame.cursor(end) {
                     Ok(cursor) => {
                         self.cursor = cursor;
@@ -1087,24 +1364,30 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             return Err(failure(&error, self.budget));
         }
         let checkpoint = self.checkpoint();
-        let demand = match message_call_demand() {
-            Ok(demand) => demand,
-            Err(_) => {
+        let demand = if self.is_emission() {
+            Demand::ZERO
+        } else {
+            match message_call_demand() {
+                Ok(demand) => demand,
+                Err(_) => {
+                    let error = self.record(&site, Code::InternalInvariantViolation, None, None);
+                    return Err(failure(&error, self.budget));
+                }
+            }
+        };
+        if !self.is_emission() {
+            let reservation = match self.budget.precharge(demand) {
+                Ok(reservation) => reservation,
+                Err(budget_error) => {
+                    let (code, dimension) = budget_failure(budget_error);
+                    let error = self.record(&site, code, None, dimension);
+                    return Err(failure(&error, self.budget));
+                }
+            };
+            if self.budget.settle(reservation, demand).is_err() {
                 let error = self.record(&site, Code::InternalInvariantViolation, None, None);
                 return Err(failure(&error, self.budget));
             }
-        };
-        let reservation = match self.budget.precharge(demand) {
-            Ok(reservation) => reservation,
-            Err(budget_error) => {
-                let (code, dimension) = budget_failure(budget_error);
-                let error = self.record(&site, code, None, dimension);
-                return Err(failure(&error, self.budget));
-            }
-        };
-        if self.budget.settle(reservation, demand).is_err() {
-            let error = self.record(&site, Code::InternalInvariantViolation, None, None);
-            return Err(failure(&error, self.budget));
         }
 
         let result = match frame.child_scope(region, |frame| {
@@ -1130,12 +1413,16 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         match result {
             Ok(value) => {
                 let end = self.cursor.pos();
-                if !self.child_return_is_balanced(checkpoint, demand) {
+                if !self.is_emission() && !self.child_return_is_balanced(checkpoint, demand) {
                     let error = self.record(&site, Code::InternalInvariantViolation, None, None);
                     self.restore(checkpoint);
                     return Err(failure(&error, self.budget));
                 }
-                self.budget.restore(checkpoint.budget);
+                if !self.restore_child_budget(checkpoint) {
+                    let error = self.record(&site, Code::InternalInvariantViolation, None, None);
+                    self.restore(checkpoint);
+                    return Err(failure(&error, self.budget));
+                }
                 match frame.cursor(end) {
                     Ok(cursor) => {
                         self.cursor = cursor;
@@ -1232,10 +1519,42 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
     }
 
     fn child_return_is_balanced(&self, checkpoint: Checkpoint<'root>, child: Demand) -> bool {
-        let Some(expected) = add_live(checkpoint.budget.live(), child) else {
+        let Some(mut expected) = add_live(checkpoint.budget.live(), child) else {
             return false;
         };
+        let Some(retained) = self
+            .retained_logical_bytes
+            .checked_sub(checkpoint.retained_logical_bytes)
+        else {
+            return false;
+        };
+        let mut values = *expected.values();
+        let Some(peak) = values[Dimension::PeakLiveBytes.index()].checked_add(retained) else {
+            return false;
+        };
+        values[Dimension::PeakLiveBytes.index()] = peak;
+        expected = Live::new(values);
         expected == self.budget.live() && checkpoint.budget.holds() == self.budget.holds()
+    }
+
+    fn restore_child_budget(&mut self, checkpoint: Checkpoint<'root>) -> bool {
+        let Some(retained) = self
+            .retained_logical_bytes
+            .checked_sub(checkpoint.retained_logical_bytes)
+        else {
+            return false;
+        };
+        self.budget.restore(checkpoint.budget);
+        if retained == 0 {
+            return true;
+        }
+        let Ok(demand) = Demand::ZERO.add(Dimension::PeakLiveBytes, retained) else {
+            return false;
+        };
+        let Ok(reservation) = self.budget.precharge(demand) else {
+            return false;
+        };
+        self.budget.settle(reservation, demand).is_ok()
     }
 
     fn record(
@@ -1255,6 +1574,7 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         self.output.extent = checkpoint.output_extent;
         self.cursor = checkpoint.cursor;
         self.budget.restore(checkpoint.budget);
+        self.retained_logical_bytes = checkpoint.retained_logical_bytes;
         let _ = self.values.rollback(checkpoint.value_mark);
         let _ = self.checked.rollback(checkpoint.checked_mark);
         let _ = self.facts.rollback(checkpoint.fact_mark);
