@@ -1708,4 +1708,48 @@ theorem gcompiled_lookup_source_fallback (a : Authority) (site : Operands.Site) 
   rw [hfirst,hfbEq]
   simp
 
+noncomputable def gselector (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) : OneChoice.SiteTable X :=
+  ⟨columns,compile (gspecsOf (X := X) a site n keys xs t ht L),L.fallback,
+    staticOK,alias,inverse,forward,entry⟩
+
+theorem gselector_certified (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (x : Supply.Shape) (k : ObjectRows.Key) (e : ObjectRows.Entry X) :
+    (Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) x)).2 = .ok ⟨k,e⟩ ↔
+      (∀ col ∈ columns, Supply.Ready col) ∧
+      ∃ q, Supply.Requested columns x q ∧
+        OneChoice.resolved (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry) q = some k ∧
+        ObjectRows.EffectiveRow
+          (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback k e :=
+  OneChoice.certified _ x k e
+
+theorem gselector_paid (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (x : Supply.Shape) (lim : Budget.Vector) (b c : Budget.Book)
+    (k : ObjectRows.Key) (e : ObjectRows.Entry X) :
+    let r := gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry
+    let fees := (r.columns.flatMap Supply.costs).map Located.Tick.cost ++
+      (OneChoice.inverse r).cost ::
+        (Decision.visits k (r.rows.map ObjectRows.compile)).map Dispatch.cost
+    Located.run lim b (OneChoice.request r x) = (c,.done (.ok ⟨k,e⟩)) ↔
+      (∀ col ∈ r.columns, Supply.Ready col) ∧
+      (∃ q, Supply.Requested r.columns x q ∧ OneChoice.resolved r q = some k ∧
+        ObjectRows.EffectiveRow r.rows r.complement k e) ∧
+      (∀ d, Prefixes.required b fees d ≤ lim d) ∧ Prefixes.finish b fees = c :=
+  OneChoice.paid _ x lim b c k e
+
 end ObjectAdmission
