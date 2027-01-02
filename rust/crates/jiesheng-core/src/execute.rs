@@ -2497,6 +2497,10 @@ fn decode_rest_octets<'p, 'root>(
     if length < spec.min_octets || length > spec.max_octets {
         return Err(fail(call, &site, Code::InvalidLength, Some(start)));
     }
+    if let Err(diagnostic) = call.retain_payload_bytes(length, site) {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
     let bytes = match call.read_octets(frame, site, length) {
         Ok(bytes) => bytes,
         Err(diagnostic) => {
@@ -2549,7 +2553,7 @@ fn encode_rest_octets<'p, 'root>(
         ));
     }
     if call.is_measurement()
-        && let Err(diagnostic) = call.acquire_measured_payload(length, site)
+        && let Err(diagnostic) = call.retain_payload_bytes(length, site)
     {
         let budget = call.budget();
         return Err(exec_error(&diagnostic, budget));
@@ -3692,6 +3696,10 @@ fn decode_node<'p, 'root>(
                 ));
             }
             let body_site = named_site(plan, &body.name, next_event(event));
+            if let Err(diagnostic) = call.retain_payload_bytes(prefix, body_site) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
             let bytes = match call.read_octets(frame, body_site, prefix) {
                 Ok(bytes) => bytes,
                 Err(diagnostic) => {
@@ -3842,6 +3850,10 @@ fn decode_node<'p, 'root>(
                 ));
             }
             let child_site = named_site(plan, &spec.name, next_event(event));
+            if let Err(diagnostic) = call.retain_payload_bytes(length, child_site) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
             let bytes = match call.read_octets(frame, child_site, length) {
                 Ok(bytes) => bytes,
                 Err(diagnostic) => {
@@ -3902,6 +3914,10 @@ fn decode_node<'p, 'root>(
             let length = payload_bits / 8;
             if length < spec.min_octets || length > spec.max_octets {
                 return Err(fail(call, &site, Code::InvalidLength, Some(field_start)));
+            }
+            if let Err(diagnostic) = call.retain_payload_bytes(length, site) {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
             }
             let bytes = match call.read_octets(frame, site, length) {
                 Ok(bytes) => bytes,
@@ -4591,6 +4607,10 @@ fn decode_node<'p, 'root>(
                     if length < spec.min_octets || length > spec.max_octets {
                         return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
                     }
+                    if let Err(diagnostic) = call.retain_payload_bytes(length, arm_site) {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
                     let bytes = match call.read_octets(frame, arm_site, length) {
                         Ok(bytes) => bytes,
                         Err(diagnostic) => {
@@ -4643,6 +4663,10 @@ fn decode_node<'p, 'root>(
                     let length = payload_bits / 8;
                     if length < spec.min_octets || length > spec.max_octets {
                         return Err(fail(call, &arm_site, Code::InvalidLength, Some(start)));
+                    }
+                    if let Err(diagnostic) = call.retain_payload_bytes(length, arm_site) {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
                     }
                     let bytes = match call.read_octets(frame, arm_site, length) {
                         Ok(bytes) => bytes,
@@ -6492,7 +6516,7 @@ fn encode_node_inner<'p, 'root>(
                 ));
             }
             if call.is_measurement()
-                && let Err(diagnostic) = call.acquire_measured_payload(length, body_site)
+                && let Err(diagnostic) = call.retain_payload_bytes(length, body_site)
             {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
@@ -6880,7 +6904,7 @@ fn encode_node_inner<'p, 'root>(
                 ));
             }
             if call.is_measurement()
-                && let Err(diagnostic) = call.acquire_measured_payload(length, site)
+                && let Err(diagnostic) = call.retain_payload_bytes(length, site)
             {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
@@ -6960,7 +6984,7 @@ fn encode_node_inner<'p, 'root>(
                 ));
             }
             if call.is_measurement()
-                && let Err(diagnostic) = call.acquire_measured_payload(length, site)
+                && let Err(diagnostic) = call.retain_payload_bytes(length, site)
             {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
@@ -8056,7 +8080,7 @@ fn encode_node_inner<'p, 'root>(
                         ));
                     }
                 };
-                if let Err(diagnostic) = call.acquire_measured_payload(payload, arm_site) {
+                if let Err(diagnostic) = call.retain_payload_bytes(payload, arm_site) {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }

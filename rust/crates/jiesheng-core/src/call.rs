@@ -879,7 +879,7 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
     /// Retain one variable measured payload at its actual byte length. The
     /// payload is charged once in both cumulative allocation and live peak,
     /// then held until root exit like the measured occurrence tokens.
-    pub fn acquire_measured_payload(
+    pub fn retain_payload_bytes(
         &mut self,
         bytes: u64,
         site: EventSite<'ctx>,

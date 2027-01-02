@@ -26719,3 +26719,56 @@ message A {
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
     assert_eq!(error.path, "profile.DISPATCH.KEY");
 }
+
+#[test]
+fn decode_retains_variable_payload_bytes_and_denies_atomically() {
+    let source = r#"syntax = "proto3";
+package pvardec;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pvardec.BytesBox" };
+message BytesBox {
+  option (codec.SEQUENCE) = true;
+  bytes payload = 1 [
+    (codec.OCTET_STRING).SIZE.RANGE = { MIN: 1 MAX: 4 },
+    (codec.FRAME) = { PREFIX_BITS: 8 }
+  ];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    let payload = plan.contract.message("pvardec.BytesBox").unwrap().fields[0].id;
+    assert_eq!(
+        fields.get(payload),
+        Some(&Presence::Present(Value::bytes_value(vec![0xAA, 0xBB])))
+    );
+    assert_eq!(
+        decoded
+            .budget
+            .usage()
+            .get(Dimension::CumulativeAllocatedBytes),
+        4_224 + 2
+    );
+    assert_eq!(
+        decoded.budget.high_water().get(Dimension::PeakLiveBytes),
+        4_224 + 2
+    );
+    assert_eq!(decoded.budget.live().get(Dimension::PeakLiveBytes), 0);
+
+    let mut short = limits;
+    short.set(Dimension::CumulativeAllocatedBytes, 4_224 + 1);
+    let error = decode_plan(&plan, &[0x02, 0xAA, 0xBB], short).unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::CumulativeAllocatedBytes));
+    assert_eq!(
+        error
+            .budget
+            .usage()
+            .get(Dimension::CumulativeAllocatedBytes),
+        4_224
+    );
+}
