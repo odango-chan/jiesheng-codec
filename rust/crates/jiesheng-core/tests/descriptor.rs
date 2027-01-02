@@ -26861,4 +26861,52 @@ message Entry {
     );
     assert_eq!(item_fields.get(taint_field), None);
     assert_eq!(decoded.budget.live().get(Dimension::PeakLiveBytes), 0);
+
+    // With the check passing, encode measures the variable arm first and then
+    // writes the outer row length (3 octets = inner prefix + 16-bit body).
+    let passing_source = source.replace("      ARG: { U: 3 }", "      ARG: { U: 2 }");
+    assert_ne!(passing_source, source);
+    let (passing_bytes, passing_plan) = authoring_plan(&passing_source);
+    let passing_body = passing_plan.contract.message("pskipw.Body").unwrap();
+    let passing_item = passing_plan.contract.message("pskipw.Item").unwrap();
+    let passing_tainted = passing_plan.contract.message("pskipw.Tainted").unwrap();
+    let passing_entry = passing_plan.contract.message("pskipw.Entry").unwrap();
+    let passing_items = passing_body.fields[0].id;
+    let passing_end = passing_body.fields[1].id;
+    let passing_entries = passing_tainted.fields[0].id;
+    let passing_entry_value = passing_entry.fields[0].id;
+    let mut entries = Vec::new();
+    for value in [1u64, 1] {
+        let mut entry_fields = FieldMap::default();
+        entry_fields.insert(
+            passing_entry_value,
+            Presence::Present(Value::uint(8, value).unwrap()),
+        );
+        entries.push(Value::Message {
+            message_id: passing_entry.id,
+            fields: entry_fields,
+        });
+    }
+    let mut item_fields = FieldMap::default();
+    item_fields.insert(
+        passing_entries,
+        Presence::Present(Value::repeated(passing_entries, entries)),
+    );
+    let mut input = EncodeInput::new();
+    input.insert(
+        passing_items,
+        Value::repeated(
+            passing_items,
+            vec![Value::Message {
+                message_id: passing_item.id,
+                fields: item_fields,
+            }],
+        ),
+    );
+    input.insert(passing_end, Value::uint(8, 255).unwrap());
+    let encoded = encode_plan(&passing_plan, &input, roomy_call(passing_bytes.len())).unwrap();
+    assert_eq!(
+        encoded.bytes,
+        vec![0x01, 0x04, 0x03, 0x02, 0x01, 0x01, 0xFF]
+    );
 }
