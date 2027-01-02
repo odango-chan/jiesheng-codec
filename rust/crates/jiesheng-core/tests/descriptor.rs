@@ -24946,3 +24946,41 @@ message Outer {
     assert_eq!(encoded.bytes, vec![0x01, 0x02, 0x00, 0x03]);
     assert_eq!(host.calls, 1);
 }
+
+#[test]
+fn c10_table_octets_without_delegate_still_rejects_at_bit() {
+    let source = r#"syntax = "proto3";
+package pdelton;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".pdelton.Outer"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "payload" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Outer {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    bytes payload = 2 [
+      (codec.OCTET_STRING).SIZE.FIXED = 2,
+      (codec.LAYOUT).AT_BIT = 16
+    ];
+  }
+}
+"#;
+    let bytes = compile_authoring(source);
+    let error = match PlanStore::default().load(
+        "table-octets-without-delegate-at-bit.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    ) {
+        Ok(_) => panic!("table byte arm without DELEGATE must reject AT_BIT"),
+        Err(error) => error,
+    };
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.phase, Phase::Lower);
+    assert_eq!(error.path, "pdelton.Outer.payload.LAYOUT");
+}
