@@ -58,11 +58,11 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `510b2489`: 343 tests in debug and 343 in release.
-  - `budget` 10, `call` 12, `descriptor` 246, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
+- Local Rust 1.101.0 on code candidate `66fe13f3`: 344 tests in debug and 344 in release.
+  - `budget` 11, `call` 12, `descriptor` 291, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `510b2489`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `66fe13f3`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -192,6 +192,8 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 05 table priority/masks: rows declared wide (`KEY A0 MASK F0 PRIORITY 20`) then exact (`KEY A3 PRIORITY 10`) select `A3 42` to member `b=42` in 25 steps and `A4 42` to wide member `a=42` in 26 steps; inverse emits the same bytes in 26/27 steps. Key 163 with the wrong arm `a` fails at bit 8 after 16 steps; key `00` misses both rows with the same paid prefix. Missing/duplicate priority, Unique overlap and key bits outside the mask reject at Load.
 - 05 table complement: with an `OTHERWISE` EMPTY row, unmatched key `02` decodes in 17 steps and encodes in 18 steps; supplying an arm with the complement fails at bit 8 after 17 paid steps. The complement is not charged as an ordinary row probe. `OTHERWISE` with MEMBER/VALUE or KEY and duplicate complements reject at Load.
 - 05 direct guard: after a 3+5 group, `01 42` decodes a false-guarded optional scalar as absent and round-trips in 27 steps; `23 00 42` decodes true-guarded explicit zero as Present and round-trips in 36 steps. False guard with a supplied value fails as `InvalidStructuredValue` at bit 8; true guard with a missing value fails as `MissingRequiredField` at bit 8; truncated `23` fails at bit 8. Differing direction predicates, `LT`, later references and missing RECEIVE reject at Load.
+
+- 05 C8 scoped duplicate lists: Outer's single prefixed Wrapper holds two same-type Items with COUNT.PREFIX_BITS lists; 02 01 11 03 02 22 33 decodes to independent lists [11]/[22,33] and encodes the same bytes; 06 01 00 03 02 22 33 preserves an explicit empty first list with the second list.
 
 ## 7. NAS and profile projection status
 
