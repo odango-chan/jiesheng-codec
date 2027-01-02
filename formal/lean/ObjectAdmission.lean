@@ -1992,4 +1992,42 @@ theorem gselector_evaluate_empty (a : Authority) (site : Operands.Site) (n : Nat
   have hact := permits_unit_empty hperm'
   simp [BoundRows.evaluate,hkey,hbody,hlookup,hact]
 
+theorem gcompiled_first_exact (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (k : ObjectRows.Key) (e : ObjectRows.Entry X) :
+    let specs := gspecsOf (X := X) a site n keys xs t ht L
+    ObjectRows.first k (compile specs) = some e ↔
+      ∃ pre s post, specs = pre ++ s :: post ∧
+        (∀ a ∈ pre, ¬ ObjectRows.matchesKey a.tests k) ∧
+        ObjectRows.matchesKey s.tests k ∧
+        e = ⟨pre.length,L.owner s.row,L.frame s.row,L.edge s.row,L.accepts s.row⟩ := by
+  intro specs
+  rw [compile,first_compileFrom_exact]
+  constructor
+  · rintro ⟨pre,s,post,eq,no,hm,he⟩
+    have hsmem : s ∈ specs := by
+      rw [eq]
+      exact List.mem_append_right _ (by simp)
+    have hfld := gspecsOf_fields a site n keys xs t ht L s hsmem
+    refine ⟨pre,s,post,eq,no,hm,?_⟩
+    rw [he]
+    simp only [Nat.zero_add]
+    rw [hfld.1,hfld.2.1,hfld.2.2.1]
+    congr 1
+    funext x
+    exact propext (hfld.2.2.2 x)
+  · rintro ⟨pre,s,post,eq,no,hm,he⟩
+    refine ⟨pre,s,post,eq,no,hm,?_⟩
+    have hsmem : s ∈ specs := by
+      rw [eq]
+      exact List.mem_append_right _ (by simp)
+    have hfld := gspecsOf_fields a site n keys xs t ht L s hsmem
+    rw [he]
+    simp only [Nat.zero_add]
+    rw [← hfld.1,← hfld.2.1,← hfld.2.2.1]
+    congr 1
+    funext x
+    exact propext (hfld.2.2.2 x).symm
+
 end ObjectAdmission
