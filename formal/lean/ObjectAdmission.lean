@@ -2402,4 +2402,71 @@ theorem prepare_trace_error_of_unready (cs : List Supply.Column) (x : Supply.Sha
     simpa [Supply.prepare] using
       gather_trace_error_of_unready (fun _ => Supply.shape cs (.empty i)) cs hnot
 
+def prepareFirstError : List Supply.Column → Option Dispatch.Stop
+  | [] => none
+  | c :: cs =>
+    match c.source with
+    | .derive => prepareFirstError cs
+    | .require _ none _ => some .unavailable
+    | .require _ (some n) _ =>
+      if n < 2 ^ c.width then prepareFirstError cs else some .outOfDomain
+
+theorem gather_trace_error_first {V : Type} (last : Unit → Supply.Program V)
+    (cs : List Supply.Column)
+    (hnot : ¬ ∀ c ∈ cs, Supply.Ready c) :
+    ∃ d, prepareFirstError cs = some d ∧
+      (Located.trace (Supply.gather last cs)).2 = .error d := by
+  induction cs with
+  | nil => exact (hnot (by intro c hc; simp at hc)).elim
+  | cons c cs ih =>
+    cases hc : c.source with
+    | derive =>
+      have htail : ¬ ∀ d ∈ cs, Supply.Ready d := by
+        intro hall
+        apply hnot
+        intro d hd
+        rcases List.mem_cons.mp hd with hdc | hd'
+        · rw [hdc]; simp [Supply.Ready,hc]
+        · exact hall d hd'
+      obtain ⟨d,hd,h⟩ := ih htail
+      refine ⟨d,?_ ,?_⟩
+      · simp [prepareFirstError,hc,hd]
+      · simpa [Supply.gather,hc] using h
+    | require i value fee =>
+      cases value with
+      | none =>
+        refine ⟨.unavailable,by simp [prepareFirstError,hc],?_⟩
+        simp [Supply.gather,hc,Located.trace]
+      | some n =>
+        by_cases hlt : n < 2 ^ c.width
+        · have htail : ¬ ∀ d ∈ cs, Supply.Ready d := by
+            intro hall
+            apply hnot
+            intro d hd
+            rcases List.mem_cons.mp hd with hdc | hd'
+            · rw [hdc]
+              simpa [Supply.Ready,hc] using
+                (show ∃ j, some n = some j ∧ j < 2 ^ c.width from ⟨n,rfl,hlt⟩)
+            · exact hall d hd'
+          obtain ⟨d,hd,h⟩ := ih htail
+          refine ⟨d,?_ ,?_⟩
+          · simp [prepareFirstError,hc,hlt,hd]
+          · simpa [Supply.gather,hc,hlt] using h
+        · refine ⟨.outOfDomain,by simp [prepareFirstError,hc,hlt],?_⟩
+          simp [Supply.gather,hc,hlt,Located.trace]
+
+theorem prepare_trace_error_first_value (cs : List Supply.Column) (a : Inverse.Arm)
+    (hnot : ¬ ∀ c ∈ cs, Supply.Ready c) :
+    ∃ d, prepareFirstError cs = some d ∧
+      (Located.trace (Supply.prepare cs (.value a))).2 = .error d := by
+  simpa [Supply.prepare] using
+    gather_trace_error_first (fun _ => Supply.shape cs (.value a)) cs hnot
+
+theorem prepare_trace_error_first_empty (cs : List Supply.Column) (i : Nat)
+    (hnot : ¬ ∀ c ∈ cs, Supply.Ready c) :
+    ∃ d, prepareFirstError cs = some d ∧
+      (Located.trace (Supply.prepare cs (.empty i))).2 = .error d := by
+  simpa [Supply.prepare] using
+    gather_trace_error_first (fun _ => Supply.shape cs (.empty i)) cs hnot
+
 end ObjectAdmission
