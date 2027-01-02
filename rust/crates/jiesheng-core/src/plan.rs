@@ -4392,7 +4392,7 @@ fn lower_table_arm(
         };
     }
     let (spec, group_bits) = lower_primitive(artifact, budget, contract, &field, source, false)?;
-    if group_bits.is_some() || spec.at_bit.is_some() {
+    if group_bits.is_some() {
         return Err(plan_error(
             artifact,
             budget,
@@ -4430,10 +4430,19 @@ fn lower_table_arm(
                     .expect("validated scalar delegate type"),
                 input_bits: spec.width,
                 constraint: spec.constraint.clone(),
-                at_bit: None,
+                at_bit: spec.at_bit,
             }),
             plan_node: None,
         });
+    }
+    if spec.at_bit.is_some() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            contract_field.full_name.clone(),
+        ));
     }
     Ok(TableArmSpec::Scalar(spec))
 }
