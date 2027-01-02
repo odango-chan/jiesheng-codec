@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
-      - name: Check the exact column occupied by the spare in figure 9.11.4.41.2 in TS 24.501 V19.6.2
+      - name: Locate the actual spare separator in figure 9.11.4.41.2 in TS 24.501 V19.6.2
         run: |
           set -euo pipefail
           if ! command -v pdftotext; then
@@ -30,11 +30,22 @@ jobs:
           assert hashlib.sha256(pathlib.Path('source.pdf').read_bytes()).hexdigest()=='7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a'
           pages=subprocess.check_output(['pdftotext','-layout','source.pdf','-'],text=True).split('\f')
           print(url)
-          for i in (1118,1120,1121):
-              lines=pages[i-1].splitlines()
-              for j,line in enumerate(lines):
-                  if 'Length of non-3GPP device identifier' in line or 'Non-3GPP device identifier (octet 7' in line:
-                      for l in lines[max(0,j-9):j+6]: print(i,l[:141])
+          # Rasterize just the grid. Print positions, no source image in the artifact.
+          subprocess.run(['pdftoppm','-f','1118','-l','1118','-singlefile','-gray','-r','144','source.pdf','grid'],check=True)
+          with open('grid.pgm','rb') as f:
+              assert f.readline().strip()==b'P5'
+              w,h=map(int,f.readline().split())
+              assert int(f.readline())==255
+              pixels=f.read()
+          def ink(x,y): return pixels[y*w+x]<170
+          def starts(a):
+              return [n for i,n in enumerate(a) if not i or a[i-1]<n-1]
+          rows=starts([y for y in range(h) if sum(ink(x,y) for x in range(w))>w*.46])
+          for y,z in zip(rows,rows[1:]):
+              if z-y<12: continue
+              cols=starts([x for x in range(w) if sum(ink(x,i) for i in range(y+2,z-1))>.82*(z-y-3)])
+              if len(cols)>=2:
+                  print('grid',y,z,cols,'widths in bits', [round(8*(b-a)/(cols[-1]-cols[0]),2) for a,b in zip(cols,cols[1:])])
           PY
   positions:
     env:
