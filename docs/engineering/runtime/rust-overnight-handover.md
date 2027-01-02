@@ -58,12 +58,12 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `ce8c73e3`: 385 tests in debug and 385 in release.
-  - `budget` 11, `call` 12, `descriptor` 332, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
+- Local Rust 1.101.0 on code candidate `b1135384`: 386 tests in debug and 386 in release.
+  - `budget` 11, `call` 12, `descriptor` 333, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
 - `.cargo/config.toml` sets `RUST_MIN_STACK=16777216` for deep test threads.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `ce8c73e3`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `b1135384`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -174,6 +174,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 05 C11 dynamic PEEK entry prefix: two PEEK rows with offset 8 and PREFIX_BITS 8 round-trip 02 01 AA as A and 02 02 BB as B; prefix 01 fails InvalidLength and encoded kind mismatch fails InvalidStructuredValue during forward confirmation. A variable-body entry (kind byte plus prefixed payload) round-trips 04 01 02 AA BB through the same outer row prefix.
 - 05 C11 masked dynamic entry prefix: PEEK offset8 rows with MASK15 and prefix8 round-trip 02 01 AA/02 02 BB as A/B; key3 misses and encoded kind3 for A fails forward confirmation.
 - 05 C11 OTHERWISE entry prefix: PEEK offset8 rows A key1 and OTHERWISE ENTRY B, both prefix8, round-trip 02 01 AA/02 03 BB as A/B; prefix01 against the two-octet B body fails InvalidLength.
+- 05 C11 static OTHERWISE entry prefix: static U=2 selects OTHERWISE ENTRY B with prefix8 over row A key1; root is PrefixedMessageCall and 02 03 BB round-trips as B.
 - 05 R1/R2/A-F2 fixture roots: rebinding packet.proto ROOT to UnitCase verifies EMPTY key 00, selected-zero 01 00 and receive-only 02 send refusal; Packet ROOT verifies R2 A0 05 01 02 01 00 FF 05 with one beta item; SpanCase ROOT verifies A-F2 03 02 07 FF deriving n=3 and n=2 failing InvalidLength. Packet ROOT also verifies R2 budget: EvaluationSteps 39 refuses at demo.Item.body bit 24 with 39 paid steps and dimension EvaluationSteps.
 - 05 A-F1 Packet fixture root: equal pair encodes A0 06 01 04 02 01 01 FF 05; unequal pair fails demo.Pair.CHECK[equal] after selection; beta.value=8 fails child demo.Beta.value with InvalidStructuredValue.
 - 05 RV-05 First(1)/Strict interleaved lists: a repeated self-delimited Item table with unbounded A and B LIMIT:1 FIRST:true keeps A1 B1 from A1 B1 B2; sending two B fails ExcessOccurrence; removing FIRST makes the same received list fail ExcessOccurrence.
