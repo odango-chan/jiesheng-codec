@@ -25792,3 +25792,58 @@ message B {
     let error = decode_plan(&plan, &[0x01, 0x03], limits).unwrap_err();
     assert_eq!(error.code, Code::InvalidLength);
 }
+
+#[test]
+fn c11_static_otherwise_entry_prefix_round_trips() {
+    let source = r#"syntax = "proto3";
+package pdestoth;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  DISPATCH: { TABLE: "entries" KEY: { U: 2 } }
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 ENTRY: ".pdestoth.A" FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "b" OTHERWISE: true ENTRY: ".pdestoth.B" FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message A {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8];
+}
+message B {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let b = plan.contract.message("pdestoth.B").unwrap();
+    let (kind, value) = (b.fields[0].id, b.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    assert!(matches!(
+        &plan.nodes[plan.root.0 as usize],
+        PlanNode::PrefixedMessageCall { .. }
+    ));
+    let decoded = decode_plan(&plan, &[0x02, 0x03, 0xBB], limits).unwrap();
+    let Value::Message { message_id, fields } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(*message_id, b.id);
+    assert_eq!(
+        fields.get(kind),
+        Some(&Presence::Present(Value::uint(8, 3).unwrap()))
+    );
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::uint(8, 0xBB).unwrap()))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(kind, Value::uint(8, 3).unwrap());
+    input.insert(value, Value::uint(8, 0xBB).unwrap());
+    input.entry = Some(b.id);
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x03, 0xBB]);
+}
