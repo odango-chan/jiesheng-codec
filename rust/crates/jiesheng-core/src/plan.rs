@@ -3828,6 +3828,35 @@ fn lower_table_arm(
                 }),
                 plan_node: None,
             }),
+            CheckedNode::Delegate {
+                delegate,
+                message,
+                input_bits,
+                ..
+            } => {
+                if input_bits == 0 || input_bits % 8 != 0 {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        contract_field.full_name.clone(),
+                    ));
+                }
+                Ok(TableArmSpec::Message {
+                    field: contract_field.id,
+                    name: contract_field.full_name.clone(),
+                    width: input_bits,
+                    body: Box::new(CheckedNode::Delegate {
+                        field: contract_field.id,
+                        name: contract_field.full_name.clone(),
+                        delegate,
+                        message,
+                        input_bits,
+                    }),
+                    plan_node: None,
+                })
+            }
             CheckedNode::LengthMessageCall {
                 length_field,
                 length_width,

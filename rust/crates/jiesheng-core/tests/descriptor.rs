@@ -22231,3 +22231,103 @@ message Inner {
     assert_eq!(error.code, Code::InvalidLength);
     assert_eq!(host.calls, 0);
 }
+
+#[test]
+fn c10_table_fixed_message_delegate_arm_calls_once_and_checks_row_frame() {
+    let source = r#"syntax = "proto3";
+package pdelc;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".pdelc.Outer"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "delegated" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    Inner delegated = 2 [
+      (codec.FRAME) = { FIXED: 2 },
+      (codec.DELEGATE) = "rev7"
+    ];
+  }
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 16];
+}
+"#;
+    let bytes = compile_authoring(source);
+    let descriptor = read_descriptor(
+        "table-delegate.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    )
+    .unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let outer = contract.message("pdelc.Outer").unwrap();
+    let inner = contract.message("pdelc.Inner").unwrap();
+    let (arm_field, inner_value) = (outer.fields[0].id, inner.fields[0].id);
+    let binding = delegate_binding(inner.id);
+    let bindings = delegate_bindings(binding);
+    let plan = PlanStore::default()
+        .load_with_delegates(
+            "table-delegate.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &bindings,
+        )
+        .unwrap();
+    let limits = roomy_call(bytes.len());
+    let mut host = ScriptedDelegateHost {
+        message: inner.id,
+        field: inner_value,
+        mode: DelegateMode::default(),
+        calls: 0,
+    };
+
+    let wire = [0x01, 0x02, 0x00, 0x02];
+    let decoded = decode_plan_with_delegate(&plan, &wire, limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    assert_eq!(host.calls, 1);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    let mut inner_fields = FieldMap::default();
+    inner_fields.insert(inner_value, Presence::Present(Value::uint(16, 2).unwrap()));
+    assert_eq!(
+        fields.get(arm_field),
+        Some(&Presence::Present(Value::Message {
+            message_id: inner.id,
+            fields: inner_fields.clone(),
+        }))
+    );
+
+    host.calls = 0;
+    let mut input = EncodeInput::new();
+    input.insert(
+        arm_field,
+        Value::Message {
+            message_id: inner.id,
+            fields: inner_fields,
+        },
+    );
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, wire);
+    assert_eq!(host.calls, 1);
+
+    host.calls = 0;
+    let error =
+        decode_plan_with_delegate(&plan, &[0x02, 0x02, 0x00, 0x02], limits, &mut host).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+    assert_eq!(host.calls, 0);
+    let error =
+        decode_plan_with_delegate(&plan, &[0x01, 0x03, 0x00, 0x02], limits, &mut host).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(host.calls, 0);
+}
