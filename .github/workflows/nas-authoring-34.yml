@@ -249,6 +249,13 @@ jobs:
           name: nas-list-scope
           path: out-pb/trials/list-scope/
           if-no-files-found: error
+      - name: Combine item LV with the existing list FRAME and COUNT options
+        run: python -B "$TESTS/combined_scope.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-combined-scope
+          path: out-pb/trials/combined/
+          if-no-files-found: error
       - name: Check documented examples in an isolated environment
         run: |
           python -m venv "$RUNNER_TEMP/asn-review"
