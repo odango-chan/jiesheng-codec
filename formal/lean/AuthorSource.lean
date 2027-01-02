@@ -1654,3 +1654,85 @@ theorem delegate_items_formed_of_data (n : Nat) (x : DelegateDecl)
     OptionTrees.Formed (n+1) (delegateAtomItem x) ∧
     OptionTrees.Formed (n+1) (frameAtomItem x) :=
   ⟨delegateAtomItem_formed n x hname,frameAtomItem_formed (n+1) x htyped⟩
+
+theorem delegates_binds (sym : OptionGroups.Symbols) (delegates : List DelegateDecl)
+    (h : ∀ d ∈ delegates,
+      sym d.file d.delegateSpelling = [.delegate] ∧
+      sym d.file d.frameSpelling = [.frame]) :
+    OptionGroups.Binds sym (delegates.flatMap delegateRequests)
+      (delegates.flatMap fun d => [delegateAtomItem d,frameAtomItem d]) := by
+  induction delegates with
+  | nil => exact .nil
+  | cons d ds ih =>
+    have hd := h d (by simp)
+    have hhead : OptionGroups.Binds sym (delegateRequests d)
+        [delegateAtomItem d,frameAtomItem d] :=
+      (OptionGroups.binding_exact sym (delegateRequests d)
+        [delegateAtomItem d,frameAtomItem d]).mpr
+          (delegateRequests_bind sym d hd.1 hd.2)
+    have htail := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
+    simpa [List.flatMap_cons] using binds_append hhead htail
+
+theorem delegates_items_formed (n : Nat) (delegates : List DelegateDecl)
+    (hname : ∀ d ∈ delegates, d.use.id.name ≠ "")
+    (htyped : ∀ d ∈ delegates,
+      Vocabulary.Typed (n+1) (.obj .frame) d.frameTree) :
+    ∀ y ∈ delegates.flatMap (fun d => [delegateAtomItem d,frameAtomItem d]),
+      OptionTrees.Formed (n+1) y := by
+  intro y hy
+  rw [List.mem_flatMap] at hy
+  obtain ⟨d,hd,hy'⟩ := hy
+  have hf := delegate_items_formed_of_data n d (hname d hd) (htyped d hd)
+  rcases List.mem_cons.mp hy' with rfl | hy''
+  · exact hf.1
+  · rcases List.mem_cons.mp hy'' with rfl | hnil
+    · exact hf.2
+    · simp at hnil
+
+theorem requestsWithDelegates_valid_of_data (s : Authoring)
+    (delegates : List DelegateDecl) (items : List OptionTrees.Item) (n : Nat)
+    (hdepth : s.environment.depth = n+1)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requests s) items)
+    (hspell : ∀ d ∈ delegates,
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        d.file d.delegateSpelling = [.delegate] ∧
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        d.file d.frameSpelling = [.frame])
+    (hname : ∀ d ∈ delegates, d.use.id.name ≠ "")
+    (htyped : ∀ d ∈ delegates,
+      Vocabulary.Typed (n+1) (.obj .frame) d.frameTree)
+    (hroutesDel : ∀ x ∈ delegates.flatMap delegateRequests,
+      Imports.Route s.source.graph .closure s.source.root x.file)
+    (hnodup : (OptionTrees.singletonKeys
+      (items ++ delegates.flatMap (fun d => [delegateAtomItem d,frameAtomItem d]))).Nodup) :
+    OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth
+      (requestsWithDelegates s delegates)
+      (items ++ delegates.flatMap (fun d => [delegateAtomItem d,frameAtomItem d])) := by
+  have hbind := delegates_binds
+    (Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)) delegates hspell
+  have hform : ∀ y ∈ delegates.flatMap (fun d => [delegateAtomItem d,frameAtomItem d]),
+      OptionTrees.Formed s.environment.depth y := by
+    intro y hy
+    rw [hdepth]
+    exact delegates_items_formed n delegates hname htyped y hy
+  exact requestsWithDelegates_valid_of_parts s delegates items
+    (delegates.flatMap fun d => [delegateAtomItem d,frameAtomItem d])
+    hv hbind hroutesDel hform hnodup
+
+theorem resolve_name_nonempty {cs : List DelegateRules.Contract}
+    {u : DelegateRules.Use} {c : DelegateRules.Contract}
+    (h : DelegateRules.resolve cs u = some c) : u.id.name ≠ "" := by
+  have hs := ((DelegateRules.selected cs u c).mp h).2
+  simp only [DelegateRules.safe,Bool.and_eq_true,decide_eq_true_eq] at hs
+  exact hs.1.1.1.1
+
+theorem frameTree_typed_of_load (d : NativeFields.SiteInfo) (n : Nat)
+    (x : DelegateDecl) (ys : List Expressions.Child) (p : FrameRules.Parameters)
+    (htree : x.frameTree = .node ys)
+    (hload : FrameRules.load d.here n ys = some p) :
+    Vocabulary.Typed n (.obj .frame) x.frameTree := by
+  have hl := (FrameRules.load_exact d.here n ys p).mp hload
+  rw [htree]
+  exact hl.1
