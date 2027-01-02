@@ -210,6 +210,31 @@ jobs:
           name: nas-extent-review
           path: out-pb/trials/extent/
           if-no-files-found: error
+      - name: Compile the standalone F preview and compare its entire descriptor set
+        run: |
+          out="$GITHUB_WORKSPACE/out-pb/preview-f"
+          mkdir -p "$out/generated"
+          cp "$TESTS"/preview-f/*.proto "$TESTS"/preview-f/README.md "$out/"
+          cd "$out"
+          test "$(find . -name '*.proto' | wc -l)" -eq 5
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=generated/nas.pb \
+            --python_out=generated --pyi_out=generated *.proto
+          cmp generated/nas.pb ../trials/extent/F/bindings/nas.pb
+          PYTHONPATH=generated python -B - <<'PY'
+          import nas_pb2, nas_ies_pb2, nas_options_pb2 as o
+          messages = list(nas_pb2.DESCRIPTOR.message_types_by_name.values())
+          ies = list(nas_ies_pb2.DESCRIPTOR.message_types_by_name.values())
+          assert all(m.GetOptions().HasExtension(o.MESSAGE) for m in messages)
+          counts = (len(messages), sum(len(m.fields) for m in messages),
+                    sum(m.GetOptions().HasExtension(o.IE) for m in ies), len(ies))
+          print("Preview messages, message fields, IEs, total IE-file types", counts)
+          assert counts == (58, 670, 178, 431)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-preview-f
+          path: out-pb/preview-f/
+          if-no-files-found: error
       - name: Check documented examples in an isolated environment
         run: |
           python -m venv "$RUNNER_TEMP/asn-review"
