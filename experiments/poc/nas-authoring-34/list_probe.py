@@ -20,7 +20,7 @@ def inspect():
             if attribute(f).HasField('format'):
                 frames.add(k)
     assert frames==set(plan['item']),(frames^set(plan['item']))
-    assert stats['lengths']==18 and stats['counts']==(29 if factor else 32),stats
+    assert stats['lengths']==16 and stats['counts']==(29 if factor else 32),stats
     assert not any(n in owners for n in plan['removed'])
     for k,(parent,fmt) in plan['outer'].items():
         f=fields[k]
@@ -105,8 +105,179 @@ def lists(oracle):
 
 
 
+def body_wire(n,parts):
+    return b''.join(write(n,p) for p in parts)
+
+
+def read_items(n,data,end,count=None):
+    pos=0
+    parts=[]
+    while (pos<end if count is None else len(parts)<count):
+        piece,pos=take(n,data,pos,end)
+        parts.append(piece)
+    require(pos==end)
+    return parts
+
+
+def opaque():
+    # Compare the old independent lengths and candidate scope placement. A
+    # supplied V is opaque here, including zero-length samples outside its domain.
+    for k,(source,mode) in plan['item'].items():
+        r=fields[k]
+        n=width(r)
+        before={'LV':1,'LV_E':2}[mode]
+        assert n==before
+        for parts in [[],[b''],[b'a'],[b'',b'b'],[b'a',bytes(4)],[bytes(255)],[bytes(256**n-1)]]:
+            expected=b''.join((bytes([len(p)]) if before==1 else bytes(divmod(len(p),256)))+p for p in parts)
+            wire=body_wire(n,parts)
+            assert wire==expected
+            assert read_items(n,wire+b'!',len(wire))==parts
+            assert read_items(n,wire+b'!',len(wire),len(parts))==parts
+            for end in range(min(len(wire),10)):
+                rejects(read_items,n,wire+b'!',end,len(parts))
+                stats['item_cut']+=1
+            if len(parts)>1:
+                rejects(read_items,n,wire+b'!',len(wire),len(parts)-1)
+            if r.message_type is None:
+                msg=message_factory.GetMessageClass(r.containing_type)()
+                getattr(msg,r.name).extend(parts)
+                assert list(getattr(type(msg).FromString(msg.SerializeToString()),r.name))==parts
+                stats['bytes_rows']+=1
+            stats['item_frames']+=1
+        rejects(write,n,bytes(256**n))
+        stats['item_overflow']+=1
+    for k,(parent,mode) in plan['outer'].items():
+        p=fields[parent]
+        n=width(p)
+        for v in [b'',b'a',bytes(7),bytes(255),bytes(256**n-1)]:
+            raw=write(n,v)
+            assert raw==len(v).to_bytes(1 if mode=='LV' else 2,'big')+v
+            assert take(n,raw+b'!',0,len(raw))==(v,len(raw))
+            for end in {0,n-1,len(raw)-1}:
+                rejects(take,n,raw+b'!',0,end)
+                stats['outer_cut']+=1
+            stats['outer_frames']+=1
+        if k in plan['item']:
+            inner=width(fields[k])
+            parts=[b'a',b'bc']
+            v=body_wire(inner,parts)
+            raw=write(n,v)
+            payload,end=take(n,raw+b'!',0,len(raw))
+            assert read_items(inner,payload,len(payload))==parts
+            assert end==len(raw)
+            # An inner L that needs one byte beyond the outer V cannot borrow a suffix.
+            bad=write(n,v[:-1])+v[-1:]
+            payload,end=take(n,bad,0,len(bad))
+            rejects(read_items,inner,payload,len(payload))
+            stats['both']+=1
+        rejects(write,n,bytes(256**n))
+    assert stats['both']==5
+    for k,mode in plan['restored'].items():
+        f=fields[k]
+        marker=f.containing_type.fields[f.index-1].message_type
+        n=marker.enum_types_by_name['Length'].values_by_name['BITS'].number//8
+        assert mode=='LV' and n==1
+        v=b'\x12\x34'
+        for shared_header in range(256):
+            head=bytes([shared_header])
+            wire=head+write(n,v)
+            assert wire==head+b'\2'+v and take(1,wire+b'!',1,len(wire))==(v,len(wire))
+            stats['packet_prefix']+=1
+
+
+def paired():
+    # Match the previous two-component domain, independent of names.
+    for k in plan['item']:
+        r=fields[k]
+        t=r.message_type
+        if not t or t.name!=plan['restricted'][1]:
+            continue
+        assert sorted(shapes(t,shared))==[1,4]
+        n=width(r)
+        counted=k not in plan['outer']
+        if counted:
+            marker=r.containing_type.fields[r.index-1].message_type
+            assert marker.enum_types_by_name['Count'].values_by_name['BITS'].number==8
+        else:
+            top=width(fields[plan['outer'][k][0]])
+            assert top==1
+        vectors=[bytes([a])+d for a in (0,1,255) for d in (b'',bytes(3),b'\1\2\3',b'\xff'*3)]
+        for values in [(v,) for v in vectors]+list(product(vectors,repeat=2))+[(b'\1',)*(255 if counted else 40)]:
+            msg=message_factory.GetMessageClass(r.containing_type)()
+            rows=getattr(msg,r.name)
+            for v in values:
+                rows.add().CopyFrom(product_read(t,v,shared))
+            restored=getattr(type(msg).FromString(msg.SerializeToString()),r.name)
+            data=body_wire(n,[product_write(x) for x in restored])
+            wire=bytes([len(restored)])+data if counted else write(top,data)
+            ref=b''.join(bytes([len(v)])+v for v in values)
+            assert wire==bytes([len(values) if counted else len(ref)])+ref
+            def decode(raw,end):
+                require(end>=1)
+                if counted:
+                    require(raw[0]>0)
+                    parts=read_items(n,raw[1:],end-1,raw[0])
+                else:
+                    data,stop=take(top,raw,0,end)
+                    require(stop==end)
+                    parts=read_items(n,data,len(data))
+                return tuple(product_write(product_read(t,v,shared)) for v in parts)
+            assert decode(wire+b'!',len(wire))==values
+            for end in range(len(wire)):
+                rejects(decode,wire+b'!',end)
+                stats['paired_cut']+=1
+            stats['paired']+=1
+        for size in (2,3,5,8):
+            rejects(product_read,t,bytes(size),shared)
+            stats['excluded']+=1
+        wire=bytes([2 if counted else 7])+bytes.fromhex('01010402000000')
+        for i in (0,1,3):
+            for b in range(256):
+                if b!=wire[i]:
+                    rejects(decode,wire[:i]+bytes([b])+wire[i+1:],len(wire))
+                    stats['mutations']+=1
+    assert stats['paired']==314 and stats['mutations']==1530
+
+
+def conditional():
+    pair=[fields[k] for k in plan['conditional_lv'].values()]
+    assert pair[0].containing_type==pair[1].containing_type
+    cls=message_factory.GetMessageClass(pair[0].containing_type)
+    # The two flags are supplied by the enclosing test vector. This checks
+    # branches after selection, not inference of a flag/target relation.
+    for values in product([None,b'',b'\0',b'abc',bytes(32)],repeat=2):
+        obj=cls()
+        expected=b''
+        for f,v in zip(pair,values):
+            assert f.GetOptions().HasExtension(o.C)
+            if v is not None:
+                setattr(obj,f.name,v)
+                expected+=bytes([len(v)])+v
+        x=cls.FromString(obj.SerializeToString())
+        assert [x.HasField(f.name) for f in pair]==[v is not None for v in values]
+        raw=b''.join(write(width(f),getattr(x,f.name)) for f in pair if x.HasField(f.name))
+        assert raw==expected
+        def decode(end):
+            pos=0
+            y=cls()
+            for f,v in zip(pair,values):
+                if v is not None:
+                    body,pos=take(width(f),raw+b'!',pos,end)
+                    setattr(y,f.name,body)
+            require(pos==end)
+            return y
+        assert decode(len(raw))==obj
+        for end in range(len(raw)):
+            rejects(decode,end)
+            stats['conditional_short']+=1
+        stats['conditional']+=1
+
+
 if __name__=='__main__':
     inspect()
+    paired()
+    opaque()
+    conditional()
     lists(json.loads((Path(sys.argv[2])/'extent.json').read_text())['lists'])
     print('List scope probe',root.name,stats,flush=True)
     (root/'result.json').write_text(json.dumps(stats,indent=2))

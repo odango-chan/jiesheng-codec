@@ -78,7 +78,7 @@ def annotate(text,f,mode,new_type=None):
 
 def prepare():
     text=src
-    plan={'outer':{},'item':{},'single':{},'restored':{},'count':{},'removed':[]}
+    plan={'outer':{},'item':{},'single':{},'restored':{},'count':{},'removed':[],'conditional_lv':{}}
     actions={}
     groups=defaultdict(list)
     # In the original review candidate every LV directly on repeated is whole-list.
@@ -120,6 +120,110 @@ def prepare():
                     groups[f.message_type,target.message_type].append((f,target))
             elif bits not in (8,16):
                 actions[f]=('special-width','')
+            elif (family=='ItemLength' and opts.HasExtension(o.C) and
+                  m.fields[f.index+1].type==f.TYPE_BYTES and m.fields[f.index+1].GetOptions().HasExtension(o.C)):
+                # Only the two pairs cross-checked against 9.11.3.94.
+                # Identical option spelling alone does not prove shared guards.
+                value=m.fields[f.index+1]
+                assert bits==8
+                text=sub(text,m,r'^  \w+ '+f.name+r' = .*=='ItemLength' or (f.index and m.fields[f.index+1].GetOptions().HasExtension(o.C)):
+                actions[f]=('independent-presence','')
+            elif f.index:
+                actions[f]=('partial-suffix','')
+            elif refs[m] and all(r.is_repeated and r.file==ie.DESCRIPTOR for r in refs[m]):
+                mode='LV' if bits==8 else 'LV_E'
+                text=sub(text,m,r'^  \w+ '+f.name+r' = 1;.*$', '  reserved 1;')
+                for r in refs[m]:
+                    text=annotate(text,r,mode)
+                    plan['item'][key(r)]=[key(f),mode]
+                actions[f]=('item',' '.join(key(r) for r in refs[m]))
+            else:
+                actions[f]=('shared-singular',' '.join(key(r) for r in refs[m]))
+    # Erase value-only LV wrappers used by lists. Do not absorb tagged wrappers.
+    for m in types.values():
+        if len(m.fields)!=1 or not any(r.is_repeated for r in refs[m]):
+            continue
+        inner,=m.fields
+        if inner.is_repeated or fmt(inner) not in ('LV','LV_E'):
+            continue
+        assert all(r.file==ie.DESCRIPTOR for r in refs[m])
+        b=block(text,m)
+        if inner.GetOptions().HasExtension(ie.CONSTRAINT):
+            # A separate two-component product preserves the original restricted
+            # domain once for both uses. Check this projection against the old PB.
+            c=inner.GetOptions().Extensions[ie.CONSTRAINT]
+            clause,=c.with_components
+            (_,absent),=clause.absent.ListFields()
+            assert absent.DESCRIPTOR==inner.message_type and not clause.HasField('present')
+            forbidden={f.number for f,_ in absent.ListFields()}
+            allowed=[f for f in inner.message_type.fields if f.number not in forbidden]
+            assert len(allowed)==2 and len(forbidden)==2
+            name=m.name.removesuffix('Value')
+            body=block(src,inner.message_type).splitlines()
+            keep=[next(l for l in body if l.startswith('  '+z.message_type.name+' '+z.name+' = ')) for z in allowed]
+            text=text.replace(b,'message '+name+' {'+chr(10)+chr(10).join(keep)+'\n}\n')
+            plan['restricted']=[m.name,name,sorted(forbidden)]
+        else:
+            name=inner.message_type.name if inner.message_type else 'bytes'
+            assert inner.message_type or inner.type==inner.TYPE_BYTES
+            text=text.replace(b+'\n','')
+            plan['removed'].append(m.name)
+        for r in refs[m]:
+            text=annotate(text,r,fmt(inner),name)
+            plan['item' if r.is_repeated else 'single'][key(r)]=[key(inner),fmt(inner)]
+    assert len(plan['conditional_lv'])==2
+    counts=Counter(k for k,_ in actions.values())
+    assert len(actions)==67 and len(plan['count'])==32 and len(plan['single'])==6
+    assert counts['item']==18 and len(plan['item'])==25,counts
+    with (out/'positions.csv').open('w',newline='') as fp:
+        w=csv.writer(fp)
+        w.writerow(['owner.field','type','role','bits','action','targets'])
+        for f,(action,target) in actions.items():
+            w.writerow([key(f),f.message_type.name,*role(f),action,target])
+    # Optional contrast only. Factor identical adjacent conditional count+list pairs.
+    group,=[g for g in groups.values() if len(g)>1]
+    assert len(group)==4
+    first,row=group[0]
+    name=row.message_type.name+'List'
+    assert name not in types
+    extra='message '+name+' {\n  '+first.message_type.name+' count = 1;\n  repeated '+row.message_type.name+' ranges = 2;\n}\n\n'
+    shared=text.replace('message '+first.containing_type.name+' {',extra+'message '+first.containing_type.name+' {')
+    plan['factored']=[]
+    for prefix,r in group:
+        m=prefix.containing_type
+        num=1+max(x.number for x in m.fields)+sum(k.split('.')[0]==m.name for k in plan['factored'])
+        shared=sub(shared,m,r'^  \w+ '+prefix.name+r' = .*;\n  repeated \w+ '+r.name+r' = .*;$',
+                   '  reserved '+str(prefix.number)+', '+str(r.number)+';\n  '+name+' '+r.name+' = '+str(num)+' [(C) = {}];')
+        plan['factored'].append(key(r))
+    plan['classes']=dict(counts)
+    print('List scope classes',counts,plan['removed'],plan['factored'],flush=True)
+    return plan,text,shared
+
+
+def build(name,body):
+    work=out/name/'source'
+    work.mkdir(parents=True)
+    (work.parent/'bindings').mkdir()
+    inputs=sorted((old/'source').glob('*.proto'))
+    for p in inputs:
+        (work/p.name).write_text(body if p.name=='nas_ies.proto' else p.read_text())
+    subprocess.run(['protoc','-I.',sys.argv[2],'--include_imports','--descriptor_set_out=../bindings/nas.pb',
+                    '--python_out=../bindings','--pyi_out=../bindings',*[p.name for p in inputs]],cwd=work,check=True)
+    return [sum(p.stat().st_size for p in work.glob('*.proto')),(work.parent/'bindings'/'nas.pb').stat().st_size]
+
+
+if __name__=='__main__':
+    plan,direct,shared=prepare()
+    plan['bytes']={k:build(k,v) for k,v in [('direct',direct),('shared',shared)]}
+    print('List scope costs',plan['bytes'],flush=True)
+    (out/'plan.json').write_text(json.dumps(plan,indent=2))
+    for variant in ('direct','shared'):
+        subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('list_probe.py')),str(out/variant),
+                        str(base/'trials'/'extent'/'F')],check=True,timeout=120)
+, '  reserved '+str(f.number)+';')
+                text=annotate(text,value,'LV')
+                plan['conditional_lv'][key(f)]=key(value)
+                actions[f]=('verified-conditional-pair',key(value))
             elif opts.ListFields() or family=='ItemLength' or (f.index and m.fields[f.index+1].GetOptions().HasExtension(o.C)):
                 actions[f]=('independent-presence','')
             elif f.index:
