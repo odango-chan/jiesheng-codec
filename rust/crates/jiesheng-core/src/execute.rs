@@ -4417,7 +4417,8 @@ fn decode_node<'p, 'root>(
                     return Err(fail(call, &arm_site, Code::InvalidLength, Some(body_start)));
                 };
                 let call_site = named_site(plan, arm.name(), next_event(event));
-                call.with_child_exec(
+                let had_frozen = call.frozen_error().is_some();
+                let result = call.with_child_exec(
                     frame,
                     region,
                     call_site,
@@ -4425,8 +4426,28 @@ fn decode_node<'p, 'root>(
                         decode_node(plan, NodeId(node), state, child_frame, event, fields)
                     },
                     |diagnostic, budget| exec_error(diagnostic, budget),
-                )?;
-                return Ok(());
+                );
+                match result {
+                    Ok(()) => return Ok(()),
+                    Err(error)
+                        if !had_frozen
+                            && call.row_policy_scope_active()
+                            && table_row_skips_error(row, &error) =>
+                    {
+                        let Some((frame_cursor, frame_bits)) = row_skip_span else {
+                            return Err(error);
+                        };
+                        call.recover_first_error(error.code, &error.path);
+                        call.restore_cursor(frame_cursor);
+                        if let Err(diagnostic) = call.skip_bits(frame, arm_site, frame_bits) {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                        call.mark_row_skip();
+                        return Ok(());
+                    }
+                    Err(error) => return Err(error),
+                }
             }
             if let TableArmSpec::PrefixedMessage {
                 plan_node,
@@ -4476,7 +4497,8 @@ fn decode_node<'p, 'root>(
                     return Err(fail(call, &arm_site, Code::InvalidLength, Some(body_start)));
                 };
                 let call_site = named_site(plan, arm.name(), next_event(event));
-                call.with_child_exec(
+                let had_frozen = call.frozen_error().is_some();
+                let result = call.with_child_exec(
                     frame,
                     region,
                     call_site,
@@ -4484,8 +4506,28 @@ fn decode_node<'p, 'root>(
                         decode_node(plan, NodeId(node), state, child_frame, event, fields)
                     },
                     |diagnostic, budget| exec_error(diagnostic, budget),
-                )?;
-                return Ok(());
+                );
+                match result {
+                    Ok(()) => return Ok(()),
+                    Err(error)
+                        if !had_frozen
+                            && call.row_policy_scope_active()
+                            && table_row_skips_error(row, &error) =>
+                    {
+                        let Some((frame_cursor, frame_bits)) = row_skip_span else {
+                            return Err(error);
+                        };
+                        call.recover_first_error(error.code, &error.path);
+                        call.restore_cursor(frame_cursor);
+                        if let Err(diagnostic) = call.skip_bits(frame, arm_site, frame_bits) {
+                            let budget = call.budget();
+                            return Err(exec_error(&diagnostic, budget));
+                        }
+                        call.mark_row_skip();
+                        return Ok(());
+                    }
+                    Err(error) => return Err(error),
+                }
             }
             if let TableArmSpec::Message { plan_node, .. } = arm {
                 let Some(node) = *plan_node else {
