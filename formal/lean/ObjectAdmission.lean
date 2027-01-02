@@ -1175,19 +1175,31 @@ def ActionMatches (row : RowOptions.Row) (e : Inverse.Edge) : Prop :=
   | _,_ => False
 
 structure GeneralLowering (ws : List Nat) (X : Type) (t : ObjectSets.Table) where
+  arm : RowOptions.Row → Inverse.Arm
   owner : RowOptions.Row → List Nat
   frame : RowOptions.Row → Option Nat
   edge : RowOptions.Row → Inverse.Edge
   accepts : RowOptions.Row → X → Prop
   edgeOK : ∀ r ∈ t.ordered, ActionMatches r (edge r)
+  armOK : ∀ r ∈ t.ordered, match (edge r).action with
+    | .value a => a = arm r
+    | _ => True
+  writable : ∀ r ∈ t.ordered, (edge r).writable = true
   fallbackSource : Option RowOptions.Row
   fallbackSourceEq : fallbackSource = t.otherwiseRows.head?
   fallback : Option (ObjectRows.Entry X)
   fallbackBuild : fallbackSource.bind
       (fun r => some ⟨t.ordered.length,owner r,frame r,edge r,accepts r⟩) = fallback
+  fallbackOK : ∀ r, fallbackSource = some r →
+    ActionMatches r (edge r) ∧ (edge r).writable = true ∧
+      (match (edge r).action with
+       | .value a => a = arm r
+       | _ => True)
 
 def GeneralLoweringExact {ws : List Nat} {X : Type} {t : ObjectSets.Table}
     (L : GeneralLowering ws X t) (S : SourceView X) : Prop :=
+  (∀ r ∈ t.ordered, L.arm r = S.arm) ∧
+  (∀ r, L.fallbackSource = some r → L.arm r = S.arm) ∧
   (∀ r, L.owner r = S.owner r ∧ L.frame r = S.frame r ∧
     L.edge r = S.edge r ∧ ∀ x, L.accepts r x ↔ S.accepts r x) ∧
   L.fallbackSource = S.fallback ∧
@@ -1214,15 +1226,28 @@ theorem mixed_table_general_lowering :
       simp [edgeFn,hz,hact,ActionMatches]
   have hhead : t.otherwiseRows.head? = none := by rw [hfb]; rfl
   let L : GeneralLowering t.widths Unit t :=
-    { owner := ownerFn
+    { arm := fun _ => .member 1 0
+      owner := ownerFn
       frame := frameFn
       edge := edgeFn
       accepts := acceptFn
       edgeOK := hedge
+      armOK := by
+        intro r hr
+        rcases mixed_ordered_action hzip r hr with ⟨hid,_⟩ | ⟨hne,_⟩
+        · simp [edgeFn,hid]
+        · have hz : (r.id = "z") = False := by simp [hne]
+          simp [edgeFn,hz]
+      writable := by
+        intro r hr
+        by_cases hz : r.id = "z" <;> simp [edgeFn,hz]
       fallbackSource := t.otherwiseRows.head?
       fallbackSourceEq := rfl
       fallback := none
-      fallbackBuild := by rw [hhead]; rfl }
+      fallbackBuild := by rw [hhead]; rfl
+      fallbackOK := by
+        intro r hr
+        simp [hhead] at hr }
   let S : SourceView Unit :=
     { arm := .member 1 0
       owner := ownerFn
@@ -1231,7 +1256,13 @@ theorem mixed_table_general_lowering :
       accepts := acceptFn
       fallback := none }
   have hExact : GeneralLoweringExact L S := by
-    refine ⟨fun r => ⟨rfl,rfl,rfl,fun _ => Iff.rfl⟩,?_ ,?_⟩
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · intro r hr
+      rfl
+    · intro r hr
+      simp [L,hhead] at hr
+    · intro r
+      exact ⟨rfl,rfl,rfl,fun _ => Iff.rfl⟩
     · simp [L,S,hhead]
     · intro r hr
       simp [L,hhead] at hr
