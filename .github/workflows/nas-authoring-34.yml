@@ -12,6 +12,32 @@ on:
 permissions:
   contents: read
 jobs:
+  source-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Verify exact boundary rules, mapping restrictions and embedded use
+        run: |
+          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
+          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -y poppler-utils
+          fi
+          pdftotext -layout nas.pdf nas.txt
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          pages=Path('nas.txt').read_text().split('\f')
+          for page,s in enumerate(pages,1):
+              lines=[' '.join(x.split()) for x in s.splitlines() if x.strip()]
+              hits=set()
+              for i,x in enumerate(lines):
+                  if page in (872,873,948,949) or (page>60 and re.search(r'(?:mapped (?:HPLMN|S-NSSAI)|S-NSSAI.*(?:length|octets|shall not exceed)|default configured NSSAI.*(?:coded|octet|length)|(?:requested|allowed) NSSAI.*(?:eight|more than|maximum|exceed)|ignore.*(?:allowed|requested) NSSAI|(?:allowed|requested) NSSAI.*ignore)',x,re.I)):
+                      hits.update(range(max(i-2,0),min(i+3,len(lines))))
+              for i in sorted(hits):
+                  print('spec',page,i,lines[i])
+          PY
   admission-control:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
