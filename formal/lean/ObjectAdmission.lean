@@ -1115,4 +1115,128 @@ theorem mixed_table_obstruction :
   rw [heq,hact] at hzok
   cases hzok.1
 
+def actionCode : RowOptions.Action → Nat
+  | .value => 0
+  | .empty => 1
+  | .skip => 2
+  | .deny => 3
+  | .unsupported => 4
+
+theorem mixed_table_full :
+    ∃ t : ObjectSets.Table,
+      ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedTableRows = some t ∧
+      t.ordered.map (fun r => (r.id, actionCode (RowOptions.action r))) =
+        [("z",1),("y",0),("x",0)] ∧
+      t.otherwiseRows = [] := by
+  have h : (ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedTableRows).map
+      (fun t => (t.ordered.map (fun r => (r.id, actionCode (RowOptions.action r))),
+        t.otherwiseRows.length)) = some ([("z",1),("y",0),("x",0)],0) := by decide
+  cases ht : ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedTableRows with
+  | none => simp [ht] at h
+  | some t =>
+    simp [ht] at h
+    exact ⟨t,rfl,h.1,h.2⟩
+
+theorem mixed_ordered_action {rs : List RowOptions.Row}
+    (h : rs.map (fun r => (r.id, actionCode (RowOptions.action r))) =
+      [("z",1),("y",0),("x",0)])
+    (r : RowOptions.Row) (hr : r ∈ rs) :
+    (r.id = "z" ∧ RowOptions.action r = .empty) ∨
+    (r.id ≠ "z" ∧ RowOptions.action r = .value) := by
+  have hmem : (r.id, actionCode (RowOptions.action r)) ∈
+      [("z",1),("y",0),("x",0)] := by
+    rw [← h]
+    exact List.mem_map.mpr ⟨r,hr,rfl⟩
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at hmem
+  rcases hmem with hz | hy | hx
+  · have hid : r.id = "z" := (Prod.mk.inj hz).1
+    have hc : actionCode (RowOptions.action r) = 1 := (Prod.mk.inj hz).2
+    left
+    refine ⟨hid,?_⟩
+    cases ha : RowOptions.action r <;> simp [actionCode,ha] at hc ⊢
+  · have hid : r.id = "y" := (Prod.mk.inj hy).1
+    have hc : actionCode (RowOptions.action r) = 0 := (Prod.mk.inj hy).2
+    right
+    refine ⟨by rw [hid]; decide,?_⟩
+    cases ha : RowOptions.action r <;> simp [actionCode,ha] at hc ⊢
+  · have hid : r.id = "x" := (Prod.mk.inj hx).1
+    have hc : actionCode (RowOptions.action r) = 0 := (Prod.mk.inj hx).2
+    right
+    refine ⟨by rw [hid]; decide,?_⟩
+    cases ha : RowOptions.action r <;> simp [actionCode,ha] at hc ⊢
+
+def ActionMatches (row : RowOptions.Row) (e : Inverse.Edge) : Prop :=
+  match RowOptions.action row, e.action with
+  | .value, .value _ => True
+  | .empty, .empty _ => True
+  | .skip, .nonvalue _ => True
+  | .deny, .nonvalue _ => True
+  | .unsupported, .nonvalue _ => True
+  | _,_ => False
+
+structure GeneralLowering (ws : List Nat) (X : Type) (t : ObjectSets.Table) where
+  owner : RowOptions.Row → List Nat
+  frame : RowOptions.Row → Option Nat
+  edge : RowOptions.Row → Inverse.Edge
+  accepts : RowOptions.Row → X → Prop
+  edgeOK : ∀ r ∈ t.ordered, ActionMatches r (edge r)
+  fallbackSource : Option RowOptions.Row
+  fallbackSourceEq : fallbackSource = t.otherwiseRows.head?
+  fallback : Option (ObjectRows.Entry X)
+  fallbackBuild : fallbackSource.bind
+      (fun r => some ⟨t.ordered.length,owner r,frame r,edge r,accepts r⟩) = fallback
+
+def GeneralLoweringExact {ws : List Nat} {X : Type} {t : ObjectSets.Table}
+    (L : GeneralLowering ws X t) (S : SourceView X) : Prop :=
+  (∀ r, L.owner r = S.owner r ∧ L.frame r = S.frame r ∧
+    L.edge r = S.edge r ∧ ∀ x, L.accepts r x ↔ S.accepts r x) ∧
+  L.fallbackSource = S.fallback ∧
+  (∀ r, L.fallbackSource = some r →
+    L.fallback = some ⟨t.ordered.length,S.owner r,S.frame r,S.edge r,S.accepts r⟩)
+
+theorem mixed_table_general_lowering :
+    ∃ t : ObjectSets.Table,
+      ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedTableRows = some t ∧
+      ∃ (S : SourceView Unit) (L : GeneralLowering t.widths Unit t),
+        GeneralLoweringExact L S ∧
+        (∀ r ∈ t.ordered, r.id = "z" → (L.edge r).action = .empty 0) := by
+  obtain ⟨t,ht,hzip,hfb⟩ := mixed_table_full
+  let edgeFn : RowOptions.Row → Inverse.Edge := fun r =>
+    if r.id = "z" then ⟨.empty 0,true,0⟩ else ⟨.value (.member 1 0),true,0⟩
+  let ownerFn : RowOptions.Row → List Nat := fun _ => []
+  let frameFn : RowOptions.Row → Option Nat := fun _ => none
+  let acceptFn : RowOptions.Row → Unit → Prop := fun _ _ => True
+  have hedge : ∀ r ∈ t.ordered, ActionMatches r (edgeFn r) := by
+    intro r hr
+    rcases mixed_ordered_action hzip r hr with ⟨hid,hact⟩ | ⟨hne,hact⟩
+    · simp [edgeFn,hid,hact,ActionMatches]
+    · have hz : (r.id = "z") = False := by simp [hne]
+      simp [edgeFn,hz,hact,ActionMatches]
+  have hhead : t.otherwiseRows.head? = none := by rw [hfb]; rfl
+  let L : GeneralLowering t.widths Unit t :=
+    { owner := ownerFn
+      frame := frameFn
+      edge := edgeFn
+      accepts := acceptFn
+      edgeOK := hedge
+      fallbackSource := t.otherwiseRows.head?
+      fallbackSourceEq := rfl
+      fallback := none
+      fallbackBuild := by rw [hhead]; rfl }
+  let S : SourceView Unit :=
+    { arm := .member 1 0
+      owner := ownerFn
+      frame := frameFn
+      edge := edgeFn
+      accepts := acceptFn
+      fallback := none }
+  have hExact : GeneralLoweringExact L S := by
+    refine ⟨fun r => ⟨rfl,rfl,rfl,fun _ => Iff.rfl⟩,?_ ,?_⟩
+    · simp [L,S,hhead]
+    · intro r hr
+      simp [L,hhead] at hr
+  refine ⟨t,ht,S,L,hExact,?_⟩
+  intro r hr hz
+  simp [L,edgeFn,hz]
+
 end ObjectAdmission
