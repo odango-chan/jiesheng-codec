@@ -6,7 +6,7 @@ from pathlib import Path
 from google.protobuf import message_factory
 from nas_receive_probe import (o,ie,root,bind,require,attribute,ordinary,permitted,framed,
                                wrap,list_read,plain,parse_plain,focal)
-from direct_probe import validate,intervals,admits
+from direct_probe import validate,intervals,admits,product_read,product_write,shared
 
 
 def bind_lists(owners,rules):
@@ -85,8 +85,36 @@ def read_lists(rules):
     return tests
 
 
+def witnesses(rules,prefix):
+    output={}
+    for f,c in rules.items():
+        if c.HasField('sequence_of') and attribute(f).format==o.TLV:
+            x=message_factory.GetMessageClass(f.message_type)()
+            items,=x.DESCRIPTOR.fields
+            length,body=items.message_type.fields
+            for i in range(1,9):
+                row=getattr(x,items.name).add()
+                getattr(row,body.name).CopyFrom(product_read(body.message_type,bytes([i]),shared))
+            y=type(x).FromString(x.SerializeToString())
+            data=bytearray()
+            for row in getattr(y,items.name):
+                v=product_write(getattr(row,body.name))
+                data.extend(bytes([len(v)])+v)
+            raw=bytes(data)
+            frame=framed(f,raw,permitted(f,y,len(raw),rules))
+            output[f.full_name]=[frame[0],list_read(f,raw,cap(f))]
+        if c.HasField('containing'):
+            v=bytes.fromhex(prefix)
+            v+=bytes(int.from_bytes(v[2:4],'big')-len(v))
+            x=product_read(f.message_type,v)
+            require(product_write(x)==v and permitted(f,x,len(v),rules))
+            frame=framed(f,v,True)
+            output[f.full_name]=[frame[0] is not None,len(v),frame[2]]
+    return output
+
+
 def main():
-    samples,bounds,vectors,fixtures,ledger,original=json.loads(Path(sys.argv[2]).read_text())
+    samples,bounds,vectors,fixtures,ledger,original,prefix=json.loads(Path(sys.argv[2]).read_text())
     owners,rules,meta=bind()
     bind_lists(owners,rules)
     rows=audit(owners,meta,ledger,original)
@@ -126,7 +154,7 @@ def main():
                 cuts+=1
             else:
                 raise AssertionError('accepted bad boundary')
-    observations=dict(rows=rows,frames=frames,lists=lists,controls=read_lists(rules),
+    observations=dict(witnesses=witnesses(rules,prefix),rows=rows,frames=frames,lists=lists,controls=read_lists(rules),
                       measures=measures,plain=messages,cuts=cuts,focal=focal(rules,fixtures))
     (root/'observations.json').write_text(json.dumps(observations,indent=2))
 

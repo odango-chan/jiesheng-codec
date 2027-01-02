@@ -135,3 +135,11 @@ message PduSessionReleaseCommand {
   EapMessage eap_message = 7 [(O) = {iei: 0x78 format: TLV_E}];
 }
 ~~~
+
+## 长度分离样本
+
+下列 EAP Request 头含 Code、Identifier、Length 和 Type。按内部 Length 补零，构成 1501 字节的 V。仅检查外框以及现有内容谓词，不检验该方法的完整过程。
+
+~~~text
+01 07 05 dd 01
+~~~

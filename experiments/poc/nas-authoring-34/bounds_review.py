@@ -31,6 +31,7 @@ def compile_copy(folder,variant):
     src=folder/'source'
     src.mkdir(parents=True)
     (folder/'bindings').mkdir()
+    (folder/'review').mkdir()
     sequence='message SequenceOf { ElementSet size = 1; }'
     for file in (previous/'source').glob('*.proto'):
         text=file.read_text()
@@ -86,10 +87,11 @@ def main():
     table=re.findall(r'^\|[0-9]{2}\|[^|]+\|([^|]+)\|[^|]+\|(\d*)\|(\d*)\|',
                      (docs/'bounds-review.md').read_text(),re.M)
     assert len(sites)==len(table)==49 and sites==set(table),sites.symmetric_difference(table)
+    prefix,=re.findall(r'^~~~text\n(.*?)\n~~~',(docs/'bounds-example.md').read_text(),re.M|re.S)
     prior=json.loads((previous/'review'/'reception.json').read_text())
     with TemporaryDirectory() as tmp:
         data=Path(tmp)/'input.json'
-        data.write_text(json.dumps([samples,bounds,[e['input'] for e in examples],fixtures,ledger,original]))
+        data.write_text(json.dumps([samples,bounds,[e['input'] for e in examples],fixtures,ledger,original,prefix]))
         def run(variant):
             folder=trial/variant if variant!='mutation' else Path(tmp)/variant
             cost=compile_copy(folder,variant)
@@ -122,7 +124,14 @@ def main():
         assert alt['controls']==a['controls']
         mutation=run('mutation')
         changed=[k for k,v in mutation['controls'].items() if a['controls'][k]!=v]
-        assert len(changed)==1 and mutation['delta']
+        assert len(changed)==1
+        k,=changed
+        assert a['witnesses'][k][0] and a['witnesses'][k][1]==['complete',8,16]
+        assert mutation['witnesses'][k]==[None,['prefix',7,16]]
+        assert [n for n,v in a['witnesses'].items() if v!=mutation['witnesses'][n]]==changed
+        special,=[n for n,v in a['witnesses'].items() if v!=alt['witnesses'][n]]
+        assert a['witnesses'][special]==[True,1501,1503]
+        assert alt['witnesses'][special]==[False,1501,1503]
         for x in [a,alt]:
             assert all(u is None or u[1:]==v[1][1:] for u,v in zip(x['frames'],expected))
         stats=dict(length_checks_per_variant=49*65537,measurements=len(policy),
