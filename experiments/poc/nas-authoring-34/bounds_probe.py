@@ -113,8 +113,49 @@ def witnesses(rules,prefix):
     return output
 
 
+def segmented_lists(rules,fixtures):
+    # Synthetic LV segments only. Stop at the declared number of complete products.
+    rows={}
+    for f,c in rules.items():
+        if cap(f) is None:
+            continue
+        items,=f.message_type.fields
+        parts=items.message_type.fields
+        if not parts[0].message_type or parts[0].message_type.name!='Size8':
+            continue
+        require(len(parts)%2==0 and all(d.message_type.name in ('Size8','Length8')
+                                       for d in list(parts)[::2]))
+        segments=len(parts)//2
+        k=cap(f)
+        pattern=bytes.fromhex(fixtures[segments-1])
+        def walk(data,limit):
+            offset=count=0
+            while offset<len(data) and count<limit:
+                for _ in range(segments):
+                    if offset>=len(data) or offset+1+data[offset]>len(data):
+                        return ['invalid',0,len(data)]
+                    offset+=1+data[offset]
+                count+=1
+            return ['prefix' if offset<len(data) else 'complete',count,len(data)]
+        examples=[]
+        for n in (0,k-1,k,k+1):
+            base=b''.join(pattern[:2]+bytes([pattern[2]+i])+pattern[3:] for i in range(n))
+            for tail in (b'',b'\xff'):
+                data=base+tail
+                wrap(f,data)
+                actual=walk(data,k)
+                full=walk(data,len(data))
+                require(actual[0]==('invalid' if n<k and tail else
+                                    'prefix' if n>k or (n==k and tail) else 'complete'))
+                require(full[0]==('invalid' if tail else 'complete'))
+                examples.append([data.hex(),actual,full,not tail and ordinary(f,len(data))
+                                 and admits(c.sequence_of.size,n)])
+        rows[f.full_name]=examples
+    return rows
+
+
 def main():
-    samples,bounds,vectors,fixtures,ledger,original,prefix=json.loads(Path(sys.argv[2]).read_text())
+    samples,bounds,vectors,fixtures,ledger,original,prefix,segments=json.loads(Path(sys.argv[2]).read_text())
     owners,rules,meta=bind()
     bind_lists(owners,rules)
     rows=audit(owners,meta,ledger,original)
@@ -154,7 +195,7 @@ def main():
                 cuts+=1
             else:
                 raise AssertionError('accepted bad boundary')
-    observations=dict(witnesses=witnesses(rules,prefix),rows=rows,frames=frames,lists=lists,controls=read_lists(rules),
+    observations=dict(segments=segmented_lists(rules,segments),witnesses=witnesses(rules,prefix),rows=rows,frames=frames,lists=lists,controls=read_lists(rules),
                       measures=measures,plain=messages,cuts=cuts,focal=focal(rules,fixtures))
     (root/'observations.json').write_text(json.dumps(observations,indent=2))
 

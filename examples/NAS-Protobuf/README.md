@@ -16,7 +16,11 @@ protoc -I. --include_imports --descriptor_set_out=out/nas.pb \
 
 Actions 使用 protoc 37.1，并显式提供发行包中 descriptor.proto 的 include 目录。Python 从 nas_pb2 导入消息，从 nas_ies_pb2 导入 IE。运行生产 Load 的准入条件没有改变。
 
-**[最新评审 · 17 处 3GPP 接收依据与异常删除](nas-receive-review.md)** · [完整试验声明及反例](nas-receive-example.md) · [五份 PB 和差分工件](https://github.com/odango-chan/jiesheng-codec/actions/runs/53226618288/artifacts/18437100226)
+**[最新评审 · 接收限额和 49 处长度约束](bounds-review.md)** · [隔离 PB、反例和额外列表](bounds-example.md)
+
+正式稿的接收专用参数只出现在 Ciphering Key Data。上轮试验在两个 Allowed NSSAI 位置也写了项数。本轮验证同一上限只写一次的条件，单列无法从 SIZE 推出的接收动作和 EAP 的长度差异。
+
+**[前轮 · 17 处 3GPP 接收依据与异常删除](nas-receive-review.md)** · [完整试验声明及反例](nas-receive-example.md) · [五份 PB 和差分工件](https://github.com/odango-chan/jiesheng-codec/actions/runs/53226618288/artifacts/18437100226)
 
 [前轮异常对照](direct-review.md) · [完整试验声明](direct-example.md) · [五份源文件及生成类](https://github.com/odango-chan/jiesheng-codec/actions/runs/53225164502/artifacts/18435901568)
 

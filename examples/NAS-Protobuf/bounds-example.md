@@ -143,3 +143,31 @@ message PduSessionReleaseCommand {
 ~~~text
 01 07 05 dd 01
 ~~~
+
+## C · 其他有相同正文的列表
+
+在 A 上再对三个 Configured/Pending 位置、三个 LADN 位置做扩展试验。以下上限来自正文，不能靠扫描到重复类型自动加上。与 A 的等价性结论分开。
+
+~~~protobuf
+message RegistrationRequest {
+  LadnIndication ladn_indication = 23 [(O) = {iei: 0x74 format: TLV_E sequence_of: {size: {range: {min: 0 max: 8}}}}];
+}
+
+message RegistrationAccept {
+  Nssai configured_nssai = 11 [(O) = {iei: 0x31 format: TLV sequence_of: {size: {range: {min: 1 max: 16}}}}];
+  LadnInformation ladn_information = 16 [(O) = {iei: 0x79 format: TLV_E size: {range: {min: 10}} sequence_of: {size: {range: {min: 1 max: 8}}}}];
+  Nssai pending_nssai = 38 [(O) = {iei: 0x39 format: TLV sequence_of: {size: {range: {min: 1 max: 16}}}}];
+}
+
+message ConfigurationUpdateCommand {
+  LadnInformation ladn_information = 15 [(O) = {iei: 0x79 format: TLV_E sequence_of: {size: {range: {min: 0 max: 8}}}}];
+  Nssai configured_nssai = 18 [(O) = {iei: 0x31 format: TLV sequence_of: {size: {range: {min: 1 max: 16}}}}];
+}
+~~~
+
+额外样本为一段和两段 LV。字母按项目序号替换，作为不同的 DNN。按结构匹配段数。内层仅测长度和父界，未验证 DNN、TAI 和去重过程。
+
+~~~hex
+02 01 61
+02 01 61 07 00 00 f1 10 00 00 01
+~~~
