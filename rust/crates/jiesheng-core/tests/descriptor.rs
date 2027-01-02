@@ -24316,3 +24316,91 @@ message A {
     assert_eq!(error.code, Code::InvalidLength);
     assert_eq!(error.bit, Some(BitOffset(0)));
 }
+
+#[test]
+fn c11_peek_entry_prefix_is_owned_once_and_forward_checked() {
+    let source = r#"syntax = "proto3";
+package pdepdynfx;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  DISPATCH: { TABLE: "entries" KEY: { PEEK: { OFFSET: 8 WIDTH: 8 } } }
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 ENTRY: ".pdepdynfx.A" FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "b" KEY: 2 ENTRY: ".pdepdynfx.B" FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message A {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8];
+}
+message B {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    assert!(matches!(
+        &plan.nodes[plan.root.0 as usize],
+        PlanNode::EntryDispatch(_)
+    ));
+    let a = plan.contract.message("pdepdynfx.A").unwrap();
+    let b = plan.contract.message("pdepdynfx.B").unwrap();
+    let (a_kind, a_value) = (a.fields[0].id, a.fields[1].id);
+    let (b_kind, b_value) = (b.fields[0].id, b.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0xAA], limits).unwrap();
+    let Value::Message { message_id, fields } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(*message_id, a.id);
+    assert_eq!(
+        fields.get(a_kind),
+        Some(&Presence::Present(Value::uint(8, 1).unwrap()))
+    );
+    assert_eq!(
+        fields.get(a_value),
+        Some(&Presence::Present(Value::uint(8, 0xAA).unwrap()))
+    );
+    let decoded = decode_plan(&plan, &[0x02, 0x02, 0xBB], limits).unwrap();
+    let Value::Message { message_id, fields } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(*message_id, b.id);
+    assert_eq!(
+        fields.get(b_kind),
+        Some(&Presence::Present(Value::uint(8, 2).unwrap()))
+    );
+    assert_eq!(
+        fields.get(b_value),
+        Some(&Presence::Present(Value::uint(8, 0xBB).unwrap()))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(a_kind, Value::uint(8, 1).unwrap());
+    input.insert(a_value, Value::uint(8, 0xAA).unwrap());
+    input.set_entry(a.id);
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0xAA]);
+    let mut input = EncodeInput::new();
+    input.insert(b_kind, Value::uint(8, 2).unwrap());
+    input.insert(b_value, Value::uint(8, 0xBB).unwrap());
+    input.set_entry(b.id);
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x02, 0xBB]);
+
+    let error = decode_plan(&plan, &[0x01, 0x01, 0xAA], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+
+    let mut bad_key = EncodeInput::new();
+    bad_key.insert(a_kind, Value::uint(8, 0x03).unwrap());
+    bad_key.insert(a_value, Value::uint(8, 0xAA).unwrap());
+    bad_key.set_entry(a.id);
+    let error = encode_plan(&plan, &bad_key, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+}

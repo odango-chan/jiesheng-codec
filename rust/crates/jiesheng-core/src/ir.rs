@@ -346,6 +346,7 @@ pub struct EntryDispatchRow {
     pub denied: bool,
     pub entry: Option<crate::value::MessageId>,
     pub full_name: String,
+    pub frame_prefix_bits: Option<u64>,
     pub body: Option<Box<CheckedNode>>,
 }
 

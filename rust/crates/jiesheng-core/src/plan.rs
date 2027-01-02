@@ -10948,7 +10948,10 @@ fn dynamic_entry_dispatch(
                 "profile.DISPATCH.ENTRY".to_string(),
             ));
         }
-        if row.priority.is_some() || row.skip || row.frame_prefix_bits.is_some() {
+        if row.priority.is_some()
+            || row.skip
+            || (row.frame_prefix_bits.is_some() && row.entry.is_none())
+        {
             return Err(plan_error(
                 artifact,
                 budget,
@@ -11074,6 +11077,30 @@ fn dynamic_entry_dispatch(
         } else {
             (None, String::new(), None)
         };
+        if row.frame_prefix_bits.is_some() {
+            if entry.is_none() || body.is_none() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    "profile.DISPATCH.ENTRY".to_string(),
+                ));
+            }
+            if body
+                .as_deref()
+                .and_then(fixed_bits)
+                .is_some_and(|bits| bits == 0 || bits % 8 != 0)
+            {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    "profile.DISPATCH.ENTRY".to_string(),
+                ));
+            }
+        }
         rows.push(EntryDispatchRow {
             case: row.case,
             mask: row.mask.unwrap_or(0),
@@ -11083,6 +11110,7 @@ fn dynamic_entry_dispatch(
             denied: row.denied,
             entry,
             full_name,
+            frame_prefix_bits: row.frame_prefix_bits,
             body,
         });
     }
@@ -11830,7 +11858,33 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
         CheckedNode::EntryDispatch(spec) => {
             let mut rows = Vec::with_capacity(spec.rows.len());
             for row in &spec.rows {
-                let node = row.body.as_ref().map(|body| emit_plan(body, nodes));
+                let node = row.body.as_ref().map(|body| {
+                    let child = emit_plan(body, nodes);
+                    if let Some(prefix_bits) = row.frame_prefix_bits {
+                        let (region_bits, length_units) = match fixed_bits(body) {
+                            Some(bits) if bits > 0 => (Some(bits), Some(bits / 8)),
+                            _ => (None, None),
+                        };
+                        let id = NodeId(nodes.len() as u32);
+                        nodes.push(PlanNode::PrefixedMessageCall {
+                            message: row.entry.unwrap_or(crate::value::MessageId(0)),
+                            full_name: row.full_name.clone(),
+                            field: crate::value::FieldId(0),
+                            scoped: false,
+                            prefix_bits,
+                            unit_bits: 8,
+                            included_bits: 0,
+                            region_bits,
+                            length_units,
+                            min_units: None,
+                            max_units: None,
+                            body: child,
+                        });
+                        id
+                    } else {
+                        child
+                    }
+                });
                 rows.push(PlanEntryDispatchRow {
                     case: row.case,
                     mask: row.mask,
