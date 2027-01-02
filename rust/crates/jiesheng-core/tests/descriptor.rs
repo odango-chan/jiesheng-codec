@@ -22439,3 +22439,86 @@ message Inner {
     assert_eq!(encoded.bytes, wire);
     assert_eq!(host.calls, 2);
 }
+
+#[test]
+fn c4_row_framed_fixed_message_arms_without_field_frames_round_trip() {
+    let source = r#"syntax = "proto3";
+package prfm;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".prfm.Outer"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "b" KEY: 2 MEMBER: 3 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    InnerA a = 2;
+    InnerB b = 3;
+  }
+}
+message InnerA {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+message InnerB {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let inner_a = plan.contract.message("prfm.InnerA").unwrap();
+    let inner_b = plan.contract.message("prfm.InnerB").unwrap();
+    let (value_a, value_b) = (inner_a.fields[0].id, inner_b.fields[0].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value_a),
+        Some(&Presence::Present(Value::uint(8, 0xAA).unwrap()))
+    );
+    assert_eq!(fields.get(value_b), None);
+    let decoded = decode_plan(&plan, &[0x02, 0x01, 0xBB], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value_b),
+        Some(&Presence::Present(Value::uint(8, 0xBB).unwrap()))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(value_a, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x01, 0xAA]);
+    let mut input = EncodeInput::new();
+    input.insert(value_b, Value::uint(8, 0xBB).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0x01, 0xBB]);
+
+    let error = decode_plan(&plan, &[0x01, 0x02, 0xAA], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    let error = decode_plan(&plan, &[0x03, 0x01, 0xAA], limits).unwrap_err();
+    assert_eq!(error.code, Code::UnknownWireDiscriminator);
+
+    let frameless_rows = source.replace(" FRAME: { PREFIX_BITS: 8 }", "");
+    let frameless_bytes = compile_authoring(&frameless_rows);
+    let error = PlanStore::default()
+        .load(
+            "frameless-table-arms.pb",
+            &frameless_bytes,
+            roomy_limits(frameless_bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}

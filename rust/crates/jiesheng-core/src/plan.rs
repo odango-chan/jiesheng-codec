@@ -1990,6 +1990,7 @@ fn lower_message_call(
     tables: &BTreeMap<String, TableSpec>,
     allow_guard: bool,
     allow_at_bit: bool,
+    allow_row_frame: bool,
     scalar_fields: Option<&BTreeMap<String, PrimitiveSpec>>,
     presence_fields: Option<&BTreeMap<String, crate::value::FieldId>>,
     preceding_suffixes: &[u64],
@@ -2621,6 +2622,42 @@ fn lower_message_call(
                 });
             }
         }
+    }
+    if allow_row_frame
+        && fixed.is_none()
+        && prefix_bits.is_none()
+        && length_ref.is_none()
+        && rest.is_none()
+        && unit.is_none()
+    {
+        let Some(body_bits) = body_bits else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                child.full_name.clone(),
+            ));
+        };
+        if body_bits == 0 || body_bits % 8 != 0 {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                contract_field.full_name.clone(),
+            ));
+        }
+        return Ok(CheckedNode::MessageCall {
+            message: message_id,
+            full_name: child.full_name.clone(),
+            field: contract_field.id,
+            scoped: false,
+            region_bits: body_bits,
+            rest_reserve_bits: None,
+            at_bit: None,
+            body: Box::new(body),
+        });
     }
     let fixed = fixed.ok_or_else(|| {
         plan_error(
@@ -3772,6 +3809,7 @@ fn lower_table_arm(
     scalar_fields: &BTreeMap<String, PrimitiveSpec>,
     tables: &BTreeMap<String, TableSpec>,
     preceding_suffixes: &[u64],
+    row_frame: bool,
 ) -> Result<TableArmSpec, DescriptorError> {
     if contract_field.label != crate::descriptor::Label::Optional
         || contract_field.proto3_optional
@@ -3798,6 +3836,7 @@ fn lower_table_arm(
             tables,
             false,
             false,
+            row_frame,
             Some(scalar_fields),
             None,
             preceding_suffixes,
@@ -4291,6 +4330,7 @@ fn lower_table_choice(
                     scalar_fields,
                     tables,
                     preceding_suffixes,
+                    row.frame_prefix_bits.is_some(),
                 )?;
                 arm_specs.insert(member, spec.clone());
                 Some(spec)
@@ -7352,6 +7392,7 @@ fn lower_repeated_message(
         tables,
         false,
         true,
+        false,
         None,
         None,
         &[],
@@ -8891,6 +8932,7 @@ fn lower_sequence(
                     tables,
                     true,
                     true,
+                    false,
                     Some(&scalar_fields),
                     Some(&presence_fields),
                     &contiguous_preceding_suffixes(&children),
@@ -9314,6 +9356,7 @@ fn lower_sequence(
                 tables,
                 false,
                 true,
+                false,
                 Some(&scalar_fields),
                 Some(&presence_fields),
                 &contiguous_preceding_suffixes(&children),
