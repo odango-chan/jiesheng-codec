@@ -12,6 +12,28 @@ on:
 permissions:
   contents: read
 jobs:
+  list-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Check list and conditional prefix wording in TS 24.501 V19.6.2
+        run: |
+          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
+          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          fi
+          pdftotext -layout nas.pdf nas.txt
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          pages=Path('nas.txt').read_text().split('\f')
+          for i in [928,929,948,949,971,972,1017,1018,1019,1022,1023,1028,1029,1030,1117,1118,1119,1120,1121,1122,1123,1124]:
+              rows=[' '.join(l.split()) for l in pages[i-1].splitlines()]
+              for n,l in enumerate(rows):
+                  if re.search('SSID|TNGF ID|port range|length of [^,]{0,32}(TAI|CAG|S-NSSAI|PLMN|additional info)|CAG ID list|additional info list|S-NSSAI value|S-NSSAIs|CAILI',l,re.I):
+                      print('Clause',i,n,l,rows[n+1] if n+1<len(rows) else '')
+          PY
   admission-control:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
