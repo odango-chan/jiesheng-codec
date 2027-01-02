@@ -36,6 +36,48 @@ def bounds(f, unit):
     return int(a['min']), int(a['max'])
 
 
+
+def retained(p, ledger):
+    # Same type and default payload are not enough to identify an arm.
+    from itertools import combinations
+    buckets = defaultdict(list)
+    for owner,group,name,t,_,_,how,_ in ledger:
+        if how=='retain':
+            buckets[owner,group,t].append(name)
+    collisions = []
+    for (owner,group,t),names in buckets.items():
+        if len(names)==1:
+            p.stat['unique type in group'] += 1
+            continue
+        cls = getattr(p.ie,owner)
+        results = {}
+        for name in names:
+            obj = cls()
+            f = obj.DESCRIPTOR.fields_by_name[name]
+            if f.message_type:
+                getattr(obj,name).SetInParent()
+            else:
+                setattr(obj,name,f.default_value)
+            x = p.pb(obj)
+            assert x.WhichOneof(group)==name
+            payload = getattr(x,name)
+            results[name] = (payload.SerializeToString() if f.message_type else payload,
+                             x.SerializeToString())
+        for left,right in combinations(names,2):
+            x,y = results[left],results[right]
+            assert x[0]==y[0] and x[1]!=y[1]
+            collisions.append([owner,group,t,left,right])
+        p.stat['shared type arms'] += len(names)
+        p.stat['shared type buckets'] += 1
+    assert p.stat['shared type arms']==52 and p.stat['shared type buckets']==20
+    p.stat['collisions without arm'] = len(collisions)
+    with (p.out/'same-type.csv').open('w') as fh:
+        w = csv.writer(fh)
+        w.writerow(['owner','group','type','left','right'])
+        w.writerows(collisions)
+    for r in ledger:
+        r.append(len(buckets[r[0],r[1],r[3]]) if r[6]=='retain' else '')
+
 def compile_evidence(p):
     # Read the expanded *reference*, not a new grammar. Prove that all
     # members fit the same projection before removing any branches.
@@ -155,9 +197,10 @@ def compile_evidence(p):
     assert totals==dict(list=176,span=64,ignore=32,header=28,retain=177), totals
     assert len({tuple(r[:3]) for r in ledger})==len(ledger)==477
     assert len(plans)==10 and len(masks)==6
+    retained(p,ledger)
     with (p.out/'arms.csv').open('w') as fh:
         writer = csv.writer(fh)
-        writer.writerow(['owner','group','arm','type','pb_number','folded_code','decision','target'])
+        writer.writerow(['owner','group','arm','type','pb_number','folded_code','decision','target','same_type_arms'])
         writer.writerows(ledger)
     p.stat.update(totals)
     print('Lists audit', totals, flush=True)
@@ -376,5 +419,47 @@ def verify(p):
     assert track.write(track.read(ie.PartialTrackingAreaIdentityList,bytes(7))[0])==bytes(7)
     assert track.write(track.read(ie.QosRuleContents,b'\xa1\x01')[0])==b'\xa1\x01'
     assert p.stat['cuts']==81994 and p.stat['unassigned heads']==32
+
+    # Both valid and invalid edits on the actual generated types.
+    for name,hx,kind,raw,n,expected in json.loads((p.out/'areas.json').read_text()):
+        cls = getattr(ie,name)
+        x, old = track.read(cls,bytes.fromhex(hx))
+        _,body = p.key(x)
+        role,w,tag,lo,hi = plans[body.DESCRIPTOR.name]
+        if role=='ignore':
+            continue
+        f = body.DESCRIPTOR.fields_by_number[tag]
+        target = n+1 if n<hi else lo
+        if role=='span':
+            getattr(body,f.name).value=target
+        else:
+            ls = getattr(body,f.name)
+            if target>n:
+                ls.add().CopyFrom(ls[0])
+            else:
+                del ls[target:]
+        p.reject(track.write,x,old)
+        result = track.write(x)
+        assert result[0] & ((1<<w)-1)==target-lo
+        assert track.read(cls,result)[0]==x
+        p.stat['recomputed quantities']+=1
+    # Only semantic bytes are compared without the raw evidence.
+    # Distinguish raw SOR leading spare bits from the old preview's spare bit 5.
+    for name,hx,_ in json.loads((p.out/'vectors.json').read_text()):
+        if name!='SorTransparentContainer':
+            continue
+        wire = bytes.fromhex(hx)
+        x,old = framed(wire)
+        ref = bytes([wire[3]&31])+wire[4:]
+        p.stat['SOR vs B default'] += track.write(x)!=ref
+        if x.WhichOneof('payload')=='acknowledgement':
+            bit = x.acknowledgement.mssi
+            bit.value = not bit.value
+            p.reject(track.write,x,old)
+            assert track.write(x)[0]==(wire[3]&15)^2
+            p.stat['status edits']+=1
+    for sub in ('structures','lists'):
+        p.stat[sub+' pyi bytes'] = sum((p.out/sub/'bindings'/n).stat().st_size
+                                        for n in ('nas_pb2.pyi','nas_ies_pb2.pyi'))
     print('Lists verified',dict(p.stat),flush=True)
     (p.out/'list-results.json').write_text(json.dumps(dict(p.stat),indent=2))
