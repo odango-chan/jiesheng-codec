@@ -1,5 +1,4 @@
 """Inspect candidate bindings in a fresh process. No source-name protocol dispatch."""
-import csv
 from nested_probe import (ie,api,o,sys,json,root,stats,write,take,width,attribute,intervals,
                           shared,shapes,product_read,product_write,require,rejects,Path,
                           message_factory,product)
@@ -273,11 +272,92 @@ def conditional():
         stats['conditional']+=1
 
 
+def counts():
+    # Verify the original 32 physical positions even if a type is reused.
+    for k,(dest,bits,kind,type_name) in plan['count'].items():
+        bind=fields[dest]
+        grouped=factor and dest in plan['factored']
+        if grouped:
+            assert bind.GetOptions().HasExtension(o.C) and not bind.is_repeated
+            prefix,r=bind.message_type.fields
+        else:
+            prefix,r=fields[k],bind
+            assert prefix.GetOptions().HasExtension(o.C)==(kind=='conditional')
+            assert next(z for z in r.containing_type.fields[prefix.index+1:] if z.is_repeated)==r
+        marker=prefix.message_type
+        assert marker.name==type_name and marker.enum_types_by_name['Count'].values_by_name['BITS'].number==bits
+        assert r.is_repeated
+        enum=marker.enum_types_by_name.get('Size')
+        lo,hi=(enum.values_by_name[x].number for x in ['MIN','MAX']) if enum else (0,2**bits-1)
+        if r.GetOptions().HasExtension(ie.CONSTRAINT):
+            (a,b),=intervals(r.GetOptions().Extensions[ie.CONSTRAINT].size)
+            lo,hi=max(lo,a),min(hi,b)
+        cls=message_factory.GetMessageClass(bind.containing_type)
+        for n in {0,lo,max(0,lo-1),max(0,hi-1),hi,hi+1}:
+            msg=cls()
+            parent=getattr(msg,bind.name) if grouped else msg
+            if grouped:
+                parent.SetInParent()
+            rows=getattr(parent,r.name)
+            if r.message_type:
+                for _ in range(n):
+                    rows.add()
+            else:
+                rows.extend([b'']*n)
+            restored=cls.FromString(msg.SerializeToString())
+            target=getattr(restored,bind.name) if grouped else restored
+            value=len(getattr(target,r.name))
+            assert n==value and not target.HasField(prefix.name)
+            stats['count_in' if lo<=value<=hi else 'count_out']+=1
+        if dest not in plan['factored']:
+            continue
+        left,right=r.message_type.fields
+        assert left.message_type==right.message_type and bits==8
+        # Presence is an input of the surrounding process, never inferred from retained rows.
+        for count in [None,0,1,2,255,256]:
+            obj=cls()
+            if count is None:
+                assert not getattr(obj,bind.name) if not grouped else not obj.HasField(bind.name)
+                stats['omitted']+=1
+                continue
+            parent=getattr(obj,bind.name) if grouped else obj
+            if grouped:
+                parent.SetInParent()
+            values=getattr(parent,r.name)
+            ref=bytearray()
+            for i in range(count):
+                x=values.add()
+                getattr(x,left.name).value=i
+                getattr(x,right.name).value=65535-i
+                ref.extend(i.to_bytes(2,'big')+(65535-i).to_bytes(2,'big'))
+            back=cls.FromString(obj.SerializeToString())
+            if grouped:
+                assert back.HasField(bind.name)
+            items=getattr(getattr(back,bind.name) if grouped else back,r.name)
+            if count==256:
+                rejects(bytes,[len(items)])
+                stats['port_overflow']+=1
+                continue
+            raw=bytes([len(items)])+b''.join(product_write(x) for x in items)
+            assert raw==bytes([count])+ref
+            def read(end):
+                require(end>=1 and 1+raw[0]*4==end)
+                return [product_read(r.message_type,raw[i:i+4],shared) for i in range(1,end,4)]
+            assert read(len(raw))==list(items)
+            for end in range(len(raw)):
+                rejects(read,end)
+                stats['port_cut']+=1
+            stats['port_cases']+=1
+    assert (stats['count_in'],stats['count_out'])==(96,46)
+    assert (stats['omitted'],stats['port_cases'],stats['port_overflow'])==(4,16,4)
+
+
 if __name__=='__main__':
     inspect()
     paired()
     opaque()
     conditional()
+    counts()
     lists(json.loads((Path(sys.argv[2])/'extent.json').read_text())['lists'])
     print('List scope probe',root.name,stats,flush=True)
     (root/'result.json').write_text(json.dumps(stats,indent=2))

@@ -28,11 +28,11 @@ jobs:
           from pathlib import Path
           import re
           pages=Path('nas.txt').read_text().split('\f')
-          for i in [930,931,932,973,974,975,976,977,978,979,980,981,1020,1021,1022]:
+          for i in [928,929,930,931,932,972,973,974,975,976,1021,1022]:
               rows=[' '.join(l.split()) for l in pages[i-1].splitlines()]
               for n,l in enumerate(rows):
-                  if re.search('TAIs list|list of TAIs|length of TAI|length of PLMN|PLMN ID and access technology list|CAILI|CAG-ID with|CAG-ID without|additional information list',l,re.I):
-                      print('Clause',i,n,l,rows[n+1] if n+1<len(rows) else '')
+                  if (i==975 and 17<=n<=47) or (i==1021 and n>=48) or (i==1022 and n<=11) or re.search('TAI|tracking area|ciphering data set|PLMN ID and access|additional parameters',l,re.I):
+                      print('Clause',i,n,l)
           PY
   admission-control:
     runs-on: ubuntu-24.04
