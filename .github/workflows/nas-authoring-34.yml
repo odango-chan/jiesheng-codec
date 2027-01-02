@@ -12,42 +12,38 @@ on:
 permissions:
   contents: read
 jobs:
-  nas-source-check:
+  prefix-widths:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-width
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
-      - name: Cross-check NAS clauses and figures on ETSI copies (review only)
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
         run: |
-          set -euo pipefail
-          if ! command -v pdftotext; then
-            sudo apt-get update -qq
-            sudo apt-get install -qq poppler-utils
-          fi
-          python3 - <<'PY'
-          import hashlib, subprocess, re, pathlib
-          url='https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf'
-          subprocess.run(['curl','--proto','=https','--retry','2','--max-time','85','-fsSL',url,'-o','source.pdf'],check=True)
-          assert hashlib.sha256(pathlib.Path('source.pdf').read_bytes()).hexdigest()=='7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a'
-          pages=subprocess.check_output(['pdftotext','-layout','source.pdf','-'],text=True).split('\f')
-          print(url)
-          for start,stop,expr in [
-            (910,935,'length of .*TAI|TAIs list|C0 length'),
-            (950,966,'length of .*S-NSSAI|number of optional IEs|rejected S-NSSAI .*cause'),
-            (970,981,'length of .*PLMN|AP bit|type of shape|octet .*AP'),
-            (980,1005,'length of .*data set|length of .*S-NSSAI|length of rejected'),
-            (1006,1022,'length of .*S-NSSAI|length of CAG|rejected S-NSSAI'),
-            (1030,1047,'type 6 IE|length of IE'),
-            (1050,1072,'length of .*EPS bearer context|length of .*parameter|rule operation code|number of .*param|length of QoS rule'),
-            (1103,1103,'octet .?[pqr]|length of'),
-            (1105,1117,'length of .*param|number of .*param|number of QFIs|number of packet filters'),
-            (1118,1124,'number of .*port ranges|port range presence')]:
-              found=[]
-              for i in range(start,stop+1):
-                  for l in pages[i-1].splitlines():
-                      line=' '.join(l.split())
-                      if re.search(expr,line,re.I): found.append((i,line[:115]))
-              print('Width source',start,len(found),found[:14])
-          PY
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile the two complete previews in independent processes
+        run: |
+          for mode in converged widths; do
+            d="$OUT/$mode"
+            mkdir -p "$d/bindings"
+            cp -R "$TESTS/preview-$mode/." "$d/"
+            (
+              cd "$d"
+              protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+              PYTHONPATH=bindings python -B -c 'import nas_pb2,nas_ies_pb2; assert len(nas_pb2.DESCRIPTOR.message_types_by_name)==58'
+            )
+          done
   admission-control:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
