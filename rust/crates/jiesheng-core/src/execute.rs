@@ -163,12 +163,12 @@ fn ruled_site<'p>(
     }
 }
 
-fn decode_check_present(field: FieldId, fields: &FieldMap) -> bool {
-    matches!(fields.get(field), Some(Presence::Present(_)))
+fn decode_check_present(field: FieldId, fields: &dyn CheckFields) -> bool {
+    fields.check_present(field)
 }
 
-fn encode_check_present(field: FieldId, values: &BTreeMap<FieldId, Value>) -> bool {
-    values.contains_key(&field)
+fn encode_check_present(field: FieldId, values: &dyn CheckFields) -> bool {
+    values.check_present(field)
 }
 
 fn encode_effective_values(
@@ -228,23 +228,55 @@ enum CheckEvalError {
     Arithmetic,
 }
 
-fn decode_match_items<'a>(
-    fields: &'a FieldMap,
+trait CheckFields {
+    fn check_value(&self, field: FieldId) -> Option<&Value>;
+    fn check_present(&self, field: FieldId) -> bool;
+}
+
+impl CheckFields for BTreeMap<FieldId, Value> {
+    fn check_value(&self, field: FieldId) -> Option<&Value> {
+        self.get(&field)
+    }
+
+    fn check_present(&self, field: FieldId) -> bool {
+        self.contains_key(&field)
+    }
+}
+
+impl CheckFields for FieldMap {
+    fn check_value(&self, field: FieldId) -> Option<&Value> {
+        match self.get(field) {
+            Some(Presence::Present(value)) => Some(value),
+            _ => None,
+        }
+    }
+
+    fn check_present(&self, field: FieldId) -> bool {
+        matches!(self.get(field), Some(Presence::Present(_)))
+    }
+}
+
+enum MatchWalkError<E> {
+    Path(CheckEvalError),
+    Visit(E),
+}
+
+fn visit_match_items<'a, E>(
+    fields: &'a dyn CheckFields,
     path: &[MatchStep],
     absent_empty: bool,
-    out: &mut Vec<&'a FieldMap>,
-) -> Result<(), CheckEvalError> {
+    visitor: &mut dyn FnMut(&'a dyn CheckFields) -> Result<(), E>,
+) -> Result<(), MatchWalkError<E>> {
     let Some((step, rest)) = path.split_first() else {
-        out.push(fields);
-        return Ok(());
+        return visitor(fields).map_err(MatchWalkError::Visit);
     };
     let MatchStep::Repeated(field) = step else {
-        return decode_match_items(fields, rest, absent_empty, out);
+        return visit_match_items(fields, rest, absent_empty, visitor);
     };
-    let items = match fields.get(*field) {
-        Some(Presence::Present(Value::Repeated { items, .. })) => items,
+    let items = match fields.check_value(*field) {
+        Some(Value::Repeated { items, .. }) => items,
         _ if absent_empty => return Ok(()),
-        _ => return Err(CheckEvalError::Missing),
+        _ => return Err(MatchWalkError::Path(CheckEvalError::Missing)),
     };
     for item in items {
         let Value::Message {
@@ -252,19 +284,11 @@ fn decode_match_items<'a>(
             ..
         } = item
         else {
-            return Err(CheckEvalError::Missing);
+            return Err(MatchWalkError::Path(CheckEvalError::Missing));
         };
-        decode_match_items(item_fields, rest, absent_empty, out)?;
+        visit_match_items(item_fields, rest, absent_empty, visitor)?;
     }
     Ok(())
-}
-
-fn field_map_from_values(values: &BTreeMap<FieldId, Value>) -> FieldMap {
-    let mut fields = FieldMap::default();
-    for (field, value) in values {
-        fields.insert(*field, Presence::Present(value.clone()));
-    }
-    fields
 }
 
 fn check_operand_references(operand: &CheckOperand) -> u64 {
@@ -469,7 +493,7 @@ fn decode_check_operand_charged<'root, 'p>(
     frame: &Frame<'root>,
     site: EventSite<'p>,
     operand: &CheckOperand,
-    fields: &FieldMap,
+    fields: &dyn CheckFields,
 ) -> Result<u64, ExecError> {
     match operand {
         CheckOperand::Field(_)
@@ -520,21 +544,25 @@ fn decode_check_operand_charged<'root, 'p>(
             }
         }
         CheckOperand::Match(spec) => {
-            let mut items = Vec::new();
-            if decode_match_items(fields, &spec.path, spec.absent_empty, &mut items).is_err() {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::InvalidConditionState,
-                    Some(call.cursor_pos()),
-                ));
-            }
             let mut count = 0u64;
-            for item_fields in items {
-                charge_eval_steps(call, site, 1)?;
-                if decode_bool_expr(call, frame, site, &spec.test, item_fields)? {
-                    count = count.saturating_add(1).min(spec.cap);
-                }
+            let result =
+                visit_match_items(fields, &spec.path, spec.absent_empty, &mut |item_fields| {
+                    charge_eval_steps(call, site, 1)?;
+                    if decode_bool_expr(call, frame, site, &spec.test, item_fields)? {
+                        count = count.saturating_add(1).min(spec.cap);
+                    }
+                    Ok(())
+                });
+            if let Err(error) = result {
+                return match error {
+                    MatchWalkError::Path(_) => Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidConditionState,
+                        Some(call.cursor_pos()),
+                    )),
+                    MatchWalkError::Visit(error) => Err(error),
+                };
             }
             Ok(count)
         }
@@ -599,7 +627,7 @@ fn encode_check_operand_charged<'root, 'p>(
     call: &mut CallState<'root, 'p>,
     site: EventSite<'p>,
     operand: &CheckOperand,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
     bit: BitOffset,
 ) -> Result<u64, ExecError> {
     match operand {
@@ -628,23 +656,22 @@ fn encode_check_operand_charged<'root, 'p>(
             Some(bit),
         )),
         CheckOperand::Match(spec) => {
-            let owner = field_map_from_values(values);
-            let mut items = Vec::new();
-            if decode_match_items(&owner, &spec.path, spec.absent_empty, &mut items).is_err() {
-                return Err(fail(call, &site, Code::InvalidConditionState, Some(bit)));
-            }
             let mut count = 0u64;
-            for item_fields in items {
-                let mut item_values = BTreeMap::new();
-                for (id, presence) in item_fields.iter() {
-                    if let Presence::Present(value) = presence {
-                        item_values.insert(*id, value.clone());
+            let result =
+                visit_match_items(values, &spec.path, spec.absent_empty, &mut |item_fields| {
+                    charge_eval_steps(call, site, 1)?;
+                    if encode_bool_expr(call, site, &spec.test, item_fields, bit)? {
+                        count = count.saturating_add(1).min(spec.cap);
                     }
-                }
-                charge_eval_steps(call, site, 1)?;
-                if encode_bool_expr(call, site, &spec.test, &item_values, bit)? {
-                    count = count.saturating_add(1).min(spec.cap);
-                }
+                    Ok(())
+                });
+            if let Err(error) = result {
+                return match error {
+                    MatchWalkError::Path(_) => {
+                        Err(fail(call, &site, Code::InvalidConditionState, Some(bit)))
+                    }
+                    MatchWalkError::Visit(error) => Err(error),
+                };
             }
             Ok(count)
         }
@@ -707,7 +734,7 @@ fn eval_decode_test<'root, 'p>(
     frame: &Frame<'root>,
     site: EventSite<'p>,
     test: &CheckTest,
-    fields: &FieldMap,
+    fields: &dyn CheckFields,
 ) -> Result<bool, ExecError> {
     if test_has_operand_if(test) || test_has_operand_peek(test) || test_has_operand_remaining(test)
     {
@@ -738,7 +765,7 @@ fn eval_encode_test<'root, 'p>(
     call: &mut CallState<'root, 'p>,
     site: EventSite<'p>,
     test: &CheckTest,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
     bit: BitOffset,
 ) -> Result<bool, ExecError> {
     if test_has_operand_if(test) {
@@ -866,13 +893,16 @@ fn encode_guard_expr<'root, 'p>(
     }
 }
 
-fn decode_check_test(test: &CheckTest, fields: &FieldMap) -> Result<bool, CheckEvalError> {
+fn decode_check_test(test: &CheckTest, fields: &dyn CheckFields) -> Result<bool, CheckEvalError> {
     let left = decode_check_operand(&test.left, fields)?;
     let right = decode_check_operand(&test.right, fields)?;
     Ok(compare_check_test(test, left, right))
 }
 
-fn decode_bool_expr_value(expr: &BoolExpr, fields: &FieldMap) -> Result<bool, CheckEvalError> {
+fn decode_bool_expr_value(
+    expr: &BoolExpr,
+    fields: &dyn CheckFields,
+) -> Result<bool, CheckEvalError> {
     match expr {
         BoolExpr::Comparison(test) => decode_check_test(test, fields),
         BoolExpr::Present(field) => Ok(decode_check_present(*field, fields)),
@@ -912,7 +942,7 @@ fn decode_bool_expr<'root, 'p>(
     frame: &Frame<'root>,
     site: EventSite<'p>,
     expr: &BoolExpr,
-    fields: &FieldMap,
+    fields: &dyn CheckFields,
 ) -> Result<bool, ExecError> {
     match expr {
         BoolExpr::Comparison(test) => {
@@ -961,7 +991,7 @@ fn encode_bool_expr<'root, 'p>(
     call: &mut CallState<'root, 'p>,
     site: EventSite<'p>,
     expr: &BoolExpr,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
     bit: BitOffset,
 ) -> Result<bool, ExecError> {
     match expr {
@@ -1007,10 +1037,7 @@ fn encode_bool_expr<'root, 'p>(
     }
 }
 
-fn encode_check_test(
-    test: &CheckTest,
-    values: &BTreeMap<FieldId, Value>,
-) -> Result<bool, CheckEvalError> {
+fn encode_check_test(test: &CheckTest, values: &dyn CheckFields) -> Result<bool, CheckEvalError> {
     let left = encode_check_operand(&test.left, values)?;
     let right = encode_check_operand(&test.right, values)?;
     Ok(compare_check_test(test, left, right))
@@ -1018,7 +1045,7 @@ fn encode_check_test(
 
 fn encode_bool_expr_value(
     expr: &BoolExpr,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
 ) -> Result<bool, CheckEvalError> {
     match expr {
         BoolExpr::Comparison(test) => encode_check_test(test, values),
@@ -1115,53 +1142,49 @@ fn apply_signed_arithmetic(op: ArithmeticOp, left: u64, right: u64) -> Result<u6
         .ok_or(CheckEvalError::Arithmetic)
 }
 
-fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64, CheckEvalError> {
+fn decode_check_operand(
+    operand: &CheckOperand,
+    fields: &dyn CheckFields,
+) -> Result<u64, CheckEvalError> {
     match operand {
-        CheckOperand::Field(spec) => match fields.get(spec.field) {
-            Some(Presence::Present(Value::UInt { width, value }))
-                if u64::from(*width) == spec.width =>
-            {
-                Ok(*value)
-            }
+        CheckOperand::Field(spec) => match fields.check_value(spec.field) {
+            Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => Ok(*value),
             _ => Err(CheckEvalError::Missing),
         },
-        CheckOperand::BooleanField(spec) => match fields.get(spec.field) {
-            Some(Presence::Present(Value::Bool(value))) => Ok(u64::from(*value)),
+        CheckOperand::BooleanField(spec) => match fields.check_value(spec.field) {
+            Some(Value::Bool(value)) => Ok(u64::from(*value)),
             _ => Err(CheckEvalError::Missing),
         },
         CheckOperand::Boolean(value) => Ok(u64::from(*value)),
-        CheckOperand::SignedField(spec) => match fields.get(spec.field) {
-            Some(Presence::Present(Value::SInt { width, value }))
-                if u64::from(*width) == spec.width =>
-            {
+        CheckOperand::SignedField(spec) => match fields.check_value(spec.field) {
+            Some(Value::SInt { width, value }) if u64::from(*width) == spec.width => {
                 Ok(*value as u64)
             }
             _ => Err(CheckEvalError::Missing),
         },
         CheckOperand::Signed(value) => Ok(*value as u64),
-        CheckOperand::EnumField(spec) => match fields.get(spec.field) {
-            Some(Presence::Present(Value::Enum { enum_id, number }))
-                if Some(*enum_id) == spec.enum_id =>
-            {
-                spec.enum_values
-                    .iter()
-                    .find(|entry| entry.number == *number)
-                    .map(|entry| entry.code)
-                    .ok_or(CheckEvalError::Missing)
-            }
+        CheckOperand::EnumField(spec) => match fields.check_value(spec.field) {
+            Some(Value::Enum { enum_id, number }) if Some(*enum_id) == spec.enum_id => spec
+                .enum_values
+                .iter()
+                .find(|entry| entry.number == *number)
+                .map(|entry| entry.code)
+                .ok_or(CheckEvalError::Missing),
             _ => Err(CheckEvalError::Missing),
         },
         CheckOperand::Unsigned(value) => Ok(*value),
         CheckOperand::Peek { .. } | CheckOperand::RemainingBits => Err(CheckEvalError::Missing),
         CheckOperand::Match(spec) => {
-            let mut items = Vec::new();
-            decode_match_items(fields, &spec.path, spec.absent_empty, &mut items)?;
             let mut count = 0u64;
-            for item_fields in items {
+            visit_match_items(fields, &spec.path, spec.absent_empty, &mut |item_fields| {
                 if decode_bool_expr_value(&spec.test, item_fields)? {
                     count = count.saturating_add(1).min(spec.cap);
                 }
-            }
+                Ok(())
+            })
+            .map_err(|error| match error {
+                MatchWalkError::Path(error) | MatchWalkError::Visit(error) => error,
+            })?;
             Ok(count)
         }
         CheckOperand::Arithmetic { op, left, right } => {
@@ -1195,26 +1218,26 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64
 
 fn encode_check_operand(
     operand: &CheckOperand,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
 ) -> Result<u64, CheckEvalError> {
     match operand {
-        CheckOperand::Field(spec) => match values.get(&spec.field) {
+        CheckOperand::Field(spec) => match values.check_value(spec.field) {
             Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => Ok(*value),
             _ => Err(CheckEvalError::Missing),
         },
-        CheckOperand::BooleanField(spec) => match values.get(&spec.field) {
+        CheckOperand::BooleanField(spec) => match values.check_value(spec.field) {
             Some(Value::Bool(value)) => Ok(u64::from(*value)),
             _ => Err(CheckEvalError::Missing),
         },
         CheckOperand::Boolean(value) => Ok(u64::from(*value)),
-        CheckOperand::SignedField(spec) => match values.get(&spec.field) {
+        CheckOperand::SignedField(spec) => match values.check_value(spec.field) {
             Some(Value::SInt { width, value }) if u64::from(*width) == spec.width => {
                 Ok(*value as u64)
             }
             _ => Err(CheckEvalError::Missing),
         },
         CheckOperand::Signed(value) => Ok(*value as u64),
-        CheckOperand::EnumField(spec) => match values.get(&spec.field) {
+        CheckOperand::EnumField(spec) => match values.check_value(spec.field) {
             Some(Value::Enum { enum_id, number }) if Some(*enum_id) == spec.enum_id => spec
                 .enum_values
                 .iter()
@@ -1226,21 +1249,16 @@ fn encode_check_operand(
         CheckOperand::Unsigned(value) => Ok(*value),
         CheckOperand::Peek { .. } | CheckOperand::RemainingBits => Err(CheckEvalError::Missing),
         CheckOperand::Match(spec) => {
-            let owner = field_map_from_values(values);
-            let mut items = Vec::new();
-            decode_match_items(&owner, &spec.path, spec.absent_empty, &mut items)?;
             let mut count = 0u64;
-            for item_fields in items {
-                let mut item_values = BTreeMap::new();
-                for (id, presence) in item_fields.iter() {
-                    if let Presence::Present(value) = presence {
-                        item_values.insert(*id, value.clone());
-                    }
-                }
-                if encode_bool_expr_value(&spec.test, &item_values)? {
+            visit_match_items(values, &spec.path, spec.absent_empty, &mut |item_fields| {
+                if encode_bool_expr_value(&spec.test, item_fields)? {
                     count = count.saturating_add(1).min(spec.cap);
                 }
-            }
+                Ok(())
+            })
+            .map_err(|error| match error {
+                MatchWalkError::Path(error) | MatchWalkError::Visit(error) => error,
+            })?;
             Ok(count)
         }
         CheckOperand::Arithmetic { op, left, right } => {
