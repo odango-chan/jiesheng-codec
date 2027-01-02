@@ -26772,3 +26772,93 @@ message BytesBox {
         4_224
     );
 }
+
+#[test]
+fn c6_skip_on_check_rolls_back_match_witness_before_retry() {
+    let source = r#"syntax = "proto3";
+package pskipw;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".pskipw.Body"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "alpha" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "taint" KEY: 4 MEMBER: 4 FRAME: { PREFIX_BITS: 8 }
+           SKIP_ON_CHECK: "two" }
+    ROW: { ID: "other" OTHERWISE: true ACTION: SKIP FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Body {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 8 }
+  ];
+  uint32 end = 2 [(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_VALUE = 255];
+}
+message Item {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    bytes alpha = 2 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 0 MAX: 4 }];
+    Tainted taint = 4;
+  }
+}
+message Tainted {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "two"
+    TEST_EXPR: {
+      OP: EQ
+      ARG: {
+        MATCH: {
+          PATH: "entries[]"
+          TEST: { OP: EQ ARG: { REF: "value" } ARG: { U: 1 } }
+          CAP: 2
+        }
+      }
+      ARG: { U: 3 }
+    }
+  };
+  repeated Entry entries = 1 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { COUNT: { FIXED: 2 } MAX_PHYSICAL: 2 }
+  ];
+}
+message Entry {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let body = plan.contract.message("pskipw.Body").unwrap();
+    let items_field = body.fields[0].id;
+    let item = plan.contract.message("pskipw.Item").unwrap();
+    let (alpha_field, taint_field) = (item.fields[0].id, item.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    // The tainted item reaches MATCH threshold 2, acquires a witness, then
+    // fails its exit check and is locally skipped. The alpha item is kept.
+    let wire = [0x02, 0x04, 0x02, 0x01, 0x01, 0x01, 0x01, 0x41, 0xFF];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(72));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    let Some(Presence::Present(Value::Repeated { items, .. })) = fields.get(items_field) else {
+        panic!("list expected");
+    };
+    assert_eq!(items.len(), 1);
+    let Value::Message {
+        fields: item_fields,
+        ..
+    } = &items[0]
+    else {
+        panic!("item expected");
+    };
+    assert_eq!(
+        item_fields.get(alpha_field),
+        Some(&Presence::Present(Value::Bytes(vec![0x41])))
+    );
+    assert_eq!(item_fields.get(taint_field), None);
+    assert_eq!(decoded.budget.live().get(Dimension::PeakLiveBytes), 0);
+}

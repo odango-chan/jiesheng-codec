@@ -205,6 +205,7 @@ pub struct Checkpoint<'root> {
     checked_mark: usize,
     fact_mark: usize,
     retained_logical_bytes: u64,
+    witnesses: u64,
     budget: BudgetCheckpoint,
 }
 
@@ -484,6 +485,7 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             checked_mark: self.checked.mark(),
             fact_mark: self.facts.mark(),
             retained_logical_bytes: self.retained_logical_bytes,
+            witnesses: self.witnesses,
             budget: self.budget.checkpoint(),
         }
     }
@@ -1672,6 +1674,7 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         self.cursor = checkpoint.cursor;
         self.budget.restore(checkpoint.budget);
         self.retained_logical_bytes = checkpoint.retained_logical_bytes;
+        self.witnesses = checkpoint.witnesses;
         let _ = self.values.rollback(checkpoint.value_mark);
         let _ = self.checked.rollback(checkpoint.checked_mark);
         let _ = self.facts.rollback(checkpoint.fact_mark);

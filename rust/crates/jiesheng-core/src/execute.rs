@@ -4500,6 +4500,7 @@ fn decode_node<'p, 'root>(
                     && call.row_policy_scope_active()
                 {
                     let had_frozen = call.frozen_error().is_some();
+                    let checkpoint = call.checkpoint();
                     let mut local = FieldMap::default();
                     let result = decode_node(plan, NodeId(node), call, frame, event, &mut local);
                     match result {
@@ -4514,6 +4515,10 @@ fn decode_node<'p, 'root>(
                                 return Err(error);
                             };
                             call.recover_first_error(error.code, &error.path);
+                            if let Err(diagnostic) = call.rollback(checkpoint) {
+                                let budget = call.budget();
+                                return Err(exec_error(&diagnostic, budget));
+                            }
                             call.restore_cursor(frame_cursor);
                             if let Err(diagnostic) = call.skip_bits(frame, arm_site, frame_bits) {
                                 let budget = call.budget();
