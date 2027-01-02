@@ -1817,4 +1817,67 @@ theorem gselector_evaluate_value (a : Authority) (site : Operands.Site) (n : Nat
   have hact := permits_data_value hperm'
   simp [BoundRows.evaluate,hkey,hbody,hlookup,hact]
 
+theorem gcompiled_chosen_admitted (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (k : ObjectRows.Key) (e : ObjectRows.Entry X)
+    (h : ObjectRows.lookup t.widths
+      (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback (some k) =
+        .chosen e) :
+    (∃ r ∈ t.ordered, ActionMatches r e.edge ∧ e.edge.writable = true ∧
+      (∀ v, e.edge.action = .value v → v = L.arm r)) ∨
+    (∃ r, L.fallbackSource = some r ∧ ActionMatches r e.edge ∧
+      e.edge.writable = true ∧
+      (∀ v, e.edge.action = .value v → v = L.arm r)) := by
+  obtain ⟨_,heff⟩ := (ObjectRows.lookup_exact t.widths
+    (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback k e).mp h
+  rcases heff with ⟨pre,r,post,eq,no,yes,entryEq⟩ | ⟨noRows,fbEq⟩
+  · left
+    have hrmem : r ∈ compile (gspecsOf (X := X) a site n keys xs t ht L) := by
+      rw [eq]
+      simp
+    obtain ⟨s,hs,htests,hedge⟩ := compileFrom_mem (i := 0) (by simpa [compile] using hrmem)
+    have hsrow : s.row ∈ t.ordered := by
+      have hm : s.row ∈ (gspecsOf (X := X) a site n keys xs t ht L).map RowSpec.row :=
+        List.mem_map.mpr ⟨s,hs,rfl⟩
+      rwa [gspecsOf_rows (X := X) a site n keys xs t ht L] at hm
+    have hfld := gspecsOf_fields a site n keys xs t ht L s hs
+    have hedgeEq : e.edge = L.edge s.row := by
+      rw [← entryEq, hedge]
+      exact hfld.2.2.1
+    have hmatch := L.edgeOK s.row hsrow
+    have hw := L.writable s.row hsrow
+    have harm := L.armOK s.row hsrow
+    refine ⟨s.row,hsrow,?_⟩
+    refine ⟨by simpa [hedgeEq] using hmatch,by simpa [hedgeEq] using hw,?_⟩
+    intro v hv
+    have hv' : (L.edge s.row).action = .value v := by rwa [← hedgeEq]
+    simpa [hv'] using harm
+  · right
+    cases hs : L.fallbackSource with
+    | none =>
+      have hb : L.fallback = none := by
+        have hb := L.fallbackBuild
+        rw [hs] at hb
+        exact hb.symm
+      rw [hb] at fbEq
+      contradiction
+    | some r =>
+      have hb : L.fallback =
+          some ⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩ := by
+        have hb := L.fallbackBuild
+        rw [hs] at hb
+        exact hb.symm
+      have he : e = ⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩ :=
+        Option.some.inj (fbEq.symm.trans hb)
+      have hok := L.fallbackOK r hs
+      subst e
+      refine ⟨r,rfl,?_,?_,?_⟩
+      · simpa using hok.1
+      · simpa using hok.2.1
+      · intro v hv
+        have hokarm := hok.2.2
+        rw [hv] at hokarm
+        simpa using hokarm
+
 end ObjectAdmission
