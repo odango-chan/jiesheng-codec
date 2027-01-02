@@ -23307,3 +23307,77 @@ fn packet_adjacent_fixture_roots_revalidate_r1_r2_and_af2() {
     let error = decode_plan(&span, &[0x02, 0x02, 0x07, 0xFF], limits).unwrap_err();
     assert_eq!(error.code, Code::InvalidLength);
 }
+
+#[test]
+fn packet_af1_pair_and_beta_send_order_uses_packet_root() {
+    let source =
+        fs::read_to_string(repo_root().join("tests/fixtures/language/layered/packet.proto"))
+            .unwrap();
+    let (bytes, plan) = authoring_plan(&source);
+    let packet = plan.contract.message("demo.Packet").unwrap();
+    let body = plan.contract.message("demo.Body").unwrap();
+    let item = plan.contract.message("demo.Item").unwrap();
+    let pair = plan.contract.message("demo.Pair").unwrap();
+    let beta = plan.contract.message("demo.Beta").unwrap();
+    let field = |message: &jiesheng_core::contract::ContractMessage, name: &str| {
+        message
+            .fields
+            .iter()
+            .find(|field| field.name == name)
+            .unwrap()
+            .id
+    };
+    let kind = field(packet, "kind");
+    let flags = field(packet, "flags");
+    let echo = field(packet, "echo");
+    let items = field(body, "items");
+    let end = field(body, "end");
+    let pair_a = field(pair, "a");
+    let pair_b = field(pair, "b");
+    let beta_value = field(beta, "value");
+    let limits = roomy_call(bytes.len());
+
+    let make_packet = |item_fields: FieldMap| {
+        let mut input = EncodeInput::new();
+        input.insert(kind, Value::uint(3, 5).unwrap());
+        input.insert(flags, Value::uint(5, 0).unwrap());
+        input.insert(echo, Value::uint(8, 5).unwrap());
+        input.insert(end, Value::uint(8, 255).unwrap());
+        input.insert(
+            items,
+            Value::repeated(
+                items,
+                vec![Value::Message {
+                    message_id: item.id,
+                    fields: item_fields,
+                }],
+            ),
+        );
+        input
+    };
+    let pair_item = |a: u64, b: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(pair_a, Presence::Present(Value::uint(8, a).unwrap()));
+        fields.insert(pair_b, Presence::Present(Value::uint(8, b).unwrap()));
+        fields
+    };
+
+    let encoded = encode_plan(&plan, &make_packet(pair_item(1, 1)), limits).unwrap();
+    assert_eq!(
+        encoded.bytes,
+        vec![0xA0, 0x06, 0x01, 0x04, 0x02, 0x01, 0x01, 0xFF, 0x05]
+    );
+
+    let error = encode_plan(&plan, &make_packet(pair_item(1, 2)), limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+    assert_eq!(error.path, "demo.Pair.CHECK[equal]");
+
+    let mut beta_fields = FieldMap::default();
+    beta_fields.insert(
+        beta_value,
+        Presence::Present(Value::UInt { width: 8, value: 8 }),
+    );
+    let error = encode_plan(&plan, &make_packet(beta_fields), limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.path, "demo.Beta.value");
+}
