@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        topic: [codes, limits]
+        topic: [context]
     steps:
       - name: Locate applicable NAS clauses in the pinned ETSI publications
         env:
@@ -49,18 +49,11 @@ jobs:
                           ids.update(range(max(j-pre,0),min(j+post+1,len(lines))))
                   for j in sorted(ids):
                       print(src,page,j,lines[j])
-          if topic=='codes':
-              show('fmt',119,120,r'11.4.2|greater length|superfluous|maximum|the value part|minimum length|semantically incorrect',1,5)
-              show('nas',773,781,r'unknown, unforeseen, and erroneous|non-semantical|syntactically|invalid mandatory|other rules|length|applicab|abnormal',1,6)
-              show('nas',833,837,r'S-NSSAI|EAP|HPLMN|mapped|Request',1,2)
-              show('nas',871,874,r'S-NSSAI|mapped|shall|reserved',0,1)
-              show('nas',973,976,r'MSSS|MSSN|MSSI|SOR-MAC-IUE|NOTE [12]:|acknowledgement|SOR-CMCI|SOR data type',0,2)
-              show('nas',1111,1112,r'octet|QFI|filter|ignore|shall|budget',0,1)
-          if topic=='limits':
-              show('nas',948,949,r'S-NSSAI|maximum|network|allowed',1,2)
-              show('nas',55,770,r'(more than|first) (8|eight|16|sixteen) S-NSSAI|5G-GUTI IE|(?:shall|may) ignore .*?(?:NSSAI IE|identity IE|interface identifier|SOR transparent)|mapped (?:HPLMN SST|HPLMN SD)|(?:EAP-Request|EAP message IE).*RELAY AUTHENTICATION REQUEST|(?:shall|does) not contain .*S-NSSAI|S-NSSAI IE .*mapped|5G-S-TMSI IE|shall not include.*mapped',1,2)
-              show('nas',780,864,r'5G-S-TMSI|8\.2\.19\.5|EUI-64|octets? (?:of|in) the (?:length|value)|S-NSSAI.*(SST|SD)|5GS mobile identity IE shall',1,2)
-              show('nas',895,905,r'9\.11\.3\.4 |length of .*identity|reserved|5G-GUTI|5G-S-TMSI|shall be set.*1111|receiving|Type of identity \(octet 4',0,3)
+          show('nas',176,615,r'(?:NETWORK SLICE-SPECIFIC AUTHENTICATION|HPLMN S-NSSAI|subscribed SNPN S-NSSAI|5G-GUTI IE.*(?:shall|set)|S-NSSAI IE.*(?:HPLMN|SNPN)|RELAY AUTHENTICATION REQUEST message|UE shall include a valid 5G-S-TMSI|^5\.[0-9.]+ +(?:Network slice-specific authentication|Relay authentication|Service request procedure|UE configuration update))',1,2)
+          show('nas',679,685,r'^6\.[0-9.]+ |Suggested interface identifier',1,2)
+          show('nas',787,850,r'8\.2\.19\.[456]|8\.2\.26\.4|8\.2\.37\.1|8\.2\.16\.1|5G-GUTI IE|EUI-64',0,2)
+          show('nas',971,977,r'NOTE [1-8]:|CounterSOR|SOR-MAC-IUE|acknowledgement data|octets 5 to 20|SOR data type|MSSI|Octet 4',0,2)
+          show('nas',1111,1112,r'QFIPI|PFPI|when both|both the|at least one|presence|delay budget value|packet filter list',0,1)
           PY
   admission-control:
     runs-on: ubuntu-24.04
