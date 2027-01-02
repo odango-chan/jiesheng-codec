@@ -30,7 +30,7 @@ extend google.protobuf.FieldOptions {
 }
 ~~~
 
-## 2. 两个原有局部约束改为直接绑定字段
+## 2. 两个局部约束与共享类型的成分组合
 
 ~~~protobuf
 message MaxNumberOfSupportedPacketFilters {
@@ -42,6 +42,21 @@ message MaxNumberOfSupportedPacketFilters {
 message SnssaiLocationValidityNsAos {
   PositiveCount16 number_of_nr_cgis = 1;
   repeated SnssaiLocationValidityNrCgi nr_cgis = 2 [(CONSTRAINT) = {size: {range: {min: 1 max: 300}}}];
+}
+
+message Snssai {
+  option (IE) = {
+    name: "S-NSSAI" clause: "9.11.2.8" table: "9.11.2.8.1"
+    size: {range: {min: 1 max: 8}}
+    subtype: {union: [
+      {absent: "mapped_hplmn_sd"},
+      {present: ["sd", "mapped_hplmn_sst", "mapped_hplmn_sd"]}
+    ]}
+  };
+  UInt8 sst = 1;
+  UInt24 sd = 2 [(O) = {}];
+  UInt8 mapped_hplmn_sst = 3 [(O) = {}];
+  UInt24 mapped_hplmn_sd = 4 [(O) = {}];
 }
 ~~~
 

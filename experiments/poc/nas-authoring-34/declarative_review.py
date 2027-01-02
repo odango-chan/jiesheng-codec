@@ -35,6 +35,7 @@ def author():
             text=re.sub(r'  uint32 value_min_octets = (\d+);\n  uint32 value_max_octets = (\d+);',
                         r'  reserved \1, \2;\n  ElementSet size = 48;',text)
             text+='\n'+declaration+'\n'
+            text=text.replace('message NasIeMetadata {','message NasIeMetadata {\n  ComponentConstraint subtype = 49;')
         if file.name in ('nas_ies.proto','nas.proto'):
             text=re.sub(r', \(SEND\) = \{[^{}]+\}','',text)
             text=re.sub(r' send_\w+: \d+','',text)
@@ -68,12 +69,44 @@ def main():
     author()
     samples,expected,original_sites=reference()
     bounds,policy=boundaries()
+    examples=json.loads((root/'trials'/'without-send'/'review'/'examples.json').read_text())
     with TemporaryDirectory() as temp:
         file=Path(temp)/'data.json'
-        file.write_text(json.dumps([samples,bounds]))
+        file.write_text(json.dumps([samples,bounds,[e['input'] for e in examples]]))
         subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('subtype_probe.py')),
                         str(target),str(file)],check=True,timeout=90)
-        observed,result,limits,active=json.loads((file.parent/'actual.json').read_text())
+        observed,result,limits,active,messages,ie=json.loads((file.parent/'actual.json').read_text())
+        assert messages==[e['output'] for e in examples]
+        assert len(ie)==178
+        for k,pairs in ie.items():
+            m=b.all_types[k].GetOptions().Extensions[opt.IE]
+            assert pairs==[[m.value_min_octets,m.value_max_octets]]
+        # Change only the literal singleton values in a separate synthetic PB copy.
+        # No new API, rule names, expected outcomes or dispatcher for the worker.
+        import shutil
+        mutant=Path(temp)/'mutant'
+        shutil.copytree(target,mutant)
+        p=mutant/'source'/'contract.proto'
+        altered,n=re.subn(r'value: \{single_value: (\d+)\}',
+                          lambda x:'value: {single_value: '+str(int(x[1])^1)+'}',p.read_text())
+        assert n>0
+        p.write_text(altered)
+        subprocess.run(['protoc','-I.',sys.argv[2],'--python_out=../bindings','contract.proto'],
+                       cwd=p.parent,check=True)
+        subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('subtype_probe.py')),
+                        str(mutant),str(file)],check=True,timeout=90)
+        perturbed,z,ls,ac,other,meta=json.loads((file.parent/'actual.json').read_text())
+        assert z==result and ls==limits and set(ac)==set(active) and meta==ie
+        assert len(perturbed)==len(observed)
+        diff=sum(x[0]!=y[0] for x,y in zip(observed,perturbed))
+        changes=sum(x!=y for x,y in zip(other,messages))
+        assert diff and changes
+        for (_,x),(_,y) in zip(observed,perturbed):
+            assert (x is None and y is None) or x[1:]==y[1:]
+        print('Changed declarations, checks, plain outputs',n,diff,changes,flush=True)
+        (target/'review'/'plain.json').write_text(json.dumps(
+            dict(inputs=[e['input'] for e in examples],outputs=messages,mutant=other,
+                 edited=n,changed=diff),indent=2))
     assert result==policy and limits==old_limits()
     assert len(expected)==len(observed)
     stats=Counter()

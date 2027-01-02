@@ -164,7 +164,7 @@ def run():
     owners,rules=bind(encode.input_type,decode.output_type)
     print('Bindings',len(owners),sum(len(m.fields) for m in owners.values()),len(rules),flush=True)
     path=Path(sys.argv[2])
-    samples,bounds=json.loads(path.read_text())
+    samples,bounds,vectors=json.loads(path.read_text())
     out=[]
     active=set()
     for owner,number,_,payload,raw in samples:
@@ -191,7 +191,160 @@ def run():
     for f in decode.output_type.oneofs[0].fields:
         require(f not in rules and not f.GetOptions().HasExtension(o.CONSTRAINT))
     probe(path,owners,rules)
-    (path.parent/'actual.json').write_text(json.dumps([out,policy,measured,[f.full_name for f in active]]))
+    messages=roundtrips(owners,rules,vectors)
+    all_sizes={}
+    for m in api.DESCRIPTOR.pool.FindFileByName('nas_ies.proto').message_types_by_name.values():
+        opts=m.GetOptions()
+        if opts.HasExtension(o.IE):
+            meta=opts.Extensions[o.IE]
+            all_sizes[m.name]=intervals(meta.size)
+            if meta.HasField('subtype'):
+                validate(m,meta.subtype)
+                print('Product extents',sorted(shapes(m)),flush=True)
+        for f in m.fields:
+            if f.GetOptions().HasExtension(o.CONSTRAINT):
+                c=constraint(f)
+                e=c.size if c.HasField('size') else c.value
+                for lo,hi in intervals(e):
+                    for n in (lo-1,lo,hi,hi+1):
+                        v=range(n) if c.HasField('size') else n
+                        require(test(c,v)==(lo<=n<=hi))
+                print('Local bounds',f.full_name,intervals(e),flush=True)
+    (path.parent/'actual.json').write_text(json.dumps([out,policy,measured,[f.full_name for f in active],messages,all_sizes]))
+
+
+# Deliberately small transfer domain: constant octet-aligned plain headers,
+# mandatory V/LV/LV-E and bounded products of UIntN or one opaque byte string.
+# No message or business field names. Reject unsupported structures.
+def width(f):
+    import re
+    t=f.enum_type.containing_type if f.enum_type else f.message_type
+    m=re.fullmatch(r'(?:Code|UInt)(\d+)',t.name)
+    require(m is not None)
+    return int(m[1])
+
+def prefix(m):
+    meta=m.GetOptions().Extensions[o.MESSAGE]
+    n=bits=0
+    for i,f in enumerate(m.fields):
+        a=attribute(f)
+        if not a.HasField('wire_role'):
+            break
+        if a.wire_role not in (o.EPD,o.PLAIN,o.SPARE,o.MESSAGE_CODE):
+            return None
+        k=width(f)
+        val={o.EPD:meta.extended_protocol_discriminator,o.MESSAGE_CODE:meta.message_type_code,
+             o.SPARE:0,o.PLAIN:0}[a.wire_role]
+        require(val<1<<k)
+        bits+=k
+        n=n<<k | val
+        if a.wire_role==o.MESSAGE_CODE:
+            require(bits%8==0)
+            return n.to_bytes(bits//8,'big'),i+1
+
+def shapes(m):
+    from itertools import product
+    require(not m.oneofs and m.fields and not any(f.is_repeated for f in m.fields))
+    meta=m.GetOptions().Extensions[o.IE]
+    fields=list(m.fields)
+    require(all(not f.GetOptions().HasExtension(o.C) for f in fields))
+    cls=message_factory.GetMessageClass(m)
+    options=[[False,True] if f.GetOptions().HasExtension(o.O) else [True] for f in fields]
+    require(sum(len(x)>1 for x in options)<=8)
+    answer={}
+    for mask in product(*options):
+        z=cls()
+        sizes=[]
+        for f,on in zip(fields,mask):
+            if on:
+                bits=width(f)
+                require(bits%8==0)
+                sizes.append((f,bits//8))
+                getattr(z,f.name).SetInParent()
+        n=sum(w for f,w in sizes)
+        if meta.HasField('subtype') and not test(meta.subtype,z,n):
+            continue
+        require(n not in answer)
+        answer[n]=sizes
+    return answer
+
+def product_read(m,raw):
+    x=message_factory.GetMessageClass(m)()
+    if len(m.fields)==1 and m.fields[0].type==m.fields[0].TYPE_BYTES:
+        setattr(x,m.fields[0].name,raw)
+    else:
+        layouts=shapes(m)
+        require(len(raw) in layouts)
+        pos=0
+        for f,n in layouts[len(raw)]:
+            wrapper=getattr(x,f.name)
+            member,=f.message_type.fields
+            setattr(wrapper,member.name,int.from_bytes(raw[pos:pos+n],'big'))
+            pos+=n
+    return type(x).FromString(x.SerializeToString())
+
+def product_write(x):
+    data=bytearray()
+    for f in x.DESCRIPTOR.fields:
+        if not x.HasField(f.name):
+            require(f.GetOptions().HasExtension(o.O))
+            continue
+        child=getattr(x,f.name)
+        if f.type==f.TYPE_BYTES:
+            data.extend(child)
+        else:
+            require(scalar(child) is not None)
+            data.extend(scalar(child).to_bytes(width(f)//8,'big'))
+    return bytes(data)
+
+def plain(owners,rules,raw):
+    choices=[(p[0],m,p[1]) for m in owners.values()
+             if (p:=prefix(m)) is not None and raw.startswith(p[0])]
+    require(len(choices)==1)
+    head,m,skip=choices[0]
+    i=len(head)
+    parts=[]
+    for f in list(m.fields)[skip:]:
+        require(f.GetOptions().HasExtension(o.M))
+        a=attribute(f)
+        n={o.V:0,o.LV:1,o.LV_E:2}[a.format]
+        require(i+n<=len(raw))
+        if n:
+            size=int.from_bytes(raw[i:i+n],'big')
+        else:
+            lo,hi=intervals(f.message_type.GetOptions().Extensions[o.IE].size)[0]
+            require(lo==hi)
+            size=lo
+        i+=n
+        require(i+size<=len(raw) and ordinary(f,size))
+        parts.append((f,n,product_read(f.message_type,raw[i:i+size])))
+        i+=size
+    require(i==len(raw))
+    result=bytearray(head)
+    for f,n,x in parts:
+        v=product_write(x)
+        if not applicable(f,x,rules,len(v)):
+            return None
+        if n:
+            result.extend(len(v).to_bytes(n,'big'))
+        result.extend(v)
+    return bytes(result).hex(' ')
+
+def roundtrips(owners,rules,vectors):
+    outputs=[]
+    cuts=0
+    for h in vectors:
+        raw=bytes.fromhex(h)
+        outputs.append(plain(owners,rules,raw))
+        for v in [raw[:i] for i in range(len(raw))]+[raw+b'\0']:
+            try:
+                plain(owners,rules,v)
+            except ValueError:
+                cuts+=1
+            else:
+                raise AssertionError(v.hex())
+    print('Plain checks',len(outputs),cuts,flush=True)
+    return outputs
 
 
 def probe(path,owners,rules):
