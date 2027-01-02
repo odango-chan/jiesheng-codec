@@ -2265,4 +2265,55 @@ theorem gcompiled_admitted (a : Authority) (site : Operands.Site) (n : Nat)
         simpa using hokarm
   exact ⟨hrows,hids,hDom,hEv,hord,hfb⟩
 
+theorem gselector_unready_rejected (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (x : Supply.Shape)
+    (hready : ¬ ∀ col ∈ columns, Supply.Ready col)
+    (p : OneChoice.Pick X) :
+    (Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) x)).2 ≠ .ok p := by
+  intro h
+  cases p with
+  | mk k e =>
+    exact hready ((gselector_certified a site n keys xs t ht L columns staticOK
+      alias inverse forward entry x k e).mp h).1
+
+theorem gselector_malformed_rejected (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (p : OneChoice.Pick X) :
+    (Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) .malformed)).2 ≠ .ok p := by
+  intro h
+  cases p with
+  | mk k e =>
+    obtain ⟨_,q,hreq,_,_⟩ := (gselector_certified a site n keys xs t ht L columns
+      staticOK alias inverse forward entry .malformed k e).mp h
+    simp [Supply.Requested] at hreq
+
+theorem gselector_unresolved_rejected (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (x : Supply.Shape)
+    (hno : ∀ q, Supply.Requested columns x q →
+      OneChoice.resolved (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) q = none)
+    (p : OneChoice.Pick X) :
+    (Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) x)).2 ≠ .ok p := by
+  intro h
+  cases p with
+  | mk k e =>
+    obtain ⟨_,q,hreq,hres,_⟩ := (gselector_certified a site n keys xs t ht L columns
+      staticOK alias inverse forward entry x k e).mp h
+    rw [hno q hreq] at hres
+    contradiction
+
 end ObjectAdmission
