@@ -43,6 +43,48 @@ def flat_layout(m,extra=None):
     return shapes(m,lambda x,n: shared(x,n) and (extra is None or fits(extra,x,n)))
 
 
+def nested(f,widths,k):
+    # Exercise the bounded value arm only, not its parent's type code or procedure.
+    owner=f.containing_type
+    require(f.containing_oneof is not None)
+    prefix=owner.fields[f.containing_oneof.fields[0].index-1].message_type
+    require(prefix.name.startswith('Length'))
+    bits=prefix.enum_types_by_name['Length'].values_by_name['BITS'].number
+    require(bits%8==0)
+    r,=f.message_type.fields
+    _,item=r.message_type.fields
+    out=[]
+    for n in (k-1,k,k+1):
+        for width in (min(widths),max(widths)):
+            data=b''.join(bytes([width-1,i])+bytes(width-2) for i in range(1,n+1))
+            for tail in (b'',b'\xff'):
+                raw=data+tail
+                wire=len(raw).to_bytes(bits//8,'big')+raw+b'!'
+                end=bits//8+int.from_bytes(wire[:bits//8],'big')
+                require(wire[end:]==b'!')
+                x=message_factory.GetMessageClass(owner)()
+                entries=getattr(getattr(x,f.name),r.name)
+                pos=bits//8
+                while pos<end and len(entries)<k:
+                    stop=pos+1+wire[pos]
+                    if stop>end:
+                        break
+                    child=product_read(item.message_type,wire[pos+1:stop],shared)
+                    getattr(entries.add(),item.name).CopyFrom(child)
+                    pos=stop
+                if pos<end and len(entries)<k:
+                    require(n<k and tail)
+                    out.append([n,width,bool(tail),'invalid',end])
+                    continue
+                y=type(x).FromString(x.SerializeToString())
+                require(y.WhichOneof(f.containing_oneof.name)==f.name)
+                values=[product_write(getattr(e,item.name)) for e in getattr(getattr(y,f.name),r.name)]
+                rebuilt=b''.join(bytes([len(t)])+t for t in values)
+                require(rebuilt==data[:min(k,n)*width])
+                out.append([n,width,bool(tail),len(values),end,len(rebuilt)])
+    return out
+
+
 def derive():
     structs={}
     lists={}
@@ -98,7 +140,7 @@ def derive():
             lo,hi=interval(m.GetOptions().Extensions[o.IE].size)
             if m in structs:
                 lengths=sorted(flat_layout(m,c))
-                simple[f.full_name]=lengths
+                simple[f]=lengths
                 extent=max(lengths)
             else:
                 body,widths,base=lists[m]
@@ -134,7 +176,8 @@ def derive():
             if f.message_type in lists:
                 body,widths,base=lists[f.message_type]
                 if base:
-                    embedded[f.full_name]=[base,min(widths)*base[0],max(widths)*base[1]]
+                    embedded[f.full_name]=[base,min(widths)*base[0],max(widths)*base[1],
+                                           nested(f,widths,base[1])]
     return plans,simple,embedded
 
 
@@ -175,7 +218,7 @@ def check(f,body,widths,low,k,limit):
     def test(label,v):
         raw=wrap(f,v)
         result=parse(v)
-        require(result[:3]==list_read(f,v,limit))
+        require(result[:3]==list_read(f,v,prior.cap(f)))
         samples[label]=[raw,ordinary(f,len(v)),result]
         stats[result[0]]+=1
         if result[-1]==raw:
@@ -200,11 +243,12 @@ def check(f,body,widths,low,k,limit):
     large=wire([max(widths)]*k)
     for name,v in [('wide-tail',large+b'\xff'),('next',large+wire([min(widths)])),
                    ('short-next',wire([min(widths)]*(k+1))),
-                   ('mixed',wire([max(widths)]*(k-1)+[max(widths)-1])+b'\xff')]:
+                   ('before-last',wire([max(widths)]*(k-1))+bytes([max(widths)-1])+bytes(max(widths)-2))]:
         if len(v)>255:
             continue
         result=test(name,v)
-        if name=='mixed':
+        if name=='before-last':
+            require(result[0]=='absent')
             continue
         if limit is not None:
             require(result[0]=='prefix' and result[1]==k and result[-1] is not None)
@@ -217,17 +261,31 @@ def check(f,body,widths,low,k,limit):
     if top+1 in more:
         result=test('over-by-one',wire(more[top+1]))
         require(result[0]==('prefix' if limit is not None else 'complete'))
+    for width in widths:
+        if 2*width==max(widths)+1:
+            seq=[max(widths)]*(k-1)+[width,width]
+            v=wire(seq)
+            result=test('split-tail',v)
+            require(len(v)==top+1 and result[0]==('prefix' if limit is not None else 'complete'))
+            require(len(bytes.fromhex(result[3]))==(len(v)-width if limit is not None else len(v)))
     return dict(widths=widths,k=k,low=low,limit=limit,totals=sorted(possible),
                 by_count=[sorted(level) for level in levels],stats=stats,samples=samples)
 
 
 def main():
+    # Retain the descriptor wrappers and their option views for the whole isolated replay.
+    # A discarded wrapper can be reconstructed from the unmodified serialized file.
+    handles=[(d,d.GetOptions()) for module in (api,ie)
+             for m in module.DESCRIPTOR.message_types_by_name.values() for d in (m,*m.fields)]
     plans,simple,embedded=derive()
     out=Path(sys.argv[3])
     report={f.full_name:check(f,*p) for f,p in plans.items()}
-    (out/'extent.json').write_text(json.dumps(dict(lists=report,simple=simple,embedded=embedded)))
+    (out/'extent.json').write_text(json.dumps(dict(lists=report,simple={f.full_name:t for f,t in simple.items()},embedded=embedded)))
     if sys.argv[4]!='control':
+        for f,values in simple.items():
+            require(ordinary(f,max(values)) and not ordinary(f,max(values)+1))
         prior.main()
+    require(all(d.GetOptions()==opts for d,opts in handles))
 
 
 if __name__=='__main__':

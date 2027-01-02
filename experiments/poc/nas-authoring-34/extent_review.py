@@ -78,10 +78,14 @@ def review(data,control,apply_fields):
             print('Single edit',name,x['k'],max(x['totals']),flush=True)
             continue
         assert actual['lists']==baseline['lists'] and actual['simple']==baseline['simple']
+        if obs['rows']!=observations['rows']:
+            print('Changed intervals',[(k,v,observations['rows'][k]) for k,v in obs['rows'].items()
+                                       if observations['rows'][k]!=v],flush=True)
         assert obs==observations,[key for key in obs if obs[key]!=observations[key]]
         if kind=='F':
             entry,=actual['embedded'].values()
-            assert entry==[[1,16],2,144]
+            assert entry[:3]==[[1,16],2,144] and len(entry[3])==12
+            assert sum(x[3]=='invalid' for x in entry[3])==2
     stats=dict(costs=costs,sites=summary,frames=sum(x is not None for x in observations['frames']),
                extra=sum(x[3] for x in summary.values()),simple=baseline['simple'])
     print('Extent comparison',stats,flush=True)
