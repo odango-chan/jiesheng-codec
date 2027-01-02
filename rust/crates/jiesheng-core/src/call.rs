@@ -35,6 +35,19 @@ pub enum ExecutionMode {
     Emit,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeasuredTokenKind {
+    Node,
+    AtomicMember,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct MeasuredToken {
+    kind: MeasuredTokenKind,
+    id: u64,
+    start: u64,
+}
+
 /// The immutable identity supplied for a scheduled event. The caller owns the
 /// event ordinal and original decision identity.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -218,6 +231,8 @@ pub struct CallState<'root, 'ctx> {
     retained_logical_bytes: u64,
     delegate_cache: Vec<DelegateReply>,
     delegate_replay: usize,
+    measured_tokens: Vec<MeasuredToken>,
+    measured_replay: usize,
 }
 
 impl<'root, 'ctx> CallState<'root, 'ctx> {
@@ -277,6 +292,8 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             retained_logical_bytes: 0,
             delegate_cache: Vec::new(),
             delegate_replay: 0,
+            measured_tokens: Vec::new(),
+            measured_replay: 0,
         })
     }
 
@@ -841,6 +858,34 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         self.output = output;
         self.retained_logical_bytes = self.retained_logical_bytes.saturating_add(bytes);
         Ok(())
+    }
+
+    /// Reserve the traversal-order slot for one measured occurrence before its
+    /// descendants are measured. The start is filled once the occurrence
+    /// succeeds; failed measurements never reach emission.
+    pub fn begin_measured_token(&mut self, kind: MeasuredTokenKind, id: u64) -> usize {
+        let index = self.measured_tokens.len();
+        self.measured_tokens
+            .push(MeasuredToken { kind, id, start: 0 });
+        index
+    }
+
+    pub fn complete_measured_token(&mut self, index: usize, start: u64) {
+        if let Some(token) = self.measured_tokens.get_mut(index) {
+            token.start = start;
+        }
+    }
+
+    /// Consume the next measured occurrence in traversal order and return its
+    /// absolute measured start. A missing or mismatched record is an internal
+    /// invariant failure, never a fresh position estimate.
+    pub fn replay_measured_token(&mut self, kind: MeasuredTokenKind, id: u64) -> Option<u64> {
+        let token = self.measured_tokens.get(self.measured_replay)?;
+        if token.kind != kind || token.id != id {
+            return None;
+        }
+        self.measured_replay += 1;
+        Some(token.start)
     }
 
     /// Require the current cursor to be exactly at the active frame end. The

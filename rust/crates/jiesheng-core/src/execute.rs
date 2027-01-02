@@ -10,7 +10,7 @@
 #![allow(clippy::result_large_err)]
 
 use crate::budget::{Budget, BudgetFailure, Demand, Dimension, Limits};
-use crate::call::{CallStart, CallState, EventSite, ExecutionMode};
+use crate::call::{CallStart, CallState, EventSite, ExecutionMode, MeasuredTokenKind};
 use crate::delegate::{
     DelegateBinding, DelegateOutcome, DelegateRequest, DelegateUsage, DelegateValueType,
 };
@@ -5674,9 +5674,38 @@ fn encode_node<'p, 'root>(
     consumed: &mut BTreeSet<FieldId>,
 ) -> Result<(), ExecError> {
     let token = node_measures_token(&plan.nodes[node.0 as usize]);
+    let measured_start = if token && call.is_measurement() {
+        let Some(start) = frame.region().start().0.checked_add(*offset) else {
+            let site = node_site(plan, node, 0);
+            return Err(fail(
+                call,
+                &site,
+                Code::ArithmeticOverflow,
+                Some(BitOffset(*offset)),
+            ));
+        };
+        Some(start)
+    } else {
+        None
+    };
+    let token_slot = measured_start.map(|start| {
+        (
+            call.begin_measured_token(MeasuredTokenKind::Node, u64::from(node.0)),
+            start,
+        )
+    });
     if token && call.is_emission() {
         let site = node_site(plan, node, 0);
-        if let Err(diagnostic) = call.charge_emission_token(site, BitOffset(*offset)) {
+        let Some(start) = call.replay_measured_token(MeasuredTokenKind::Node, u64::from(node.0))
+        else {
+            return Err(fail(
+                call,
+                &site,
+                Code::InternalInvariantViolation,
+                Some(BitOffset(*offset)),
+            ));
+        };
+        if let Err(diagnostic) = call.charge_emission_token(site, BitOffset(start)) {
             let budget = call.budget();
             return Err(exec_error(&diagnostic, budget));
         }
@@ -5687,6 +5716,9 @@ fn encode_node<'p, 'root>(
         if let Err(diagnostic) = call.acquire_measured_token(site) {
             let budget = call.budget();
             return Err(exec_error(&diagnostic, budget));
+        }
+        if let Some((slot, start)) = token_slot {
+            call.complete_measured_token(slot, start);
         }
     }
     Ok(())
@@ -7000,12 +7032,32 @@ fn encode_node_inner<'p, 'root>(
             let mut member_offset = start;
             for member in members {
                 let member_site = field_site(plan, member, next_event(event));
-                if call.is_emission()
-                    && let Err(diagnostic) =
-                        call.charge_emission_token(member_site, BitOffset(member_offset))
-                {
-                    let budget = call.budget();
-                    return Err(exec_error(&diagnostic, budget));
+                let member_slot = if call.is_measurement() {
+                    Some(call.begin_measured_token(
+                        MeasuredTokenKind::AtomicMember,
+                        u64::from(member.field.0),
+                    ))
+                } else {
+                    None
+                };
+                if call.is_emission() {
+                    let Some(measured_start) = call.replay_measured_token(
+                        MeasuredTokenKind::AtomicMember,
+                        u64::from(member.field.0),
+                    ) else {
+                        return Err(fail(
+                            call,
+                            &member_site,
+                            Code::InternalInvariantViolation,
+                            Some(BitOffset(member_offset)),
+                        ));
+                    };
+                    if let Err(diagnostic) =
+                        call.charge_emission_token(member_site, BitOffset(measured_start))
+                    {
+                        let budget = call.budget();
+                        return Err(exec_error(&diagnostic, budget));
+                    }
                 }
                 let Some(value) = values.get(&member.field) else {
                     return Err(fail(
@@ -7035,6 +7087,20 @@ fn encode_node_inner<'p, 'root>(
                 {
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
+                }
+                if call.is_measurement() {
+                    let Some(measured_start) = frame.region().start().0.checked_add(member_offset)
+                    else {
+                        return Err(fail(
+                            call,
+                            &member_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(member_offset)),
+                        ));
+                    };
+                    if let Some(slot) = member_slot {
+                        call.complete_measured_token(slot, measured_start);
+                    }
                 }
                 word = word.checked_shl(member.width as u32).ok_or_else(|| {
                     fail(
@@ -7191,11 +7257,38 @@ fn encode_node_inner<'p, 'root>(
                 }
                 return Ok(());
             }
-            if call.is_emission()
-                && let Err(diagnostic) = call.charge_emission_token(site, BitOffset(start))
-            {
-                let budget = call.budget();
-                return Err(exec_error(&diagnostic, budget));
+            let measured_start = if call.is_measurement() {
+                let Some(measured_start) = frame.region().start().0.checked_add(start) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::ArithmeticOverflow,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                Some((
+                    call.begin_measured_token(MeasuredTokenKind::Node, u64::from(node.0)),
+                    measured_start,
+                ))
+            } else {
+                None
+            };
+            if call.is_emission() {
+                let Some(measured_start) =
+                    call.replay_measured_token(MeasuredTokenKind::Node, u64::from(node.0))
+                else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                if let Err(diagnostic) = call.charge_emission_token(site, BitOffset(measured_start))
+                {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
             }
             if let Some(at) = spec.at_bit {
                 let assertion_site = field_site(plan, spec, next_event(event));
@@ -7237,6 +7330,11 @@ fn encode_node_inner<'p, 'root>(
             {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
+            }
+            if call.is_measurement()
+                && let Some((slot, measured_start)) = measured_start
+            {
+                call.complete_measured_token(slot, measured_start);
             }
             let scalar = Scalar {
                 width: spec.width,
