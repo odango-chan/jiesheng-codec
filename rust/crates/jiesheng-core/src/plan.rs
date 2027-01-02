@@ -706,6 +706,44 @@ fn lower_enum_mapping(
     Ok((enum_id, values))
 }
 
+fn has_delegate_option(source: &crate::descriptor::FieldDescriptor) -> bool {
+    codec_options(&source.options.decoded)
+        .any(|option| option_suffix(&option.extension) == "DELEGATE")
+}
+
+fn delegate_option_name(
+    artifact: &str,
+    budget: Budget,
+    source: &crate::descriptor::FieldDescriptor,
+    full_name: &str,
+) -> Result<Option<String>, DescriptorError> {
+    let mut delegate = None;
+    for option in codec_options(&source.options.decoded) {
+        if option_suffix(&option.extension) != "DELEGATE" {
+            continue;
+        }
+        let DecodedValue::String(value) = &option.value else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("{full_name}.DELEGATE"),
+            ));
+        };
+        if delegate.replace(value.clone()).is_some() {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("{full_name}.DELEGATE"),
+            ));
+        }
+    }
+    Ok(delegate)
+}
+
 fn lower_primitive(
     artifact: &str,
     budget: Budget,
@@ -764,6 +802,7 @@ fn lower_primitive(
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
+            "DELEGATE" => {}
             "BITS" => {
                 if let DecodedValue::Uint32(value) = option.value {
                     width = Some(u64::from(value));
@@ -4336,6 +4375,44 @@ fn lower_table_arm(
             contract_field.full_name.clone(),
         ));
     }
+    if let Some(delegate) =
+        delegate_option_name(artifact, budget, source, &contract_field.full_name)?
+    {
+        if spec.constraint.is_some()
+            || spec.byte_order != ByteOrder::Big
+            || spec.bit_order != BitOrder::MsbFirst
+            || spec.width == 0
+            || spec.width % 8 != 0
+            || !matches!(
+                spec.primitive,
+                PrimitiveType::Unsigned | PrimitiveType::Signed
+            )
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.DELEGATE", contract_field.full_name),
+            ));
+        }
+        return Ok(TableArmSpec::Message {
+            field: contract_field.id,
+            name: contract_field.full_name.clone(),
+            width: spec.width,
+            body: Box::new(CheckedNode::Delegate {
+                field: contract_field.id,
+                name: contract_field.full_name.clone(),
+                delegate,
+                value_type: DelegateValueType::Scalar {
+                    primitive: spec.primitive,
+                    width: spec.width,
+                },
+                input_bits: spec.width,
+            }),
+            plan_node: None,
+        });
+    }
     Ok(TableArmSpec::Scalar(spec))
 }
 
@@ -5110,6 +5187,15 @@ fn lower_inline_choice(
             .retain(|option| option_suffix(&option.extension) != "CASE");
         let (spec, group_bits) =
             lower_primitive(artifact, budget, contract, &field, &arm_source, false)?;
+        if has_delegate_option(&arm_source) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.DELEGATE", contract_field.full_name),
+            ));
+        }
         if group_bits.is_some()
             || spec.at_bit.is_some()
             || spec.byte_order != ByteOrder::Big
@@ -5324,6 +5410,9 @@ fn build_match_targets(
             child_contract.fields.iter().zip(&child_source.fields)
         {
             if child_field.kind == FieldKind::Message {
+                continue;
+            }
+            if has_delegate_option(child_source_field) {
                 continue;
             }
             let Ok((spec, None)) = lower_primitive(
@@ -9615,6 +9704,15 @@ fn lower_sequence(
                 source_field,
                 true,
             )?;
+            if has_delegate_option(source_field) {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{}.DELEGATE", contract_field.full_name),
+                ));
+            }
             if group_bits.is_some() {
                 return Err(plan_error(
                     artifact,
@@ -10074,6 +10172,44 @@ fn lower_sequence(
             source_field,
             false,
         )?;
+        if let Some(delegate) =
+            delegate_option_name(artifact, budget, source_field, &contract_field.full_name)?
+        {
+            if group.is_some()
+                || group_bits.is_some()
+                || spec.constraint.is_some()
+                || spec.at_bit.is_some()
+                || spec.byte_order != ByteOrder::Big
+                || spec.bit_order != BitOrder::MsbFirst
+                || spec.width == 0
+                || spec.width % 8 != 0
+                || !matches!(
+                    spec.primitive,
+                    PrimitiveType::Unsigned | PrimitiveType::Signed
+                )
+            {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    format!("{}.DELEGATE", contract_field.full_name),
+                ));
+            }
+            record_unconditional_scalar(&mut scalar_fields, &mut presence_fields, &spec);
+            children.push(CheckedNode::Delegate {
+                field: contract_field.id,
+                name: contract_field.full_name.clone(),
+                delegate,
+                value_type: DelegateValueType::Scalar {
+                    primitive: spec.primitive,
+                    width: spec.width,
+                },
+                input_bits: spec.width,
+            });
+            field_index += 1;
+            continue;
+        }
         if let Some((members, total, target)) = group.as_mut() {
             if group_bits.is_some()
                 || spec.byte_order != ByteOrder::Big

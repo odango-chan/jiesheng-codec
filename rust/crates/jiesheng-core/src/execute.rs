@@ -2682,6 +2682,23 @@ fn delegate_value_matches(value_type: DelegateValueType, value: &Value) -> bool 
             Value::Bytes(bytes)
                 if u64::try_from(bytes.len()).ok() == Some(length)
         ),
+        DelegateValueType::Scalar { primitive, width } => match primitive {
+            PrimitiveType::Unsigned => matches!(
+                value,
+                Value::UInt {
+                    width: actual,
+                    ..
+                } if u64::from(*actual) == width
+            ),
+            PrimitiveType::Signed => matches!(
+                value,
+                Value::SInt {
+                    width: actual,
+                    ..
+                } if u64::from(*actual) == width
+            ),
+            _ => false,
+        },
     }
 }
 
@@ -2841,21 +2858,7 @@ fn encode_delegate_node<'p, 'root>(
             Some(BitOffset(*offset)),
         ));
     };
-    let value_matches = match value_type {
-        DelegateValueType::Message(message_id) => matches!(
-            value,
-            Value::Message {
-                message_id: actual,
-                ..
-            } if *actual == message_id
-        ),
-        DelegateValueType::Bytes { length } => matches!(
-            value,
-            Value::Bytes(bytes)
-                if u64::try_from(bytes.len()).ok() == Some(length)
-        ),
-    };
-    if !value_matches {
+    if !delegate_value_matches(value_type, value) {
         return Err(fail(
             call,
             &site,

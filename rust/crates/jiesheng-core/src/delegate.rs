@@ -13,7 +13,13 @@ use std::collections::BTreeMap;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DelegateValueType {
     Message(MessageId),
-    Bytes { length: u64 },
+    Bytes {
+        length: u64,
+    },
+    Scalar {
+        primitive: crate::ir::PrimitiveType,
+        width: u64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

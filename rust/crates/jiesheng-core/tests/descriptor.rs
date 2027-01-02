@@ -23627,3 +23627,157 @@ message Outer {
     assert_eq!(error.code, Code::ContradictoryOption);
     assert_eq!(error.path, "pdelb.Outer.payload.DELEGATE.TYPE");
 }
+
+struct UnsignedScalarDelegateHost {
+    decoded: u64,
+    wrong_type: bool,
+    calls: usize,
+}
+
+impl DelegateHost for UnsignedScalarDelegateHost {
+    fn invoke(
+        &mut self,
+        _binding: &DelegateBinding,
+        request: DelegateRequest<'_>,
+    ) -> DelegateReply {
+        self.calls += 1;
+        let usage = DelegateUsage::Verified {
+            steps: 2,
+            allocated_bytes: 0,
+            peak_bytes: 0,
+        };
+        match request {
+            DelegateRequest::Decode { input } => DelegateReply {
+                outcome: DelegateOutcome::Decoded {
+                    value: if self.wrong_type {
+                        Value::sint(16, 1).unwrap()
+                    } else {
+                        Value::uint(16, self.decoded).unwrap()
+                    },
+                    consumed_octets: input.len() as u64,
+                },
+                usage,
+            },
+            DelegateRequest::Encode { value } => {
+                let inner = match value {
+                    Value::UInt { value, .. } => *value,
+                    _ => 0,
+                };
+                DelegateReply {
+                    outcome: DelegateOutcome::Encoded {
+                        bytes: vec![(inner >> 8) as u8, inner as u8],
+                    },
+                    usage,
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn c10_fixed_scalar_delegate_round_trip_and_rejects_wrong_type() {
+    let source = r#"syntax = "proto3";
+package pdels;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdels.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 payload = 1 [
+    (codec.BITS) = 16,
+    (codec.DELEGATE) = "rev7"
+  ];
+}
+"#;
+    let bytes = compile_authoring(source);
+    let descriptor = read_descriptor(
+        "scalar-delegate.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    )
+    .unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let outer = contract.message("pdels.Outer").unwrap();
+    let payload = outer.fields[0].id;
+    let binding = DelegateBinding {
+        name: "rev7".to_string(),
+        version: "1".to_string(),
+        value_type: DelegateValueType::Scalar {
+            primitive: PrimitiveType::Unsigned,
+            width: 16,
+        },
+        input_bits: 16,
+        error_map: BTreeMap::from([(7u32, Code::InvalidStructuredValue)]),
+        transaction: DelegateTransaction::Pure,
+        retention: DelegateRetention::Owned,
+        limits: DelegateLimits::new()
+            .with(Dimension::EvaluationSteps, 3)
+            .with(Dimension::PeakLiveBytes, 2),
+    };
+    let bindings = delegate_bindings(binding);
+    let plan = PlanStore::default()
+        .load_with_delegates(
+            "scalar-delegate.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &bindings,
+        )
+        .unwrap();
+    let limits = roomy_call(bytes.len());
+    let mut host = UnsignedScalarDelegateHost {
+        decoded: 42,
+        wrong_type: false,
+        calls: 0,
+    };
+    let decoded = decode_plan_with_delegate(&plan, &[0x00, 0x2A], limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    assert_eq!(host.calls, 1);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(payload),
+        Some(&Presence::Present(Value::uint(16, 42).unwrap()))
+    );
+
+    host.calls = 0;
+    let mut input = EncodeInput::new();
+    input.insert(payload, Value::uint(16, 43).unwrap());
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x2B]);
+    assert_eq!(host.calls, 1);
+
+    host.calls = 0;
+    host.wrong_type = true;
+    let error = decode_plan_with_delegate(&plan, &[0x00, 0x2A], limits, &mut host).unwrap_err();
+    assert_eq!(error.code, Code::DelegateContractViolation);
+    assert_eq!(host.calls, 1);
+
+    let mismatch = DelegateBinding {
+        name: "rev7".to_string(),
+        version: "1".to_string(),
+        value_type: DelegateValueType::Scalar {
+            primitive: PrimitiveType::Signed,
+            width: 16,
+        },
+        input_bits: 16,
+        error_map: BTreeMap::from([(7u32, Code::InvalidStructuredValue)]),
+        transaction: DelegateTransaction::Pure,
+        retention: DelegateRetention::Owned,
+        limits: DelegateLimits::new()
+            .with(Dimension::EvaluationSteps, 3)
+            .with(Dimension::PeakLiveBytes, 2),
+    };
+    let error = PlanStore::default()
+        .load_with_delegates(
+            "scalar-delegate-mismatch.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(mismatch),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
+    assert_eq!(error.path, "pdels.Outer.payload.DELEGATE.TYPE");
+}
