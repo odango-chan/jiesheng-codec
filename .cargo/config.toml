@@ -1,0 +1,4 @@
+[env]
+# Deep Schema recursion and long repeated paths execute on test threads.
+# Keep the same 16 MiB stack already used explicitly by the deepest tests.
+RUST_MIN_STACK = "16777216"

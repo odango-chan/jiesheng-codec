@@ -21601,7 +21601,10 @@ message B {
 
 #[test]
 fn c8_scoped_duplicate_instances_isolate_lists_through_single_wrapper() {
-    let source = r#"syntax = "proto3";
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let source = r#"syntax = "proto3";
 package pc8l;
 import "core/options.proto";
 option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pc8l.Outer" };
@@ -21622,92 +21625,96 @@ message Item {
   ];
 }
 "#;
-    let (bytes, plan) = authoring_plan(source);
-    let wrapper = plan.contract.message("pc8l.Wrapper").unwrap();
-    let item = plan.contract.message("pc8l.Item").unwrap();
-    let (first, second) = (wrapper.fields[0].id, wrapper.fields[1].id);
-    let values = item.fields[0].id;
-    let limits = roomy_call(bytes.len());
-    let repeated = |items: Vec<Value>| {
-        Presence::Present(Value::Repeated {
-            field: values,
-            items,
+            let (bytes, plan) = authoring_plan(source);
+            let wrapper = plan.contract.message("pc8l.Wrapper").unwrap();
+            let item = plan.contract.message("pc8l.Item").unwrap();
+            let (first, second) = (wrapper.fields[0].id, wrapper.fields[1].id);
+            let values = item.fields[0].id;
+            let limits = roomy_call(bytes.len());
+            let repeated = |items: Vec<Value>| {
+                Presence::Present(Value::Repeated {
+                    field: values,
+                    items,
+                })
+            };
+
+            let wire = [0x07, 0x02, 0x01, 0x11, 0x03, 0x02, 0x22, 0x33];
+            let decoded = decode_plan(&plan, &wire, limits).unwrap();
+            assert_eq!(decoded.end, BitOffset(64));
+            let Value::Message { fields, .. } = &decoded.value else {
+                panic!("message expected");
+            };
+            let Some(Presence::Present(Value::Message {
+                fields: first_fields,
+                ..
+            })) = fields.get(first)
+            else {
+                panic!("first scoped instance expected");
+            };
+            let Some(Presence::Present(Value::Message {
+                fields: second_fields,
+                ..
+            })) = fields.get(second)
+            else {
+                panic!("second scoped instance expected");
+            };
+            assert_eq!(
+                first_fields.get(values),
+                Some(&repeated(vec![Value::uint(8, 0x11).unwrap()]))
+            );
+            assert_eq!(
+                second_fields.get(values),
+                Some(&repeated(vec![
+                    Value::uint(8, 0x22).unwrap(),
+                    Value::uint(8, 0x33).unwrap()
+                ]))
+            );
+
+            let mut first_fields = FieldMap::default();
+            first_fields.insert(values, repeated(vec![Value::uint(8, 0x11).unwrap()]));
+            let mut second_fields = FieldMap::default();
+            second_fields.insert(
+                values,
+                repeated(vec![
+                    Value::uint(8, 0x22).unwrap(),
+                    Value::uint(8, 0x33).unwrap(),
+                ]),
+            );
+            let mut input = EncodeInput::new();
+            input.insert(
+                first,
+                Value::Message {
+                    message_id: item.id,
+                    fields: first_fields,
+                },
+            );
+            input.insert(
+                second,
+                Value::Message {
+                    message_id: item.id,
+                    fields: second_fields,
+                },
+            );
+            let encoded = encode_plan(&plan, &input, limits).unwrap();
+            assert_eq!(encoded.bytes, wire);
+
+            let empty_wire = [0x06, 0x01, 0x00, 0x03, 0x02, 0x22, 0x33];
+            let decoded = decode_plan(&plan, &empty_wire, limits).unwrap();
+            let Value::Message { fields, .. } = &decoded.value else {
+                panic!("message expected");
+            };
+            let Some(Presence::Present(Value::Message {
+                fields: first_fields,
+                ..
+            })) = fields.get(first)
+            else {
+                panic!("first scoped instance expected");
+            };
+            assert_eq!(first_fields.get(values), Some(&repeated(Vec::new())));
         })
-    };
-
-    let wire = [0x07, 0x02, 0x01, 0x11, 0x03, 0x02, 0x22, 0x33];
-    let decoded = decode_plan(&plan, &wire, limits).unwrap();
-    assert_eq!(decoded.end, BitOffset(64));
-    let Value::Message { fields, .. } = &decoded.value else {
-        panic!("message expected");
-    };
-    let Some(Presence::Present(Value::Message {
-        fields: first_fields,
-        ..
-    })) = fields.get(first)
-    else {
-        panic!("first scoped instance expected");
-    };
-    let Some(Presence::Present(Value::Message {
-        fields: second_fields,
-        ..
-    })) = fields.get(second)
-    else {
-        panic!("second scoped instance expected");
-    };
-    assert_eq!(
-        first_fields.get(values),
-        Some(&repeated(vec![Value::uint(8, 0x11).unwrap()]))
-    );
-    assert_eq!(
-        second_fields.get(values),
-        Some(&repeated(vec![
-            Value::uint(8, 0x22).unwrap(),
-            Value::uint(8, 0x33).unwrap()
-        ]))
-    );
-
-    let mut first_fields = FieldMap::default();
-    first_fields.insert(values, repeated(vec![Value::uint(8, 0x11).unwrap()]));
-    let mut second_fields = FieldMap::default();
-    second_fields.insert(
-        values,
-        repeated(vec![
-            Value::uint(8, 0x22).unwrap(),
-            Value::uint(8, 0x33).unwrap(),
-        ]),
-    );
-    let mut input = EncodeInput::new();
-    input.insert(
-        first,
-        Value::Message {
-            message_id: item.id,
-            fields: first_fields,
-        },
-    );
-    input.insert(
-        second,
-        Value::Message {
-            message_id: item.id,
-            fields: second_fields,
-        },
-    );
-    let encoded = encode_plan(&plan, &input, limits).unwrap();
-    assert_eq!(encoded.bytes, wire);
-
-    let empty_wire = [0x06, 0x01, 0x00, 0x03, 0x02, 0x22, 0x33];
-    let decoded = decode_plan(&plan, &empty_wire, limits).unwrap();
-    let Value::Message { fields, .. } = &decoded.value else {
-        panic!("message expected");
-    };
-    let Some(Presence::Present(Value::Message {
-        fields: first_fields,
-        ..
-    })) = fields.get(first)
-    else {
-        panic!("first scoped instance expected");
-    };
-    assert_eq!(first_fields.get(values), Some(&repeated(Vec::new())));
+        .unwrap()
+        .join()
+        .unwrap();
 }
 
 #[test]
@@ -22710,4 +22717,415 @@ message Beta {
     input.insert(items_field, Value::repeated(items_field, Vec::new()));
     let encoded = encode_plan(&plan, &input, limits).unwrap();
     assert_eq!(encoded.bytes, vec![0x00, 0xFF]);
+}
+
+#[test]
+fn c6_table_limit_first_skips_excess_physical_occurrences_per_list() {
+    let source = r#"syntax = "proto3";
+package plim;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".plim.Body"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "alpha" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "beta" KEY: 2 MEMBER: 3 FRAME: { PREFIX_BITS: 8 }
+           LIMIT: 1 FIRST: true SKIP_ON_RANGE: "beta.value" }
+    ROW: { ID: "alias" KEY: 3 MEMBER: 3 FRAME: { PREFIX_BITS: 8 }
+           LIMIT: 1 FIRST: true RECEIVE_ONLY: true SKIP_ON_RANGE: "beta.value" }
+    ROW: { ID: "other" OTHERWISE: true ACTION: SKIP FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Body {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 8 }
+  ];
+  uint32 end = 2 [(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_VALUE = 255];
+}
+message Item {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    bytes alpha = 2 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 0 MAX: 4 }];
+    Beta beta = 3;
+  }
+}
+message Beta {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_RANGE = { MAX: 7 }];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let body = plan.contract.message("plim.Body").unwrap();
+    let item = plan.contract.message("plim.Item").unwrap();
+    let beta = plan.contract.message("plim.Beta").unwrap();
+    let (items_field, end_field) = (body.fields[0].id, body.fields[1].id);
+    let alpha_field = item.fields[0].id;
+    let beta_value = beta.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_alpha = |value: u8| {
+        let mut fields = FieldMap::default();
+        fields.insert(alpha_field, Presence::Present(Value::Bytes(vec![value])));
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+    let make_beta = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            beta_value,
+            Presence::Present(Value::uint(8, value).unwrap()),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let wire = [
+        0x04, 0x01, 0x01, 0x41, 0x02, 0x01, 0x05, 0x03, 0x01, 0x06, 0xEE, 0x01, 0xF0, 0xFF,
+    ];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(112));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(items_field),
+        Some(&Presence::Present(Value::repeated(
+            items_field,
+            vec![make_alpha(0x41), make_beta(5)]
+        )))
+    );
+    assert_eq!(
+        fields.get(end_field),
+        Some(&Presence::Present(Value::uint(8, 255).unwrap()))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(end_field, Value::uint(8, 255).unwrap());
+    input.insert(
+        items_field,
+        Value::repeated(items_field, vec![make_alpha(0x41), make_beta(5)]),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(
+        encoded.bytes,
+        vec![0x02, 0x01, 0x01, 0x41, 0x02, 0x01, 0x05, 0xFF]
+    );
+
+    let range_skip = [
+        0x04, 0x01, 0x01, 0x41, 0x02, 0x01, 0x08, 0x03, 0x01, 0x06, 0xEE, 0x01, 0xF0, 0xFF,
+    ];
+    let decoded = decode_plan(&plan, &range_skip, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(items_field),
+        Some(&Presence::Present(Value::repeated(
+            items_field,
+            vec![make_alpha(0x41)]
+        )))
+    );
+
+    let mut excess = EncodeInput::new();
+    excess.insert(end_field, Value::uint(8, 255).unwrap());
+    excess.insert(
+        items_field,
+        Value::repeated(
+            items_field,
+            vec![make_alpha(0x41), make_beta(5), make_beta(6)],
+        ),
+    );
+    let error = encode_plan(&plan, &excess, limits).unwrap_err();
+    assert_eq!(error.code, Code::ExcessOccurrence);
+}
+
+#[test]
+fn c6_table_skip_on_check_recovers_only_the_declared_exit_failure() {
+    let source = r#"syntax = "proto3";
+package pskip;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".pskip.Body"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "alpha" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "pair" KEY: 4 MEMBER: 4 FRAME: { PREFIX_BITS: 8 }
+           SKIP_ON_CHECK: "equal" }
+    ROW: { ID: "other" OTHERWISE: true ACTION: SKIP FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Body {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 8 }
+  ];
+  uint32 end = 2 [(codec.BITS) = 8, (codec.INTEGER).UNSIGNED_VALUE = 255];
+}
+message Item {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    bytes alpha = 2 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 0 MAX: 4 }];
+    Pair pair = 4;
+  }
+}
+message Pair {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = { ID: "equal" TEST_EXPR: {
+    OP: EQ ARG: { REF: "a" } ARG: { REF: "b" }
+  }};
+  uint32 a = 1 [(codec.BITS) = 8];
+  uint32 b = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let body = plan.contract.message("pskip.Body").unwrap();
+    let item = plan.contract.message("pskip.Item").unwrap();
+    let pair = plan.contract.message("pskip.Pair").unwrap();
+    let (items_field, end_field) = (body.fields[0].id, body.fields[1].id);
+    let alpha_field = item.fields[0].id;
+    let (pair_a, pair_b) = (pair.fields[0].id, pair.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    let make_alpha = |value: u8| {
+        let mut fields = FieldMap::default();
+        fields.insert(alpha_field, Presence::Present(Value::Bytes(vec![value])));
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+    let make_pair = |a: u64, b: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(pair_a, Presence::Present(Value::uint(8, a).unwrap()));
+        fields.insert(pair_b, Presence::Present(Value::uint(8, b).unwrap()));
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let unequal_pair = [0x02, 0x04, 0x02, 0x01, 0x02, 0x01, 0x01, 0x41, 0xFF];
+    let decoded = decode_plan(&plan, &unequal_pair, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(items_field),
+        Some(&Presence::Present(Value::repeated(
+            items_field,
+            vec![make_alpha(0x41)]
+        )))
+    );
+
+    let equal_pair = [0x02, 0x04, 0x02, 0x01, 0x01, 0x01, 0x01, 0x41, 0xFF];
+    let decoded = decode_plan(&plan, &equal_pair, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    let Some(Presence::Present(Value::Repeated { items, .. })) = fields.get(items_field) else {
+        panic!("list expected");
+    };
+    assert_eq!(items.len(), 2);
+    let Value::Message {
+        fields: pair_item, ..
+    } = &items[0]
+    else {
+        panic!("pair item expected");
+    };
+    assert_eq!(
+        pair_item.get(pair_a),
+        Some(&Presence::Present(Value::uint(8, 1).unwrap()))
+    );
+    assert_eq!(
+        pair_item.get(pair_b),
+        Some(&Presence::Present(Value::uint(8, 1).unwrap()))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(end_field, Value::uint(8, 255).unwrap());
+    input.insert(
+        items_field,
+        Value::repeated(items_field, vec![make_alpha(0x41), make_pair(1, 2)]),
+    );
+    let error = encode_plan(&plan, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidConditionState);
+}
+
+#[test]
+fn packet_joint_decode_projects_to_independent_send_vector() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let source = fs::read_to_string(
+                repo_root().join("tests/fixtures/language/layered/packet.proto"),
+            )
+            .unwrap();
+            let bytes = compile_authoring(&source);
+            let plan = PlanStore::default()
+                .load(
+                    "packet.pb",
+                    &bytes,
+                    roomy_limits(bytes.len()),
+                    DescriptorLimits::default(),
+                )
+                .unwrap();
+            let packet = plan.contract.message("demo.Packet").unwrap();
+            let body_message = plan.contract.message("demo.Body").unwrap();
+            let item = plan.contract.message("demo.Item").unwrap();
+            let beta = plan.contract.message("demo.Beta").unwrap();
+            let field_id = |message: &jiesheng_core::contract::ContractMessage, name: &str| {
+                message
+                    .fields
+                    .iter()
+                    .find(|field| field.name == name)
+                    .unwrap()
+                    .id
+            };
+            let kind = field_id(packet, "kind");
+            let flags = field_id(packet, "flags");
+            let extra = field_id(packet, "extra");
+            let echo = field_id(packet, "echo");
+            let items = field_id(body_message, "items");
+            let end = field_id(body_message, "end");
+            let alpha = field_id(item, "alpha");
+            let beta_value = field_id(beta, "value");
+            let limits = roomy_call(bytes.len());
+
+            let wire = [
+                0xA3, 0x00, 0x0E, 0x04, 0x01, 0x01, 0x41, 0x02, 0x01, 0x00, 0x03, 0x01, 0x06, 0xEE,
+                0x01, 0xF0, 0xFF, 0x05,
+            ];
+            let decoded = decode_plan(&plan, &wire, limits).unwrap();
+            assert_eq!(decoded.end, BitOffset(144));
+            let Value::Message { fields, .. } = &decoded.value else {
+                panic!("Packet message expected");
+            };
+            assert_eq!(
+                fields.get(kind),
+                Some(&Presence::Present(Value::uint(3, 5).unwrap()))
+            );
+            assert_eq!(
+                fields.get(flags),
+                Some(&Presence::Present(Value::uint(5, 3).unwrap()))
+            );
+            assert_eq!(
+                fields.get(extra),
+                Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+            );
+            assert_eq!(
+                fields.get(echo),
+                Some(&Presence::Present(Value::uint(8, 5).unwrap()))
+            );
+            assert_eq!(
+                fields.get(end),
+                Some(&Presence::Present(Value::uint(8, 255).unwrap()))
+            );
+            let Some(Presence::Present(Value::Repeated {
+                items: decoded_items,
+                ..
+            })) = fields.get(items)
+            else {
+                panic!("Body items expected");
+            };
+            assert_eq!(decoded_items.len(), 2);
+            let Value::Message {
+                fields: first_fields,
+                ..
+            } = &decoded_items[0]
+            else {
+                panic!("first kept item expected");
+            };
+            assert_eq!(
+                first_fields.get(alpha),
+                Some(&Presence::Present(Value::Bytes(vec![0x41])))
+            );
+            let Value::Message {
+                fields: second_fields,
+                ..
+            } = &decoded_items[1]
+            else {
+                panic!("second kept item expected");
+            };
+            assert_eq!(
+                second_fields.get(beta_value),
+                Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+            );
+
+            let mut input = EncodeInput::new();
+            for (id, presence) in fields.iter() {
+                if let Presence::Present(value) = presence {
+                    input.insert(*id, value.clone());
+                }
+            }
+            let encoded = encode_plan(&plan, &input, limits).unwrap();
+            assert_eq!(
+                encoded.bytes,
+                vec![
+                    0xA3, 0x00, 0x08, 0x02, 0x01, 0x01, 0x41, 0x02, 0x01, 0x00, 0xFF, 0x05
+                ]
+            );
+            assert!(
+                decoded_items[0].clone()
+                    == Value::Message {
+                        message_id: item.id,
+                        fields: first_fields.clone(),
+                    }
+            );
+
+            let make_beta = |value: u64| {
+                let mut beta_fields = FieldMap::default();
+                beta_fields.insert(
+                    beta_value,
+                    Presence::Present(Value::uint(8, value).unwrap()),
+                );
+                Value::Message {
+                    message_id: item.id,
+                    fields: beta_fields,
+                }
+            };
+            let alpha_item = Value::Message {
+                message_id: item.id,
+                fields: first_fields.clone(),
+            };
+            let mut duplicate = EncodeInput::new();
+            for (id, presence) in fields.iter() {
+                if let Presence::Present(value) = presence {
+                    duplicate.insert(*id, value.clone());
+                }
+            }
+            duplicate.insert(
+                items,
+                Value::repeated(items, vec![alpha_item, make_beta(0), make_beta(6)]),
+            );
+            let error = encode_plan(&plan, &duplicate, limits).unwrap_err();
+            assert_eq!(error.code, Code::ExcessOccurrence);
+
+            let mut bad_beta = wire;
+            bad_beta[9] = 0x08;
+            let decoded = decode_plan(&plan, &bad_beta, limits).unwrap();
+            let Value::Message { fields, .. } = &decoded.value else {
+                panic!("Packet message expected");
+            };
+            let Some(Presence::Present(Value::Repeated {
+                items: decoded_items,
+                ..
+            })) = fields.get(items)
+            else {
+                panic!("Body items expected");
+            };
+            assert_eq!(decoded_items.len(), 1);
+
+            let mut bad_echo = wire;
+            bad_echo[17] = 0x04;
+            let error = decode_plan(&plan, &bad_echo, limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }

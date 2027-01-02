@@ -2527,6 +2527,10 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
             unsupported: false,
             denied: false,
             frame_prefix_bits: None,
+            limit: None,
+            first: false,
+            skip_on_range_path: None,
+            skip_on_check_paths: Vec::new(),
         }];
         for alternate in &field.component.alternate_iei {
             if alternate
@@ -2550,6 +2554,10 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
                 unsupported: false,
                 denied: false,
                 frame_prefix_bits: None,
+                limit: None,
+                first: false,
+                skip_on_range_path: None,
+                skip_on_check_paths: Vec::new(),
             });
         }
         rows.push(TableChoiceArm {
@@ -2564,6 +2572,10 @@ pub fn lower_root(contract: &SourceContract, root: &str) -> Result<CheckedNode, 
             unsupported: false,
             denied: false,
             frame_prefix_bits: None,
+            limit: None,
+            first: false,
+            skip_on_range_path: None,
+            skip_on_check_paths: Vec::new(),
         });
         children.push(CheckedNode::TableChoice(TableChoiceSpec {
             selectors: Vec::new(),

@@ -45,6 +45,10 @@ struct TableRowSpec {
     unsupported: bool,
     denied: bool,
     frame_prefix_bits: Option<u64>,
+    limit: Option<u64>,
+    first: bool,
+    skip_on_range: Option<String>,
+    skip_on_check: Vec<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -61,6 +65,10 @@ struct RawTableRow {
     unsupported: bool,
     denied: bool,
     frame_prefix_bits: Option<u64>,
+    limit: Option<u64>,
+    first: bool,
+    skip_on_range: Option<String>,
+    skip_on_check: Vec<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -3145,6 +3153,10 @@ fn parse_table_row(
     let mut masks = Vec::new();
     let mut priority = None;
     let mut frame_prefix_bits = None;
+    let mut limit = None;
+    let mut first = false;
+    let mut skip_on_range = None;
+    let mut skip_on_check = Vec::new();
     for field in fields {
         match field.name.as_str() {
             "ID" => match &field.value {
@@ -3250,6 +3262,81 @@ fn parse_table_row(
                         Phase::Lower,
                         Code::InvalidSource,
                         format!("profile.SET.{table_name}.ROW.PRIORITY"),
+                    ));
+                }
+            },
+            "LIMIT" => match field.value {
+                DecodedValue::Uint64(value) => limit = Some(value),
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.LIMIT"),
+                    ));
+                }
+            },
+            "FIRST" => match field.value {
+                DecodedValue::Bool(value) => first = value,
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.FIRST"),
+                    ));
+                }
+            },
+            "SKIP_ON_RANGE" => match &field.value {
+                DecodedValue::String(value) if skip_on_range.is_none() && !value.is_empty() => {
+                    skip_on_range = Some(value.clone());
+                }
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.SKIP_ON_RANGE"),
+                    ));
+                }
+            },
+            "SKIP_ON_CHECK" => match &field.value {
+                DecodedValue::String(value) if !value.is_empty() => {
+                    skip_on_check.push(value.clone());
+                }
+                DecodedValue::List(values) => {
+                    for value in values {
+                        let DecodedValue::String(value) = value else {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("profile.SET.{table_name}.ROW.SKIP_ON_CHECK"),
+                            ));
+                        };
+                        if value.is_empty() {
+                            return Err(plan_error(
+                                artifact,
+                                budget,
+                                Phase::Lower,
+                                Code::InvalidSource,
+                                format!("profile.SET.{table_name}.ROW.SKIP_ON_CHECK"),
+                            ));
+                        }
+                        skip_on_check.push(value.clone());
+                    }
+                }
+                _ => {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("profile.SET.{table_name}.ROW.SKIP_ON_CHECK"),
                     ));
                 }
             },
@@ -3440,6 +3527,46 @@ fn parse_table_row(
             }
         }
     }
+    if first && limit.is_none() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{table_name}.ROW.FIRST"),
+        ));
+    }
+    if (first || limit.is_some()) && member.is_none() {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{table_name}.ROW.LIMIT"),
+        ));
+    }
+    if (skip_on_range.is_some() || !skip_on_check.is_empty())
+        && (member.is_none() || frame_prefix_bits.is_none())
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("profile.SET.{table_name}.ROW.SKIP_ON_RANGE"),
+        ));
+    }
+    for (index, check) in skip_on_check.iter().enumerate() {
+        if skip_on_check[..index].iter().any(|other| other == check) {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::InvalidSource,
+                format!("profile.SET.{table_name}.ROW.SKIP_ON_CHECK"),
+            ));
+        }
+    }
     Ok(RawTableRow {
         id,
         keys,
@@ -3453,6 +3580,10 @@ fn parse_table_row(
         unsupported: action == 4,
         denied: action == 3,
         frame_prefix_bits,
+        limit,
+        first,
+        skip_on_range,
+        skip_on_check,
     })
 }
 
@@ -3579,6 +3710,10 @@ fn parse_profile_table(
                 unsupported: row.unsupported,
                 denied: row.denied,
                 frame_prefix_bits: row.frame_prefix_bits,
+                limit: row.limit,
+                first: row.first,
+                skip_on_range: row.skip_on_range,
+                skip_on_check: row.skip_on_check,
             });
             continue;
         }
@@ -3642,6 +3777,10 @@ fn parse_profile_table(
             unsupported: row.unsupported,
             denied: row.denied,
             frame_prefix_bits: row.frame_prefix_bits,
+            limit: row.limit,
+            first: row.first,
+            skip_on_range: row.skip_on_range,
+            skip_on_check: row.skip_on_check,
         });
     }
     let mut rows = packed_rows;
@@ -4118,6 +4257,58 @@ fn lower_table_arm(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn fixed_message_arm_details(arm: &TableArmSpec) -> Option<(&str, &[ExitCheck])> {
+    let TableArmSpec::Message { body, .. } = arm else {
+        return None;
+    };
+    let CheckedNode::MessageCall {
+        full_name,
+        body: inner,
+        ..
+    } = body.as_ref()
+    else {
+        return None;
+    };
+    let CheckedNode::Sequence { checks, .. } = inner.as_ref() else {
+        return None;
+    };
+    Some((full_name.as_str(), checks))
+}
+
+fn resolve_skip_on_range(
+    arm: &TableArmSpec,
+    path: &str,
+    contract: &SourceContract,
+) -> Option<String> {
+    let (member, tail) = path.split_once('.')?;
+    if member.is_empty() || tail.is_empty() || tail.contains('.') {
+        return None;
+    }
+    if arm.name().rsplit('.').next() != Some(member) {
+        return None;
+    }
+    let (child_name, _) = fixed_message_arm_details(arm)?;
+    let message = contract.message(child_name)?;
+    let field = message.fields.iter().find(|field| field.name == tail)?;
+    if !matches!(
+        field.kind,
+        FieldKind::Int64
+            | FieldKind::Uint64
+            | FieldKind::Int32
+            | FieldKind::Bool
+            | FieldKind::Uint32
+            | FieldKind::Enum
+            | FieldKind::Sfixed32
+            | FieldKind::Sfixed64
+            | FieldKind::Sint32
+            | FieldKind::Sint64
+    ) {
+        return None;
+    }
+    Some(field.full_name.clone())
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn lower_table_choice(
     artifact: &str,
     budget: Budget,
@@ -4410,6 +4601,53 @@ fn lower_table_choice(
             Some(arm) => vec![arm.field()],
             None => Vec::new(),
         };
+        let skip_on_range_path = match &row.skip_on_range {
+            Some(path) => Some(
+                spec.as_ref()
+                    .and_then(|arm| resolve_skip_on_range(arm, path, contract))
+                    .ok_or_else(|| {
+                        plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            oneof.name.clone(),
+                        )
+                    })?,
+            ),
+            None => None,
+        };
+        let skip_on_check_paths = if row.skip_on_check.is_empty() {
+            Vec::new()
+        } else {
+            let Some((full_name, checks)) = spec.as_ref().and_then(fixed_message_arm_details)
+            else {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    oneof.name.clone(),
+                ));
+            };
+            let mut paths = Vec::with_capacity(row.skip_on_check.len());
+            for id in &row.skip_on_check {
+                if !checks.iter().any(|check| check.id == *id) {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnresolvedReference,
+                        format!(
+                            "{}.CHECK[{id}]",
+                            spec.as_ref().map(TableArmSpec::name).unwrap_or("")
+                        ),
+                    ));
+                }
+                paths.push(format!("{full_name}.CHECK[{id}]"));
+            }
+            paths
+        };
         rows.push(TableChoiceArm {
             case: row.case,
             row_id: row.id.clone(),
@@ -4422,12 +4660,62 @@ fn lower_table_choice(
             unsupported: row.unsupported,
             denied: row.denied,
             frame_prefix_bits: row.frame_prefix_bits,
+            limit: row.limit,
+            first: row.first,
+            skip_on_range_path,
+            skip_on_check_paths,
         });
     }
-    let value_rows = rows
+    if rows
         .iter()
-        .filter(|row| row.spec.is_some() && !(row.otherwise && row.receive_only))
-        .count();
+        .any(|row| row.first && row.spec.is_some() && row.frame_prefix_bits.is_none())
+    {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            oneof.name.clone(),
+        ));
+    }
+    let mut member_policies: BTreeMap<
+        crate::value::FieldId,
+        (Option<u64>, bool, Option<String>, Vec<String>),
+    > = BTreeMap::new();
+    for row in &rows {
+        let Some(arm) = &row.spec else {
+            continue;
+        };
+        let mut checks = row.skip_on_check_paths.clone();
+        checks.sort();
+        let policy = (row.limit, row.first, row.skip_on_range_path.clone(), checks);
+        if let Some(existing) = member_policies.get(&arm.field()) {
+            if *existing != policy {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    oneof.name.clone(),
+                ));
+            }
+        } else {
+            member_policies.insert(arm.field(), policy);
+        }
+    }
+    let mut value_fields = Vec::new();
+    for row in &rows {
+        let Some(spec) = &row.spec else {
+            continue;
+        };
+        if row.otherwise && row.receive_only {
+            continue;
+        }
+        if !value_fields.contains(&spec.field()) {
+            value_fields.push(spec.field());
+        }
+    }
+    let value_rows = value_fields.len();
     if arm_specs.len() != members.len() || (prefix_bits.is_some() && value_rows != members.len()) {
         return Err(plan_error(
             artifact,

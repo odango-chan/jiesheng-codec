@@ -304,6 +304,10 @@ pub struct TableChoiceArm {
     pub unsupported: bool,
     pub denied: bool,
     pub frame_prefix_bits: Option<u64>,
+    pub limit: Option<u64>,
+    pub first: bool,
+    pub skip_on_range_path: Option<String>,
+    pub skip_on_check_paths: Vec<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

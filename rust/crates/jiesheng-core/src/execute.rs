@@ -2045,6 +2045,16 @@ fn decode_table_variable_octets<'root, 'p>(
     }
 }
 
+fn table_row_skips_error(row: &crate::ir::TableChoiceArm, error: &ExecError) -> bool {
+    if let Some(path) = &row.skip_on_range_path
+        && error.code == Code::InvalidStructuredValue
+        && error.path == *path
+    {
+        return true;
+    }
+    error.code == Code::InvalidConditionState && row.skip_on_check_paths.contains(&error.path)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn decode_row_framed_variable_octets<'p, 'root>(
     plan: &'p ProfilePlan,
@@ -3906,7 +3916,33 @@ fn decode_node<'p, 'root>(
             if row.denied {
                 return Err(fail(call, &site, Code::InvalidStructuredValue, Some(start)));
             }
-            if row.skip {
+            let mut excess_skip = false;
+            if let Some(limit) = row.limit {
+                let Some(arm) = &row.spec else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    ));
+                };
+                let Some(rank) = call.row_occurrence_rank(arm.field()) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(start),
+                    ));
+                };
+                if rank > limit {
+                    if row.first {
+                        excess_skip = true;
+                    } else {
+                        return Err(fail(call, &site, Code::ExcessOccurrence, Some(start)));
+                    }
+                }
+            }
+            if row.skip || excess_skip {
                 let prefix_bits = row.frame_prefix_bits.ok_or_else(|| {
                     fail(call, &site, Code::InternalInvariantViolation, Some(start))
                 })?;
@@ -3935,15 +3971,20 @@ fn decode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
+                if call.row_policy_scope_active() {
+                    call.mark_row_skip();
+                }
                 return Ok(());
             }
             let Some(arm) = &row.spec else {
                 return Ok(());
             };
+            let mut row_skip_span = None;
             if let Some(frame_bits) = row.frame_prefix_bits {
                 let row_site =
                     ruled_site(plan, &spec.selector_name, &row.row_id, next_event(event));
                 let frame_start = call.cursor_pos();
+                let frame_cursor = call.cursor();
                 let octets = match call.read_bits(frame, row_site, frame_bits) {
                     Ok(octets) => octets,
                     Err(diagnostic) => {
@@ -3955,6 +3996,14 @@ fn decode_node<'p, 'root>(
                     let budget = call.budget();
                     return Err(exec_error(&diagnostic, budget));
                 }
+                let frame_bits = frame_bits
+                    .checked_add(octets.checked_mul(8).ok_or_else(|| {
+                        fail(call, &row_site, Code::ArithmeticOverflow, Some(frame_start))
+                    })?)
+                    .ok_or_else(|| {
+                        fail(call, &row_site, Code::ArithmeticOverflow, Some(frame_start))
+                    })?;
+                row_skip_span = Some((frame_cursor, frame_bits));
                 if matches!(
                     arm,
                     TableArmSpec::PrefixedOctets(_)
@@ -4141,6 +4190,35 @@ fn decode_node<'p, 'root>(
                         Some(start),
                     ));
                 };
+                if (row.skip_on_range_path.is_some() || !row.skip_on_check_paths.is_empty())
+                    && call.row_policy_scope_active()
+                {
+                    let had_frozen = call.frozen_error().is_some();
+                    let mut local = FieldMap::default();
+                    let result = decode_node(plan, NodeId(node), call, frame, event, &mut local);
+                    match result {
+                        Ok(()) => {
+                            for (field_id, presence) in local.iter() {
+                                fields.insert(*field_id, presence.clone());
+                            }
+                            return Ok(());
+                        }
+                        Err(error) if !had_frozen && table_row_skips_error(row, &error) => {
+                            let Some((frame_cursor, frame_bits)) = row_skip_span else {
+                                return Err(error);
+                            };
+                            call.recover_first_error(error.code, &error.path);
+                            call.restore_cursor(frame_cursor);
+                            if let Err(diagnostic) = call.skip_bits(frame, arm_site, frame_bits) {
+                                let budget = call.budget();
+                                return Err(exec_error(&diagnostic, budget));
+                            }
+                            call.mark_row_skip();
+                            return Ok(());
+                        }
+                        Err(error) => return Err(error),
+                    }
+                }
                 return decode_node(plan, NodeId(node), call, frame, event, fields);
             }
             let value = match arm {
@@ -4594,10 +4672,19 @@ fn decode_node<'p, 'root>(
                     ));
                 }
             };
-            if let Some(count) = remaining_items
+            if !matches!(
+                plan.nodes.get(body.0 as usize),
+                Some(PlanNode::TableChoice(_))
+            ) && let Some(count) = remaining_items
                 && size.is_some_and(|(min, max)| count < min || count > max)
             {
                 return Err(fail(call, &site, Code::InvalidCount, Some(start)));
+            }
+            if matches!(
+                plan.nodes.get(body.0 as usize),
+                Some(PlanNode::TableChoice(_))
+            ) {
+                call.push_row_policy_scope();
             }
             let mut items = Vec::new();
             loop {
@@ -4678,6 +4765,12 @@ fn decode_node<'p, 'root>(
                         Some(item_start),
                     ));
                 }
+                if call.take_row_skip() {
+                    if let Some(remaining_items) = &mut remaining_items {
+                        *remaining_items -= 1;
+                    }
+                    continue;
+                }
                 if matches!(
                     plan.nodes.get(body.0 as usize),
                     Some(PlanNode::Delegate { .. })
@@ -4715,6 +4808,12 @@ fn decode_node<'p, 'root>(
                 if let Some(remaining_items) = &mut remaining_items {
                     *remaining_items -= 1;
                 }
+            }
+            if matches!(
+                plan.nodes.get(body.0 as usize),
+                Some(PlanNode::TableChoice(_))
+            ) {
+                call.pop_row_policy_scope();
             }
             let count = items.len() as u64;
             if size.is_some_and(|(min, max)| count < min || count > max) {
@@ -6943,6 +7042,32 @@ fn encode_node<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
+            if let Some(limit) = row.limit {
+                let Some(arm) = &row.spec else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                let Some(rank) = call.row_occurrence_rank(arm.field()) else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                if rank > limit {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::ExcessOccurrence,
+                        Some(BitOffset(start)),
+                    ));
+                }
+            }
             if row.skip {
                 return Err(fail(
                     call,
@@ -8072,6 +8197,13 @@ fn encode_node<'p, 'root>(
                     ));
                 }
             }
+            if matches!(
+                plan.nodes.get(body.0 as usize),
+                Some(PlanNode::TableChoice(_))
+            ) {
+                call.push_row_policy_scope();
+            }
+            let mut item_consumed = BTreeSet::new();
             for item in items {
                 let Value::Message {
                     message_id,
@@ -8113,16 +8245,33 @@ fn encode_node<'p, 'root>(
                     }
                 }
                 let before = *offset;
-                encode_node(
-                    plan,
-                    *body,
-                    call,
-                    frame,
-                    event,
-                    offset,
-                    &item_values,
-                    consumed,
-                )?;
+                if matches!(
+                    plan.nodes.get(body.0 as usize),
+                    Some(PlanNode::TableChoice(_))
+                ) {
+                    item_consumed.clear();
+                    encode_node(
+                        plan,
+                        *body,
+                        call,
+                        frame,
+                        event,
+                        offset,
+                        &item_values,
+                        &mut item_consumed,
+                    )?;
+                } else {
+                    encode_node(
+                        plan,
+                        *body,
+                        call,
+                        frame,
+                        event,
+                        offset,
+                        &item_values,
+                        consumed,
+                    )?;
+                }
                 let written = offset.checked_sub(before).ok_or_else(|| {
                     fail(
                         call,
@@ -8156,6 +8305,12 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(before)),
                     ));
                 }
+            }
+            if matches!(
+                plan.nodes.get(body.0 as usize),
+                Some(PlanNode::TableChoice(_))
+            ) {
+                call.pop_row_policy_scope();
             }
             consumed.insert(*field);
             Ok(())

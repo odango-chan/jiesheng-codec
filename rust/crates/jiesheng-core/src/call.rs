@@ -19,7 +19,7 @@ use crate::budget::{
 };
 use crate::delegate::{DelegateBinding, DelegateHost, DelegateReply, DelegateRequest};
 use crate::error::{Code, Diagnostic, FirstError, Operation, Phase, Stage};
-use crate::value::{CheckedStore, FactEnvironment, ValueStore};
+use crate::value::{CheckedStore, FactEnvironment, FieldId, ValueStore};
 use crate::wire::{
     BitPos, Coord, Cursor, Fault, Frame, Octet, Region, Scalar, WireError, WriteMap,
 };
@@ -203,6 +203,8 @@ pub struct CallState<'root, 'ctx> {
     checked: CheckedStore,
     facts: FactEnvironment,
     committed: bool,
+    row_policy_scopes: Vec<std::collections::BTreeMap<FieldId, u64>>,
+    row_skip: bool,
 }
 
 impl<'root, 'ctx> CallState<'root, 'ctx> {
@@ -255,6 +257,8 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
             checked: CheckedStore::new(),
             facts: FactEnvironment::new(),
             committed: false,
+            row_policy_scopes: Vec::new(),
+            row_skip: false,
         })
     }
 
@@ -280,6 +284,34 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
 
     pub fn set_delegate_host(&mut self, host: &'ctx mut dyn DelegateHost) {
         self.delegate_host = Some(host);
+    }
+
+    pub fn push_row_policy_scope(&mut self) {
+        self.row_policy_scopes
+            .push(std::collections::BTreeMap::new());
+    }
+
+    pub fn pop_row_policy_scope(&mut self) {
+        self.row_policy_scopes.pop();
+    }
+
+    pub fn row_policy_scope_active(&self) -> bool {
+        !self.row_policy_scopes.is_empty()
+    }
+
+    pub fn row_occurrence_rank(&mut self, field: FieldId) -> Option<u64> {
+        let scope = self.row_policy_scopes.last_mut()?;
+        let count = scope.entry(field).or_insert(0);
+        *count = count.saturating_add(1);
+        Some(*count)
+    }
+
+    pub fn mark_row_skip(&mut self) {
+        self.row_skip = true;
+    }
+
+    pub fn take_row_skip(&mut self) -> bool {
+        std::mem::take(&mut self.row_skip)
     }
 
     pub fn delegate_precharge(&mut self, demand: Demand) -> Result<Reservation, BudgetFailure> {
@@ -314,6 +346,15 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
 
     pub fn frozen_error(&self) -> Option<&Diagnostic<'ctx>> {
         self.first.frozen()
+    }
+
+    pub fn recover_first_error(&mut self, code: Code, path: &str) {
+        if let Some(error) = self.first.frozen()
+            && error.code == code
+            && error.path == path
+        {
+            self.first = FirstError::new();
+        }
     }
 
     pub fn input_covered(&self, octet: u64) -> bool {
