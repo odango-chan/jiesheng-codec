@@ -36,6 +36,9 @@ def dump(mode):
             assert y.HasField(P) and y.PREFIX_BITS==0
         assert not c.SequenceOfOptions().HasField('COUNT')
         assert c.SequenceOfOptions(COUNT=c.Count()).HasField('COUNT')
+    for n in (4,6,8,16,24):
+        trial=c.SequenceOfOptions(COUNT=c.Count(PREFIX_BITS=n))
+        assert c.SequenceOfOptions.FromString(trial.SerializeToString()).COUNT.PREFIX_BITS==n
     samples = Counter()
     for mod in (api,ie):
         for m in mod.DESCRIPTOR.message_types_by_name.values():
@@ -74,6 +77,52 @@ def dump(mode):
                     getattr(obj,f.name).SetInParent()
                     assert cls.FromString(obj.SerializeToString()).HasField(f.name)
                     samples['conditional counts']+=1
+    # Observe value projections through both actual PB APIs. These
+    # fixtures exercise moved fields, zero-valued enum keys and empty
+    # present branches. Neither version stores a generated length value.
+    records=[]
+    def pb(x):
+        return type(x).FromString(x.SerializeToString())
+    for op in ('create','delete_rule','add_filters','replace_filters','delete_filters','modify_without_filters'):
+        for dqr in (False,True):
+            x=ie.QosRule()
+            x.qos_rule_identifier.value=7
+            body=x.contents if mode=='widths' else x
+            body.dqr.value=dqr
+            getattr(body,op).SetInParent()
+            y=pb(x)
+            v=y.contents if mode=='widths' else y
+            assert v.WhichOneof('operation')==op and v.dqr.HasField('value')
+            records.append([y.qos_rule_identifier.value,v.dqr.value,v.WhichOneof('operation')])
+    for num in (None,0,1,2,255):
+        x=ie.Non3gppDelayBudgetEntry()
+        x.qfi_present.value=num is not None
+        if num is not None:
+            if mode=='widths':
+                x.qfis.SetInParent()
+                rows=x.qfis.entries
+            else:
+                x.number_of_qfis.SetInParent()
+                rows=x.qfis
+            for i in range(num):
+                rows.add().qfi.value=(i%63)+1
+        y=pb(x)
+        present=y.HasField('qfis' if mode=='widths' else 'number_of_qfis')
+        assert present==y.qfi_present.value
+        records.append([present,[r.qfi.value for r in (y.qfis.entries if mode=='widths' else y.qfis)]])
+    for a1 in (False,True):
+        for a2 in (False,True):
+            x=ie.ExtendedCagInformationListEntry()
+            x.lci.value=a1
+            x.caili.value=a2
+            marks=('cag_ids','additional_info_items') if mode=='widths' else ('length_of_cag_id_list','length_of_additional_info_list')
+            for cond,key in zip((a1,a2),marks):
+                if cond:
+                    getattr(x,key).SetInParent()
+            y=pb(x)
+            assert [y.HasField(k) for k in marks]==[a1,a2]
+            records.append([y.lci.value,y.caili.value]+[y.HasField(k) for k in marks])
+    (here/'projected.json').write_text(json.dumps(records))
     print('Widths PB',mode,dict(samples),flush=True)
     (here/'pb.json').write_text(json.dumps(samples))
     (here/'snapshot.json').write_text(json.dumps(docs,sort_keys=True))
@@ -418,6 +467,94 @@ def shared():
         reject(width,p)
 
 
+
+def fragments():
+    # Directed fixtures for the changed boundaries. Guard selection is
+    # supplied by each vector. No such lookup belongs in a loader.
+    from itertools import product
+    def attr(name,slot,ext):
+        return opts(next(f for f in fields(B[name]) if f['name']==slot))[ext]
+    def check(legacy,current,unpack,expected):
+        assert legacy==current and unpack(current+b'\xde\xad',len(current)+2)==(expected,len(current))
+        for stop in range(len(current)):
+            reject(unpack,current+b'\xde\xad',stop)
+            hits['fragment cuts']+=1
+        hits['fragments']+=1
+
+    # Header nibble order and the first byte inside two compound bodies.
+    for owner in ('MappedEpsBearerContext','QosRule'):
+        n=width(attr(owner,'contents',M))
+        for header in range(256):
+            payload=bytes([header])+bytes((header&15)*2)
+            reference=b'\x01'+bytes([0,len(payload)])+payload
+            actual=b'\x01'+put(n,payload)
+            check(reference,actual,lambda raw,end:take(n,raw,end,1),payload)
+
+    # CAG: two independent guards, two byte lengths and nested item lengths.
+    outer=width(attr('ExtendedCagInformationListEntry','cag_ids',C))
+    other=width(attr('ExtendedCagInformationListEntry','additional_info_items',C))
+    item=width(attr('CagAdditionalInformation','entries',M))
+    for i,j in product((None,0,1,3),repeat=2):
+        ids=b'abcd'*(i or 0)
+        members=[bytes([v])*5 for v in range(j or 0)]
+        v=b''.join(b'\0\5'+x for x in members)
+        left=b'' if i is None else len(ids).to_bytes(2,'big')+ids
+        right=b'' if j is None else len(v).to_bytes(2,'big')+v
+        raw=(b'' if i is None else put(outer,ids))+(b'' if j is None else put(other,b''.join(put(item,x) for x in members)))
+        def read(buf,end):
+            a,b,at=None,None,0
+            if i is not None:
+                a,at=take(outer,buf,end)
+            if j is not None:
+                region,at=take(other,buf,end,at)
+                b,p=[],0
+                while p<len(region):
+                    x,p=take(item,region,len(region),p)
+                    b.append(x)
+            return (a,b),at
+        check(left+right,raw,read,(None if i is None else ids,None if j is None else members))
+    # L is mandatory even when the condition selects no V.
+    n=width(attr('CipheringDataSet','contents',M))
+    for k in (0,7,112):
+        v=bytes(range(k))
+        check(bytes([k])+v,put(n,v),lambda raw,end:take(n,raw,end),v)
+    # Conditional counts are list wrappers in five distinct use sites.
+    for owner,m in B.items():
+        for f in fields(m):
+            if typ(f) not in new_types or C not in opts(f):
+                continue
+            entries=fields(B[typ(f)])[0]
+            if 'COUNT' not in opts(entries).get(SEQ,{}):
+                continue
+            step=4 if typ(entries)=='PortRange' else 1
+            n=opts(entries)[SEQ]['COUNT'].get(P,8)
+            for num in (None,0,1,2,255):
+                body=bytes([1])*((num or 0)*step)
+                expected=b'' if num is None else bytes([num])+body
+                wire=b'' if num is None else (len(body)//step).to_bytes(n//8,'big')+body
+                def counted(buf,end):
+                    if num is None:
+                        return None,0
+                    valid(end>=1)
+                    count=buf[0]
+                    valid(count*step<=end-1)
+                    return (count,buf[1:1+count*step]),1+count*step
+                check(expected,wire,counted,None if num is None else (num,body))
+    # AP only gates the L, not necessarily the list. Both encodings are
+    # evaluated on an already assigned local region.
+    for k in (0,1,2,51):
+        body=b'abcde'*k
+        with_l=put(8,body)
+        assert take(8,with_l+b'!',len(with_l))==(body,len(with_l))
+        assert with_l!=body and body!=b'\0'
+        hits['SOR pairs']+=1
+    # Construct all combinations directly; a count is not a length.
+    for n in (4,6,8,16,24):
+        for count in (0,1,2,(1<<n)-1):
+            assert (int(format(count,'0%db'%n),2),len(format(count,'0%db'%n)))==(count,n)
+            hits['count endpoint controls']+=1
+    assert hits['fragments']==556
+
 def costs():
     costs={}
     for mode in ('converged','widths'):
@@ -429,11 +566,14 @@ def costs():
     return costs
 
 
+assert (out/'converged/projected.json').read_bytes()==(out/'widths/projected.json').read_bytes()
+hits['paired PB projections']=len(json.loads((out/'widths/projected.json').read_text()))
 sample_a,sample_b=[json.loads((out/d/'pb.json').read_text()) for d in ('converged','widths')]
 assert sample_b['conditional counts']-sample_a['conditional counts']==5
 normalize()
 project()
 shared()
+fragments()
 print('Widths comparison',dict(hits),flush=True)
 print('Widths costs',costs(),flush=True)
 for name,want in {'shared length':2,'choice length':4,'choice arms':34,'double length':1,
