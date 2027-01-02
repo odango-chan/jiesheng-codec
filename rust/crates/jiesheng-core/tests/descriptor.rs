@@ -25847,3 +25847,69 @@ message B {
     let encoded = encode_plan(&plan, &input, limits).unwrap();
     assert_eq!(encoded.bytes, vec![0x02, 0x03, 0xBB]);
 }
+
+#[test]
+fn c4_table_otherwise_message_arm_with_row_prefix_round_trips() {
+    let source = r#"syntax = "proto3";
+package pothmem;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pothmem.Outer"
+  SET: {
+    NAME: "msgs" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "b" OTHERWISE: true MEMBER: 3 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "msgs" KEY: { REF: "key" } };
+    ChildA a = 2 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }];
+    ChildB b = 3 [(codec.FRAME) = { FIXED: 16 UNIT: BITS }];
+  }
+}
+message ChildA { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 16]; }
+message ChildB { option (codec.SEQUENCE) = true; uint32 value = 1 [(codec.BITS) = 16]; }
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pothmem.Outer").unwrap();
+    let (key, a_value, b_value) = (
+        outer.fields[0].id,
+        plan.contract.message("pothmem.ChildA").unwrap().fields[0].id,
+        plan.contract.message("pothmem.ChildB").unwrap().fields[0].id,
+    );
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x02, 0xCC, 0xDD], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a_value),
+        Some(&Presence::Present(Value::uint(16, 0xCCDD).unwrap()))
+    );
+    assert_eq!(fields.get(b_value), None);
+
+    let decoded = decode_plan(&plan, &[0x03, 0x02, 0xAA, 0xBB], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b_value),
+        Some(&Presence::Present(Value::uint(16, 0xAABB).unwrap()))
+    );
+    assert_eq!(fields.get(a_value), None);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 3).unwrap());
+    input.insert(b_value, Value::uint(16, 0xAABB).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x02, 0xAA, 0xBB]);
+
+    let error = decode_plan(&plan, &[0x03, 0x03, 0xAA, 0xBB], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(8)));
+}
