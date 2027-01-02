@@ -2536,6 +2536,12 @@ fn encode_rest_octets<'p, 'root>(
             Some(BitOffset(*offset)),
         ));
     }
+    if call.is_measurement()
+        && let Err(diagnostic) = call.acquire_measured_payload(length, site)
+    {
+        let budget = call.budget();
+        return Err(exec_error(&diagnostic, budget));
+    }
     let body_bits = length.checked_mul(8).ok_or_else(|| {
         fail(
             call,
@@ -6467,6 +6473,12 @@ fn encode_node_inner<'p, 'root>(
                     Some(BitOffset(start.saturating_add(carrier.width))),
                 ));
             }
+            if call.is_measurement()
+                && let Err(diagnostic) = call.acquire_measured_payload(length, body_site)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
             let measured = body
                 .prefix_bits
                 .checked_div(8)
@@ -6849,6 +6861,12 @@ fn encode_node_inner<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
+            if call.is_measurement()
+                && let Err(diagnostic) = call.acquire_measured_payload(length, site)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
+            }
             if let Err(diagnostic) = call.charge_steps(site, 1) {
                 let budget = call.budget();
                 return Err(exec_error(&diagnostic, budget));
@@ -6922,6 +6940,12 @@ fn encode_node_inner<'p, 'root>(
                     Code::InvalidStructuredValue,
                     Some(BitOffset(start)),
                 ));
+            }
+            if call.is_measurement()
+                && let Err(diagnostic) = call.acquire_measured_payload(length, site)
+            {
+                let budget = call.budget();
+                return Err(exec_error(&diagnostic, budget));
             }
             if let Err(diagnostic) = call.charge_steps(site, 1) {
                 let budget = call.budget();
@@ -7992,6 +8016,29 @@ fn encode_node_inner<'p, 'root>(
                     Some(BitOffset(arm_start)),
                 ));
             };
+            if call.is_measurement() {
+                let payload = match &prepared {
+                    PreparedTableArm::PrefixedOctets { bytes, .. }
+                    | PreparedTableArm::LengthOctets { bytes, .. }
+                    | PreparedTableArm::RowBoundedOctets { bytes } => bytes.len(),
+                    _ => 0,
+                };
+                let payload = match u64::try_from(payload) {
+                    Ok(payload) => payload,
+                    Err(_) => {
+                        return Err(fail(
+                            call,
+                            &arm_site,
+                            Code::ArithmeticOverflow,
+                            Some(BitOffset(arm_start)),
+                        ));
+                    }
+                };
+                if let Err(diagnostic) = call.acquire_measured_payload(payload, arm_site) {
+                    let budget = call.budget();
+                    return Err(exec_error(&diagnostic, budget));
+                }
+            }
             let mut arm_bits = arm.width();
             match prepared {
                 PreparedTableArm::Scalar(raw) => {

@@ -26445,7 +26445,8 @@ fn packet_post_reservation_four_cuts_verify_atomic_emission() {
                 encode_plan(&plan, &input, l)
             };
             // The measured twelve-octet body plus its mask reserve 24 logical
-            // bytes after the 36-step paid measurement prefix.
+            // bytes after the 36-step paid measurement prefix. The retained
+            // one-octet alpha payload adds one live/cumulative logical byte.
             let full = encode_plan(&plan, &input, roomy_call(bytes.len())).unwrap();
             assert_eq!(
                 full.bytes,
@@ -26456,7 +26457,7 @@ fn packet_post_reservation_four_cuts_verify_atomic_emission() {
             assert_eq!(full.budget.usage().get(Dimension::OutputOctetsWritten), 12);
             assert_eq!(
                 full.budget.usage().get(Dimension::CumulativeAllocatedBytes),
-                4_224 + 16 * 64 + 24
+                4_224 + 16 * 64 + 24 + 1
             );
             assert_eq!(full.budget.usage().get(Dimension::EvaluationSteps), 137);
 
@@ -26604,4 +26605,54 @@ message B {
         .unwrap_err();
     assert_eq!(error.code, Code::ContradictoryOption);
     assert_eq!(error.path, "profile.DISPATCH.ENTRY[.pddalias.A]");
+}
+
+#[test]
+fn encode_measurement_retains_variable_payload_once_and_denies_atomically() {
+    let source = r#"syntax = "proto3";
+package pvarstor;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pvarstor.BytesBox" };
+message BytesBox {
+  option (codec.SEQUENCE) = true;
+  bytes payload = 1 [
+    (codec.OCTET_STRING).SIZE.RANGE = { MIN: 1 MAX: 4 },
+    (codec.FRAME) = { PREFIX_BITS: 8 }
+  ];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let message = plan.contract.message("pvarstor.BytesBox").unwrap();
+    let payload = message.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let mut input = EncodeInput::new();
+    input.insert(payload, Value::bytes_value(vec![0xAA, 0xBB]));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x02, 0xAA, 0xBB]);
+    assert_eq!(
+        encoded
+            .budget
+            .usage()
+            .get(Dimension::CumulativeAllocatedBytes),
+        4_224 + 2 * 64 + 2 + 6
+    );
+    assert_eq!(encoded.budget.live().get(Dimension::PeakLiveBytes), 0);
+    assert_eq!(
+        encoded.budget.high_water().get(Dimension::PeakLiveBytes),
+        4_224 + 2 * 64 + 2 + 6
+    );
+
+    let mut short = limits;
+    short.set(Dimension::CumulativeAllocatedBytes, 4_224 + 1);
+    let error = encode_plan(&plan, &input, short).unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::CumulativeAllocatedBytes));
+    assert_eq!(
+        error
+            .budget
+            .usage()
+            .get(Dimension::CumulativeAllocatedBytes),
+        4_224
+    );
+    assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
 }

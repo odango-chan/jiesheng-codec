@@ -876,6 +876,42 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         }
     }
 
+    /// Retain one variable measured payload at its actual byte length. The
+    /// payload is charged once in both cumulative allocation and live peak,
+    /// then held until root exit like the measured occurrence tokens.
+    pub fn acquire_measured_payload(
+        &mut self,
+        bytes: u64,
+        site: EventSite<'ctx>,
+    ) -> Result<(), Diagnostic<'ctx>> {
+        if bytes == 0 {
+            return Ok(());
+        }
+        self.begin(&site)?;
+        let bit = self.cursor.pos();
+        let demand = match Demand::ZERO
+            .add(Dimension::CumulativeAllocatedBytes, bytes)
+            .and_then(|demand| demand.add(Dimension::PeakLiveBytes, bytes))
+        {
+            Ok(demand) => demand,
+            Err(_) => {
+                return Err(self.record(&site, Code::ArithmeticOverflow, Some(bit), None));
+            }
+        };
+        let reservation = match self.budget.precharge(demand) {
+            Ok(reservation) => reservation,
+            Err(failure) => {
+                let (code, dimension) = budget_failure(failure);
+                return Err(self.record(&site, code, Some(bit), dimension));
+            }
+        };
+        if self.budget.settle(reservation, demand).is_err() {
+            return Err(self.record(&site, Code::InternalInvariantViolation, Some(bit), None));
+        }
+        self.retained_logical_bytes = self.retained_logical_bytes.saturating_add(bytes);
+        Ok(())
+    }
+
     /// Consume the next measured occurrence in traversal order and return its
     /// absolute measured start. A missing or mismatched record is an internal
     /// invariant failure, never a fresh position estimate.
