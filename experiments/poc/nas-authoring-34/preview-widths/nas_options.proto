@@ -12,7 +12,8 @@ enum NasIeFormat {
   TV = 3;     // type and value
   LV = 4;     // length and value
   TLV = 5;    // type, length and value
-  reserved 6, 7;
+  LV_E = 6;   // LV with a two-octet L
+  TLV_E = 7;  // TLV with a two-octet L
 }
 
 enum NasWireRole {

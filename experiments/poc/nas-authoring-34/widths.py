@@ -227,6 +227,50 @@ def info(owner,f,kind,n):
     hits[kind]+=1
 
 
+
+def preferred(opt):
+    fmt=opt.get('format')
+    if fmt in ('LV_E','TLV_E'):
+        # E itself supplies 16. The inherited default on an unset scalar
+        # must not override this, and a second width is not canonical.
+        valid(P not in opt and (fmt=='TLV_E')==('iei' in opt))
+        return {**opt,'format':fmt[:-2],P:16}
+    if fmt in ('LV','TLV'):
+        valid(P not in opt or opt[P] in (4,24))
+    width(opt)
+    return opt
+
+
+def preferred_sites():
+    for m in B.values():
+        for f in fields(m)+m.get('oneof_decl',[]):
+            for e in (M,C,O,SEQ,CH):
+                if e not in opts(f):
+                    continue
+                raw=opts(f)[e]
+                normalized=preferred(raw)
+                fmt=raw.get('format')
+                if fmt in ('LV_E','TLV_E'):
+                    info(m['name'],f,'preferred '+fmt,16)
+                    # Independent tag plus two-byte length witnesses.
+                    tag=bytes([raw['iei']]) if fmt=='TLV_E' else b''
+                    for n in (0,1,255,256,65535):
+                        body=b'\x01'*n
+                        wire=tag+put(width(normalized),body)
+                        assert wire==tag+bytes(divmod(n,256))+body
+                        assert take(16,wire+b'!',len(wire)+1,len(tag))==(body,len(wire))
+                        reject(take,16,wire+b'!',len(wire)-1,len(tag))
+                        hits['E pairs']+=1
+                opts(f)[e]=normalized
+    assert hits['preferred TLV_E']==109 and hits['preferred LV_E']==49
+    for fmt in ('LV_E','TLV_E','LV','TLV'):
+        tag={'iei':0x78} if fmt.startswith('T') else {}
+        for n in (8,16):
+            reject(preferred,{'format':fmt,P:n,**tag})
+    reject(preferred,{'format':'TLV_E'})
+    reject(preferred,{'format':'LV_E','iei':0x78})
+    assert hits['E pairs']==790
+
 def normalize():
     # Convert only the baseline long-format names. The other pass
     # still checks the complete field including roles, labels and IEI.
@@ -570,6 +614,7 @@ assert (out/'converged/projected.json').read_bytes()==(out/'widths/projected.jso
 hits['paired PB projections']=len(json.loads((out/'widths/projected.json').read_text()))
 sample_a,sample_b=[json.loads((out/d/'pb.json').read_text()) for d in ('converged','widths')]
 assert sample_b['conditional counts']-sample_a['conditional counts']==5
+preferred_sites()
 normalize()
 project()
 shared()

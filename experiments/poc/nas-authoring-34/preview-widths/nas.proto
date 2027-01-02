@@ -27,7 +27,7 @@ message AuthenticationRequest {
   Abba abba = 7 [(M).format = LV];
   AuthenticationParameterRand authentication_parameter_rand = 8 [(O) = {iei: 0x21 format: TV}];
   AuthenticationParameterAutn authentication_parameter_autn = 9 [(O) = {iei: 0x20 format: TLV}];
-  EapMessage eap_message = 10 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 10 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
 }
 
 message AuthenticationResponse {
@@ -46,7 +46,7 @@ message AuthenticationResponse {
   Code4.SecurityHeaderType security_header_type = 3 [(M).format = V];
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   AuthenticationResponseParameter authentication_response_parameter = 5 [(O) = {iei: 0x2D format: TLV}];
-  EapMessage eap_message = 6 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 6 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
 }
 
 message AuthenticationResult {
@@ -66,7 +66,7 @@ message AuthenticationResult {
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   UInt4 spare_half_octet_2 = 5 [(M) = {format: V wire_role: SPARE}];
   NasKeySetIdentifier ng_ksi = 6 [(M).format = V];
-  EapMessage eap_message = 7 [(M) = {format: LV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 7 [(M) = {format: LV_E size: {range: {max: 1500}}}];
   Abba abba = 8 [(O) = {iei: 0x38 format: TLV}];
   Aun3DeviceSecurityKey aun3_device_security_key = 9 [(O) = {iei: 0x55 format: TLV}];
 }
@@ -105,7 +105,7 @@ message AuthenticationReject {
   UInt4 spare_half_octet = 2 [(M).format = V];
   Code4.SecurityHeaderType security_header_type = 3 [(M).format = V];
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
-  EapMessage eap_message = 5 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 5 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
 }
 
 message RegistrationRequest {
@@ -125,7 +125,7 @@ message RegistrationRequest {
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   NasKeySetIdentifier ng_ksi = 5 [(M).format = V];
   FiveGsRegistrationType five_gs_registration_type = 6 [(M).format = V];
-  FiveGsMobileIdentity five_gs_mobile_identity = 7 [(M) = {format: LV PREFIX_BITS: 16 size: {range: {min: 4}}}];
+  FiveGsMobileIdentity five_gs_mobile_identity = 7 [(M) = {format: LV_E size: {range: {min: 4}}}];
   NasKeySetIdentifier non_current_native_nas_key_set_identifier = 8 [
     (O) = {iei: 0x0C format: TV}
   ];
@@ -144,7 +144,7 @@ message RegistrationRequest {
   MicoIndication mico_indication = 16 [(O) = {iei: 0x0B format: TV}];
   UeStatus ue_status = 17 [(O) = {iei: 0x2B format: TLV}];
   FiveGsMobileIdentity additional_guti = 18 [
-    (O) = {iei: 0x77 format: TLV PREFIX_BITS: 16 size: {single_value: 11}},
+    (O) = {iei: 0x77 format: TLV_E size: {single_value: 11}},
     (CONSTRAINT) = {
       with_components: {present: {identity: {type_of_identity: 2 five_g_guti: {}}}}
     }
@@ -152,21 +152,21 @@ message RegistrationRequest {
   AllowedPduSessionStatus allowed_pdu_session_status = 19 [(O) = {iei: 0x25 format: TLV}];
   UeUsageSetting ue_usage_setting = 20 [(O) = {iei: 0x18 format: TLV}];
   FiveGsDrxParameters requested_drx_parameters = 21 [(O) = {iei: 0x51 format: TLV}];
-  EpsNasMessageContainer eps_nas_message_container = 22 [(O) = {iei: 0x70 format: TLV PREFIX_BITS: 16}];
+  EpsNasMessageContainer eps_nas_message_container = 22 [(O) = {iei: 0x70 format: TLV_E}];
   LadnIndication ladn_indication = 23 [
     (O) = {
       iei: 0x74
-      format: TLV PREFIX_BITS: 16
+      format: TLV_E
       sequence_of: {size: {range: {min: 0 max: 8}}}
     }
   ];
   PayloadContainerType payload_container_type = 24 [(O) = {iei: 0x08 format: TV}];
-  PayloadContainer payload_container = 25 [(O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}];
+  PayloadContainer payload_container = 25 [(O) = {iei: 0x7B format: TLV_E}];
   NetworkSlicingIndication network_slicing_indication = 26 [(O) = {iei: 0x09 format: TV}];
   FiveGsUpdateType five_gs_update_type = 27 [(O) = {iei: 0x53 format: TLV}];
   MobileStationClassmark2 mobile_station_classmark_2 = 28 [(O) = {iei: 0x41 format: TLV}];
   SupportedCodecList supported_codecs = 29 [(O) = {iei: 0x42 format: TLV}];
-  NasMessageContainer nas_message_container = 30 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
+  NasMessageContainer nas_message_container = 30 [(O) = {iei: 0x71 format: TLV_E}];
   EpsBearerContextStatus eps_bearer_context_status = 31 [(O) = {iei: 0x60 format: TLV}];
   ExtendedDrxParameters requested_extended_drx_parameters = 32 [(O) = {iei: 0x6E format: TLV}];
   GprsTimer3 t3324_value = 33 [(O) = {iei: 0x6A format: TLV}];
@@ -178,7 +178,7 @@ message RegistrationRequest {
   NbN1ModeDrxParameters requested_nb_n1_mode_drx_parameters = 39 [(O) = {iei: 0x30 format: TLV}];
   UeRequestType ue_request_type = 40 [(O) = {iei: 0x29 format: TLV}];
   PagingRestriction paging_restriction = 41 [(O) = {iei: 0x28 format: TLV}];
-  ServiceLevelAaContainer service_level_aa_container = 42 [(O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer service_level_aa_container = 42 [(O) = {iei: 0x72 format: TLV_E}];
   Nid nid = 43 [(O) = {iei: 0x32 format: TLV}];
   PlmnIdentity ue_determined_plmn_with_disaster_condition = 44 [(O) = {iei: 0x16 format: TLV}];
   PeipsAssistanceInformation requested_peips_assistance_information = 45 [(O) = {iei: 0x2A format: TLV}];
@@ -210,7 +210,7 @@ message RegistrationAccept {
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   FiveGsRegistrationResult five_gs_registration_result = 5 [(M).format = LV];
   FiveGsMobileIdentity five_g_guti = 6 [
-    (O) = {iei: 0x77 format: TLV PREFIX_BITS: 16 size: {single_value: 11}},
+    (O) = {iei: 0x77 format: TLV_E size: {single_value: 11}},
     (CONSTRAINT) = {
       with_components: {present: {identity: {type_of_identity: 2 five_g_guti: {}}}}
     }
@@ -224,12 +224,12 @@ message RegistrationAccept {
   PduSessionStatus pdu_session_status = 13 [(O) = {iei: 0x50 format: TLV}];
   PduSessionReactivationResult pdu_session_reactivation_result = 14 [(O) = {iei: 0x26 format: TLV}];
   PduSessionReactivationResultErrorCause pdu_session_reactivation_result_error_cause = 15 [
-    (O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x72 format: TLV_E}
   ];
   LadnInformation ladn_information = 16 [
     (O) = {
       iei: 0x79
-      format: TLV PREFIX_BITS: 16
+      format: TLV_E
       size: {range: {min: 10} }
       sequence_of: {size: {range: {min: 1 max: 8}}}
     }
@@ -241,12 +241,12 @@ message RegistrationAccept {
   GprsTimer2 non_3gpp_de_registration_timer_value = 21 [(O) = {iei: 0x5D format: TLV}];
   GprsTimer2 t3502_value = 22 [(O) = {iei: 0x16 format: TLV}];
   EmergencyNumberList emergency_number_list = 23 [(O) = {iei: 0x34 format: TLV}];
-  ExtendedEmergencyNumberList extended_emergency_number_list = 24 [(O) = {iei: 0x7A format: TLV PREFIX_BITS: 16}];
-  SorTransparentContainer sor_transparent_container = 25 [(O) = {iei: 0x73 format: TLV PREFIX_BITS: 16}];
-  EapMessage eap_message = 26 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  ExtendedEmergencyNumberList extended_emergency_number_list = 24 [(O) = {iei: 0x7A format: TLV_E}];
+  SorTransparentContainer sor_transparent_container = 25 [(O) = {iei: 0x73 format: TLV_E}];
+  EapMessage eap_message = 26 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
   NssaiInclusionMode nssai_inclusion_mode = 27 [(O) = {iei: 0x0A format: TV}];
   OperatorDefinedAccessCategoryDefinitions operator_defined_access_category_definitions = 28 [
-    (O) = {iei: 0x76 format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x76 format: TLV_E}
   ];
   FiveGsDrxParameters negotiated_drx_parameters = 29 [(O) = {iei: 0x51 format: TLV}];
   Non3gppNwProvidedPolicies non_3gpp_nw_policies = 30 [(O) = {iei: 0x0D format: TV value_bits: 4}];
@@ -263,24 +263,24 @@ message RegistrationAccept {
   CipheringKeyData ciphering_key_data = 39 [
     (O) = {
       iei: 0x74
-      format: TLV PREFIX_BITS: 16
+      format: TLV_E
       size: {range: {min: 31 max: 2672} }
       sequence_of: {size: {range: {max: 16}}}
     }
   ];
-  CagInformationList cag_information_list = 40 [(O) = {iei: 0x75 format: TLV PREFIX_BITS: 16}];
+  CagInformationList cag_information_list = 40 [(O) = {iei: 0x75 format: TLV_E}];
   Truncated5gSTmsiConfiguration truncated_five_g_s_tmsi_configuration = 41 [
     (O) = {iei: 0x1B format: TLV}
   ];
   WusAssistanceInformation negotiated_wus_assistance_information = 42 [(O) = {iei: 0x1C format: TLV}];
   NbN1ModeDrxParameters negotiated_nb_n1_mode_drx_parameters = 43 [(O) = {iei: 0x29 format: TLV}];
   ExtendedRejectedNssai extended_rejected_nssai = 44 [(O) = {iei: 0x68 format: TLV}];
-  ServiceLevelAaContainer service_level_aa_container = 45 [(O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer service_level_aa_container = 45 [(O) = {iei: 0x7B format: TLV_E}];
   PeipsAssistanceInformation negotiated_peips_assistance_information = 46 [
     (O) = {iei: 0x33 format: TLV}
   ];
   FiveGsAdditionalRequestResult five_gs_additional_request_result = 47 [(O) = {iei: 0x35 format: TLV}];
-  NssrgInformation nssrg_information = 48 [(O) = {iei: 0x70 format: TLV PREFIX_BITS: 16}];
+  NssrgInformation nssrg_information = 48 [(O) = {iei: 0x70 format: TLV_E}];
   RegistrationWaitRange disaster_roaming_wait_range = 49 [(O) = {iei: 0x14 format: TLV}];
   RegistrationWaitRange disaster_return_wait_range = 50 [(O) = {iei: 0x2C format: TLV}];
   ListOfPlmnsToBeUsedInDisasterCondition list_of_plmns_to_be_used_in_disaster_condition = 51 [
@@ -294,11 +294,11 @@ message RegistrationAccept {
       forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_regional_provision_of_service = 53 [
     (O) = {iei: 0x1E format: TLV}
   ];
-  ExtendedCagInformationList extended_cag_information_list = 54 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
-  NsagInformation nsag_information = 55 [(O) = {iei: 0x7C format: TLV PREFIX_BITS: 16}];
+  ExtendedCagInformationList extended_cag_information_list = 54 [(O) = {iei: 0x71 format: TLV_E}];
+  NsagInformation nsag_information = 55 [(O) = {iei: 0x7C format: TLV_E}];
   SnpnList equivalent_snpns = 56 [(O) = {iei: 0x3D format: TLV}];
   Nid nid = 57 [(O) = {iei: 0x32 format: TLV}];
-  Type6IeContainer registration_accept_type_6_ie_container = 58 [(O) = {iei: 0x7D format: TLV PREFIX_BITS: 16}];
+  Type6IeContainer registration_accept_type_6_ie_container = 58 [(O) = {iei: 0x7D format: TLV_E}];
   RanTimingSynchronization ran_timing_synchronization = 59 [(O) = {iei: 0x4B format: TLV}];
   AlternativeNssai alternative_nssai = 60 [(O) = {iei: 0x4C format: TLV}];
   GprsTimer3 discontinuous_coverage_maximum_time_offset = 61 [(O) = {iei: 0x4F format: TLV}];
@@ -331,7 +331,7 @@ message RegistrationComplete {
   Code4.SecurityHeaderType security_header_type = 3 [(M).format = V];
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   SorTransparentContainer sor_transparent_container = 5 [
-    (O) = {iei: 0x73 format: TLV PREFIX_BITS: 16 size: {range: {max: 17}}},
+    (O) = {iei: 0x73 format: TLV_E size: {range: {max: 17}}},
     (CONSTRAINT) = {
       with_components: {present: {sor: {sor_data_type: 1 acknowledgement_data: {}}}}
     }
@@ -356,12 +356,12 @@ message RegistrationReject {
   FiveGmmCause five_gmm_cause = 5 [(M).format = V];
   GprsTimer2 t3346_value = 6 [(O) = {iei: 0x5F format: TLV}];
   GprsTimer2 t3502_value = 7 [(O) = {iei: 0x16 format: TLV}];
-  EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
   RejectedNssai rejected_nssai = 9 [(O) = {iei: 0x69 format: TLV}];
-  CagInformationList cag_information_list = 10 [(O) = {iei: 0x75 format: TLV PREFIX_BITS: 16}];
+  CagInformationList cag_information_list = 10 [(O) = {iei: 0x75 format: TLV_E}];
   ExtendedRejectedNssai extended_rejected_nssai = 11 [(O) = {iei: 0x68 format: TLV}];
   RegistrationWaitRange disaster_return_wait_range = 12 [(O) = {iei: 0x2C format: TLV}];
-  ExtendedCagInformationList extended_cag_information_list = 13 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
+  ExtendedCagInformationList extended_cag_information_list = 13 [(O) = {iei: 0x71 format: TLV_E}];
   GprsTimer3 lower_bound_timer_value = 14 [(O) = {iei: 0x3A format: TLV}];
   FiveGsTrackingAreaIdentityList
       forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming = 15 [
@@ -412,7 +412,7 @@ message UlNasTransport {
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   UInt4 spare_half_octet_2 = 5 [(M) = {format: V wire_role: SPARE}];
   PayloadContainerType payload_container_type = 6 [(M).format = V];
-  PayloadContainer payload_container = 7 [(M) = {format: LV PREFIX_BITS: 16}];
+  PayloadContainer payload_container = 7 [(M).format = LV_E];
   PduSessionIdentity2 pdu_session_id = 8 [(C) = {iei: 0x12 format: TV}];
   PduSessionIdentity2 old_pdu_session_id = 9 [(O) = {iei: 0x59 format: TV}];
   RequestType request_type = 10 [(O) = {iei: 0x08 format: TV}];
@@ -447,7 +447,7 @@ message DlNasTransport {
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   UInt4 spare_half_octet_2 = 5 [(M) = {format: V wire_role: SPARE}];
   PayloadContainerType payload_container_type = 6 [(M).format = V];
-  PayloadContainer payload_container = 7 [(M) = {format: LV PREFIX_BITS: 16}];
+  PayloadContainer payload_container = 7 [(M).format = LV_E];
   PduSessionIdentity2 pdu_session_id = 8 [(C) = {iei: 0x12 format: TV}];
   AdditionalInformation additional_information = 9 [(O) = {iei: 0x24 format: TLV}];
   FiveGmmCause five_gmm_cause = 10 [(O) = {iei: 0x58 format: TV}];
@@ -472,9 +472,9 @@ message DeregistrationRequestUeOriginating {
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   NasKeySetIdentifier ng_ksi = 5 [(M).format = V];
   DeRegistrationType de_registration_type = 6 [(M).format = V];
-  FiveGsMobileIdentity five_gs_mobile_identity = 7 [(M) = {format: LV PREFIX_BITS: 16 size: {range: {min: 4}}}];
+  FiveGsMobileIdentity five_gs_mobile_identity = 7 [(M) = {format: LV_E size: {range: {min: 4}}}];
   UnavailabilityInformation unavailability_information = 8 [(O) = {iei: 0x3C format: TLV}];
-  NasMessageContainer nas_message_container = 9 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
+  NasMessageContainer nas_message_container = 9 [(O) = {iei: 0x71 format: TLV_E}];
 }
 
 message DeregistrationAcceptUeOriginating {
@@ -514,10 +514,10 @@ message DeregistrationRequestUeTerminated {
   FiveGmmCause five_gmm_cause = 7 [(O) = {iei: 0x58 format: TV}];
   GprsTimer2 t3346_value = 8 [(O) = {iei: 0x5F format: TLV}];
   RejectedNssai rejected_nssai = 9 [(O) = {iei: 0x6D format: TLV}];
-  CagInformationList cag_information_list = 10 [(O) = {iei: 0x75 format: TLV PREFIX_BITS: 16}];
+  CagInformationList cag_information_list = 10 [(O) = {iei: 0x75 format: TLV_E}];
   ExtendedRejectedNssai extended_rejected_nssai = 11 [(O) = {iei: 0x68 format: TLV}];
   RegistrationWaitRange disaster_return_wait_range = 12 [(O) = {iei: 0x2C format: TLV}];
-  ExtendedCagInformationList extended_cag_information_list = 13 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
+  ExtendedCagInformationList extended_cag_information_list = 13 [(O) = {iei: 0x71 format: TLV_E}];
   GprsTimer3 lower_bound_timer_value = 14 [(O) = {iei: 0x3A format: TLV}];
   FiveGsTrackingAreaIdentityList
       forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming = 15 [
@@ -583,7 +583,7 @@ message ServiceRequest {
   ServiceType service_type = 5 [(M).format = V];
   NasKeySetIdentifier ng_ksi = 6 [(M).format = V];
   FiveGsMobileIdentity five_g_s_tmsi = 7 [
-    (M) = {format: LV PREFIX_BITS: 16 size: {single_value: 7}},
+    (M) = {format: LV_E size: {single_value: 7}},
     (CONSTRAINT) = {
       with_components: {present: {identity: {type_of_identity: 4 five_g_s_tmsi: {}}}}
     }
@@ -591,7 +591,7 @@ message ServiceRequest {
   UplinkDataStatus uplink_data_status = 8 [(O) = {iei: 0x40 format: TLV}];
   PduSessionStatus pdu_session_status = 9 [(O) = {iei: 0x50 format: TLV}];
   AllowedPduSessionStatus allowed_pdu_session_status = 10 [(O) = {iei: 0x25 format: TLV}];
-  NasMessageContainer nas_message_container = 11 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
+  NasMessageContainer nas_message_container = 11 [(O) = {iei: 0x71 format: TLV_E}];
   UeRequestType ue_request_type = 12 [(O) = {iei: 0x29 format: TLV}];
   PagingRestriction paging_restriction = 13 [(O) = {iei: 0x28 format: TLV}];
 }
@@ -614,9 +614,9 @@ message ServiceAccept {
   PduSessionStatus pdu_session_status = 5 [(O) = {iei: 0x50 format: TLV}];
   PduSessionReactivationResult pdu_session_reactivation_result = 6 [(O) = {iei: 0x26 format: TLV}];
   PduSessionReactivationResultErrorCause pdu_session_reactivation_result_error_cause = 7 [
-    (O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x72 format: TLV_E}
   ];
-  EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
   GprsTimer2 t3448_value = 9 [(O) = {iei: 0x6B format: TLV}];
   FiveGsAdditionalRequestResult five_gs_additional_request_result = 10 [(O) = {iei: 0x34 format: TLV}];
   FiveGsTrackingAreaIdentityList
@@ -647,11 +647,11 @@ message ServiceReject {
   FiveGmmCause five_gmm_cause = 5 [(M).format = V];
   PduSessionStatus pdu_session_status = 6 [(O) = {iei: 0x50 format: TLV}];
   GprsTimer2 t3346_value = 7 [(O) = {iei: 0x5F format: TLV}];
-  EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
   GprsTimer2 t3448_value = 9 [(O) = {iei: 0x6B format: TLV}];
-  CagInformationList cag_information_list = 10 [(O) = {iei: 0x75 format: TLV PREFIX_BITS: 16}];
+  CagInformationList cag_information_list = 10 [(O) = {iei: 0x75 format: TLV_E}];
   RegistrationWaitRange disaster_return_wait_range = 11 [(O) = {iei: 0x2C format: TLV}];
-  ExtendedCagInformationList extended_cag_information_list = 12 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
+  ExtendedCagInformationList extended_cag_information_list = 12 [(O) = {iei: 0x71 format: TLV_E}];
   GprsTimer3 lower_bound_timer_value = 13 [(O) = {iei: 0x3A format: TLV}];
   FiveGsTrackingAreaIdentityList
       forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming = 14 [
@@ -701,7 +701,7 @@ message ConfigurationUpdateCommand {
     (O) = {iei: 0x0D format: TV}
   ];
   FiveGsMobileIdentity five_g_guti = 6 [
-    (O) = {iei: 0x77 format: TLV PREFIX_BITS: 16 size: {single_value: 11}},
+    (O) = {iei: 0x77 format: TLV_E size: {single_value: 11}},
     (CONSTRAINT) = {
       with_components: {present: {identity: {type_of_identity: 2 five_g_guti: {}}}}
     }
@@ -717,7 +717,7 @@ message ConfigurationUpdateCommand {
   LadnInformation ladn_information = 15 [
     (O) = {
       iei: 0x79
-      format: TLV PREFIX_BITS: 16
+      format: TLV_E
       sequence_of: {size: {range: {min: 0 max: 8}}}
     }
   ];
@@ -726,11 +726,11 @@ message ConfigurationUpdateCommand {
   Nssai configured_nssai = 18 [(O) = {iei: 0x31 format: TLV}];
   RejectedNssai rejected_nssai = 19 [(O) = {iei: 0x11 format: TLV}];
   OperatorDefinedAccessCategoryDefinitions operator_defined_access_category_definitions = 20 [
-    (O) = {iei: 0x76 format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x76 format: TLV_E}
   ];
   SmsIndication sms_indication = 21 [(O) = {iei: 0x0F format: TV}];
   GprsTimer3 t3447_value = 22 [(O) = {iei: 0x6C format: TLV}];
-  CagInformationList cag_information_list = 23 [(O) = {iei: 0x75 format: TLV PREFIX_BITS: 16}];
+  CagInformationList cag_information_list = 23 [(O) = {iei: 0x75 format: TLV_E}];
   UeRadioCapabilityId ue_radio_capability_id = 24 [(O) = {iei: 0x67 format: TLV}];
   UeRadioCapabilityIdDeletionIndication ue_radio_capability_id_deletion_indication = 25 [
     (O) = {iei: 0x0A format: TV}
@@ -743,27 +743,27 @@ message ConfigurationUpdateCommand {
     (O) = {iei: 0x0C format: TV}
   ];
   ExtendedRejectedNssai extended_rejected_nssai = 29 [(O) = {iei: 0x68 format: TLV}];
-  ServiceLevelAaContainer service_level_aa_container = 30 [(O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}];
-  NssrgInformation nssrg_information = 31 [(O) = {iei: 0x70 format: TLV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer service_level_aa_container = 30 [(O) = {iei: 0x72 format: TLV_E}];
+  NssrgInformation nssrg_information = 31 [(O) = {iei: 0x70 format: TLV_E}];
   RegistrationWaitRange disaster_roaming_wait_range = 32 [(O) = {iei: 0x14 format: TLV}];
   RegistrationWaitRange disaster_return_wait_range = 33 [(O) = {iei: 0x2C format: TLV}];
   ListOfPlmnsToBeUsedInDisasterCondition list_of_plmns_to_be_used_in_disaster_condition = 34 [
     (O) = {iei: 0x13 format: TLV}
   ];
-  ExtendedCagInformationList extended_cag_information_list = 35 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
+  ExtendedCagInformationList extended_cag_information_list = 35 [(O) = {iei: 0x71 format: TLV_E}];
   PeipsAssistanceInformation updated_peips_assistance_information = 36 [(O) = {iei: 0x1F format: TLV}];
-  NsagInformation nsag_information = 37 [(O) = {iei: 0x73 format: TLV PREFIX_BITS: 16}];
+  NsagInformation nsag_information = 37 [(O) = {iei: 0x73 format: TLV_E}];
   PriorityIndicator priority_indicator = 38 [(O) = {iei: 0x0E format: TV}];
   RanTimingSynchronization ran_timing_synchronization = 39 [(O) = {iei: 0x4B format: TLV}];
-  ExtendedLadnInformation extended_ladn_information = 40 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16}];
+  ExtendedLadnInformation extended_ladn_information = 40 [(O) = {iei: 0x78 format: TLV_E}];
   AlternativeNssai alternative_nssai = 41 [(O) = {iei: 0x4C format: TLV}];
   SnssaiLocationValidityInformation s_nssai_location_validity_information = 42 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
   SnssaiTimeValidityInformation s_nssai_time_validity_information = 43 [(O) = {iei: 0x5B format: TLV}];
   GprsTimer3 discontinuous_coverage_maximum_time_offset = 44 [(O) = {iei: 0x4F format: TLV}];
-  PartialNssai partially_allowed_nssai = 45 [(O) = {iei: 0x74 format: TLV PREFIX_BITS: 16}];
-  PartialNssai partially_rejected_nssai = 46 [(O) = {iei: 0x7A format: TLV PREFIX_BITS: 16}];
+  PartialNssai partially_allowed_nssai = 45 [(O) = {iei: 0x74 format: TLV_E}];
+  PartialNssai partially_rejected_nssai = 46 [(O) = {iei: 0x7A format: TLV_E}];
   FeatureAuthorizationIndication feature_authorization_indication = 47 [(O) = {iei: 0x5C format: TLV}];
   OnDemandNssai on_demand_nssai = 48 [(O) = {iei: 0x61 format: TLV}];
   AccessTechnologyUtilizationControl access_technology_utilization_control = 49 [
@@ -826,7 +826,7 @@ message IdentityResponse {
   UInt4 spare_half_octet = 2 [(M).format = V];
   Code4.SecurityHeaderType security_header_type = 3 [(M).format = V];
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
-  FiveGsMobileIdentity mobile_identity = 5 [(M) = {format: LV PREFIX_BITS: 16}];
+  FiveGsMobileIdentity mobile_identity = 5 [(M).format = LV_E];
 }
 
 message Notification {
@@ -890,7 +890,7 @@ message SecurityModeCommand {
   Additional5gSecurityInformation additional_five_g_security_information = 11 [
     (O) = {iei: 0x36 format: TLV}
   ];
-  EapMessage eap_message = 12 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 12 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
   Abba abba = 13 [(O) = {iei: 0x38 format: TLV}];
   S1UeSecurityCapability replayed_s1_ue_security_capabilities = 14 [(O) = {iei: 0x19 format: TLV}];
   Aun3DeviceSecurityKey aun3_device_security_key = 15 [(O) = {iei: 0x55 format: TLV}];
@@ -912,14 +912,14 @@ message SecurityModeComplete {
   Code4.SecurityHeaderType security_header_type = 3 [(M).format = V];
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   FiveGsMobileIdentity imeisv = 5 [
-    (O) = {iei: 0x77 format: TLV PREFIX_BITS: 16 size: {single_value: 9}},
+    (O) = {iei: 0x77 format: TLV_E size: {single_value: 9}},
     (CONSTRAINT) = {
       with_components: {present: {identity: {type_of_identity: 5 imei_or_imeisv: {}}}}
     }
   ];
-  NasMessageContainer nas_message_container = 6 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
+  NasMessageContainer nas_message_container = 6 [(O) = {iei: 0x71 format: TLV_E}];
   FiveGsMobileIdentity non_imeisv_pei = 7 [
-    (O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {min: 4}}},
+    (O) = {iei: 0x78 format: TLV_E size: {range: {min: 4}}},
     (CONSTRAINT) = {
       with_components: [
         {present: {identity: {type_of_identity: 6 mac_address: {}}}},
@@ -1002,14 +1002,14 @@ message ControlPlaneServiceRequest {
   ControlPlaneServiceType control_plane_service_type = 6 [(M).format = V];
   CiotSmallDataContainer ciot_small_data_container = 7 [(O) = {iei: 0x6F format: TLV}];
   PayloadContainerType payload_container_type = 8 [(O) = {iei: 0x08 format: TV}];
-  PayloadContainer payload_container = 9 [(O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}];
+  PayloadContainer payload_container = 9 [(O) = {iei: 0x7B format: TLV_E}];
   PduSessionIdentity2 pdu_session_id = 10 [(C) = {iei: 0x12 format: TV}];
   PduSessionStatus pdu_session_status = 11 [(O) = {iei: 0x50 format: TLV}];
   ReleaseAssistanceIndication release_assistance_indication = 12 [
     (O) = {iei: 0x0F format: TV value_bits: 4}
   ];
   UplinkDataStatus uplink_data_status = 13 [(O) = {iei: 0x40 format: TLV}];
-  NasMessageContainer nas_message_container = 14 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
+  NasMessageContainer nas_message_container = 14 [(O) = {iei: 0x71 format: TLV_E}];
   AdditionalInformation additional_information = 15 [(O) = {iei: 0x24 format: TLV}];
   AllowedPduSessionStatus allowed_pdu_session_status = 16 [(O) = {iei: 0x25 format: TLV}];
   UeRequestType ue_request_type = 17 [(O) = {iei: 0x29 format: TLV}];
@@ -1037,7 +1037,7 @@ message NetworkSliceSpecificAuthenticationCommand {
       with_components: {absent: {slice: {mapped_hplmn_sst: {} mapped_hplmn_sd: {}}}}
     }
   ];
-  EapMessage eap_message = 6 [(M) = {format: LV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 6 [(M) = {format: LV_E size: {range: {max: 1500}}}];
 }
 
 message NetworkSliceSpecificAuthenticationComplete {
@@ -1061,7 +1061,7 @@ message NetworkSliceSpecificAuthenticationComplete {
       with_components: {absent: {slice: {mapped_hplmn_sst: {} mapped_hplmn_sd: {}}}}
     }
   ];
-  EapMessage eap_message = 6 [(M) = {format: LV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 6 [(M) = {format: LV_E size: {range: {max: 1500}}}];
 }
 
 message NetworkSliceSpecificAuthenticationResult {
@@ -1085,7 +1085,7 @@ message NetworkSliceSpecificAuthenticationResult {
       with_components: {absent: {slice: {mapped_hplmn_sst: {} mapped_hplmn_sd: {}}}}
     }
   ];
-  EapMessage eap_message = 6 [(M) = {format: LV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 6 [(M) = {format: LV_E size: {range: {max: 1500}}}];
 }
 
 message RelayKeyRequest {
@@ -1123,8 +1123,8 @@ message RelayKeyAccept {
   Code4.SecurityHeaderType security_header_type = 3 [(M).format = V];
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   ProSeRelayTransactionIdentity prti = 5 [(M).format = V];
-  RelayKeyResponseParameters relay_key_response_parameters = 6 [(M) = {format: LV PREFIX_BITS: 16}];
-  EapMessage eap_message = 7 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  RelayKeyResponseParameters relay_key_response_parameters = 6 [(M).format = LV_E];
+  EapMessage eap_message = 7 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
 }
 
 message RelayKeyReject {
@@ -1143,7 +1143,7 @@ message RelayKeyReject {
   Code4.SecurityHeaderType security_header_type = 3 [(M).format = V];
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   ProSeRelayTransactionIdentity prti = 5 [(M).format = V];
-  EapMessage eap_message = 6 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 6 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
 }
 
 message RelayAuthenticationRequest {
@@ -1163,7 +1163,7 @@ message RelayAuthenticationRequest {
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   ProSeRelayTransactionIdentity prti = 5 [(M).format = V];
   EapMessage eap_message = 6 [
-    (M) = {format: LV PREFIX_BITS: 16 size: {range: {min: 5}}},
+    (M) = {format: LV_E size: {range: {min: 5}}},
     (CONSTRAINT) = {containing: {}}
   ];
 }
@@ -1184,7 +1184,7 @@ message RelayAuthenticationResponse {
   Code4.SecurityHeaderType security_header_type = 3 [(M).format = V];
   Code8.Nas5gmmMessageType message_type = 4 [(M).format = V];
   ProSeRelayTransactionIdentity prti = 5 [(M).format = V];
-  EapMessage eap_message = 6 [(M) = {format: LV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 6 [(M) = {format: LV_E size: {range: {max: 1500}}}];
 }
 
 message PduSessionModificationRequest {
@@ -1213,12 +1213,12 @@ message PduSessionModificationRequest {
   IntegrityProtectionMaximumDataRate integrity_protection_maximum_data_rate = 9 [
     (O) = {iei: 0x13 format: TV}
   ];
-  RequestedQosRules requested_qos_rules = 10 [(O) = {iei: 0x7A format: TLV PREFIX_BITS: 16}];
-  RequestedQosFlowDescriptions requested_qos_flow_descriptions = 11 [(O) = {iei: 0x79 format: TLV PREFIX_BITS: 16}];
+  RequestedQosRules requested_qos_rules = 10 [(O) = {iei: 0x7A format: TLV_E}];
+  RequestedQosFlowDescriptions requested_qos_flow_descriptions = 11 [(O) = {iei: 0x79 format: TLV_E}];
   MappedEpsBearerContexts mapped_eps_bearer_contexts = 12 [
     (O) = {
       iei: 0x75
-      format: TLV PREFIX_BITS: 16
+      format: TLV_E
       alternate_iei {
         iei: 0x7F
         iei_width_bits: 8
@@ -1227,10 +1227,10 @@ message PduSessionModificationRequest {
     }
   ];
   UplinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 13 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
   PortManagementInformationContainer port_management_information_container = 14 [
-    (O) = {iei: 0x74 format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x74 format: TLV_E}
   ];
   IpHeaderCompressionConfiguration ip_header_compression_configuration = 15 [
     (O) = {iei: 0x66 format: TLV}
@@ -1238,14 +1238,14 @@ message PduSessionModificationRequest {
   EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 16 [
     (O) = {iei: 0x1F format: TLV}
   ];
-  RequestedMbsContainer requested_mbs_container = 17 [(O) = {iei: 0x70 format: TLV PREFIX_BITS: 16}];
-  ServiceLevelAaContainer service_level_aa_container = 18 [(O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}];
+  RequestedMbsContainer requested_mbs_container = 17 [(O) = {iei: 0x70 format: TLV_E}];
+  ServiceLevelAaContainer service_level_aa_container = 18 [(O) = {iei: 0x72 format: TLV_E}];
   Non3gppDelayBudget non_3gpp_delay_budget = 19 [
-    (O) = {iei: 0x73 format: TLV PREFIX_BITS: 16},
+    (O) = {iei: 0x73 format: TLV_E},
     (CONSTRAINT) = {size: {range: {min: 5}}}
   ];
   UrspRuleEnforcementReports ursp_rule_enforcement_reports = 20 [(O) = {iei: 0x36 format: TLV}];
-  Non3gppDeviceInformation non_3gpp_device_information = 21 [(O) = {iei: 0x7C format: TLV PREFIX_BITS: 16}];
+  Non3gppDeviceInformation non_3gpp_device_information = 21 [(O) = {iei: 0x7C format: TLV_E}];
   UnknownInformationElements unknown_information_elements = 22 [
     (O) = {repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL decoder_only: true}
   ];
@@ -1278,7 +1278,7 @@ message PduSessionEstablishmentRequest {
   ];
   SmPduDnRequestContainer sm_pdu_dn_request_container = 11 [(O) = {iei: 0x39 format: TLV}];
   UplinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 12 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
   IpHeaderCompressionConfiguration ip_header_compression_configuration = 13 [
     (O) = {iei: 0x66 format: TLV}
@@ -1286,7 +1286,7 @@ message PduSessionEstablishmentRequest {
   DsTtEthernetPortMacAddress ds_tt_ethernet_port_mac_address = 14 [(O) = {iei: 0x6E format: TLV}];
   UeDsTtResidenceTime ue_ds_tt_residence_time = 15 [(O) = {iei: 0x6F format: TLV}];
   PortManagementInformationContainer port_management_information_container = 16 [
-    (O) = {iei: 0x74 format: TLV PREFIX_BITS: 16 size: {range: {min: 5}}}
+    (O) = {iei: 0x74 format: TLV_E size: {range: {min: 5}}}
   ];
   EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 17 [
     (O) = {iei: 0x1F format: TLV}
@@ -1302,8 +1302,8 @@ message PduSessionEstablishmentRequest {
       }
     }
   ];
-  ServiceLevelAaContainer service_level_aa_container = 19 [(O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}];
-  RequestedMbsContainer requested_mbs_container = 20 [(O) = {iei: 0x70 format: TLV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer service_level_aa_container = 19 [(O) = {iei: 0x72 format: TLV_E}];
+  RequestedMbsContainer requested_mbs_container = 20 [(O) = {iei: 0x70 format: TLV_E}];
   PduSessionPairId pdu_session_pair_id = 21 [(O) = {iei: 0x34 format: TLV}];
   Rsn rsn = 22 [(O) = {iei: 0x35 format: TLV}];
   UrspRuleEnforcementReports ursp_rule_enforcement_reports = 23 [(O) = {iei: 0x36 format: TLV}];
@@ -1326,7 +1326,7 @@ message PduSessionEstablishmentAccept {
   Code8.NasMessageType message_type = 4 [(M).format = V];
   SscMode selected_ssc_mode = 5 [(M).format = V];
   PduSessionType selected_pdu_session_type = 6 [(M).format = V];
-  RequestedQosRules authorized_qos_rules = 7 [(M) = {format: LV PREFIX_BITS: 16}];
+  RequestedQosRules authorized_qos_rules = 7 [(M).format = LV_E];
   SessionAmbr session_ambr = 8 [(M).format = LV];
   FiveGsmCause five_gsm_cause = 9 [(O) = {iei: 0x59 format: TV}];
   PduAddress pdu_address = 10 [(O) = {iei: 0x29 format: TLV}];
@@ -1335,16 +1335,16 @@ message PduSessionEstablishmentAccept {
   AlwaysOnPduSessionIndication always_on_pdu_session_indication = 13 [
     (O) = {iei: 0x08 format: TV}
   ];
-  MappedEpsBearerContexts mapped_eps_bearer_contexts = 14 [(O) = {iei: 0x75 format: TLV PREFIX_BITS: 16}];
-  EapMessage eap_message = 15 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
-  RequestedQosFlowDescriptions authorized_qos_flow_descriptions = 16 [(O) = {iei: 0x79 format: TLV PREFIX_BITS: 16}];
+  MappedEpsBearerContexts mapped_eps_bearer_contexts = 14 [(O) = {iei: 0x75 format: TLV_E}];
+  EapMessage eap_message = 15 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
+  RequestedQosFlowDescriptions authorized_qos_flow_descriptions = 16 [(O) = {iei: 0x79 format: TLV_E}];
   DownlinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 17 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
   Dnn dnn = 18 [(O) = {iei: 0x25 format: TLV}];
   FiveGsmNetworkFeatureSupport five_gsm_network_feature_support = 19 [(O) = {iei: 0x17 format: TLV}];
   ServingPlmnRateControl serving_plmn_rate_control = 20 [(O) = {iei: 0x18 format: TLV}];
-  AtsssContainer atsss_container = 21 [(O) = {iei: 0x77 format: TLV PREFIX_BITS: 16}];
+  AtsssContainer atsss_container = 21 [(O) = {iei: 0x77 format: TLV_E}];
   ControlPlaneOnlyIndication control_plane_only_indication = 22 [(O) = {iei: 0x0C format: TV}];
   IpHeaderCompressionConfiguration ip_header_compression_configuration = 23 [
     (O) = {iei: 0x66 format: TLV}
@@ -1352,10 +1352,10 @@ message PduSessionEstablishmentAccept {
   EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 24 [
     (O) = {iei: 0x1F format: TLV}
   ];
-  ServiceLevelAaContainer service_level_aa_container = 25 [(O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}];
-  ReceivedMbsContainer received_mbs_container = 26 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
-  N3qai n3qai = 27 [(O) = {iei: 0x70 format: TLV PREFIX_BITS: 16}];
-  ProtocolDescription protocol_description = 28 [(O) = {iei: 0x73 format: TLV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer service_level_aa_container = 25 [(O) = {iei: 0x72 format: TLV_E}];
+  ReceivedMbsContainer received_mbs_container = 26 [(O) = {iei: 0x71 format: TLV_E}];
+  N3qai n3qai = 27 [(O) = {iei: 0x70 format: TLV_E}];
+  ProtocolDescription protocol_description = 28 [(O) = {iei: 0x73 format: TLV_E}];
   EcnMarkingForL4sIndication ecn_marking_for_l4s_indication = 29 [(O) = {iei: 0x38 format: TLV}];
 }
 
@@ -1377,16 +1377,16 @@ message PduSessionEstablishmentReject {
   FiveGsmCause five_gsm_cause = 5 [(M).format = V];
   GprsTimer3 back_off_timer_value = 6 [(O) = {iei: 0x37 format: TLV}];
   AllowedSscMode allowed_ssc_mode = 7 [(O) = {iei: 0x0F format: TV}];
-  EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 8 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
   FiveGsmCongestionReattemptIndicator five_gsm_congestion_re_attempt_indicator = 9 [
     (O) = {iei: 0x61 format: TLV}
   ];
   DownlinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 10 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
   ReattemptIndicator re_attempt_indicator = 11 [(O) = {iei: 0x1D format: TLV}];
-  ServiceLevelAaContainer service_level_aa_container = 12 [(O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}];
-  AtsssContainer atsss_container = 13 [(O) = {iei: 0x77 format: TLV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer service_level_aa_container = 12 [(O) = {iei: 0x72 format: TLV_E}];
+  AtsssContainer atsss_container = 13 [(O) = {iei: 0x77 format: TLV_E}];
 }
 
 message PduSessionAuthenticationCommand {
@@ -1404,9 +1404,9 @@ message PduSessionAuthenticationCommand {
   UInt8 pdu_session_identity = 2 [(M).format = V];
   UInt8 procedure_transaction_identity = 3 [(M).format = V];
   Code8.NasMessageType message_type = 4 [(M).format = V];
-  EapMessage eap_message = 5 [(M) = {format: LV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 5 [(M) = {format: LV_E size: {range: {max: 1500}}}];
   DownlinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
 }
 
@@ -1425,9 +1425,9 @@ message PduSessionAuthenticationComplete {
   UInt8 pdu_session_identity = 2 [(M).format = V];
   UInt8 procedure_transaction_identity = 3 [(M).format = V];
   Code8.NasMessageType message_type = 4 [(M).format = V];
-  EapMessage eap_message = 5 [(M) = {format: LV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 5 [(M) = {format: LV_E size: {range: {max: 1500}}}];
   UplinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
 }
 
@@ -1446,9 +1446,9 @@ message PduSessionAuthenticationResult {
   UInt8 pdu_session_identity = 2 [(M).format = V];
   UInt8 procedure_transaction_identity = 3 [(M).format = V];
   Code8.NasMessageType message_type = 4 [(M).format = V];
-  EapMessage eap_message = 5 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 5 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
   DownlinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
 }
 
@@ -1473,7 +1473,7 @@ message PduSessionModificationReject {
     (O) = {iei: 0x61 format: TLV}
   ];
   DownlinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 8 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
   ReattemptIndicator re_attempt_indicator = 9 [(O) = {iei: 0x1D format: TLV}];
 }
@@ -1499,11 +1499,11 @@ message PduSessionModificationCommand {
   AlwaysOnPduSessionIndication always_on_pdu_session_indication = 8 [
     (O) = {iei: 0x08 format: TV}
   ];
-  RequestedQosRules authorized_qos_rules = 9 [(O) = {iei: 0x7A format: TLV PREFIX_BITS: 16}];
+  RequestedQosRules authorized_qos_rules = 9 [(O) = {iei: 0x7A format: TLV_E}];
   MappedEpsBearerContexts mapped_eps_bearer_contexts = 10 [
     (O) = {
       iei: 0x75
-      format: TLV PREFIX_BITS: 16
+      format: TLV_E
       alternate_iei {
         iei: 0x7F
         iei_width_bits: 8
@@ -1511,26 +1511,26 @@ message PduSessionModificationCommand {
       }
     }
   ];
-  RequestedQosFlowDescriptions authorized_qos_flow_descriptions = 11 [(O) = {iei: 0x79 format: TLV PREFIX_BITS: 16}];
+  RequestedQosFlowDescriptions authorized_qos_flow_descriptions = 11 [(O) = {iei: 0x79 format: TLV_E}];
   DownlinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 12 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
-  AtsssContainer atsss_container = 13 [(O) = {iei: 0x77 format: TLV PREFIX_BITS: 16}];
+  AtsssContainer atsss_container = 13 [(O) = {iei: 0x77 format: TLV_E}];
   IpHeaderCompressionConfiguration ip_header_compression_configuration = 14 [
     (O) = {iei: 0x66 format: TLV}
   ];
   PortManagementInformationContainer port_management_information_container = 15 [
-    (O) = {iei: 0x74 format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x74 format: TLV_E}
   ];
   ServingPlmnRateControl serving_plmn_rate_control = 16 [(O) = {iei: 0x1E format: TLV}];
   EthernetHeaderCompressionConfiguration ethernet_header_compression_configuration = 17 [
     (O) = {iei: 0x1F format: TLV}
   ];
-  ReceivedMbsContainer received_mbs_container = 18 [(O) = {iei: 0x71 format: TLV PREFIX_BITS: 16}];
-  ServiceLevelAaContainer service_level_aa_container = 19 [(O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}];
+  ReceivedMbsContainer received_mbs_container = 18 [(O) = {iei: 0x71 format: TLV_E}];
+  ServiceLevelAaContainer service_level_aa_container = 19 [(O) = {iei: 0x72 format: TLV_E}];
   Snssai alternative_s_nssai = 20 [(O) = {iei: 0x5A format: TLV}];
-  N3qai n3qai = 21 [(O) = {iei: 0x70 format: TLV PREFIX_BITS: 16}];
-  ProtocolDescription protocol_description = 22 [(O) = {iei: 0x73 format: TLV PREFIX_BITS: 16}];
+  N3qai n3qai = 21 [(O) = {iei: 0x70 format: TLV_E}];
+  ProtocolDescription protocol_description = 22 [(O) = {iei: 0x73 format: TLV_E}];
   EcnMarkingForL4sIndication ecn_marking_for_l4s_indication = 23 [(O) = {iei: 0x38 format: TLV}];
 }
 
@@ -1550,10 +1550,10 @@ message PduSessionModificationComplete {
   UInt8 procedure_transaction_identity = 3 [(M).format = V];
   Code8.NasMessageType message_type = 4 [(M).format = V];
   UplinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 5 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
   PortManagementInformationContainer port_management_information_container = 6 [
-    (O) = {iei: 0x74 format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x74 format: TLV_E}
   ];
 }
 
@@ -1574,7 +1574,7 @@ message PduSessionModificationCommandReject {
   Code8.NasMessageType message_type = 4 [(M).format = V];
   FiveGsmCause five_gsm_cause = 5 [(M).format = V];
   UplinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
 }
 
@@ -1595,7 +1595,7 @@ message PduSessionReleaseRequest {
   Code8.NasMessageType message_type = 4 [(M).format = V];
   FiveGsmCause five_gsm_cause = 5 [(O) = {iei: 0x59 format: TV}];
   UplinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
 }
 
@@ -1616,7 +1616,7 @@ message PduSessionReleaseReject {
   Code8.NasMessageType message_type = 4 [(M).format = V];
   FiveGsmCause five_gsm_cause = 5 [(M).format = V];
   DownlinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
 }
 
@@ -1637,15 +1637,15 @@ message PduSessionReleaseCommand {
   Code8.NasMessageType message_type = 4 [(M).format = V];
   FiveGsmCause five_gsm_cause = 5 [(M).format = V];
   GprsTimer3 back_off_timer_value = 6 [(O) = {iei: 0x37 format: TLV}];
-  EapMessage eap_message = 7 [(O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}];
+  EapMessage eap_message = 7 [(O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}];
   FiveGsmCongestionReattemptIndicator five_gsm_congestion_re_attempt_indicator = 8 [
     (O) = {iei: 0x61 format: TLV}
   ];
   DownlinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 9 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
   AccessType access_type = 10 [(O) = {iei: 0x0D format: TV}];
-  ServiceLevelAaContainer service_level_aa_container = 11 [(O) = {iei: 0x72 format: TLV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer service_level_aa_container = 11 [(O) = {iei: 0x72 format: TLV_E}];
   Snssai alternative_s_nssai = 12 [(O) = {iei: 0x5A format: TLV}];
 }
 
@@ -1666,7 +1666,7 @@ message PduSessionReleaseComplete {
   Code8.NasMessageType message_type = 4 [(M).format = V];
   FiveGsmCause five_gsm_cause = 5 [(O) = {iei: 0x59 format: TV}];
   UplinkExtendedProtocolConfigurationOptions extended_protocol_configuration_options = 6 [
-    (O) = {iei: 0x7B format: TLV PREFIX_BITS: 16}
+    (O) = {iei: 0x7B format: TLV_E}
   ];
 }
 
@@ -1703,7 +1703,7 @@ message ServiceLevelAuthenticationCommand {
   UInt8 pdu_session_identity = 2 [(M).format = V];
   UInt8 procedure_transaction_identity = 3 [(M).format = V];
   Code8.NasMessageType message_type = 4 [(M).format = V];
-  ServiceLevelAaContainer service_level_aa_container = 5 [(M) = {format: LV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer service_level_aa_container = 5 [(M).format = LV_E];
 }
 
 message ServiceLevelAuthenticationComplete {
@@ -1721,7 +1721,7 @@ message ServiceLevelAuthenticationComplete {
   UInt8 pdu_session_identity = 2 [(M).format = V];
   UInt8 procedure_transaction_identity = 3 [(M).format = V];
   Code8.NasMessageType message_type = 4 [(M).format = V];
-  ServiceLevelAaContainer service_level_aa_container = 5 [(M) = {format: LV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer service_level_aa_container = 5 [(M).format = LV_E];
 }
 
 message RemoteUeReport {
@@ -1739,8 +1739,8 @@ message RemoteUeReport {
   UInt8 pdu_session_identity = 2 [(M).format = V];
   UInt8 procedure_transaction_identity = 3 [(M).format = V];
   Code8.NasMessageType message_type = 4 [(M).format = V];
-  RemoteUeContextList remote_ue_context_connected = 5 [(O) = {iei: 0x76 format: TLV PREFIX_BITS: 16}];
-  RemoteUeContextList remote_ue_context_disconnected = 6 [(O) = {iei: 0x70 format: TLV PREFIX_BITS: 16}];
+  RemoteUeContextList remote_ue_context_connected = 5 [(O) = {iei: 0x76 format: TLV_E}];
+  RemoteUeContextList remote_ue_context_disconnected = 6 [(O) = {iei: 0x70 format: TLV_E}];
 }
 
 message RemoteUeReportResponse {

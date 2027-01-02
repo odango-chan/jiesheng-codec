@@ -2,17 +2,25 @@
 
 [58 个消息](nas.proto) · [178 个 IE 和内部结构](nas_ies.proto) · [基本类型](nas_types.proto) · [协议枚举](nas_numbers.proto) · [字段选项](nas_options.proto) · [列表和 CHOICE 选项](core/options.proto)
 
-建议评审本目录的统一写法。长度前缀和计数前缀默认 8 位。需要其他宽度时，在前缀所属的位置声明一次 PREFIX_BITS。保留 16 位的显式写法，业务源码长度只用于计量。比较基线为 [0bfb5f96](https://github.com/odango-chan/jiesheng-codec/tree/0bfb5f960067e7a5ab44951dfe03350dde71e1c2/experiments/poc/nas-authoring-34/preview-converged)。本目录独立编译，不与历史选项库混用，未修改正式 Schema、Language V1 或运行时。
+**16 位长度优先使用 TLV_E，有独立标签字段或不带标签时用 LV_E。** LV 和 TLV 默认 8 位，4 位、24 位长度才显式写 PREFIX_BITS。Count 单独定宽，默认 8 位。比较基线为 [0bfb5f96](https://github.com/odango-chan/jiesheng-codec/tree/0bfb5f960067e7a5ab44951dfe03350dde71e1c2/experiments/poc/nas-authoring-34/preview-converged)。本目录独立编译，不与历史选项库混用，未修改正式 Schema、Language V1 或运行时。
 
 ## 阅读顺序
 
 ### 一、字段与列表
 
+| 当前层的 L | 本层带 IEI | 本层不再发标签 |
+|---|---|---|
+| 8 位 | TLV | LV |
+| 16 位 | TLV_E | LV_E |
+| 4 位或 24 位 | 本稿无此用例 | LV 加 PREFIX_BITS |
+
+_E 已经确定 L 为 16 位，不能再写第二份宽度。检查时先看格式，再区分显式设置与未设置，不能用标量的默认 8 覆盖 _E。Count 不借用长度格式。
+
 ```protobuf
 Abba abba = 7 [(M).format = LV];
 AuthenticationParameterAutn authentication_parameter_autn = 9 [(O) = {iei: 0x20 format: TLV}];
 EapMessage eap_message = 10 [
-  (O) = {iei: 0x78 format: TLV PREFIX_BITS: 16 size: {range: {max: 1500}}}
+  (O) = {iei: 0x78 format: TLV_E size: {range: {max: 1500}}}
 ];
 ```
 
@@ -30,7 +38,7 @@ message EcsSupportedPlmnsInformationList {
 message EcsSupportedPlmnInformation {
   reserved 1;
   Octets3 plmn_identity = 2;
-  repeated bytes ecsp_information = 3 [(M) = {format: LV PREFIX_BITS: 16}];
+  repeated bytes ecsp_information = 3 [(M).format = LV_E];
 }
 ```
 
@@ -50,7 +58,7 @@ message Type6IeContainerEntry {
   Code8.Type6IeContainerIei iei = 1;
   reserved 2;
   oneof value {
-    option (codec.CHOICE) = {format: LV PREFIX_BITS: 16};
+    option (codec.CHOICE).format = LV_E;
     ExtendedLadnInformation extended_ladn_information = 3;
     SnssaiLocationValidityInformation snssai_location_validity_information = 4;
     PartialNssai partially_allowed_nssai = 5;
@@ -60,7 +68,7 @@ message Type6IeContainerEntry {
 }
 ```
 
-此处动态 IEI 已在前一个字段读取。整项是 TLV，oneof 只负责剩下的 LV。再写 TLV 会重复读取或发出标签。发送时只测量已选臂，接收时先检查 L 是否越过父界，再把同一段 V 交给已知臂或已授权的未知臂。长度本身不能决定如何处置未知码。
+此处动态 IEI 已在前一个字段读取。整项是 TLV_E，oneof 只负责剩下的 LV_E。再写 TLV_E 会重复读取或发出标签。发送时只测量已选臂，接收时先检查 L 是否越过父界，再把同一段 V 交给已知臂或已授权的未知臂。长度本身不能决定如何处置未知码。
 
 | 共同声明位置 | 臂数 | L |
 |---|---:|---:|
@@ -91,15 +99,15 @@ repeated RejectedNssaiEntry rejected_snssais = 1 [(M) = {format: LV PREFIX_BITS:
 | 独立 LengthN / SizeN | 13 | 1 |
 | 独立 CountN | 6 | 1 |
 | 独立 SelectorN | 2 | 1 |
-| 业务格式 LV_E / TLV_E | 43 / 109 | 0 / 0 |
-| 业务 PREFIX_BITS 明写次数 | 9 | 170 |
+| 业务格式 LV_E / TLV_E | 43 / 109 | 49 / 109 |
+| 业务 PREFIX_BITS 明写次数 | 9 | 12 |
 | 业务结构 | 462 | 469 |
 | 业务字段 | 1,990 | 1,979 |
 | oneof / 臂 | 39 / 183 | 39 / 183 |
 | repeated 声明 | 100 | 97 |
-| 业务非空白字符 | 138,184 | 140,574 |
+| 业务非空白字符 | 138,184 | 138,602 |
 
-独立控制字段减少 18 个（85.7%）。152 个原长格式现在都明写 16 位。格式声明中 LV 的 4/8/16/24 位分别为 2/66/49/2 处，TLV 的 8/16 位为 206/109 处。计量只看消息和 IE 的业务声明，去除空白、注释和约束定义区。字符增加 1.73%。原始接收证据中使用的 [Code8 枚举](nas_numbers.proto) 保持不变，以免重解释已有记录。
+独立控制字段减少 18 个（85.7%）。原有 152 个 _E 声明全部沿用。另有 6 个 16 位长度改用 LV_E。12 个显式位宽中，4 个属于长度、8 个属于计数。格式声明中 LV 的 4/8/16/24 位分别为 2/66/49/2 处，TLV 的 8/16 位为 206/109 处。计量只看消息和 IE 的业务声明，去除空白、注释和约束定义区。相对基线增加 418 个字符（0.30%），比[全部明写 16 位的对照](https://github.com/odango-chan/jiesheng-codec/tree/17b37a69c8b2e57efdab867995cceb6d3c279779/experiments/poc/nas-authoring-34/preview-widths)少 1,972 个。原始接收证据中使用的 [Code8 枚举](nas_numbers.proto) 保持不变，以免重解释已有记录。
 
 ### 七个新增结构如何影响 Python
 
@@ -140,13 +148,14 @@ repeated RejectedNssaiEntry rejected_snssais = 1 [(M) = {format: LV PREFIX_BITS:
 
 ## 验证
 
-[对照脚本](../widths.py)和[初次成功的完整差分](https://github.com/odango-chan/jiesheng-codec/actions/runs/53295456445/job/165049130292)使用两个独立编译进程。比较全部业务结构、字段、类型、约束和选项的投影，逐项检查移动的前缀及承载范围。旧格式从基线展开，候选从新描述符读取。保留号、已迁移成员的 API 路径及控制字段单独检查。使用位置不再经过字符串查表。
+[对照脚本](../widths.py)和[显式 16 位对照的差分](https://github.com/odango-chan/jiesheng-codec/actions/runs/53295456445/job/165049130292)使用两个独立编译进程。比较全部业务结构、字段、类型、约束和选项的投影，逐项检查移动的前缀及承载范围。基线与候选在独立进程读取，比较时才把 _E 规范化为 16 位。对 158 个 _E 位置另测 0、1、255、256、65535 字节的标签、长短边界、截断及后继位置。保留号、已迁移成员的 API 路径及控制字段单独检查。使用位置不再经过字符串查表。
 
 | 覆盖 | 结果 |
 |---|---:|
 | Python 单字段 PB 往返 | 旧 1,990，新 1,979 |
 | 跨版本 PB 投影 | 21 |
 | LV / TLV 及共享 CHOICE 外框，截断 | 2,627 / 18,992 |
+| _E 独立编码、解码和截断对照 | 790 |
 | 两类半字节 L 的全部头字节，截断 | 512 / 4,352 |
 | 组合片段，截断 | 556 / 14,480 |
 | Count 的 31 个列表使用位置及全部码字 | 71,584 |

@@ -1170,7 +1170,7 @@ message PayloadContainerEventNotificationIndicator {
 message PayloadContainerMultiplePayloads {
   reserved 1;
   repeated PayloadContainerEntry entries = 2 [
-    (M) = {format: LV PREFIX_BITS: 16},
+    (M).format = LV_E,
     (codec.SEQUENCE_OF) = {COUNT: {} size: {range: {min: 1}}}
   ];
 }
@@ -1510,14 +1510,14 @@ message SorAdditionalParameters {
   Boolean sssi = 3;
   Boolean sscmi = 4;
   Boolean si = 5;
-  SorCmci sor_cmci = 6 [(C) = {format: LV PREFIX_BITS: 16}];
-  SorSnpnSi sor_snpn_si = 7 [(C) = {format: LV PREFIX_BITS: 16}];
-  SorSnpnSiLs sor_snpn_si_ls = 8 [(C) = {format: LV PREFIX_BITS: 16}];
+  SorCmci sor_cmci = 6 [(C).format = LV_E];
+  SorSnpnSi sor_snpn_si = 7 [(C).format = LV_E];
+  SorSnpnSiLs sor_snpn_si_ls = 8 [(C).format = LV_E];
 }
 
 message SorCmci {
   reserved 1;
-  repeated SorCmciRule rules = 2 [(M) = {format: LV PREFIX_BITS: 16}];
+  repeated SorCmciRule rules = 2 [(M).format = LV_E];
 }
 
 message SorCmciRule {
@@ -1541,8 +1541,8 @@ message SorSnpnSi {
   Spare6 spare_region_1 = 2;
   Boolean clgi = 3;
   Boolean clsi = 4;
-  SorSnpnList ch_controlled_prioritized_list_of_preferred_snpns = 5 [(C) = {format: LV PREFIX_BITS: 16}];
-  SorGinList ch_controlled_prioritized_list_of_gins = 6 [(C) = {format: LV PREFIX_BITS: 16}];
+  SorSnpnList ch_controlled_prioritized_list_of_preferred_snpns = 5 [(C).format = LV_E];
+  SorGinList ch_controlled_prioritized_list_of_gins = 6 [(C).format = LV_E];
 }
 
 message SorSnpnList {
@@ -1568,21 +1568,21 @@ message SorSnpnSiLs {
   Boolean clglsi = 3;
   Boolean clslsi = 4;
   SorSnpnInfoList ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services = 5 [
-    (C) = {format: LV PREFIX_BITS: 16}
+    (C).format = LV_E
   ];
   SorGinInfoList ch_controlled_prioritized_list_of_preferred_gins_for_localized_services = 6 [
-    (C) = {format: LV PREFIX_BITS: 16}
+    (C).format = LV_E
   ];
 }
 
 message SorSnpnInfoList {
   reserved 1;  // Original prefix range: 9..65535
-  repeated SorSnpnInfo snpn_infos = 2 [(M) = {format: LV PREFIX_BITS: 16}];  // SIZE (1..MAX)
+  repeated SorSnpnInfo snpn_infos = 2 [(M).format = LV_E];  // SIZE (1..MAX)
 }
 
 message SorGinInfoList {
   reserved 1;  // Original prefix range: 9..65535
-  repeated SorSnpnInfo gin_infos = 2 [(M) = {format: LV PREFIX_BITS: 16}];  // SIZE (1..MAX)
+  repeated SorSnpnInfo gin_infos = 2 [(M).format = LV_E];  // SIZE (1..MAX)
 }
 
 message SorSnpnInfo {
@@ -1769,7 +1769,7 @@ message UeParametersUpdateDataSet {
   Code4.UeParametersUpdateDataSetType data_set_type = 2;
   reserved 3;
   oneof data_set {
-    option (codec.CHOICE) = {format: LV PREFIX_BITS: 16};
+    option (codec.CHOICE).format = LV_E;
     bytes secured_packet = 4;
     Nssai default_configured_nssai = 5;
     UeParametersUpdateDisasterRoamingInformation disaster_roaming_information = 6;
@@ -2159,7 +2159,7 @@ message ExtendedCagInformationList {
     size: {range: {min: 0 max: 65535}}
   };
 
-  repeated ExtendedCagInformationListEntry entries = 1 [(M) = {format: LV PREFIX_BITS: 16}];
+  repeated ExtendedCagInformationListEntry entries = 1 [(M).format = LV_E];
 }
 
 message ExtendedCagInformationListEntry {
@@ -2171,8 +2171,8 @@ message ExtendedCagInformationListEntry {
   Spare1 spare_region_2 = 6;
   Boolean cag_only = 7;
   reserved 8 to 11;
-  CagIdentifiers cag_ids = 12 [(C) = {format: LV PREFIX_BITS: 16}];
-  CagAdditionalInformation additional_info_items = 13 [(C) = {format: LV PREFIX_BITS: 16}];
+  CagIdentifiers cag_ids = 12 [(C).format = LV_E];
+  CagAdditionalInformation additional_info_items = 13 [(C).format = LV_E];
 }
 
 message CagIdentifiers {
@@ -2180,7 +2180,7 @@ message CagIdentifiers {
 }
 
 message CagAdditionalInformation {
-  repeated ExtendedCagIdWithAdditionalInfo entries = 1 [(M) = {format: LV PREFIX_BITS: 16}];
+  repeated ExtendedCagIdWithAdditionalInfo entries = 1 [(M).format = LV_E];
 }
 
 message ExtendedCagId {
@@ -2253,7 +2253,7 @@ message RelayKeyRequestParameters {
   Spare7 spare_region_1 = 3;
   Code1.RelayKeyUeIdType ue_id_type = 4;
   oneof ue_id {
-    FiveGsMobileIdentity suci = 5 [(M) = {format: LV PREFIX_BITS: 16}];
+    FiveGsMobileIdentity suci = 5 [(M).format = LV_E];
     bytes cp_pruk_id = 6;
   }
 }
@@ -2402,7 +2402,7 @@ message Type6IeContainerEntry {
   Code8.Type6IeContainerIei iei = 1;
   reserved 2;
   oneof value {
-    option (codec.CHOICE) = {format: LV PREFIX_BITS: 16};
+    option (codec.CHOICE).format = LV_E;
     ExtendedLadnInformation extended_ladn_information = 3;
     SnssaiLocationValidityInformation snssai_location_validity_information = 4;
     PartialNssai partially_allowed_nssai = 5;
@@ -2435,7 +2435,7 @@ message SnssaiLocationValidityInformation {
     size: {range: {min: 14 max: 38608}}
   };
 
-  repeated SnssaiLocationValidityEntry entries = 1 [(M) = {format: LV PREFIX_BITS: 16}];  // SIZE (1..MAX)
+  repeated SnssaiLocationValidityEntry entries = 1 [(M).format = LV_E];  // SIZE (1..MAX)
 }
 
 message SnssaiLocationValidityEntry {
@@ -2877,7 +2877,7 @@ message MappedEpsBearerContext {
   UInt4 eps_bearer_identity = 1;
   Spare4 spare_region_1 = 2;
   reserved 3 to 8;
-  MappedEpsBearerContextContents contents = 9 [(M) = {format: LV PREFIX_BITS: 16}];
+  MappedEpsBearerContextContents contents = 9 [(M).format = LV_E];
 }
 
 message MappedEpsBearerContextContents {
@@ -2908,7 +2908,7 @@ message RequestedQosRules {
 message QosRule {
   UInt8 qos_rule_identifier = 1;
   reserved 2 to 10;
-  QosRuleContents contents = 11 [(M) = {format: LV PREFIX_BITS: 16}];
+  QosRuleContents contents = 11 [(M).format = LV_E];
 }
 
 message QosRuleContents {
@@ -3277,7 +3277,7 @@ message ServiceLevelAaParameter {
     ServiceLevelAaPayloadTypeIndicator service_level_aa_payload_type = 12 [
       (M) = {iei: 0x40 format: TLV}
     ];
-    ServiceLevelAaPayload service_level_aa_payload = 13 [(M) = {iei: 0x70 format: TLV PREFIX_BITS: 16}];
+    ServiceLevelAaPayload service_level_aa_payload = 13 [(M) = {iei: 0x70 format: TLV_E}];
     ServiceLevelAaPendingIndication service_level_aa_pending_indication = 14 [
       (M) = {iei: 0x0A format: TV}
     ];
@@ -3926,9 +3926,9 @@ message EcsAddress {
     bytes fqdn_address = 5 [(M).format = LV];
     EcsUnspecifiedAddressInformation unspecified_address_information = 6;
   }
-  bytes geographical_validity_contents = 7 [(C) = {format: LV PREFIX_BITS: 16}];
-  EcsTrackingAreaValidityContents tracking_area_validity_contents = 8 [(C) = {format: LV PREFIX_BITS: 16}];
-  EcsCountryWideValidityContents country_wide_validity_contents = 9 [(C) = {format: LV PREFIX_BITS: 16}];
+  bytes geographical_validity_contents = 7 [(C).format = LV_E];
+  EcsTrackingAreaValidityContents tracking_area_validity_contents = 8 [(C).format = LV_E];
+  EcsCountryWideValidityContents country_wide_validity_contents = 9 [(C).format = LV_E];
   EcsInformationIndicators information_indicators = 10 [(C) = {}];
   EcsAuthenticationMethods ecs_authentication_methods = 11 [(C) = {}];
   EcsSupportedPlmnsInformationList ecs_supported_plmns_information_list = 12 [(C) = {}];
@@ -3992,7 +3992,7 @@ message EcsSupportedPlmnsInformationList {
 message EcsSupportedPlmnInformation {
   reserved 1;
   Octets3 plmn_identity = 2;
-  repeated bytes ecsp_information = 3 [(M) = {format: LV PREFIX_BITS: 16}];
+  repeated bytes ecsp_information = 3 [(M).format = LV_E];
 }
 
 message N3qai {
@@ -4065,7 +4065,7 @@ message ProtocolDescription {
     size: {range: {min: 3 max: 65535}}
   };
 
-  repeated ProtocolDescriptionEntry entries = 1 [(M) = {format: LV PREFIX_BITS: 16}];
+  repeated ProtocolDescriptionEntry entries = 1 [(M).format = LV_E];
 }
 
 message ProtocolDescriptionEntry {
@@ -4073,7 +4073,7 @@ message ProtocolDescriptionEntry {
   UInt8 qos_rule_identifier = 2;
   ProtocolDescriptionFlags flags = 3 [(C) = {}];
   RtpHeaderExtensionInformation rtp_header_extension_information = 4 [(C) = {}];
-  RtpPayloadInformationList rtp_payload_information_list = 5 [(C) = {format: LV PREFIX_BITS: 16}];
+  RtpPayloadInformationList rtp_payload_information_list = 5 [(C).format = LV_E];
 }
 
 message ProtocolDescriptionFlags {
@@ -4146,22 +4146,22 @@ message WideTLVOctets4 {
 
 message WideTLVERequestedQosRules {
   reserved 1, 2;
-  RequestedQosRules value = 3 [(M) = {format: LV PREFIX_BITS: 16}];
+  RequestedQosRules value = 3 [(M).format = LV_E];
 }
 
 message WideTLVERequestedQosFlowDescriptions {
   reserved 1, 2;
-  RequestedQosFlowDescriptions value = 3 [(M) = {format: LV PREFIX_BITS: 16}];
+  RequestedQosFlowDescriptions value = 3 [(M).format = LV_E];
 }
 
 message WideTLVEBytes {
   reserved 1, 2;
-  bytes value = 3 [(M) = {format: LV PREFIX_BITS: 16}];
+  bytes value = 3 [(M).format = LV_E];
 }
 
 message WideTLVEServiceLevelAaContainer {
   reserved 1, 2;
-  ServiceLevelAaContainer value = 3 [(M) = {format: LV PREFIX_BITS: 16}];
+  ServiceLevelAaContainer value = 3 [(M).format = LV_E];
 }
 
 message Constraint {
