@@ -3545,7 +3545,7 @@ fn parse_table_row(
             ));
         }
         match action {
-            0 if entry.is_some() && member.is_none() && frame_prefix_bits.is_none() => {}
+            0 if entry.is_some() && member.is_none() => {}
             0 if member.is_some() && entry.is_none() && frame_prefix_bits.is_none() => {}
             1 if frame_prefix_bits.is_none() && entry.is_none() && member.is_none() => {}
             2 if frame_prefix_bits.is_some() && entry.is_none() && member.is_none() => {}
