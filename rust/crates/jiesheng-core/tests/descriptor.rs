@@ -23129,3 +23129,181 @@ fn packet_joint_decode_projects_to_independent_send_vector() {
         .join()
         .unwrap();
 }
+
+#[test]
+fn packet_adjacent_fixture_roots_revalidate_r1_r2_and_af2() {
+    let base = fs::read_to_string(repo_root().join("tests/fixtures/language/layered/packet.proto"))
+        .unwrap();
+    let fixture = |root: &str| {
+        let source = base.replace("ROOT: \".demo.Packet\"", &format!("ROOT: \".demo.{root}\""));
+        let (bytes, plan) = authoring_plan(&source);
+        (roomy_call(bytes.len()), plan)
+    };
+
+    // R1: UnitCase emits a retained EMPTY key without an arm, and a selected
+    // zero payload as 01 00. Receive-only legacy 02 has no send inverse.
+    let (limits, unit) = fixture("UnitCase");
+    let unit_message = unit.contract.message("demo.UnitCase").unwrap();
+    let key = unit_message
+        .fields
+        .iter()
+        .find(|field| field.name == "key")
+        .unwrap()
+        .id;
+    let value = unit_message
+        .fields
+        .iter()
+        .find(|field| field.name == "value")
+        .unwrap()
+        .id;
+    let decoded = decode_plan(&unit, &[0x00], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("UnitCase message expected");
+    };
+    assert_eq!(
+        fields.get(key),
+        Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+    );
+    assert_eq!(fields.get(value), None);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 0).unwrap());
+    assert_eq!(
+        encode_plan(&unit, &input, limits).unwrap().bytes,
+        vec![0x00]
+    );
+    let decoded = decode_plan(&unit, &[0x01, 0x00], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("UnitCase message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 1).unwrap());
+    input.insert(value, Value::uint(8, 0).unwrap());
+    assert_eq!(
+        encode_plan(&unit, &input, limits).unwrap().bytes,
+        vec![0x01, 0x00]
+    );
+    let decoded = decode_plan(&unit, &[0x02], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("UnitCase message expected");
+    };
+    assert_eq!(fields.get(value), None);
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 2).unwrap());
+    let error = encode_plan(&unit, &input, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+
+    // R2: the Packet body starts selection at bit 24, well after the A0 and
+    // length bytes. A single beta row round-trips before any strict end check.
+    let (limits, packet) = fixture("Packet");
+    let packet_message = packet.contract.message("demo.Packet").unwrap();
+    let packet_field = |name: &str| {
+        packet_message
+            .fields
+            .iter()
+            .find(|field| field.name == name)
+            .unwrap()
+            .id
+    };
+    let kind = packet_field("kind");
+    let flags = packet_field("flags");
+    let extra = packet_field("extra");
+    let echo = packet_field("echo");
+    let body_message = packet.contract.message("demo.Body").unwrap();
+    let body_field = |name: &str| {
+        body_message
+            .fields
+            .iter()
+            .find(|field| field.name == name)
+            .unwrap()
+            .id
+    };
+    let items = body_field("items");
+    let end = body_field("end");
+    let beta_message = packet.contract.message("demo.Beta").unwrap();
+    let beta_value = beta_message
+        .fields
+        .iter()
+        .find(|field| field.name == "value")
+        .unwrap()
+        .id;
+    let r2 = [0xA0, 0x05, 0x01, 0x02, 0x01, 0x00, 0xFF, 0x05];
+    let decoded = decode_plan(&packet, &r2, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(64));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("Packet message expected");
+    };
+    assert_eq!(
+        fields.get(kind),
+        Some(&Presence::Present(Value::uint(3, 5).unwrap()))
+    );
+    assert_eq!(
+        fields.get(flags),
+        Some(&Presence::Present(Value::uint(5, 0).unwrap()))
+    );
+    assert_eq!(fields.get(extra), None);
+    assert_eq!(
+        fields.get(end),
+        Some(&Presence::Present(Value::uint(8, 255).unwrap()))
+    );
+    assert_eq!(
+        fields.get(echo),
+        Some(&Presence::Present(Value::uint(8, 5).unwrap()))
+    );
+    let Some(Presence::Present(Value::Repeated { items: kept, .. })) = fields.get(items) else {
+        panic!("R2 items expected");
+    };
+    assert_eq!(kept.len(), 1);
+    let Value::Message {
+        fields: item_fields,
+        ..
+    } = &kept[0]
+    else {
+        panic!("R2 item expected");
+    };
+    assert_eq!(
+        item_fields.get(beta_value),
+        Some(&Presence::Present(Value::uint(8, 0).unwrap()))
+    );
+    let mut input = EncodeInput::new();
+    for (id, presence) in fields.iter() {
+        if let Presence::Present(value) = presence {
+            input.insert(*id, value.clone());
+        }
+    }
+    assert_eq!(encode_plan(&packet, &input, limits).unwrap().bytes, r2);
+
+    // A-F2: SpanCase measures the body frame in octets. 03 02 07 FF matches
+    // n=3; changing n to 2 must fail at the derived check without consuming FF.
+    let (limits, span) = fixture("SpanCase");
+    let span_message = span.contract.message("demo.SpanCase").unwrap();
+    let n = span_message
+        .fields
+        .iter()
+        .find(|field| field.name == "n")
+        .unwrap()
+        .id;
+    let body = span_message
+        .fields
+        .iter()
+        .find(|field| field.name == "body")
+        .unwrap()
+        .id;
+    let decoded = decode_plan(&span, &[0x03, 0x02, 0x07, 0xFF], limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("SpanCase message expected");
+    };
+    assert_eq!(
+        fields.get(n),
+        Some(&Presence::Present(Value::uint(8, 3).unwrap()))
+    );
+    assert_eq!(
+        fields.get(body),
+        Some(&Presence::Present(Value::uint(8, 7).unwrap()))
+    );
+    let error = decode_plan(&span, &[0x02, 0x02, 0x07, 0xFF], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+}
