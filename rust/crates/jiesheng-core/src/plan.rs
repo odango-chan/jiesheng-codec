@@ -7062,6 +7062,7 @@ fn lower_repeated_message(
                     }
                 }
             }
+            "DELEGATE" => {}
             _ => {
                 return Err(plan_error(
                     artifact,
@@ -7379,6 +7380,43 @@ fn lower_repeated_message(
                     rest_reserve_bits,
                     at_bit: None,
                     body,
+                }),
+            })))
+        }
+        CheckedNode::Delegate {
+            delegate,
+            message: call_message,
+            input_bits,
+            ..
+        } => {
+            if input_bits == 0 || max_physical.checked_mul(input_bits).is_none() {
+                return Err(plan_error(
+                    artifact,
+                    budget,
+                    Phase::Lower,
+                    Code::UnsupportedRequiredConstruct,
+                    contract_field.full_name.clone(),
+                ));
+            }
+            Ok(Some(LoweredRepeatedMessage::Fixed(RepeatedMessageSpec {
+                field: contract_field.id,
+                message,
+                name: contract_field.full_name.clone(),
+                termination,
+                element_bits: input_bits,
+                min_physical,
+                max_physical,
+                size,
+                finish_below_bits,
+                count_map,
+                logical_field,
+                at_bit,
+                body: Box::new(CheckedNode::Delegate {
+                    field: contract_field.id,
+                    name: contract_field.full_name.clone(),
+                    delegate,
+                    message: call_message,
+                    input_bits,
                 }),
             })))
         }

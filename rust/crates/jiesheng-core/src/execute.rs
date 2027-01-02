@@ -4617,10 +4617,40 @@ fn decode_node<'p, 'root>(
                         Some(item_start),
                     ));
                 }
-                items.push(Value::Message {
-                    message_id: *message,
-                    fields: local,
-                });
+                if matches!(
+                    plan.nodes.get(body.0 as usize),
+                    Some(PlanNode::Delegate { .. })
+                ) {
+                    let Some(Presence::Present(Value::Message {
+                        message_id: delegate_message,
+                        fields: delegate_fields,
+                    })) = local.get(*field)
+                    else {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InternalInvariantViolation,
+                            Some(item_start),
+                        ));
+                    };
+                    if *delegate_message != *message {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InternalInvariantViolation,
+                            Some(item_start),
+                        ));
+                    }
+                    items.push(Value::Message {
+                        message_id: *message,
+                        fields: delegate_fields.clone(),
+                    });
+                } else {
+                    items.push(Value::Message {
+                        message_id: *message,
+                        fields: local,
+                    });
+                }
                 if let Some(remaining_items) = &mut remaining_items {
                     *remaining_items -= 1;
                 }
@@ -8000,9 +8030,22 @@ fn encode_node<'p, 'root>(
                     ));
                 }
                 let mut item_values = BTreeMap::new();
-                for (id, presence) in item_fields.iter() {
-                    if let Presence::Present(value) = presence {
-                        item_values.insert(*id, value.clone());
+                if matches!(
+                    plan.nodes.get(body.0 as usize),
+                    Some(PlanNode::Delegate { .. })
+                ) {
+                    item_values.insert(
+                        *field,
+                        Value::Message {
+                            message_id: *message,
+                            fields: item_fields.clone(),
+                        },
+                    );
+                } else {
+                    for (id, presence) in item_fields.iter() {
+                        if let Presence::Present(value) = presence {
+                            item_values.insert(*id, value.clone());
+                        }
                     }
                 }
                 let before = *offset;
