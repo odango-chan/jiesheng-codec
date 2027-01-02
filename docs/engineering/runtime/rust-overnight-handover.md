@@ -58,12 +58,12 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `b2f21977`: 376 tests in debug and 376 in release.
-  - `budget` 11, `call` 12, `descriptor` 323, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
+- Local Rust 1.101.0 on code candidate `ffb8669e`: 378 tests in debug and 378 in release.
+  - `budget` 11, `call` 12, `descriptor` 325, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
 - `.cargo/config.toml` sets `RUST_MIN_STACK=16777216` for deep test threads.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `b2f21977`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `ffb8669e`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -222,6 +222,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 05 C10 AT_BIT table scalar delegate: fact-key arm with choice prefix8, row prefix8 and AT_BIT16 on a 16-bit unsigned delegate decodes 01 02 00 2A and encodes 01 02 00 2B with one host call each.
 - 05 C10 AT_BIT guarded fixed-octet delegate: flags0 decodes/encodes 00 with zero calls; flags1 decodes 01 12 34 and encodes 01 12 35 with one call each under AT_BIT8.
 - 05 C10 AT_BIT table fixed-octet delegate: fact-key arm with choice prefix8, row prefix8 and AT_BIT16 fixed two-octet Bytes delegate decodes 01 02 00 02 and encodes 01 02 00 03 with one call each; non-delegate table byte arms still reject AT_BIT.
+- 05 C10 AT_BIT message delegates: normal lead8 + fixed two-octet Inner delegate at AT_BIT8 round-trips AA 00 02/AA 00 03; table choice-prefix8/row-prefix8 + AT_BIT16 round-trips 01 02 00 02/01 02 00 03, one host call each.
 - 05 C10 non-delegate table byte AT_BIT rejection: the same shape without DELEGATE fails Load at Lower/UnsupportedRequiredConstruct on payload.LAYOUT, locking conditional AT_BIT admission to delegated table byte arms.
 - 05 C10 guarded repeated delegates: a guarded COUNT.PREFIX_BITS repeated fixed-message delegate list skips flags0 with zero calls (wire 00) and round-trips flags1 01 02 00 02 00 03 as two typed items with exactly two calls in both directions.
 
