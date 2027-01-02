@@ -12,6 +12,30 @@ on:
 permissions:
   contents: read
 jobs:
+  positions-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Verify the three affected layouts in TS 24.501 V19.6.2
+        run: |
+          set -euo pipefail
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -qq poppler-utils
+          fi
+          python3 - <<'PY'
+          import hashlib, subprocess, re, pathlib
+          url='https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf'
+          subprocess.run(['curl','--proto','=https','--retry','2','--max-time','85','-fsSL',url,'-o','source.pdf'],check=True)
+          assert hashlib.sha256(pathlib.Path('source.pdf').read_bytes()).hexdigest()=='7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a'
+          pages=subprocess.check_output(['pdftotext','-layout','source.pdf','-'],text=True).split('\f')
+          print(url)
+          for i in [955,959,972,973,974,975,976,977,1066,1067,1068,1069,1070]:
+              for line in pages[i-1].splitlines():
+                  line=' '.join(line.split())
+                  if re.search(r'number of optional|payload container type|rule operation|DQR|number of packet filters|SOR header|SOR data type|spare|PLMN ID|indication|secured packet|list type|additional parameter|\bAP\b|access technology|acknowledgement|packet filter list',line,re.I):
+                      print(i,line[:142])
+          PY
   prefix-widths:
     env:
       TESTS: experiments/poc/nas-authoring-34
