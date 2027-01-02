@@ -156,6 +156,15 @@ jobs:
           python -B "$TESTS/option_trials.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
       - name: Reverse audit existing NAS options and recover disposable descriptors
         run: python -B "$TESTS/reverse_options.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - name: Compare Protobuf declared subtypes without a business rule lookup
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/declarative_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-declarative-review
+          path: out-pb/trials/declarative/
+          if-no-files-found: error
       - name: Compile the review copy without SEND and compare isolated Python bindings
         run: |
           export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
