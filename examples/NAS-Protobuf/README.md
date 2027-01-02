@@ -16,7 +16,9 @@ protoc -I. --include_imports --descriptor_set_out=out/nas.pb \
 
 Actions 使用 protoc 37.1，并显式提供发行包中 descriptor.proto 的 include 目录。Python 从 nas_pb2 导入消息，从 nas_ies_pb2 导入 IE。运行生产 Load 的准入条件没有改变。
 
-**[整体语法收敛评审](syntax-review.md)** · [完整推荐写法、ASN.1 对照与字节示例](syntax-examples.md) · [无 SEND 评审副本](https://github.com/odango-chan/jiesheng-codec/actions/runs/53219949529/artifacts/18433852417)
+**[最新评审：仅由 Protobuf 提供业务约束](declarative-review.md)** · [完整推荐示例](declarative-example.md) · [六份完整 proto、Python 生成类与逐项工件](https://github.com/odango-chan/jiesheng-codec/actions/runs/53222648091/artifacts/18433684874) · [执行日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53222648091/job/164816759623)
+
+[前轮外置规则对照](syntax-review.md) · [前轮写法、ASN.1 对照与字节示例](syntax-examples.md) · [无 SEND 评审副本](https://github.com/odango-chan/jiesheng-codec/actions/runs/53219949529/artifacts/18433852417)
 
 **[反向审计六项现有选项与 SEND 的适用边界](reverse-options.md)** · [增量验证](../../experiments/poc/nas-authoring-34/reverse_options.py)
 

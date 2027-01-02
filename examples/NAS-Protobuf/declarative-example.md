@@ -2,6 +2,8 @@
 
 [收敛结论与验证范围](declarative-review.md) · [现有作者稿](README.md)
 
+[六份完整 proto、Python 生成类与逐项工件](https://github.com/odango-chan/jiesheng-codec/actions/runs/53222648091/artifacts/18433684874) · [执行日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53222648091/job/164816759623)
+
 Actions 直接编译第 1 至 3 节的 Protobuf 声明，并核对下方消息摘录。正式作者稿不变。用原有的五份文件作为结构基线，另加一份原生 Protobuf 接口声明。接口只描述参数与结果类型，不部署服务。
 
 ## 先看一条完整消息
@@ -227,3 +229,18 @@ message Originating {
   }];
 }
 ~~~
+
+## 4. 下载和复核
+
+打开 nas-declarative-review 工件。source 目录中的六个文件共同构成可编译副本。bindings 中是已经生成的类与描述符。review/bindings.json 只列出检查器从声明中读取的绑定，不能作为反向输入。review/plain.json 列出五条输入、原始输出和单值替换后的输出，review/definitions.json 保留跳转明细。
+
+使用 protoc 37.1，在 source 中运行以下命令即可重新生成。这一步不需要业务生成器或上一轮脚本。
+
+```sh
+mkdir -p ../check
+protoc -I. -I"$PROTOBUF_INCLUDE" --include_imports \
+  --descriptor_set_out=../check/nas.pb \
+  --python_out=../check --pyi_out=../check *.proto
+```
+
+PROTOBUF_INCLUDE 指向含 google/protobuf/descriptor.proto 的发行包 include 目录。Protobuf 编译只保留类型和选项，不会自动执行 NAS 值校验。实际读取入口见[检查器](../../experiments/poc/nas-authoring-34/subtype_probe.py)。
