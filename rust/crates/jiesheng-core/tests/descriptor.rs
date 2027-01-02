@@ -26656,3 +26656,66 @@ message BytesBox {
     );
     assert_eq!(error.budget.usage().get(Dimension::OutputOctetsWritten), 0);
 }
+
+#[test]
+fn c11_peek_dispatch_otherwise_alias_and_ref_boundary() {
+    let source = r#"syntax = "proto3";
+package pddothalias;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  DISPATCH: { TABLE: "entries" KEY: { PEEK: { OFFSET: 0 WIDTH: 8 } } }
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 ENTRY: ".pddothalias.A" }
+    ROW: { ID: "fallback" OTHERWISE: true ENTRY: ".pddothalias.A" }
+  }
+};
+message A {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let a = plan.contract.message("pddothalias.A").unwrap();
+    let (kind, value) = (a.fields[0].id, a.fields[1].id);
+    let limits = roomy_call(bytes.len());
+    for (wire, kind_value, value_byte) in [([0x01, 0xAA], 1, 0xAA), ([0x09, 0x99], 9, 0x99)] {
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        let Value::Message { message_id, fields } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(*message_id, a.id);
+        assert_eq!(
+            fields.get(kind),
+            Some(&Presence::Present(Value::uint(8, kind_value).unwrap()))
+        );
+        assert_eq!(
+            fields.get(value),
+            Some(&Presence::Present(Value::uint(8, value_byte).unwrap()))
+        );
+        let mut input = EncodeInput::new();
+        input.insert(kind, Value::uint(8, kind_value).unwrap());
+        input.insert(value, Value::uint(8, value_byte).unwrap());
+        input.set_entry(a.id);
+        assert_eq!(encode_plan(&plan, &input, limits).unwrap().bytes, wire);
+    }
+
+    let ref_dispatch = source.replace(
+        r#"DISPATCH: { TABLE: "entries" KEY: { PEEK: { OFFSET: 0 WIDTH: 8 } } }"#,
+        r#"DISPATCH: { TABLE: "entries" KEY: { REF: "kind" } }"#,
+    );
+    assert_ne!(ref_dispatch, source);
+    let ref_bytes = compile_authoring(&ref_dispatch);
+    let error = PlanStore::default()
+        .load(
+            "dispatch-ref-evidence.pb",
+            &ref_bytes,
+            roomy_limits(ref_bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+    assert_eq!(error.path, "profile.DISPATCH.KEY");
+}

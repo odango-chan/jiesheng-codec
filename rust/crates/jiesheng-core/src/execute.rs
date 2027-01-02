@@ -175,16 +175,16 @@ fn encode_check_present(field: FieldId, values: &dyn CheckFields) -> bool {
 
 fn encode_effective_values(
     plan: &ProfilePlan,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
 ) -> Option<BTreeMap<FieldId, Value>> {
     let mut effective: Option<BTreeMap<FieldId, Value>> = None;
     for node in &plan.nodes {
         let (carrier, measured) = match node {
             PlanNode::SpanAssert { carrier, body } => {
-                if values.contains_key(&carrier.field) {
+                if values.check_present(carrier.field) {
                     continue;
                 }
-                let Some(Value::Bytes(bytes)) = values.get(&body.field) else {
+                let Some(Value::Bytes(bytes)) = values.check_value(body.field) else {
                     continue;
                 };
                 let Some(measured) = body
@@ -201,7 +201,7 @@ fn encode_effective_values(
                 prefix_bits,
                 ..
             } => {
-                if values.contains_key(&carrier.field) {
+                if values.check_present(carrier.field) {
                     continue;
                 }
                 let Some(measured) = prefix_bits
@@ -218,7 +218,7 @@ fn encode_effective_values(
             continue;
         };
         effective
-            .get_or_insert_with(|| values.clone())
+            .get_or_insert_with(|| values.snapshot().unwrap_or_default())
             .insert(carrier.field, value);
     }
     effective
@@ -233,6 +233,7 @@ enum CheckEvalError {
 trait CheckFields {
     fn check_value(&self, field: FieldId) -> Option<&Value>;
     fn check_present(&self, field: FieldId) -> bool;
+    fn snapshot(&self) -> Option<BTreeMap<FieldId, Value>>;
 }
 
 impl CheckFields for BTreeMap<FieldId, Value> {
@@ -242,6 +243,10 @@ impl CheckFields for BTreeMap<FieldId, Value> {
 
     fn check_present(&self, field: FieldId) -> bool {
         self.contains_key(&field)
+    }
+
+    fn snapshot(&self) -> Option<BTreeMap<FieldId, Value>> {
+        Some(self.clone())
     }
 }
 
@@ -255,6 +260,16 @@ impl CheckFields for FieldMap {
 
     fn check_present(&self, field: FieldId) -> bool {
         matches!(self.get(field), Some(Presence::Present(_)))
+    }
+
+    fn snapshot(&self) -> Option<BTreeMap<FieldId, Value>> {
+        let mut values = BTreeMap::new();
+        for (field, presence) in self.iter() {
+            if let Presence::Present(value) = presence {
+                values.insert(*field, value.clone());
+            }
+        }
+        Some(values)
     }
 }
 
@@ -1053,7 +1068,7 @@ fn encode_guard_expr<'root, 'p>(
     call: &mut CallState<'root, 'p>,
     site: EventSite<'p>,
     expr: &GuardExpr,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
     bit: BitOffset,
 ) -> Result<bool, ExecError> {
     match expr {
@@ -1585,22 +1600,19 @@ fn decode_table_selector<'root, 'p>(
     Ok(Some(selector))
 }
 
-fn encode_table_selector(
-    selectors: &[TableSelector],
-    values: &BTreeMap<FieldId, Value>,
-) -> Option<u64> {
+fn encode_table_selector(selectors: &[TableSelector], values: &dyn CheckFields) -> Option<u64> {
     let mut selector = 0u64;
     for column in selectors {
         let (value, width) = match column {
             TableSelector::Field(spec) => {
-                let value = match values.get(&spec.field) {
+                let value = match values.check_value(spec.field) {
                     Some(Value::UInt { width, value }) if u64::from(*width) == spec.width => *value,
                     _ => return None,
                 };
                 (value, spec.width)
             }
             TableSelector::EnumField(spec) => {
-                let value = match values.get(&spec.field) {
+                let value = match values.check_value(spec.field) {
                     Some(Value::Enum { enum_id, number }) if Some(*enum_id) == spec.enum_id => {
                         spec.enum_values
                             .iter()
@@ -1612,14 +1624,14 @@ fn encode_table_selector(
                 (value, spec.width)
             }
             TableSelector::BooleanField(spec) => {
-                let value = match values.get(&spec.field) {
+                let value = match values.check_value(spec.field) {
                     Some(Value::Bool(value)) => u64::from(*value),
                     _ => return None,
                 };
                 (value, spec.width)
             }
             TableSelector::SignedField(spec) => {
-                let value = match values.get(&spec.field) {
+                let value = match values.check_value(spec.field) {
                     Some(Value::SInt { width, value }) if u64::from(*width) == spec.width => {
                         u64::try_from(*value).ok()?
                     }
@@ -1649,8 +1661,8 @@ fn decode_repeated_items(field: FieldId, fields: &FieldMap) -> Option<&[Value]> 
     }
 }
 
-fn encode_repeated_items(field: FieldId, values: &BTreeMap<FieldId, Value>) -> Option<&[Value]> {
-    match values.get(&field) {
+fn encode_repeated_items(field: FieldId, values: &dyn CheckFields) -> Option<&[Value]> {
+    match values.check_value(field) {
         Some(Value::Repeated {
             field: actual,
             items,
@@ -2504,12 +2516,12 @@ fn encode_rest_octets<'p, 'root>(
     frame: &mut Frame<'root>,
     event: &mut u64,
     offset: &mut u64,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
     consumed: &mut BTreeSet<FieldId>,
 ) -> Result<(), ExecError> {
     let site = named_site(plan, &spec.name, next_event(event));
     assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
-    let Some(value) = values.get(&spec.field) else {
+    let Some(value) = values.check_value(spec.field) else {
         return Err(fail(
             call,
             &site,
@@ -3076,7 +3088,7 @@ fn encode_delegate_node<'p, 'root>(
     frame: &mut Frame<'root>,
     event: &mut u64,
     offset: &mut u64,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
     consumed: &mut BTreeSet<FieldId>,
 ) -> Result<(), ExecError> {
     let site = named_site(plan, name, next_event(event));
@@ -3088,7 +3100,7 @@ fn encode_delegate_node<'p, 'root>(
             Some(BitOffset(*offset)),
         ));
     };
-    let Some(value) = values.get(&field) else {
+    let Some(value) = values.check_value(field) else {
         return Err(fail(
             call,
             &site,
@@ -3256,7 +3268,7 @@ fn encode_at_bit_node<'p, 'root>(
     frame: &mut Frame<'root>,
     event: &mut u64,
     offset: &mut u64,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
     consumed: &mut BTreeSet<FieldId>,
 ) -> Result<(), ExecError> {
     let site = node_site(plan, child, next_event(event));
@@ -5676,7 +5688,7 @@ fn encode_node<'p, 'root>(
     frame: &mut crate::wire::Frame<'root>,
     event: &mut u64,
     offset: &mut u64,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
     consumed: &mut BTreeSet<FieldId>,
 ) -> Result<(), ExecError> {
     let token = node_measures_token(&plan.nodes[node.0 as usize]);
@@ -5738,7 +5750,7 @@ fn encode_node_inner<'p, 'root>(
     frame: &mut crate::wire::Frame<'root>,
     event: &mut u64,
     offset: &mut u64,
-    values: &BTreeMap<FieldId, Value>,
+    values: &dyn CheckFields,
     consumed: &mut BTreeSet<FieldId>,
 ) -> Result<(), ExecError> {
     match &plan.nodes[node.0 as usize] {
@@ -5763,7 +5775,7 @@ fn encode_node_inner<'p, 'root>(
                 let Some(Value::Message {
                     message_id,
                     fields: child_fields,
-                }) = values.get(field)
+                }) = values.check_value(*field)
                 else {
                     return Err(fail(
                         call,
@@ -5772,7 +5784,7 @@ fn encode_node_inner<'p, 'root>(
                         Some(BitOffset(start)),
                     ));
                 };
-                if message_id != message {
+                if *message_id != *message {
                     return Err(fail(
                         call,
                         &site,
@@ -5790,7 +5802,9 @@ fn encode_node_inner<'p, 'root>(
             } else {
                 None
             };
-            let child_values = scoped_values.as_ref().unwrap_or(values);
+            let child_values: &dyn CheckFields = scoped_values
+                .as_ref()
+                .map_or(values, |map| map as &dyn CheckFields);
             if *unit_bits == 0 {
                 let site = named_site(plan, full_name, next_event(event));
                 return Err(fail(
@@ -6021,7 +6035,7 @@ fn encode_node_inner<'p, 'root>(
                 let Some(Value::Message {
                     message_id,
                     fields: child_fields,
-                }) = values.get(field)
+                }) = values.check_value(*field)
                 else {
                     return Err(fail(
                         call,
@@ -6030,7 +6044,7 @@ fn encode_node_inner<'p, 'root>(
                         Some(BitOffset(start)),
                     ));
                 };
-                if message_id != message {
+                if *message_id != *message {
                     return Err(fail(
                         call,
                         &site,
@@ -6048,7 +6062,9 @@ fn encode_node_inner<'p, 'root>(
             } else {
                 None
             };
-            let child_values = scoped_values.as_ref().unwrap_or(values);
+            let child_values: &dyn CheckFields = scoped_values
+                .as_ref()
+                .map_or(values, |map| map as &dyn CheckFields);
             let end = start.checked_add(*region_bits).ok_or_else(|| {
                 fail(
                     call,
@@ -6141,7 +6157,7 @@ fn encode_node_inner<'p, 'root>(
                 let Some(Value::Message {
                     message_id,
                     fields: child_fields,
-                }) = values.get(field)
+                }) = values.check_value(*field)
                 else {
                     return Err(fail(
                         call,
@@ -6150,7 +6166,7 @@ fn encode_node_inner<'p, 'root>(
                         Some(BitOffset(start)),
                     ));
                 };
-                if message_id != message {
+                if *message_id != *message {
                     return Err(fail(
                         call,
                         &site,
@@ -6168,12 +6184,14 @@ fn encode_node_inner<'p, 'root>(
             } else {
                 None
             };
-            let child_values = scoped_values.as_ref().unwrap_or(values);
+            let child_values: &dyn CheckFields = scoped_values
+                .as_ref()
+                .map_or(values, |map| map as &dyn CheckFields);
             let effective_values = encode_effective_values(plan, values);
             let declared = match effective_values
                 .as_ref()
-                .unwrap_or(values)
-                .get(length_field)
+                .map_or(values, |map| map as &dyn CheckFields)
+                .check_value(*length_field)
             {
                 Some(Value::UInt { width, value }) if u64::from(*width) == *length_width => *value,
                 Some(Value::SInt { width, value }) if u64::from(*width) == *length_width => {
@@ -6303,7 +6321,7 @@ fn encode_node_inner<'p, 'root>(
             let start = *offset;
             let carrier_site = field_site(plan, carrier, next_event(event));
             let body_site = field_site(plan, body, next_event(event));
-            let Some(value) = values.get(&body.field) else {
+            let Some(value) = values.check_value(body.field) else {
                 return Err(fail(
                     call,
                     &body_site,
@@ -6339,7 +6357,7 @@ fn encode_node_inner<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
-            let carrier_raw = if let Some(carrier_value) = values.get(&carrier.field) {
+            let carrier_raw = if let Some(carrier_value) = values.check_value(carrier.field) {
                 let raw = encode_raw(carrier, carrier_value).ok_or_else(|| {
                     fail(
                         call,
@@ -6437,7 +6455,7 @@ fn encode_node_inner<'p, 'root>(
             let start = *offset;
             let carrier_site = field_site(plan, carrier, next_event(event));
             let body_site = named_site(plan, &body.name, next_event(event));
-            let Some(value) = values.get(&body.field) else {
+            let Some(value) = values.check_value(body.field) else {
                 return Err(fail(
                     call,
                     &body_site,
@@ -6500,7 +6518,7 @@ fn encode_node_inner<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
-            let carrier_raw = if let Some(carrier_value) = values.get(&carrier.field) {
+            let carrier_raw = if let Some(carrier_value) = values.check_value(carrier.field) {
                 let raw = encode_raw(carrier, carrier_value).ok_or_else(|| {
                     fail(
                         call,
@@ -6613,7 +6631,7 @@ fn encode_node_inner<'p, 'root>(
                 }
             }
             let site = field_site(plan, spec, next_event(event));
-            let Some(value) = values.get(&spec.field) else {
+            let Some(value) = values.check_value(spec.field) else {
                 return Err(fail(
                     call,
                     &site,
@@ -6677,7 +6695,7 @@ fn encode_node_inner<'p, 'root>(
             let site = named_site(plan, &spec.name, next_event(event));
             assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
             let start = *offset;
-            let Some(value) = values.get(&spec.field) else {
+            let Some(value) = values.check_value(spec.field) else {
                 return Err(fail(
                     call,
                     &site,
@@ -6758,7 +6776,7 @@ fn encode_node_inner<'p, 'root>(
             let site = named_site(plan, &spec.name, next_event(event));
             assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
             let start = *offset;
-            let Some(value) = values.get(&spec.field) else {
+            let Some(value) = values.check_value(spec.field) else {
                 return Err(fail(
                     call,
                     &site,
@@ -6793,8 +6811,8 @@ fn encode_node_inner<'p, 'root>(
             let effective_values = encode_effective_values(plan, values);
             let supplied = match effective_values
                 .as_ref()
-                .unwrap_or(values)
-                .get(&spec.length_field)
+                .map_or(values, |map| map as &dyn CheckFields)
+                .check_value(spec.length_field)
             {
                 Some(Value::UInt { width, value }) if u64::from(*width) == spec.length_width => {
                     *value
@@ -6899,7 +6917,7 @@ fn encode_node_inner<'p, 'root>(
             let site = named_site(plan, &spec.name, next_event(event));
             assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
             let start = *offset;
-            let Some(value) = values.get(&spec.field) else {
+            let Some(value) = values.check_value(spec.field) else {
                 return Err(fail(
                     call,
                     &site,
@@ -7000,7 +7018,7 @@ fn encode_node_inner<'p, 'root>(
         PlanNode::Octets(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
             assert_at_bit_offset(call, site, *offset, spec.at_bit)?;
-            let Some(value) = values.get(&spec.field) else {
+            let Some(value) = values.check_value(spec.field) else {
                 return Err(fail(
                     call,
                     &site,
@@ -7083,7 +7101,7 @@ fn encode_node_inner<'p, 'root>(
                         return Err(exec_error(&diagnostic, budget));
                     }
                 }
-                let Some(value) = values.get(&member.field) else {
+                let Some(value) = values.check_value(member.field) else {
                     return Err(fail(
                         call,
                         &member_site,
@@ -7171,7 +7189,7 @@ fn encode_node_inner<'p, 'root>(
             let mut supplied = spec
                 .arms
                 .iter()
-                .filter(|arm| values.contains_key(&arm.spec.field));
+                .filter(|arm| values.check_present(arm.spec.field));
             let Some(arm) = supplied.next() else {
                 return Err(fail(
                     call,
@@ -7188,7 +7206,7 @@ fn encode_node_inner<'p, 'root>(
                     Some(BitOffset(start)),
                 ));
             }
-            let Some(value) = values.get(&arm.spec.field) else {
+            let Some(value) = values.check_value(arm.spec.field) else {
                 return Err(fail(
                     call,
                     &site,
@@ -7262,13 +7280,15 @@ fn encode_node_inner<'p, 'root>(
         PlanNode::GuardedScalar { spec, guard } => {
             let site = field_site(plan, spec, next_event(event));
             let start = *offset;
-            let supplied = values.get(&spec.field);
+            let supplied = values.check_value(spec.field);
             let presence_values = encode_effective_values(plan, values);
             if !encode_guard_expr(
                 call,
                 site,
                 &guard.send,
-                presence_values.as_ref().unwrap_or(values),
+                presence_values
+                    .as_ref()
+                    .map_or(values, |map| map as &dyn CheckFields),
                 BitOffset(start),
             )? {
                 if supplied.is_some() {
@@ -7407,7 +7427,7 @@ fn encode_node_inner<'p, 'root>(
                     .filter(|row| {
                         row.body_fields
                             .iter()
-                            .any(|field| values.contains_key(field) && !consumed.contains(field))
+                            .any(|field| values.check_present(*field) && !consumed.contains(field))
                     })
                     .collect();
                 let writable_supplied: Vec<_> = all_supplied
@@ -7458,7 +7478,9 @@ fn encode_node_inner<'p, 'root>(
                 let effective_values = encode_effective_values(plan, values);
                 let Some(selector) = encode_table_selector(
                     &spec.selectors,
-                    effective_values.as_ref().unwrap_or(values),
+                    effective_values
+                        .as_ref()
+                        .map_or(values, |map| map as &dyn CheckFields),
                 ) else {
                     return Err(fail(
                         call,
@@ -7558,7 +7580,7 @@ fn encode_node_inner<'p, 'root>(
                 if spec
                     .arm_fields
                     .iter()
-                    .any(|field| values.contains_key(field) && !consumed.contains(field))
+                    .any(|field| values.check_present(*field) && !consumed.contains(field))
                 {
                     return Err(fail(
                         call,
@@ -7572,7 +7594,7 @@ fn encode_node_inner<'p, 'root>(
             if spec.rows.iter().any(|other| {
                 other.body_fields.iter().any(|field| {
                     !row.body_fields.contains(field)
-                        && values.contains_key(field)
+                        && values.check_present(*field)
                         && !consumed.contains(field)
                 })
             }) {
@@ -7592,7 +7614,7 @@ fn encode_node_inner<'p, 'root>(
             let message_value = if message_node.is_some() {
                 None
             } else {
-                let Some(value) = values.get(&arm.field()) else {
+                let Some(value) = values.check_value(arm.field()) else {
                     return Err(fail(
                         call,
                         &site,
@@ -7633,8 +7655,8 @@ fn encode_node_inner<'p, 'root>(
                 let effective_values = encode_effective_values(plan, values);
                 let supplied = match effective_values
                     .as_ref()
-                    .unwrap_or(values)
-                    .get(&spec.length_field)
+                    .map_or(values, |map| map as &dyn CheckFields)
+                    .check_value(spec.length_field)
                 {
                     Some(Value::UInt { width, value })
                         if u64::from(*width) == spec.length_width =>
@@ -7725,8 +7747,8 @@ fn encode_node_inner<'p, 'root>(
                     let effective_values = encode_effective_values(plan, values);
                     let declared = match effective_values
                         .as_ref()
-                        .unwrap_or(values)
-                        .get(length_field)
+                        .map_or(values, |map| map as &dyn CheckFields)
+                        .check_value(*length_field)
                     {
                         Some(Value::UInt {
                             width: actual,
@@ -8195,7 +8217,7 @@ fn encode_node_inner<'p, 'root>(
             let Some(Value::Repeated {
                 field: actual,
                 items,
-            }) = values.get(field)
+            }) = values.check_value(*field)
             else {
                 return Err(fail(
                     call,
@@ -8251,7 +8273,7 @@ fn encode_node_inner<'p, 'root>(
                         Some(BitOffset(*offset)),
                     ));
                 };
-                if message_id != message {
+                if *message_id != *message {
                     return Err(fail(
                         call,
                         &site,
@@ -8444,7 +8466,7 @@ fn encode_node_inner<'p, 'root>(
             let Some(Value::Repeated {
                 field: actual,
                 items,
-            }) = values.get(field)
+            }) = values.check_value(*field)
             else {
                 return Err(fail(
                     call,
@@ -8529,7 +8551,11 @@ fn encode_node_inner<'p, 'root>(
                     };
                     if let Some((field, width)) = logical_field {
                         let effective_values = encode_effective_values(plan, values);
-                        let actual = match effective_values.as_ref().unwrap_or(values).get(field) {
+                        let actual = match effective_values
+                            .as_ref()
+                            .map_or(values, |map| map as &dyn CheckFields)
+                            .check_value(*field)
+                        {
                             Some(Value::UInt {
                                 width: actual,
                                 value,
@@ -8593,7 +8619,11 @@ fn encode_node_inner<'p, 'root>(
                 RepeatTermination::FieldRef { field, width } => {
                     let start = *offset;
                     let effective_values = encode_effective_values(plan, values);
-                    let referenced = match effective_values.as_ref().unwrap_or(values).get(field) {
+                    let referenced = match effective_values
+                        .as_ref()
+                        .map_or(values, |map| map as &dyn CheckFields)
+                        .check_value(*field)
+                    {
                         Some(Value::UInt {
                             width: actual,
                             value,
@@ -8635,7 +8665,11 @@ fn encode_node_inner<'p, 'root>(
                         (row.code, row.logical)
                     };
                     if let Some((field, width)) = logical_field {
-                        let actual = match effective_values.as_ref().unwrap_or(values).get(field) {
+                        let actual = match effective_values
+                            .as_ref()
+                            .map_or(values, |map| map as &dyn CheckFields)
+                            .check_value(*field)
+                        {
                             Some(Value::UInt {
                                 width: actual,
                                 value,
@@ -8710,7 +8744,7 @@ fn encode_node_inner<'p, 'root>(
                         Some(BitOffset(*offset)),
                     ));
                 };
-                if message_id != message {
+                if *message_id != *message {
                     return Err(fail(
                         call,
                         &site,
@@ -8718,25 +8752,26 @@ fn encode_node_inner<'p, 'root>(
                         Some(BitOffset(*offset)),
                     ));
                 }
-                let mut item_values = BTreeMap::new();
-                if matches!(
+                let delegate_values = if matches!(
                     plan.nodes.get(body.0 as usize),
                     Some(PlanNode::Delegate { .. })
                 ) {
-                    item_values.insert(
+                    let mut values = BTreeMap::new();
+                    values.insert(
                         *field,
                         Value::Message {
                             message_id: *message,
                             fields: item_fields.clone(),
                         },
                     );
+                    Some(values)
                 } else {
-                    for (id, presence) in item_fields.iter() {
-                        if let Presence::Present(value) = presence {
-                            item_values.insert(*id, value.clone());
-                        }
-                    }
-                }
+                    None
+                };
+                let item_values: &dyn CheckFields = match &delegate_values {
+                    Some(values) => values,
+                    None => item_fields,
+                };
                 let before = *offset;
                 if matches!(
                     plan.nodes.get(body.0 as usize),
@@ -8750,7 +8785,7 @@ fn encode_node_inner<'p, 'root>(
                         frame,
                         event,
                         offset,
-                        &item_values,
+                        item_values,
                         &mut item_consumed,
                     )?;
                 } else {
@@ -8761,7 +8796,7 @@ fn encode_node_inner<'p, 'root>(
                         frame,
                         event,
                         offset,
-                        &item_values,
+                        item_values,
                         consumed,
                     )?;
                 }
@@ -8856,12 +8891,14 @@ fn encode_node_inner<'p, 'root>(
                 call,
                 site,
                 &guard.send,
-                presence_values.as_ref().unwrap_or(values),
+                presence_values
+                    .as_ref()
+                    .map_or(values, |map| map as &dyn CheckFields),
                 BitOffset(start),
             )? {
                 if body_fields
                     .iter()
-                    .any(|body_field| values.contains_key(body_field))
+                    .any(|body_field| values.check_present(*body_field))
                 {
                     return Err(fail(
                         call,
@@ -8872,7 +8909,7 @@ fn encode_node_inner<'p, 'root>(
                 }
                 return Ok(());
             }
-            if *direct_field && values.get(field).is_none() {
+            if *direct_field && values.check_value(*field).is_none() {
                 return Err(fail(
                     call,
                     &site,
@@ -8889,7 +8926,7 @@ fn encode_node_inner<'p, 'root>(
         PlanNode::RepeatedScalar(spec) => {
             let site = named_site(plan, &spec.name, next_event(event));
             let start = *offset;
-            let Some(Value::Repeated { field, items }) = values.get(&spec.field) else {
+            let Some(Value::Repeated { field, items }) = values.check_value(spec.field) else {
                 return Err(fail(
                     call,
                     &site,
@@ -8930,7 +8967,11 @@ fn encode_node_inner<'p, 'root>(
             }
             if let RepeatTermination::FieldRef { field, width } = spec.termination {
                 let effective_values = encode_effective_values(plan, values);
-                let referenced = match effective_values.as_ref().unwrap_or(values).get(&field) {
+                let referenced = match effective_values
+                    .as_ref()
+                    .map_or(values, |map| map as &dyn CheckFields)
+                    .check_value(field)
+                {
                     Some(Value::UInt {
                         width: actual,
                         value,
@@ -9188,7 +9229,9 @@ fn encode_node_inner<'p, 'root>(
                 let site = check_site(plan, check, next_event(event));
                 let bit = BitOffset(*offset);
                 let presence_values = encode_effective_values(plan, values);
-                let effective_values = presence_values.as_ref().unwrap_or(values);
+                let effective_values = presence_values
+                    .as_ref()
+                    .map_or(values, |map| map as &dyn CheckFields);
                 match &check.op {
                     ExitCheckOp::Comparison(test) => {
                         let passed = eval_encode_test(call, site, test, effective_values, bit)?;
