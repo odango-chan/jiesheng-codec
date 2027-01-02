@@ -236,11 +236,12 @@ def plan_variant(mode):
     for dest,(source,b,*_) in many.items():
         if b:
             r=lookup[source]
-            if source==dest:
+            if r.index>0 and role(r.containing_type.fields[r.index-1])[0]=='Length':
                 prior=r.containing_type.fields[r.index-1]
-                assert role(prior)[0]=='Length'
+                assert source==dest or not fmt(lookup[dest])
                 physical=role(prior)[1]
             else:
+                assert dest!=source
                 physical={'LV':8,'LV_E':16}[fmt(lookup[dest])]
             info['old_widths'][dest]=[physical,fmt(r)]
     info['cost']=compile_variant(mode,text)
