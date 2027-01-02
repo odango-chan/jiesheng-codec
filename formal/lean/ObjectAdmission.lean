@@ -1337,6 +1337,8 @@ theorem fallback_table_general_lowering :
           (L.edge r).action = .value (.member 1 0)) := by
   obtain ⟨t,ht,hord,hfbEx⟩ := fallback_table_full
   obtain ⟨a,hfbList,haid,hac⟩ := hfbEx
+  have hfbEx' : ∃ x : RowOptions.Row, t.otherwiseRows = [x] ∧ x.id = "f" ∧
+      actionCode (RowOptions.action x) = 0 := ⟨a,hfbList,haid,hac⟩
   let edgeFn : RowOptions.Row → Inverse.Edge := fun r =>
     if r.id = "z" then ⟨.empty 0,true,0⟩ else ⟨.value (.member 1 0),true,0⟩
   let ownerFn : RowOptions.Row → List Nat := fun _ => []
@@ -1408,5 +1410,119 @@ theorem fallback_table_general_lowering :
   · simp [L,hfbList]
   · have hz : (a.id = "z") = False := by rw [haid]; decide
     simp [L,edgeFn,hz]
+
+def mixedFallbackTableRows : List Expressions.Child :=
+  [(1,.atom (.name "Table")),
+   (2,.atom (.unsigned 3)),
+   (3,.node [(1,.atom (.name "x")),(2,.atom (.unsigned 0)),
+     (4,.atom (.unsigned 1)),(13,.atom (.unsigned 8))]),
+   (3,.node [(1,.atom (.name "y")),(2,.atom (.unsigned 1)),
+     (4,.atom (.unsigned 2)),(13,.atom (.unsigned 3))]),
+   (3,.node [(1,.atom (.name "z")),(2,.atom (.unsigned 0)),
+     (7,.atom (.code 1)),(13,.atom (.unsigned 1))]),
+   (3,.node [(1,.atom (.name "f")),(3,.atom (.boolean true)),
+     (4,.atom (.unsigned 1))])]
+
+theorem mixed_fallback_table_full :
+    ∃ t : ObjectSets.Table,
+      ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedFallbackTableRows = some t ∧
+      t.ordered.map (fun r => (r.id, actionCode (RowOptions.action r))) =
+        [("z",1),("y",0),("x",0)] ∧
+      ∃ a : RowOptions.Row, t.otherwiseRows = [a] ∧ a.id = "f" ∧
+        actionCode (RowOptions.action a) = 0 := by
+  have h : (ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedFallbackTableRows).map
+      (fun t => (t.ordered.map (fun r => (r.id, actionCode (RowOptions.action r))),
+        t.otherwiseRows.map (fun r => (r.id, actionCode (RowOptions.action r))))) =
+      some ([("z",1),("y",0),("x",0)],[("f",0)]) := by decide
+  cases ht : ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedFallbackTableRows with
+  | none => simp [ht] at h
+  | some t =>
+    simp [ht] at h
+    exact ⟨t,rfl,h.1,h.2⟩
+
+theorem mixed_fallback_table_general_lowering :
+    ∃ t : ObjectSets.Table,
+      ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedFallbackTableRows = some t ∧
+      ∃ (S : SourceView Unit) (L : GeneralLowering t.widths Unit t),
+        GeneralLoweringExact L S ∧
+        (∀ r ∈ t.ordered, r.id = "z" → (L.edge r).action = .empty 0) ∧
+        (∃ r, L.fallbackSource = some r ∧
+          (L.edge r).action = .value (.member 1 0)) := by
+  obtain ⟨t,ht,hord,hfbEx⟩ := mixed_fallback_table_full
+  obtain ⟨a,hfbList,haid,hac⟩ := hfbEx
+  have hfbEx' : ∃ x : RowOptions.Row, t.otherwiseRows = [x] ∧ x.id = "f" ∧
+      actionCode (RowOptions.action x) = 0 := ⟨a,hfbList,haid,hac⟩
+  let edgeFn : RowOptions.Row → Inverse.Edge := fun r =>
+    if r.id = "z" then ⟨.empty 0,true,0⟩ else ⟨.value (.member 1 0),true,0⟩
+  let ownerFn : RowOptions.Row → List Nat := fun _ => []
+  let frameFn : RowOptions.Row → Option Nat := fun _ => none
+  let acceptFn : RowOptions.Row → Unit → Prop := fun _ _ => True
+  have hhead : t.otherwiseRows.head? = some a := by rw [hfbList]; rfl
+  have hfbEdge : ActionMatches a (edgeFn a) := by
+    obtain ⟨hid,hact⟩ := fallback_other_value hfbEx' a (by rw [hfbList]; simp)
+    have hz : (a.id = "z") = False := by rw [hid]; decide
+    simp [edgeFn,hz,hact,ActionMatches]
+  let L : GeneralLowering t.widths Unit t :=
+    { arm := fun _ => .member 1 0
+      owner := ownerFn
+      frame := frameFn
+      edge := edgeFn
+      accepts := acceptFn
+      edgeOK := by
+        intro r hr
+        rcases mixed_ordered_action hord r hr with ⟨hid,hact⟩ | ⟨hne,hact⟩
+        · simp [edgeFn,hid,hact,ActionMatches]
+        · have hz : (r.id = "z") = False := by simp [hne]
+          simp [edgeFn,hz,hact,ActionMatches]
+      armOK := by
+        intro r hr
+        rcases mixed_ordered_action hord r hr with ⟨hid,_⟩ | ⟨hne,_⟩
+        · simp [edgeFn,hid]
+        · have hz : (r.id = "z") = False := by simp [hne]
+          simp [edgeFn,hz]
+      writable := by
+        intro r hr
+        by_cases hz : r.id = "z" <;> simp [edgeFn,hz]
+      fallbackSource := t.otherwiseRows.head?
+      fallbackSourceEq := rfl
+      fallback := (t.otherwiseRows.head?).bind
+        (fun r => some ⟨t.ordered.length,ownerFn r,frameFn r,edgeFn r,acceptFn r⟩)
+      fallbackBuild := rfl
+      fallbackOK := by
+        intro r hr
+        have hra : r = a := by
+          rw [hfbList] at hr
+          exact (Option.some.inj hr).symm
+        subst r
+        obtain ⟨hid,hact⟩ := fallback_other_value hfbEx' a (by rw [hfbList]; simp)
+        have hz : (a.id = "z") = False := by rw [hid]; decide
+        simp [edgeFn,hz,hact,ActionMatches] }
+  let S : SourceView Unit :=
+    { arm := .member 1 0
+      owner := ownerFn
+      frame := frameFn
+      edge := edgeFn
+      accepts := acceptFn
+      fallback := t.otherwiseRows.head? }
+  have hExact : GeneralLoweringExact L S := by
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · intro r hr
+      rfl
+    · intro r hr
+      rfl
+    · intro r
+      exact ⟨rfl,rfl,rfl,fun _ => Iff.rfl⟩
+    · rfl
+    · intro r hr
+      dsimp only [L,S] at hr ⊢
+      rw [hr]
+      simp
+  refine ⟨t,ht,S,L,hExact,?_ ,?_⟩
+  · intro r hr hz
+    simp [L,edgeFn,hz]
+  · refine ⟨a,?_ ,?_⟩
+    · simp [L,hfbList]
+    · have hz : (a.id = "z") = False := by rw [haid]; decide
+      simp [L,edgeFn,hz]
 
 end ObjectAdmission
