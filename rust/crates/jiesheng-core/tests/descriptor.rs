@@ -23389,3 +23389,100 @@ fn packet_af1_pair_and_beta_send_order_uses_packet_root() {
     assert_eq!(error.code, Code::InvalidStructuredValue);
     assert_eq!(error.path, "demo.Beta.value");
 }
+
+#[test]
+fn rv05_first_one_skips_excess_b_and_strict_rejects_it() {
+    let source = r#"syntax = "proto3";
+package prv5;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".prv5.Body"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "b" KEY: 2 MEMBER: 3 FRAME: { PREFIX_BITS: 8 }
+           LIMIT: 1 FIRST: true }
+    ROW: { ID: "other" OTHERWISE: true ACTION: SKIP FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Body {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 8 }
+  ];
+}
+message Item {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    A a = 2;
+    B b = 3;
+  }
+}
+message A {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+message B {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let body = plan.contract.message("prv5.Body").unwrap();
+    let item = plan.contract.message("prv5.Item").unwrap();
+    let a = plan.contract.message("prv5.A").unwrap();
+    let b = plan.contract.message("prv5.B").unwrap();
+    let items = body.fields[0].id;
+    let a_value = a.fields[0].id;
+    let b_value = b.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_a = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(a_value, Presence::Present(Value::uint(8, value).unwrap()));
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+    let make_b = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(b_value, Presence::Present(Value::uint(8, value).unwrap()));
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let wire = [0x03, 0x01, 0x01, 0x01, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(items),
+        Some(&Presence::Present(Value::repeated(
+            items,
+            vec![make_a(1), make_b(1)]
+        )))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(items, Value::repeated(items, vec![make_a(1), make_b(1)]));
+    assert_eq!(
+        encode_plan(&plan, &input, limits).unwrap().bytes,
+        vec![0x02, 0x01, 0x01, 0x01, 0x02, 0x01, 0x01]
+    );
+    let mut duplicate = EncodeInput::new();
+    duplicate.insert(
+        items,
+        Value::repeated(items, vec![make_a(1), make_b(1), make_b(2)]),
+    );
+    let error = encode_plan(&plan, &duplicate, limits).unwrap_err();
+    assert_eq!(error.code, Code::ExcessOccurrence);
+
+    let strict_source = source.replace(" LIMIT: 1 FIRST: true", " LIMIT: 1");
+    let (strict_bytes, strict_plan) = authoring_plan(&strict_source);
+    let error = decode_plan(&strict_plan, &wire, roomy_call(strict_bytes.len())).unwrap_err();
+    assert_eq!(error.code, Code::ExcessOccurrence);
+}
