@@ -25444,3 +25444,191 @@ message Outer {
     assert_eq!(encoded.bytes, vec![0xAA, 0x07]);
     assert_eq!(host.calls, 1);
 }
+
+#[test]
+fn c10_guarded_enum_delegate_honors_at_bit() {
+    let source = r#"syntax = "proto3";
+package pdeleatg;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdeleatg.Outer" };
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  Color payload = 2 [
+    (codec.BITS) = 8,
+    (codec.LAYOUT).AT_BIT = 8,
+    (codec.DELEGATE) = "rev7",
+    (codec.WHEN) = {
+      SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    }
+  ];
+}
+"#;
+    let bytes = compile_authoring(source);
+    let descriptor = read_descriptor(
+        "guarded-enum-delegate-at-bit.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    )
+    .unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let outer = contract.message("pdeleatg.Outer").unwrap();
+    let (flags, payload) = (outer.fields[0].id, outer.fields[1].id);
+    let color_id = contract.enum_by_name("pdeleatg.Color").unwrap().id;
+    let binding = DelegateBinding {
+        name: "rev7".to_string(),
+        version: "1".to_string(),
+        value_type: DelegateValueType::Enum {
+            enum_id: color_id,
+            width: 8,
+        },
+        input_bits: 8,
+        error_map: BTreeMap::from([(7u32, Code::InvalidStructuredValue)]),
+        transaction: DelegateTransaction::Pure,
+        retention: DelegateRetention::Owned,
+        limits: DelegateLimits::new()
+            .with(Dimension::EvaluationSteps, 3)
+            .with(Dimension::PeakLiveBytes, 2),
+    };
+    let plan = PlanStore::default()
+        .load_with_delegates(
+            "guarded-enum-delegate-at-bit.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(binding),
+        )
+        .unwrap();
+    let limits = roomy_call(bytes.len());
+    let mut host = EnumDelegateHost {
+        enum_id: color_id,
+        number: 1,
+        calls: 0,
+    };
+    let decoded = decode_plan_with_delegate(&plan, &[0x00], limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    assert_eq!(host.calls, 0);
+    let decoded = decode_plan_with_delegate(&plan, &[0x01, 0x05], limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    assert_eq!(host.calls, 1);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(payload),
+        Some(&Presence::Present(Value::enum_number(color_id, 1)))
+    );
+
+    host.calls = 0;
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00]);
+    assert_eq!(host.calls, 0);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    input.insert(payload, Value::enum_number(color_id, 2));
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x07]);
+    assert_eq!(host.calls, 1);
+}
+
+#[test]
+fn c10_table_enum_delegate_arm_honors_at_bit() {
+    let source = r#"syntax = "proto3";
+package pdeleatt;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".pdeleatt.Outer"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "payload" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+enum Color {
+  option (codec.ENUMERATED) = { REJECT_UNKNOWN: true };
+  UNKNOWN = 0 [(codec.WIRE_VALUE) = 0];
+  RED = 1 [(codec.WIRE_VALUE) = 5];
+  GREEN = 2 [(codec.WIRE_VALUE) = 7];
+}
+message Outer {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    Color payload = 2 [
+      (codec.BITS) = 8,
+      (codec.LAYOUT).AT_BIT = 16,
+      (codec.DELEGATE) = "rev7"
+    ];
+  }
+}
+"#;
+    let bytes = compile_authoring(source);
+    let descriptor = read_descriptor(
+        "table-enum-delegate-at-bit.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    )
+    .unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let outer = contract.message("pdeleatt.Outer").unwrap();
+    let payload = outer.fields[0].id;
+    let color_id = contract.enum_by_name("pdeleatt.Color").unwrap().id;
+    let binding = DelegateBinding {
+        name: "rev7".to_string(),
+        version: "1".to_string(),
+        value_type: DelegateValueType::Enum {
+            enum_id: color_id,
+            width: 8,
+        },
+        input_bits: 8,
+        error_map: BTreeMap::from([(7u32, Code::InvalidStructuredValue)]),
+        transaction: DelegateTransaction::Pure,
+        retention: DelegateRetention::Owned,
+        limits: DelegateLimits::new()
+            .with(Dimension::EvaluationSteps, 3)
+            .with(Dimension::PeakLiveBytes, 2),
+    };
+    let plan = PlanStore::default()
+        .load_with_delegates(
+            "table-enum-delegate-at-bit.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(binding),
+        )
+        .unwrap();
+    let limits = roomy_call(bytes.len());
+    let mut host = EnumDelegateHost {
+        enum_id: color_id,
+        number: 1,
+        calls: 0,
+    };
+    let decoded = decode_plan_with_delegate(&plan, &[0x01, 0x01, 0x05], limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    assert_eq!(host.calls, 1);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(payload),
+        Some(&Presence::Present(Value::enum_number(color_id, 1)))
+    );
+
+    host.calls = 0;
+    let mut input = EncodeInput::new();
+    input.insert(payload, Value::enum_number(color_id, 2));
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x01, 0x07]);
+    assert_eq!(host.calls, 1);
+}
