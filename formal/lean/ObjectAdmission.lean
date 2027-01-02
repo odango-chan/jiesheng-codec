@@ -1880,4 +1880,51 @@ theorem gcompiled_chosen_admitted (a : Authority) (site : Operands.Site) (n : Na
         rw [hv] at hokarm
         simpa using hokarm
 
+theorem gcompiled_lookup_of_entry (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (i : ClosureProgram.Input) (p : ClosureProgram.Program) (k : ObjectRows.Key)
+    (hwithin : ObjectRows.within t.widths k = true) {out : CallPaths.Entry}
+    (hentry : CallPaths.entry i p t k = some out) :
+    let specs := gspecsOf (X := X) a site n keys xs t ht L
+    ∃ r e, out.dispatch = some (r.id,k) ∧
+      ObjectRows.lookup t.widths (compile specs) L.fallback (some k) = .chosen e ∧
+      e.owner = L.owner r ∧ e.frame = L.frame r ∧ e.edge = L.edge r ∧
+      (∀ x, e.accepts x ↔ L.accepts r x) := by
+  intro specs
+  obtain ⟨r,hs,hout⟩ := entry_selected hentry
+  cases hord : t.ordered.find? (CallPaths.hitsKey t.widths k) with
+  | some q =>
+    have hqr : q = r := by simpa [hord] using hs
+    subst hqr
+    obtain ⟨e,hlookup,ho,hf,he,hacc⟩ :=
+      gcompiled_lookup_source_ordered a site n keys xs t ht L k q hwithin hord
+    exact ⟨q,e,hout,hlookup,ho,hf,he,hacc⟩
+  | none =>
+    have hfb : t.otherwiseRows.head? = some r := by simpa [hord] using hs
+    obtain ⟨e,hlookup,heq⟩ :=
+      gcompiled_lookup_source_fallback a site n keys xs t ht L k r hwithin hord hfb
+    subst heq
+    exact ⟨r,⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩,
+      hout,hlookup,rfl,rfl,rfl,fun _ => Iff.rfl⟩
+
+theorem groot_lookup (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (i : ClosureProgram.Input) (p : ClosureProgram.Program) (mode : ChoiceSources.KindOf)
+    (k : ObjectRows.Key) (hwithin : ObjectRows.within t.widths k = true)
+    (hdispatch : p.entry.selected = .dispatch mode t) {out : CallPaths.Entry}
+    (hentry : CallPaths.entry i p t k = some out) :
+    let specs := gspecsOf (X := X) a site n keys xs t ht L
+    out ∈ CallPaths.roots i p ∧
+      ∃ r e, out.dispatch = some (r.id,k) ∧
+        ObjectRows.lookup t.widths (compile specs) L.fallback (some k) = .chosen e ∧
+        e.owner = L.owner r ∧ e.frame = L.frame r ∧ e.edge = L.edge r ∧
+        (∀ x, e.accepts x ↔ L.accepts r x) := by
+  intro specs
+  have root := CallPaths.dispatched hdispatch hwithin hentry
+  obtain ⟨r,e,hout,hlookup,ho,hf,he,hacc⟩ :=
+    gcompiled_lookup_of_entry a site n keys xs t ht L i p k hwithin hentry
+  exact ⟨root,⟨r,e,hout,hlookup,ho,hf,he,hacc⟩⟩
+
 end ObjectAdmission
