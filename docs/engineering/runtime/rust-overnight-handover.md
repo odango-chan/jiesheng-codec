@@ -58,12 +58,12 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `7843aa40`: 381 tests in debug and 381 in release.
-  - `budget` 11, `call` 12, `descriptor` 328, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
+- Local Rust 1.101.0 on code candidate `026c3c61`: 383 tests in debug and 383 in release.
+  - `budget` 11, `call` 12, `descriptor` 330, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
 - `.cargo/config.toml` sets `RUST_MIN_STACK=16777216` for deep test threads.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `7843aa40`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `026c3c61`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -226,6 +226,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 05 C10 AT_BIT guarded message delegate: flags0 decodes/encodes 00 with zero calls; flags1 decodes 01 12 34 and encodes 01 12 35, one host call each under AT_BIT8.
 - 05 C10 AT_BIT repeated message delegate: lead8 plus COUNT-prefixed repeated fixed two-octet Inner delegate at AT_BIT8 round-trips AA 02 00 02 00 03 with two calls; the field-level assertion checks list start before the count prefix.
 - 05 C10 AT_BIT mapped-enum delegate: lead8 plus Color BITS8 delegate at AT_BIT8 decodes AA 05 to RED and encodes AA 07 for GREEN, one host call each.
+- 05 C10 AT_BIT guarded/table enum delegates: flags0 skips 00 with zero calls and flags1 round-trips 01 05/01 07; table choice-prefix8/row-prefix8 plus AT_BIT16 round-trips 01 01 05/01 01 07, one call each.
 - 05 C10 non-delegate table byte AT_BIT rejection: the same shape without DELEGATE fails Load at Lower/UnsupportedRequiredConstruct on payload.LAYOUT, locking conditional AT_BIT admission to delegated table byte arms.
 - 05 C10 guarded repeated delegates: a guarded COUNT.PREFIX_BITS repeated fixed-message delegate list skips flags0 with zero calls (wire 00) and round-trips flags1 01 02 00 02 00 03 as two typed items with exactly two calls in both directions.
 
