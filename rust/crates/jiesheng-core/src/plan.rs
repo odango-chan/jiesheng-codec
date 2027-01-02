@@ -745,6 +745,20 @@ fn delegate_option_name(
     Ok(delegate)
 }
 
+fn scalar_delegate_value_type(spec: &PrimitiveSpec) -> Option<DelegateValueType> {
+    match spec.primitive {
+        PrimitiveType::Unsigned | PrimitiveType::Signed => Some(DelegateValueType::Scalar {
+            primitive: spec.primitive,
+            width: spec.width,
+        }),
+        PrimitiveType::Enum => spec.enum_id.map(|enum_id| DelegateValueType::Enum {
+            enum_id,
+            width: spec.width,
+        }),
+        PrimitiveType::Boolean => None,
+    }
+}
+
 fn lower_primitive(
     artifact: &str,
     budget: Budget,
@@ -4386,10 +4400,7 @@ fn lower_table_arm(
             || spec.bit_order != BitOrder::MsbFirst
             || spec.width == 0
             || spec.width % 8 != 0
-            || !matches!(
-                spec.primitive,
-                PrimitiveType::Unsigned | PrimitiveType::Signed
-            )
+            || scalar_delegate_value_type(&spec).is_none()
         {
             return Err(plan_error(
                 artifact,
@@ -4407,10 +4418,8 @@ fn lower_table_arm(
                 field: contract_field.id,
                 name: contract_field.full_name.clone(),
                 delegate,
-                value_type: DelegateValueType::Scalar {
-                    primitive: spec.primitive,
-                    width: spec.width,
-                },
+                value_type: scalar_delegate_value_type(&spec)
+                    .expect("validated scalar delegate type"),
                 input_bits: spec.width,
                 constraint: spec.constraint.clone(),
             }),
@@ -9719,10 +9728,7 @@ fn lower_sequence(
                     || spec.bit_order != BitOrder::MsbFirst
                     || spec.width == 0
                     || spec.width % 8 != 0
-                    || !matches!(
-                        spec.primitive,
-                        PrimitiveType::Unsigned | PrimitiveType::Signed
-                    )
+                    || scalar_delegate_value_type(&spec).is_none()
                 {
                     return Err(plan_error(
                         artifact,
@@ -9738,10 +9744,8 @@ fn lower_sequence(
                         field: contract_field.id,
                         name: contract_field.full_name.clone(),
                         delegate,
-                        value_type: DelegateValueType::Scalar {
-                            primitive: spec.primitive,
-                            width: spec.width,
-                        },
+                        value_type: scalar_delegate_value_type(&spec)
+                            .expect("validated scalar delegate type"),
                         input_bits: spec.width,
                         constraint: spec.constraint.clone(),
                     }),
@@ -10226,10 +10230,7 @@ fn lower_sequence(
                 || spec.bit_order != BitOrder::MsbFirst
                 || spec.width == 0
                 || spec.width % 8 != 0
-                || !matches!(
-                    spec.primitive,
-                    PrimitiveType::Unsigned | PrimitiveType::Signed
-                )
+                || scalar_delegate_value_type(&spec).is_none()
             {
                 return Err(plan_error(
                     artifact,
@@ -10244,10 +10245,8 @@ fn lower_sequence(
                 field: contract_field.id,
                 name: contract_field.full_name.clone(),
                 delegate,
-                value_type: DelegateValueType::Scalar {
-                    primitive: spec.primitive,
-                    width: spec.width,
-                },
+                value_type: scalar_delegate_value_type(&spec)
+                    .expect("validated scalar delegate type"),
                 input_bits: spec.width,
                 constraint: spec.constraint.clone(),
             });

@@ -7,7 +7,7 @@
 
 use crate::budget::{DIMENSION_COUNT, Dimension};
 use crate::error::Code;
-use crate::value::{MessageId, Value};
+use crate::value::{EnumId, MessageId, Value};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -18,6 +18,10 @@ pub enum DelegateValueType {
     },
     Scalar {
         primitive: crate::ir::PrimitiveType,
+        width: u64,
+    },
+    Enum {
+        enum_id: EnumId,
         width: u64,
     },
 }

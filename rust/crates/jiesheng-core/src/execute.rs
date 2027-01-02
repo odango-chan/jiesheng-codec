@@ -2669,6 +2669,7 @@ fn check_entry_forward(
 }
 
 fn delegate_value_matches(
+    plan: &ProfilePlan,
     value_type: DelegateValueType,
     value: &Value,
     constraint: Option<&ScalarConstraint>,
@@ -2703,6 +2704,22 @@ fn delegate_value_matches(
             ),
             _ => false,
         },
+        DelegateValueType::Enum { enum_id, .. } => matches!(
+            value,
+            Value::Enum {
+                enum_id: actual,
+                number,
+            } if *actual == enum_id
+                && plan
+                    .contract
+                    .enum_by_id(enum_id)
+                    .is_some_and(|definition| {
+                        definition
+                            .values
+                            .iter()
+                            .any(|(_, value)| i64::from(*value) == *number)
+                    })
+        ),
     };
     type_matches
         && match constraint {
@@ -2817,7 +2834,7 @@ fn decode_delegate_node<'p, 'root>(
                     Some(start),
                 ));
             }
-            if !delegate_value_matches(value_type, &value, constraint) {
+            if !delegate_value_matches(plan, value_type, &value, constraint) {
                 return Err(fail(
                     call,
                     &site,
@@ -2879,7 +2896,7 @@ fn encode_delegate_node<'p, 'root>(
             Some(BitOffset(*offset)),
         ));
     };
-    if !delegate_value_matches(value_type, value, constraint) {
+    if !delegate_value_matches(plan, value_type, value, constraint) {
         return Err(fail(
             call,
             &site,
