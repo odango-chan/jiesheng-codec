@@ -322,10 +322,19 @@ def size_bound(f, v):
                  (not r.HasField('max') or len(v)<=r.max))
 
 
+projection = None
+
+
 def visit(x, c):
+    if projection is not None:
+        return projection(x, c)
+    return walk(x, c)
+
+
+def walk(x, c, members=None, sizes=None):
     read = c is not None
     wire = ''
-    for f in fields(x.DESCRIPTOR):
+    for f in fields(x.DESCRIPTOR) if members is None else members:
         g = f.containing_oneof
         if g:
             w, forward, reverse = choice(g)
@@ -338,6 +347,9 @@ def visit(x, c):
                 wire += bits(forward[name], w)
             f = x.DESCRIPTOR.fields_by_name[name]
         conditional, inner, outer, cw, fixed, lower = meta(f)
+        if sizes and f in sizes:
+            assert fixed is None and not cw and f.is_repeated
+            fixed = sizes[f]
         # Fixtures only use tail presence and the first optional empty LV_E.
         # Their presence is cross-checked against the independent old projection.
         shared = bool(inner==4 and f.message_type and f.message_type.fields[0].enum_type
@@ -513,6 +525,9 @@ def low_bits():
 
 
 
+area_vectors = []
+
+
 def more_vectors():
     # Non-3GPP identity only, followed by an independent sentinel (no attempt
     # to parse the connection information selected by the enclosing IE).
@@ -554,6 +569,7 @@ def more_vectors():
                     if t in (0,2):
                         assert len(getattr(body,body.DESCRIPTOR.fields[-1].name))==n
                     reject(decode,cls,header+tail[:-1])
+                    area_vectors.append([cls.__name__, (header+tail).hex(), t, code, n, plain(body)])
                     stat['area cases'] += 1
     for timed in (0,1):
         for code in range(16):
@@ -566,8 +582,14 @@ def more_vectors():
             assert (t,raw,len(body.rejected_snssais)) == (timed,code,n)
             assert encode(x)==buf
             reject(decode, type(x), buf[:-1])
+            area_vectors.append([type(x).__name__, buf.hex(), t, code, n, plain(body)])
             stat['extended rejection cases'] += 1
 
+
+if mode == 'lists':
+    from list_projection import verify
+    verify(sys.modules[__name__])
+    sys.exit(0)
 
 occ = closure()
 low_bits()
@@ -640,5 +662,6 @@ reject(decode,ie.SorTransparentContainer,b'\x16'+bytes(18)+b'\x05'+bytes(5)) # n
 reject(encode,ie.QosRuleContents())
 reject(encode,ie.PayloadContainerEntry())
 reject(encode,ie.SorTransparentContainer())
+(out/'areas.json').write_text(json.dumps(area_vectors))
 print('Positions verified', dict(stat),flush=True)
 (out/'results.json').write_text(json.dumps(dict(stat),indent=2))

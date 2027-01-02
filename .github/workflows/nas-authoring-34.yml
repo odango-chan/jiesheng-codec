@@ -32,9 +32,9 @@ jobs:
           unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
           echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
           python -m pip install -r experiments/poc/nas-rc1/requirements.txt
-      - name: Compile the two complete previews in independent processes
+      - name: Compile three complete previews in independent processes
         run: |
-          for mode in widths structures; do
+          for mode in widths structures lists; do
             d="$OUT/$mode"
             mkdir -p "$d/bindings"
             cp -R "$TESTS/preview-$mode/." "$d/"
@@ -48,6 +48,14 @@ jobs:
         run: |
           python -B "$TESTS/positions.py" "$OUT" widths
           python -B "$TESTS/positions.py" "$OUT" structures
+      - name: Audit all 477 arms and compare compact list values with the old layout
+        run: |
+          python -B "$TESTS/positions.py" "$OUT" lists
+          cd "$OUT/lists/bindings"
+          npm install --prefix "$RUNNER_TEMP/checker" --no-audit --no-fund pyright@1.1.414
+          cp "$GITHUB_WORKSPACE/$TESTS/list_usage.py" .
+          python -B list_usage.py
+          "$RUNNER_TEMP/checker/node_modules/.bin/pyright" --pythonversion 3.14 list_usage.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
