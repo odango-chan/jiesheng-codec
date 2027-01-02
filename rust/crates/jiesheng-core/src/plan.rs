@@ -4311,6 +4311,8 @@ fn lower_table_arm(
         };
     }
     if contract_field.kind == FieldKind::Bytes {
+        let table_delegate =
+            delegate_option_name(artifact, budget, source, &contract_field.full_name)?.is_some();
         if let Some(bits) = lower_bit_string(artifact, budget, &field, source, false, false)? {
             if bits.octets.checked_mul(8).is_none() {
                 return Err(plan_error(
@@ -4329,7 +4331,7 @@ fn lower_table_arm(
             &field,
             source,
             false,
-            false,
+            table_delegate,
             row_frame,
             Some(scalar_fields),
             &[],

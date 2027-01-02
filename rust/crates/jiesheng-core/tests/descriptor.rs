@@ -24865,3 +24865,84 @@ message Outer {
     assert_eq!(encoded.bytes, vec![0x01, 0x12, 0x35]);
     assert_eq!(host.calls, 1);
 }
+
+#[test]
+fn c10_table_octets_delegate_arm_honors_at_bit() {
+    let source = r#"syntax = "proto3";
+package pdelto;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".pdelto.Outer"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "payload" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Outer {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    bytes payload = 2 [
+      (codec.OCTET_STRING).SIZE.FIXED = 2,
+      (codec.LAYOUT).AT_BIT = 16,
+      (codec.DELEGATE) = "rev7"
+    ];
+  }
+}
+"#;
+    let bytes = compile_authoring(source);
+    let descriptor = read_descriptor(
+        "table-octets-delegate-at-bit.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    )
+    .unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let outer = contract.message("pdelto.Outer").unwrap();
+    let payload = outer.fields[0].id;
+    let binding = DelegateBinding {
+        name: "rev7".to_string(),
+        version: "1".to_string(),
+        value_type: DelegateValueType::Bytes { length: 2 },
+        input_bits: 16,
+        error_map: BTreeMap::from([(7u32, Code::InvalidStructuredValue)]),
+        transaction: DelegateTransaction::Pure,
+        retention: DelegateRetention::Owned,
+        limits: DelegateLimits::new()
+            .with(Dimension::EvaluationSteps, 3)
+            .with(Dimension::PeakLiveBytes, 2),
+    };
+    let plan = PlanStore::default()
+        .load_with_delegates(
+            "table-octets-delegate-at-bit.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(binding),
+        )
+        .unwrap();
+    let limits = roomy_call(bytes.len());
+    let mut host = BytesDelegateHost {
+        decoded: vec![0x00, 0x02],
+        calls: 0,
+    };
+    let decoded =
+        decode_plan_with_delegate(&plan, &[0x01, 0x02, 0x00, 0x02], limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(32));
+    assert_eq!(host.calls, 1);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(payload),
+        Some(&Presence::Present(Value::Bytes(vec![0x00, 0x02])))
+    );
+
+    host.calls = 0;
+    let mut input = EncodeInput::new();
+    input.insert(payload, Value::Bytes(vec![0x00, 0x03]));
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x02, 0x00, 0x03]);
+    assert_eq!(host.calls, 1);
+}
