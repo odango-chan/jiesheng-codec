@@ -522,6 +522,7 @@ pub enum CheckedNode {
         value_type: DelegateValueType,
         input_bits: u64,
         constraint: Option<ScalarConstraint>,
+        at_bit: Option<u64>,
     },
     LengthMessageCall {
         message: MessageId,

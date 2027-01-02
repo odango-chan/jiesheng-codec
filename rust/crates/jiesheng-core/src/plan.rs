@@ -2468,6 +2468,7 @@ fn lower_message_call(
                 )
             })?,
             constraint: None,
+            at_bit: None,
         });
     }
     let child_source = find_message(contract, &child.full_name).ok_or_else(|| {
@@ -4164,6 +4165,7 @@ fn lower_table_arm(
                         value_type,
                         input_bits,
                         constraint: None,
+                        at_bit: None,
                     }),
                     plan_node: None,
                 })
@@ -4370,6 +4372,7 @@ fn lower_table_arm(
                         value_type: DelegateValueType::Bytes { length },
                         input_bits,
                         constraint: None,
+                        at_bit: None,
                     }),
                     plan_node: None,
                 })
@@ -4422,6 +4425,7 @@ fn lower_table_arm(
                     .expect("validated scalar delegate type"),
                 input_bits: spec.width,
                 constraint: spec.constraint.clone(),
+                at_bit: None,
             }),
             plan_node: None,
         });
@@ -8085,6 +8089,7 @@ fn lower_repeated_message(
                     value_type,
                     input_bits,
                     constraint: None,
+                    at_bit: None,
                 }),
             })))
         }
@@ -9642,6 +9647,7 @@ fn lower_sequence(
                                 value_type: DelegateValueType::Bytes { length },
                                 input_bits,
                                 constraint: None,
+                                at_bit: None,
                             }
                         }
                         OctetLowering::RowBounded(_) => {
@@ -9748,6 +9754,7 @@ fn lower_sequence(
                             .expect("validated scalar delegate type"),
                         input_bits: spec.width,
                         constraint: spec.constraint.clone(),
+                        at_bit: None,
                     }),
                     field: contract_field.id,
                     body_fields: vec![contract_field.id],
@@ -10197,6 +10204,7 @@ fn lower_sequence(
                         value_type: DelegateValueType::Bytes { length },
                         input_bits,
                         constraint: None,
+                        at_bit: None,
                     });
                 }
                 OctetLowering::RowBounded(_) => {
@@ -10225,7 +10233,6 @@ fn lower_sequence(
         {
             if group.is_some()
                 || group_bits.is_some()
-                || spec.at_bit.is_some()
                 || spec.byte_order != ByteOrder::Big
                 || spec.bit_order != BitOrder::MsbFirst
                 || spec.width == 0
@@ -10249,6 +10256,7 @@ fn lower_sequence(
                     .expect("validated scalar delegate type"),
                 input_bits: spec.width,
                 constraint: spec.constraint.clone(),
+                at_bit: spec.at_bit,
             });
             field_index += 1;
             continue;
@@ -11911,6 +11919,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             value_type,
             input_bits,
             constraint,
+            at_bit,
         } => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::Delegate {
@@ -11921,7 +11930,13 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 input_bits: *input_bits,
                 constraint: constraint.clone(),
             });
-            id
+            if let Some(at_bit) = *at_bit {
+                let wrapped = NodeId(nodes.len() as u32);
+                nodes.push(PlanNode::AtBit { at_bit, child: id });
+                wrapped
+            } else {
+                id
+            }
         }
         CheckedNode::MessageCall {
             message,
