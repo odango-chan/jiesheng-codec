@@ -1736,3 +1736,93 @@ theorem frameTree_typed_of_load (d : NativeFields.SiteInfo) (n : Nat)
   have hl := (FrameRules.load_exact d.here n ys p).mp hload
   rw [htree]
   exact hl.1
+
+def toInputDelegates (s : Authoring) (delegates : List DelegateDecl) :
+    ClosureProgram.Input :=
+  { toInput s with requests := requestsWithDelegates s delegates }
+
+def toAuthorDelegates (s : Authoring) (delegates : List DelegateDecl) :
+    AuthorLegal.Author :=
+  ⟨toInputDelegates s delegates,s.choice⟩
+
+structure AssemblyDelegated (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item) where
+  entry : ProfileOptions.Profile
+  entryOK : ProfileOptions.select
+    (ClosureProgram.profile (toInputDelegates s delegates))
+    s.environment.depth items = some entry
+  enums : List (SchemaOwners.Enumeration × Types.EnumTable)
+  enumsOK : CheckPlans.annotate (ClosureProgram.enumerationUse items)
+    s.source.enums = some enums
+  messages : List (SchemaOwners.Message × MessageRules.Plan)
+  messagesOK : CheckPlans.annotate (ClosureProgram.message items)
+    s.source.messages = some messages
+  slots : List (MessageSlots.Field × ClosureProgram.Binding)
+  slotsOK : CheckPlans.annotate
+    (ClosureProgram.field (toInputDelegates s delegates) items)
+    (fields s) = some slots
+
+def AssemblyDelegated.program {s : Authoring} {delegates : List DelegateDecl}
+    {items : List OptionTrees.Item} (a : AssemblyDelegated s delegates items) :
+    ClosureProgram.Program :=
+  ⟨items,a.entry,a.enums,a.messages,a.slots⟩
+
+def assemblyDelegated_of_assembly (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item) (a : Assembly s items) :
+    AssemblyDelegated s delegates items := by
+  refine ⟨a.entry,?_ ,a.enums,?_ ,a.messages,?_ ,a.slots,?_⟩
+  · simpa [toInputDelegates,ClosureProgram.profile,toInput] using a.entryOK
+  · simpa [toInputDelegates,toInput] using a.enumsOK
+  · simpa [toInputDelegates,toInput] using a.messagesOK
+  · simpa [toInputDelegates,toInput] using a.slotsOK
+
+theorem toAuthorDelegates_legal (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
+    (hclosed : SchemaOwners.closed s.source items = true)
+    (a : AssemblyDelegated s delegates items)
+    (hdag : ImportRanks.ClosedDAG
+      (LinkedSchema.graph s.source (AssemblyDelegated.program a)))
+    (hdisp : LinkedSchema.dispatch (toInputDelegates s delegates)
+      (AssemblyDelegated.program a) = true)
+    (horder : OrderedGroups.verified s.source (AssemblyDelegated.program a) = true)
+    (hchecks : ∀ g ∈ ChoiceUse.allGroups s.source,
+      ∃ b, ChoiceUse.check (toInputDelegates s delegates)
+        (AssemblyDelegated.program a) s.choice g = some b) :
+    AuthorLegal.Legal (toAuthorDelegates s delegates) := by
+  have hcert : OptionTrees.certify s.source.graph
+      (ImportRanks.rank s.source.graph) s.source.root s.environment.depth
+      (requestsWithDelegates s delegates) = some items :=
+    (OptionTrees.certified _ _ _ _ _ _).mpr hv
+  have hentry : ProfileOptions.select
+      (ClosureProgram.profile (toInputDelegates s delegates))
+      (toInputDelegates s delegates).depth items = some a.entry := by
+    simpa [toInputDelegates,toInput] using a.entryOK
+  have henums : CheckPlans.annotate (ClosureProgram.enumerationUse items)
+      (toInputDelegates s delegates).source.enums = some a.enums := by
+    simpa [toInputDelegates,toInput] using a.enumsOK
+  have hmess : CheckPlans.annotate (ClosureProgram.message items)
+      (toInputDelegates s delegates).source.messages = some a.messages := by
+    simpa [toInputDelegates,toInput] using a.messagesOK
+  have hslots : CheckPlans.annotate
+      (ClosureProgram.field (toInputDelegates s delegates) items)
+      (ClosureProgram.fields (toInputDelegates s delegates).source) = some a.slots := by
+    simpa [toInputDelegates,toInput,fields] using a.slotsOK
+  have hassemble : AuthorLegal.assemble (toInputDelegates s delegates) items =
+      some (AssemblyDelegated.program a) := by
+    unfold AuthorLegal.assemble AssemblyDelegated.program
+    rw [hentry,henums,hmess,hslots]
+    rfl
+  obtain ⟨bounds,hbounds⟩ := groupBounds_of_checks
+    (toInputDelegates s delegates) (AssemblyDelegated.program a) s.choice
+    (ChoiceUse.allGroups s.source) hchecks
+  unfold AuthorLegal.Legal
+  dsimp only [toAuthorDelegates,toInputDelegates,toInput,fields] at *
+  rw [hcert]
+  dsimp only
+  rw [hassemble]
+  dsimp only
+  refine ⟨hclosed,hdag,hdisp,horder,?_⟩
+  rw [hbounds]
+  trivial
