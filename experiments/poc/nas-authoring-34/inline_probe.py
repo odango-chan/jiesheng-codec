@@ -32,7 +32,9 @@ def attribute(f):
 def constraint(f):
     return f.GetOptions().Extensions[o.CONSTRAINT]
 
-def content(spec):
+def content(spec,extension=None):
+    if extension is None:
+        extension=o.CONSTRAINT
     m=spec.DESCRIPTOR
     require(not spec.ListFields())
     require(m.fields and not m.oneofs)
@@ -45,7 +47,7 @@ def content(spec):
         else:
             require(f.message_type and width(f)%8==0)
             octets=width(f)//8
-        c=constraint(f) if f.GetOptions().HasExtension(o.CONSTRAINT) else None
+        c=f.GetOptions().Extensions[extension] if f.GetOptions().HasExtension(extension) else None
         if c is not None:
             key='size' if octets is None else 'value'
             require(c.HasField(key) and len(c.ListFields())==1)
@@ -53,9 +55,9 @@ def content(spec):
         result.append((octets,c))
     return result
 
-def contained(spec,data):
+def contained(spec,data,extension=None):
     pos=0
-    for n,c in content(spec):
+    for n,c in content(spec,extension):
         end=len(data) if n is None else pos+n
         if end>len(data):
             return False
@@ -268,7 +270,7 @@ def prefix(m):
             require(bits%8==0)
             return n.to_bytes(bits//8,'big'),i+1
 
-def shapes(m):
+def shapes(m,check=None):
     from itertools import product
     require(not m.oneofs and m.fields and not any(f.is_repeated for f in m.fields))
     meta=m.GetOptions().Extensions[o.IE]
@@ -288,18 +290,21 @@ def shapes(m):
                 sizes.append((f,bits//8))
                 getattr(z,f.name).SetInParent()
         n=sum(w for f,w in sizes)
-        if meta.HasField('subtype') and not test(meta.subtype,z,n):
+        if check is not None:
+            if not check(z,n):
+                continue
+        elif meta.HasField('subtype') and not test(meta.subtype,z,n):
             continue
         require(n not in answer)
         answer[n]=sizes
     return answer
 
-def product_read(m,raw):
+def product_read(m,raw,check=None):
     x=message_factory.GetMessageClass(m)()
     if len(m.fields)==1 and m.fields[0].type==m.fields[0].TYPE_BYTES:
         setattr(x,m.fields[0].name,raw)
     else:
-        layouts=shapes(m)
+        layouts=shapes(m,check)
         require(len(raw) in layouts)
         pos=0
         for f,n in layouts[len(raw)]:

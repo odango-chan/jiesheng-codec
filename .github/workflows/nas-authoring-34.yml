@@ -178,6 +178,15 @@ jobs:
           name: nas-inline-review
           path: out-pb/trials/inline/
           if-no-files-found: error
+      - name: Test direct IE patterns and separate constraint membership from recovery
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/direct_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-direct-review
+          path: out-pb/trials/direct/
+          if-no-files-found: error
       - name: Check documented examples in an isolated environment
         run: |
           python -m venv "$RUNNER_TEMP/asn-review"
