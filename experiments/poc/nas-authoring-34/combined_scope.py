@@ -237,8 +237,33 @@ def plan_variant(mode):
     return info
 
 
+def controls():
+    # No fields in the candidates depend on this synthetic test file.
+    d=out/'controls'
+    d.mkdir()
+    pre='edition = "2023";\npackage nas.study;\nimport "nas_options.proto";\nimport "core/options.proto";\n'
+    head='message Example { repeated bytes values = 1 ['
+    tail=']; }\n'
+    controls=[
+        '(M) = {format: LV format: LV}',
+        '(M) = {format: LV sequence_of: {format: LV}}',
+        '(codec.SEQUENCE_OF) = {END:true COUNT:{PREFIX_BITS:8}}',
+        '(M) = {format:LV}, (codec.FRAME) = {PREFIX_BITS:8}, (codec.SEQUENCE_OF) = {COUNT:{PREFIX_BITS:8}}']
+    results=[]
+    for i,opts in enumerate(controls):
+        file=d/'example.proto'
+        file.write_text(pre+head+opts+tail)
+        run=subprocess.run(['protoc','-I'+str(d),'-I'+str(out/'scoped'/'source'),sys.argv[2],
+                            '--descriptor_set_out='+str(d/'test.pb'),str(file)],capture_output=True,text=True)
+        results.append([opts,run.returncode,run.stderr])
+        assert (run.returncode==0)==(i==3),results
+    print('Combined native controls',[(x[1],x[2][:120]) for x in results],flush=True)
+    (d/'compilation.json').write_text(json.dumps(results,indent=2))
+
+
 if __name__=='__main__':
     variants={name:plan_variant(name) for name in ['scoped','compact']}
+    controls()
     for table in ('markers','wrappers','many'):
         with (out/(table+'.csv')).open('w',newline='') as fp:
             w=csv.writer(fp)
