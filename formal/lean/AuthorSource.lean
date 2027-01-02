@@ -1134,16 +1134,12 @@ theorem atomItems_meta_nil (s : Authoring) (owner : Nat)
     intro a; cases a <;> simp [Spellings.label]
 
 theorem components_intent (s : Authoring) (items : List OptionTrees.Item)
-    (x : AuthorFields.Intent) (hx : x ∈ s.intents) (hm : IntentsMatch s)
-    (hu : FieldsUnowned s)
-    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
-      s.source.root s.environment.depth (requests s) items)
+    (x : AuthorFields.Intent)
+    (hby : NativeFields.byOwner (s.sites x.field.id) items =
+      (Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x))).map
+          (atomItem s x.field.id))
     (hlegal : AuthorFields.Legal s.environment x)
-    (hspell : ∀ a ∈ Spellings.printSlot
-      (Types.author x.element (AuthorFields.term s.environment x)),
-      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
-        (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
-        [Spellings.label a])
     (hsite : SiteAt s x) :
     let term := AuthorFields.term s.environment x
     let d := s.sites x.field.id
@@ -1161,13 +1157,12 @@ theorem components_intent (s : Authoring) (items : List OptionTrees.Item)
       d.minimum = s.environment.minimum x.field.id ∧
       (match x.field.role with | .optional _ => d.explicitPresence = true | _ => True) := by
     simpa [SiteAt,term,d,slot] using hsite
-  rcases hsite' with ⟨hdowner,hdcar,hdloc,hdhere,hdmin,hpres⟩
-  have hby : NativeFields.byOwner d items = as0.map (atomItem s x.field.id) := by
-    simpa [d,as0,slot,term] using
-      byOwner_items_exact s items x hx hm hu hv hspell hdowner
+  rcases hsite' with ⟨_,hdcar,hdloc,hdhere,hdmin,_⟩
+  have hby' : NativeFields.byOwner d items = as0.map (atomItem s x.field.id) := by
+    simpa [d,as0,slot,term] using hby
   have hsyn : NativeFields.syntaxItems (NativeFields.byOwner d items) =
       as0.map PrimitiveOptions.serialize := by
-    rw [hby]
+    rw [hby']
     exact syntaxItems_atomItems s x.field.id as0
   obtain ⟨_,_,helem,huse,hpol,hArm⟩ := hlegal
   have huse' : Types.useOK term = true := by
@@ -1219,15 +1214,15 @@ theorem components_intent (s : Authoring) (items : List OptionTrees.Item)
   have hmeta := atomItems_meta_nil s x.field.id as0
   have hframe : NativeFields.frame d s.environment.depth
       (NativeFields.byOwner d items) = some none := by
-    simp only [NativeFields.frame,hby,hmeta.1,FrameRules.optional]
+    simp only [NativeFields.frame,hby',hmeta.1,FrameRules.optional]
   have hguard : NativeFields.guard d s.environment.depth
       (NativeFields.byOwner d items) = some none := by
-    simp only [NativeFields.guard,hby,hmeta.2.1,FrameRules.optional]
+    simp only [NativeFields.guard,hby',hmeta.2.1,FrameRules.optional]
   have hderived : NativeFields.derived d s.environment.depth
       (NativeFields.byOwner d items) x.element = some none := by
-    simp only [NativeFields.derived,hby,hmeta.2.2.1,FrameRules.optional]
+    simp only [NativeFields.derived,hby',hmeta.2.2.1,FrameRules.optional]
   have hlayout : NativeFields.layout (NativeFields.byOwner d items) = some none := by
-    simp only [NativeFields.layout,hby,hmeta.2.2.2,FrameRules.optional]
+    simp only [NativeFields.layout,hby',hmeta.2.2.2,FrameRules.optional]
   refine ⟨b,⟨?_,?_,?_,?_,?_,?_⟩,rfl,rfl,rfl,rfl,rfl,rfl⟩
   · simpa [b] using hchecked
   · exact hrep
@@ -1282,8 +1277,6 @@ theorem field_local (s : Authoring) (items : List OptionTrees.Item)
   have hlegalFull := hintents x hx
   obtain ⟨_,hrole,helem,huse,hpol,hArm⟩ := hlegal
   have hsitex := hsite x hx
-  obtain ⟨b,hcomp,hbel,hbus,hbnd,hwh,hder,hpos⟩ :=
-    components_intent s items x hx hm hu hv hlegalFull (hspell x hx) hsitex
   let term := AuthorFields.term s.environment x
   let slot := Types.author x.element term
   let d := s.sites x.field.id
@@ -1294,6 +1287,13 @@ theorem field_local (s : Authoring) (items : List OptionTrees.Item)
       (match x.field.role with | .optional _ => d.explicitPresence = true | _ => True) := by
     simpa [SiteAt,term,d,slot] using hsitex
   rcases hsite' with ⟨hdowner,hdcar,hdloc,hdhere,hdmin,hpres⟩
+  have hby := byOwner_items_exact s items x hx hm hu hv (hspell x hx) hdowner
+  have hby' : NativeFields.byOwner (s.sites x.field.id) items =
+      (Spellings.printSlot (Types.author x.element term)).map
+        (atomItem s x.field.id) := by
+    simpa [d,slot,term] using hby
+  obtain ⟨b,hcomp,hbel,hbus,hbnd,hwh,hder,hpos⟩ :=
+    components_intent s items x hby' hlegalFull hsitex
   have hsiteEq : slot.site = (Types.author x.element x.placement).site := by
     cases hp : x.placement <;>
       simp [slot,term,AuthorFields.term,AuthorFields.spellUse,Types.author,hp]
@@ -1826,3 +1826,111 @@ theorem toAuthorDelegates_legal (s : Authoring) (delegates : List DelegateDecl)
   refine ⟨hclosed,hdag,hdisp,horder,?_⟩
   rw [hbounds]
   trivial
+
+theorem byOwner_local_items_exact (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item) (x : AuthorFields.Intent) (hx : x ∈ s.intents)
+    (hm : IntentsMatch s) (hu : FieldsUnowned s)
+    (hdisjDel : ∀ d ∈ delegates, d.owner ≠ x.field.id)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
+    (hspell : ∀ a ∈ Spellings.printSlot
+      (Types.author x.element (AuthorFields.term s.environment x)),
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+        [Spellings.label a])
+    (howner : (s.sites x.field.id).owner = x.field.id) :
+    NativeFields.byOwner (s.sites x.field.id) items =
+      (Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x))).map
+          (atomItem s x.field.id) := by
+  have hfull := hv.2.2.2.1
+  have hfilt := binds_filter_owner hfull x.field.id
+  have hbase := requests_filter_owner s x hx hm hu
+  have hdel : (delegates.flatMap delegateRequests).filter
+      (fun r => decide (r.owner = x.field.id)) = [] := by
+    rw [List.filter_flatMap,List.flatMap_eq_nil_iff]
+    intro d hd
+    rw [List.filter_eq_nil_iff]
+    intro r hr htrue
+    have hro := delegateRequests_owner d r hr
+    have heq : d.owner = x.field.id := by
+      rw [← hro]
+      exact of_decide_eq_true htrue
+    exact hdisjDel d hd heq
+  have hreq : (requestsWithDelegates s delegates).filter
+      (fun r => decide (r.owner = x.field.id)) = intentRequests s x := by
+    unfold requestsWithDelegates
+    rw [List.filter_append,hbase,hdel,List.append_nil]
+  rw [hreq] at hfilt
+  have hb1 := (OptionGroups.binding_exact _ _ _).mp hfilt
+  have hb2 := bindAll_intentRequests s x hspell
+  have heq : items.filter (fun y => decide (y.key.owner = x.field.id)) =
+      (Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x))).map
+          (atomItem s x.field.id) := Option.some.inj (hb1.symm.trans hb2)
+  simpa [NativeFields.byOwner,howner] using heq
+
+theorem field_local_with_delegates (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item)
+    (hm : IntentsMatch s) (hu : FieldsUnowned s)
+    (hdisjDel : ∀ x ∈ s.intents, ∀ d ∈ delegates, d.owner ≠ x.field.id)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
+    (hintents : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a])
+    (hsite : ∀ x ∈ s.intents, SiteAt s x)
+    (htype : ∀ x ∈ s.intents, DeclaredFromSource s items x.element)
+    (hext : ∀ x ∈ s.intents, s.externalUse x.field.id = none)
+    (f : MessageSlots.Field) (hf : f ∈ fields s) :
+    ∃ x ∈ s.intents, x.field = f ∧
+      ∃ b : NativeFields.Field,
+        ClosureProgram.field (toInput s) items f = some (.localBody b) := by
+  obtain ⟨x,hx,hxf,huniq⟩ := hm.2.1 f hf
+  have hlegal := hintents x hx
+  have hlegalFull := hintents x hx
+  obtain ⟨_,hrole,helem,huse,hpol,hArm⟩ := hlegal
+  have hsitex := hsite x hx
+  let term := AuthorFields.term s.environment x
+  let slot := Types.author x.element term
+  let d := s.sites x.field.id
+  have hsite' : d.owner = x.field.id ∧
+      d.carrier = slot.options.carrier ∧ d.site = slot.site ∧
+      d.here = s.environment.operands x.field.id ∧
+      d.minimum = s.environment.minimum x.field.id ∧
+      (match x.field.role with | .optional _ => d.explicitPresence = true | _ => True) := by
+    simpa [SiteAt,term,d,slot] using hsitex
+  rcases hsite' with ⟨hdowner,hdcar,hdloc,hdhere,hdmin,hpres⟩
+  have hby := byOwner_local_items_exact s delegates items x hx hm hu (hdisjDel x hx)
+    hv (hspell x hx) hdowner
+  have hby' : NativeFields.byOwner (s.sites x.field.id) items =
+      (Spellings.printSlot (Types.author x.element term)).map
+        (atomItem s x.field.id) := by
+    simpa [d,slot,term] using hby
+  obtain ⟨b,hcomp,hbel,hbus,hbnd,hwh,hder,hpos⟩ :=
+    components_intent s items x hby' hlegalFull hsitex
+  have hsiteEq : slot.site = (Types.author x.element x.placement).site := by
+    cases hp : x.placement <;>
+      simp [slot,term,AuthorFields.term,AuthorFields.spellUse,Types.author,hp]
+  have hcomp' : AuthorFields.compatible x.field.role d.site = true := by
+    rw [hdloc,hsiteEq]
+    exact hrole
+  have hfit := fits_of_compatible x.field d hdowner hcomp' hpres
+  have hbody : NativeFields.bodyAuthority (NativeFields.byOwner d items) = true := by
+    rw [hby']
+    exact payload_bodyAuthority s x.field.id _
+  have hOK : NativeFields.localOK d b = true := by
+    simp [NativeFields.localOK,hder,hpos]
+  have hdecl := declared_of_source s items x (htype x hx)
+  have hdeclb : ClosureProgram.declared (toInput s).source items b.element = true := by
+    simpa [hbel] using hdecl
+  have hfieldx : ClosureProgram.field (toInput s) items x.field = some (.localBody b) :=
+    (ClosureProgram.local_exact (toInput s) items x.field b).mpr
+      ⟨hfit,hext x hx,hbody,hcomp,hOK,hdeclb⟩
+  refine ⟨x,hx,hxf,?_⟩
+  rw [← hxf]
+  exact ⟨b,hfieldx⟩
