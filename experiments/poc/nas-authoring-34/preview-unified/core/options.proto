@@ -1,5 +1,7 @@
 edition = "2023";
 package codec;
+// Isolated NAS binding experiment only. Do not substitute for the shared library.
+import "nas_options.proto";
 import "google/protobuf/descriptor.proto";
 message SizeRange { uint64 MIN = 1; uint64 MAX = 2; }
 message SizeConstraint { oneof constraint { uint64 FIXED = 1; SizeRange RANGE = 2; } }
@@ -29,6 +31,8 @@ message SequenceOfOptions {
   bool ALLOW_EMPTY = 7;
   repeated CountRow MAP = 8;
   string LOGICAL = 9;
+  nas.study.NasIeFormat format = 10;
+  uint32 iei = 11;
 }
 message ChoiceOptions { uint32 BIT_OFFSET = 1;
   uint32 BIT_WIDTH = 2;

@@ -681,7 +681,7 @@ message CagInformationList {
     size: { range: { min: 0 max: 65535 } }
   };
 
-  repeated CagInformationListEntry entries = 1 [(M) = {format: LV}];
+  repeated CagInformationListEntry entries = 1 [(M).format = LV];
 }
 
 message CagInformationListEntry {
@@ -887,7 +887,7 @@ message LadnIndication {
     size: { range: { min: 0 max: 808 } }
   };
 
-  repeated bytes ladn_dnn_values = 1 [(M) = {format: LV}];
+  repeated bytes ladn_dnn_values = 1 [(M).format = LV];
 }
 
 message LadnInformation {
@@ -940,7 +940,7 @@ message MappedNssai {
     size: { range: { min: 1 max: 40 } }
   };
 
-  repeated MappedSnssaiContent mapped_snssai_contents = 1 [(M) = {format: LV}];
+  repeated MappedSnssaiContent mapped_snssai_contents = 1 [(M).format = LV];
 }
 
 message MappedSnssaiContent {
@@ -1038,7 +1038,7 @@ message Nssai {
   };
 
   repeated Snssai snssai_values = 1 [
-    (M) = {format: LV},
+    (M).format = LV,
     (CONSTRAINT) = { size: { range: { min: 1 max: 16 } } }
   ];
 }
@@ -1063,7 +1063,7 @@ message OperatorDefinedAccessCategoryDefinitions {
     size: { range: { min: 0 max: 8320 } }
   };
 
-  repeated OperatorDefinedAccessCategoryDefinition definitions = 1 [(M) = {format: LV}];
+  repeated OperatorDefinedAccessCategoryDefinition definitions = 1 [(M).format = LV];
 }
 
 message OperatorDefinedAccessCategoryDefinition {
@@ -1074,7 +1074,8 @@ message OperatorDefinedAccessCategoryDefinition {
   UInt5 operator_defined_access_category_number = 5;
   reserved 6;
   repeated OperatorDefinedAccessCategoryCriteriaComponent criteria = 7 [
-    (M) = {sequence_of: {format: LV}}
+    (M) = {},
+    (codec.SEQUENCE_OF).format = LV
   ];
   OperatorDefinedStandardizedAccessCategoryOctet standardized_access_category_octet = 8 [
     (C) = {}
@@ -1098,14 +1099,15 @@ message OperatorDefinedAccessCategoryCriteriaComponent {
 message OperatorDefinedDnnCriteria {
   reserved 1;
   repeated bytes dnn_pairs = 2 [
-    (M) = {format: LV sequence_of: {count: {PREFIX_BITS: 8} size: {range: {min: 1}}}}
+    (M).format = LV,
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
   ];
 }
 
 message OperatorDefinedOsAppCriteria {
   reserved 1;
   repeated OperatorDefinedOsAppId app_ids = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 8} size: {range: {min: 1}}}}
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
   ];
 }
 
@@ -1118,7 +1120,8 @@ message OperatorDefinedOsAppId {
 message OperatorDefinedSnssaiCriteria {
   reserved 1;
   repeated UnmappedSnssai snssai_pairs = 2 [
-    (M) = {format: LV sequence_of: {count: {PREFIX_BITS: 8} size: {range: {min: 1}}}}
+    (M).format = LV,
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
   ];
 }
 
@@ -1150,7 +1153,7 @@ message PayloadContainer {
 message PayloadContainerEventNotification {
   reserved 1;
   repeated PayloadContainerEventNotificationIndicator indicators = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 8} size: {range: {min: 1}}}}
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
   ];
 }
 
@@ -1163,7 +1166,8 @@ message PayloadContainerEventNotificationIndicator {
 message PayloadContainerMultiplePayloads {
   reserved 1;
   repeated PayloadContainerEntry entries = 2 [
-    (M) = {format: LV_E sequence_of: {count: {PREFIX_BITS: 8} size: {range: {min: 1}}}}
+    (M).format = LV_E,
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
   ];
 }
 
@@ -1509,7 +1513,7 @@ message SorAdditionalParameters {
 
 message SorCmci {
   reserved 1;
-  repeated SorCmciRule rules = 2 [(M) = {format: LV_E}];
+  repeated SorCmciRule rules = 2 [(M).format = LV_E];
 }
 
 message SorCmciRule {
@@ -1569,12 +1573,12 @@ message SorSnpnSiLs {
 
 message SorSnpnInfoList {
   reserved 1;  // Original prefix range: 9..65535
-  repeated SorSnpnInfo snpn_infos = 2 [(M) = {format: LV_E}];  // SIZE (1..MAX)
+  repeated SorSnpnInfo snpn_infos = 2 [(M).format = LV_E];  // SIZE (1..MAX)
 }
 
 message SorGinInfoList {
   reserved 1;  // Original prefix range: 9..65535
-  repeated SorSnpnInfo gin_infos = 2 [(M) = {format: LV_E}];  // SIZE (1..MAX)
+  repeated SorSnpnInfo gin_infos = 2 [(M).format = LV_E];  // SIZE (1..MAX)
 }
 
 message SorSnpnInfo {
@@ -1591,7 +1595,7 @@ message SorSnpnInfo {
 
 message SorTimeValidityInformation {
   reserved 1;
-  repeated SorTimePeriod time_periods = 2 [(M) = {sequence_of: {count: {PREFIX_BITS: 8}}}];
+  repeated SorTimePeriod time_periods = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
 }
 
 message SorTimePeriod {
@@ -1611,7 +1615,7 @@ message SorLocationAssistanceInformation {
 message SorGeographicalAreaDescriptions {
   reserved 1;
   repeated SorGeographicalAreaDescription descriptions = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 8}}}
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8
   ];
 }
 
@@ -1648,7 +1652,7 @@ message SorGeographicalAreaDescription {
 message SorPolygon {
   reserved 1;
   repeated SorPoint points = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 4} size: {range: {min: 3}}}}
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 4} SIZE: {RANGE: {MIN: 3}}}
   ];
 }
 
@@ -1658,7 +1662,7 @@ message SorPoint {
 
 message SorTaiOfPlmnList {
   reserved 1;
-  repeated SorTaiOfPlmn tais = 2 [(M) = {sequence_of: {count: {PREFIX_BITS: 8}}}];
+  repeated SorTaiOfPlmn tais = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
 }
 
 message SorTaiOfPlmn {
@@ -1668,7 +1672,7 @@ message SorTaiOfPlmn {
 
 message SorTaiOfSnpnList {
   reserved 1;
-  repeated SorTaiOfSnpn tais = 2 [(M) = {sequence_of: {count: {PREFIX_BITS: 8}}}];
+  repeated SorTaiOfSnpn tais = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
 }
 
 message SorTaiOfSnpn {
@@ -1679,7 +1683,7 @@ message SorTaiOfSnpn {
 message SorTacList {
   reserved 1;
   repeated ServiceAreaListTac tacs = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 8} size: {range: {min: 1}}}}
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
   ];
 }
 
@@ -2095,7 +2099,7 @@ message NssrgInformation {
   };
 
   repeated NssrgValuesForSnssai nssrg_values_for_snssai = 1 [
-    (M) = {format: LV}
+    (M).format = LV
   ];  // SIZE (1..MAX)
 }
 
@@ -2157,7 +2161,7 @@ message ExtendedCagInformationList {
     size: { range: { min: 0 max: 65535 } }
   };
 
-  repeated ExtendedCagInformationListEntry entries = 1 [(M) = {format: LV_E}];
+  repeated ExtendedCagInformationListEntry entries = 1 [(M).format = LV_E];
 }
 
 message ExtendedCagInformationListEntry {
@@ -2172,7 +2176,7 @@ message ExtendedCagInformationListEntry {
   repeated ExtendedCagId cag_ids = 9;
   Size16 length_of_additional_info_list = 10 [(C) = {}];  // 7..65535
   repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 11 [
-    (C) = {format: LV_E}
+    (C).format = LV_E
   ];  // SIZE (1..MAX)
 }
 
@@ -2192,7 +2196,7 @@ message ExtendedCagIdWithAdditionalInfo {
 message ExtendedCagTimeValidityInformation {
   reserved 1;
   repeated ExtendedCagTimePeriod time_periods = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 8} size: {range: {min: 1}}}}
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
   ];
 }
 
@@ -2208,13 +2212,16 @@ message NsagInformation {
     size: { range: { min: 6 max: 3140 } }
   };
 
-  repeated NsagEntry nsag_entries = 1 [(M) = {format: LV}];  // SIZE (1..MAX)
+  repeated NsagEntry nsag_entries = 1 [(M).format = LV];  // SIZE (1..MAX)
 }
 
 message NsagEntry {
   reserved 1;
   UInt8 nsag_identifier = 2;
-  repeated UnmappedSnssai snssai_list = 3 [(M) = {format: LV sequence_of: {format: LV}}];
+  repeated UnmappedSnssai snssai_list = 3 [
+    (M).format = LV,
+    (codec.SEQUENCE_OF).format = LV
+  ];
   UInt8 nsag_priority = 4;
   FiveGsTrackingAreaIdentityList tai_list = 5 [(O) = {format: LV}];
 }
@@ -2424,7 +2431,7 @@ message SnssaiLocationValidityInformation {
     size: { range: { min: 14 max: 38608 } }
   };
 
-  repeated SnssaiLocationValidityEntry entries = 1 [(M) = {format: LV_E}];  // SIZE (1..MAX)
+  repeated SnssaiLocationValidityEntry entries = 1 [(M).format = LV_E];  // SIZE (1..MAX)
 }
 
 message SnssaiLocationValidityEntry {
@@ -2432,7 +2439,7 @@ message SnssaiLocationValidityEntry {
   Snssai snssai = 2 [(M) = {format: LV}];
   repeated SnssaiLocationValidityNrCgi ns_aos = 3 [
     (CONSTRAINT) = {size: {range: {min: 1 max: 300}}},
-    (M) = {sequence_of: {count: {PREFIX_BITS: 16}}}
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 16
   ];
 }
 
@@ -2455,14 +2462,15 @@ message SnssaiTimeValidityInformation {
     size: { range: { min: 21 max: 255 } }
   };
 
-  repeated SnssaiTimeValidityEntry entries = 1 [(M) = {format: LV}];  // SIZE (1..MAX)
+  repeated SnssaiTimeValidityEntry entries = 1 [(M).format = LV];  // SIZE (1..MAX)
 }
 
 message SnssaiTimeValidityEntry {
   reserved 1;
   Snssai snssai = 2 [(M) = {format: LV}];
   repeated SnssaiTimeValidityWindow time_validity = 3 [
-    (M) = {format: LV sequence_of: {format: LV}}
+    (M).format = LV,
+    (codec.SEQUENCE_OF).format = LV
   ];
 }
 
@@ -2567,7 +2575,7 @@ message OnDemandNssai {
     size: { range: { min: 3 max: 208 } }
   };
 
-  repeated OnDemandNssaiInformation information = 1 [(M) = {format: LV}];  // SIZE (1..MAX)
+  repeated OnDemandNssaiInformation information = 1 [(M).format = LV];  // SIZE (1..MAX)
 }
 
 message OnDemandNssaiInformation {
@@ -2869,7 +2877,7 @@ message MappedEpsBearerContext {
   Spare1 spare_region_2 = 5;
   Boolean e_bit = 6;
   reserved 7;
-  repeated EpsParameter eps_parameters = 8 [(M) = {sequence_of: {count: {PREFIX_BITS: 4}}}];
+  repeated EpsParameter eps_parameters = 8 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 4];
 }
 
 message EpsParameter {
@@ -2915,7 +2923,7 @@ message QosRule {
 
 message QosCreate {
   reserved 1;
-  repeated PacketFilter filters = 2 [(M) = {sequence_of: {count: {PREFIX_BITS: 4}}}];
+  repeated PacketFilter filters = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 4];
   UInt8 precedence = 3;
   QosFlowBinding flow = 4;
 }
@@ -2927,21 +2935,21 @@ message QosDelete {
 message QosAddFilters {
   reserved 1;
   repeated PacketFilter filters = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 4} size: {range: {min: 1}}}}
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 4} SIZE: {RANGE: {MIN: 1}}}
   ];
   QosModificationTail tail = 3 [(C) = {}];
 }
 
 message QosReplaceFilters {
   reserved 1;
-  repeated PacketFilter filters = 2 [(M) = {sequence_of: {count: {PREFIX_BITS: 4}}}];
+  repeated PacketFilter filters = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 4];
   QosModificationTail tail = 3 [(C) = {}];
 }
 
 message QosDeleteFilters {
   reserved 1;
   repeated PacketFilterIdentifier identifiers = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 4} size: {range: {min: 1}}}}
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 4} SIZE: {RANGE: {MIN: 1}}}
   ];
   QosModificationTail tail = 3 [(C) = {}];
 }
@@ -2976,7 +2984,7 @@ message PacketFilter {
   Code2.PacketFilterDirection direction = 2;
   UInt4 identifier = 3;
   reserved 4;
-  repeated PacketFilterComponent components = 5 [(M) = {sequence_of: {format: LV}}];
+  repeated PacketFilterComponent components = 5 [(codec.SEQUENCE_OF).format = LV];
 }
 
 message PacketFilterComponent {
@@ -3112,7 +3120,8 @@ message EthertypeComponent {
 message RtpMultiplexedMediaIdentificationInformation {
   reserved 1;
   repeated RtpMultiplexedMediaIdentificationInformationEntry entries = 2 [
-    (M) = {format: LV sequence_of: {count: {PREFIX_BITS: 8}}}
+    (M).format = LV,
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8
   ];
 }
 
@@ -3155,7 +3164,7 @@ message QosFlowDescription {
   Spare1 spare_region_3 = 5;
   Boolean e_bit = 6;
   reserved 7;
-  repeated QosFlowParameter parameters = 8 [(M) = {sequence_of: {count: {PREFIX_BITS: 6}}}];
+  repeated QosFlowParameter parameters = 8 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 6];
 }
 
 message QosFlowParameter {
@@ -3409,7 +3418,7 @@ message UrspRuleEnforcementReports {
 message UrspRuleEnforcementReport {
   reserved 1;
   repeated ConnectionCapabilityIdentifier connection_capability_identifiers = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 8} size: {range: {min: 1}}}}
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
   ];
 }
 
@@ -3427,7 +3436,7 @@ message Non3gppDeviceInformation {
 
   Spare5 spare_region_1 = 1;
   Code3.Non3gppPduSessionType pdu_session_type = 2;
-  repeated Non3gppDevice devices = 3 [(M) = {format: LV}];
+  repeated Non3gppDevice devices = 3 [(M).format = LV];
 }
 
 message Non3gppDevice {
@@ -3722,7 +3731,8 @@ message RemoteUeContextList {
 
   reserved 1;
   repeated RemoteUeContext remote_ue_contexts = 2 [
-    (M) = {format: LV sequence_of: {count: {PREFIX_BITS: 8} size: {range: {min: 1}}}}
+    (M).format = LV,
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
   ];
 }
 
@@ -3851,7 +3861,7 @@ message NrCgi {
 message MbsSecurityContainer {
   reserved 1;
   repeated MbsSecurityKeysSet mbs_security_keys_sets = 2 [
-    (M) = {sequence_of: {count: {PREFIX_BITS: 8}}}
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8
   ];
 }
 
@@ -3960,13 +3970,15 @@ message EcsAuthenticationMethods {
 
 message EcsSupportedPlmnsInformationList {
   reserved 1;
-  repeated EcsSupportedPlmnInformation supported_plmn_information = 2 [(codec.FRAME) = {PREFIX_BITS: 24}];
+  repeated EcsSupportedPlmnInformation supported_plmn_information = 2 [
+    (codec.FRAME).PREFIX_BITS = 24
+  ];
 }
 
 message EcsSupportedPlmnInformation {
   Length24 length_of_supported_plmn_information_contents = 1;
   Octets3 plmn_identity = 2;
-  repeated bytes ecsp_information = 3 [(M) = {format: LV_E}];
+  repeated bytes ecsp_information = 3 [(M).format = LV_E];
 }
 
 message N3qai {
@@ -3982,9 +3994,9 @@ message N3qai {
 
 message N3qaiEntry {
   reserved 1;
-  repeated N3qaiQosFlowIdentifier qfis = 2 [(M) = {sequence_of: {count: {PREFIX_BITS: 8}}}];
+  repeated N3qaiQosFlowIdentifier qfis = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
   reserved 3;
-  repeated N3qaiParameter parameters = 4 [(M) = {sequence_of: {count: {PREFIX_BITS: 8}}}];
+  repeated N3qaiParameter parameters = 4 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
 }
 
 message N3qaiQosFlowIdentifier {
@@ -4038,7 +4050,7 @@ message ProtocolDescription {
     size: { range: { min: 3 max: 65535 } }
   };
 
-  repeated ProtocolDescriptionEntry entries = 1 [(M) = {format: LV_E}];
+  repeated ProtocolDescriptionEntry entries = 1 [(M).format = LV_E];
 }
 
 message ProtocolDescriptionEntry {
@@ -4069,7 +4081,9 @@ message RtpPayloadInformationList {
 message RtpPayloadInformation {
   Code8.RtpPayloadFormat rtp_payload_format = 1;
   reserved 2;
-  repeated RtpPayloadType rtp_payload_types = 3 [(M) = {sequence_of: {count: {PREFIX_BITS: 8}}}];
+  repeated RtpPayloadType rtp_payload_types = 3 [
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8
+  ];
 }
 
 message RtpPayloadType {

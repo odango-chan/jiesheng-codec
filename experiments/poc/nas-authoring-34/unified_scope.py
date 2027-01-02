@@ -26,9 +26,11 @@ def envelope(a):
 
 def inspect(a):
     roles = [a.Extensions[x] for x in (o.M, o.C, o.O) if a.HasExtension(x)]
-    require(len(roles) <= 1 and not a.HasExtension(core.SEQUENCE_OF))
+    require(len(roles) <= 1)
     r = roles[0] if roles else o.Occurrence()
-    s = r.sequence_of
+    s = a.Extensions[core.SEQUENCE_OF] if a.HasExtension(core.SEQUENCE_OF) else core.SequenceOfOptions()
+    require(s.WhichOneof('termination') in (None, 'COUNT'))
+    require(all(k.name in ('COUNT','SIZE','format','iei') for k, _ in s.ListFields()))
     item, table = envelope(r), envelope(s)
     b = table[1] * 8
     if a.HasExtension(core.FRAME):
@@ -37,12 +39,17 @@ def inspect(a):
         require(frame == core.Frame(PREFIX_BITS=frame.PREFIX_BITS))
         b = frame.PREFIX_BITS
     c = 0
-    if s.HasField('count'):
-        require(s.count.WhichOneof('source') == 'PREFIX_BITS')
-        c = s.count.PREFIX_BITS
+    if s.HasField('COUNT'):
+        require(s.COUNT.WhichOneof('source') == 'PREFIX_BITS')
+        c = s.COUNT.PREFIX_BITS
         require(1 <= c <= 64)
     lo, hi = 0, (1 << (c or 64)) - 1
-    for bounds in [s.size] + ([a.Extensions[ie.CONSTRAINT].size]
+    if s.HasField("SIZE"):
+        require(s.SIZE.WhichOneof("constraint") == "RANGE")
+        lo = s.SIZE.RANGE.MIN
+        if s.SIZE.RANGE.HasField("MAX"):
+            hi = min(hi, s.SIZE.RANGE.MAX)
+    for bounds in ([a.Extensions[ie.CONSTRAINT].size]
                                if a.HasExtension(ie.CONSTRAINT) else []):
         if bounds.ListFields():
             v, = bounds.range
@@ -73,15 +80,11 @@ def closure():
     base = fds(Path(sys.argv[3]))
     new = fds(root/'bindings'/'nas.pb')
     assert base.keys() == new.keys()
-    opts = new['nas_options.proto']
-    seq, = [m for m in opts.message_type if m.name == 'SequenceOf']
-    assert [(f.name, f.number) for f in seq.field] == [
-        ('size', 1), ('format', 2), ('iei', 3), ('count', 4)]
-    del seq.field[1:]
-    opts.dependency.remove('core/options.proto')
-    # Comparing the two descriptors modulo the non-executable distinction
-    # between an implicit mandatory list and an empty M on an already
-    # explicitly framed, mandatory repeated slot. Never erase C/O.
+    opts = new['core/options.proto']
+    seq, = [m for m in opts.message_type if m.name == 'SequenceOfOptions']
+    assert [(f.name, f.number) for f in seq.field[-2:]] == [('format',10), ('iei',11)]
+    del seq.field[-2:]
+    opts.dependency.remove('nas_options.proto')
     def index(fd):
         return {m.name+'.'+f.name: f for m in fd.message_type for f in m.field}
     before = index(base['nas_ies.proto'])
@@ -105,34 +108,22 @@ def closure():
         if not b and not c:
             continue
         sites.add(key)
-        if a.HasExtension(o.M):
-            r = a.Extensions[o.M]
-            s = r.sequence_of
+        if a.HasExtension(core.SEQUENCE_OF):
+            s = a.Extensions[core.SEQUENCE_OF]
             if s.HasField('format'):
                 assert s.format == o.LV and b == 8
                 a.Extensions[core.FRAME].PREFIX_BITS = b
                 s.ClearField('format')
                 totals['outer LV'] += 1
-            if c:
-                term = a.Extensions[core.SEQUENCE_OF]
-                term.COUNT.CopyFrom(s.count)
-                s.ClearField('count')
-                if s.HasField('size'):
-                    v, = s.size.range
-                    assert v.HasField('min') and not v.HasField('max')
-                    term.SIZE.RANGE.MIN = v.min
-                    s.ClearField('size')
-            assert not s.ListFields()
-            r.ClearField('sequence_of')
-            if not r.ListFields():
-                totals['implicit M made explicit'] += not orig.HasExtension(o.M)
-                a.ClearExtension(o.M)
-                if orig.HasExtension(o.M):
-                    assert not orig.Extensions[o.M].ListFields()
-                    orig.ClearExtension(o.M)
         if b and not c:
             a.Extensions[core.SEQUENCE_OF].END = True
         assert a == orig, key
+    # Cost of the competing single-role spelling: all these fields
+    # would acquire a previously absent M. Do not normalize it away.
+    added = sorted(k for k in sites if not before[k].options.HasExtension(o.M)
+                   and axes(fields[k])[0] != 24)
+    assert len(added) == 22
+    (out/'added-roles.json').write_text(json.dumps(added, indent=2))
     assert sites == set(old.info['many'])
     assert len(ledger) == 100 and totals['outer LV'] == 4
     assert totals['local end'] == 5 and totals['COUNT'] == 26
@@ -147,6 +138,45 @@ def closure():
         w.writerows(sorted(ledger))
     print('Unified closure', dict(totals), flush=True)
     (out/'inventory.json').write_text(json.dumps(totals, indent=2))
+
+
+def boundary():
+    # Known payload slices are opaque here. Keep the previous and next
+    # fields outside the tested region. Compare two independent readers.
+    for k, (bits, item) in old.info['old_widths'].items():
+        b, c, _, _, n = axes(fields[k])
+        assert b == bits and not c
+        size = bits // 8
+        step = {'': 0, 'LV': 1, 'LV_E': 2}[item]
+        members = [b'\1', b'\2\0\0\0']
+        body = b''.join(len(x).to_bytes(step,'big')+x if step else x for x in members)
+        suffix = b'\x7e\x01\x02'
+        for length in sorted(set(range(256)) | {256**size-1} |
+                             ({256,65535,65536} if size == 3 else set())):
+            raw = b'\xff'+length.to_bytes(size,'big')+body+suffix
+            # Independent upper bound with a protected successor.
+            limit = len(raw)-len(suffix)
+            def decode():
+                value, end = take(b//8, raw, 1, limit)
+                if n:
+                    read_items(n, value, len(value))
+                return value, raw[end:]
+            allowed = length <= len(body)
+            if step:
+                allowed &= length in (0, step+1, len(body))
+            if allowed:
+                assert decode() == (body[:length], body[length:]+suffix)
+                stats['boundary_ok'] += 1
+            else:
+                rejects(decode)
+                stats['boundary_rejected'] += 1
+        # An empty decoder violates the loop invariant even if V is bounded.
+        def advance(pos, stop, next_pos):
+            require(pos < next_pos <= stop)
+        rejects(advance, 1, 2, 1)
+        rejects(advance, 1, 2, 3)
+        stats['progress_controls'] += 2
+    assert stats['boundary_ok'] + stats['boundary_rejected'] == 1284
 
 
 def no_end():
@@ -235,10 +265,29 @@ def controls():
         stats['negative_controls'] += 1
 
 
+
+def costs():
+    import re
+    def count(path):
+        src = (path/'nas_ies.proto').read_text()
+        rows = re.findall(r'^  repeated [^;]+;', src, re.M)
+        rows = [r for r in rows if not r.startswith('  repeated WithComponents ')]
+        assert len(rows) == 100
+        flat = re.sub(r'\s+', '', ''.join(rows))
+        return [len(flat), len(re.findall(r'\([\w.]+\)', flat))]
+    table = {key: count(d) for key, d in [
+        ('scoped', Path(sys.argv[3]).parent.parent),
+        ('omit END', out/'no-end'), ('unified',root)]}
+    assert list(table.values()) == [[6482,64], [6327,59], [6219,59]], table
+    (out/'cost.json').write_text(json.dumps(table, indent=2))
+    print('Unified cost', table, flush=True)
+
 if __name__ == '__main__':
+    costs()
     no_end()
     closure()
     controls()
+    boundary()
     # Reuse the old value, byte, truncation and bit oracles against new
     # generated classes. Only the descriptor reader differs.
     old.axes = axes
@@ -253,5 +302,7 @@ if __name__ == '__main__':
     for k, v in previous.items():
         if k not in ('frames','prefix_counts','both_lengths','count_and_item','counts','lengths') and not k.startswith('triple'):
             assert stats[k] == v, (k, stats[k], v)
+    assert stats['format_mutation'] == 8415 and stats['format_repartition'] == 24
+    assert stats['format_rejected'] == 8391 and stats['format_cut'] == 132
     print('Unified replay', dict(stats), flush=True)
     (out/'replay.json').write_text(json.dumps(stats, indent=2))

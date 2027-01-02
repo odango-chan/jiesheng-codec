@@ -2,7 +2,6 @@ edition = "2023";
 
 package nas.study;
 
-import "core/options.proto";
 import "google/protobuf/descriptor.proto";
 
 // Existing occurrence vocabulary, restricted to the subset used here.
@@ -61,15 +60,7 @@ message NasMessageMetadata {
   string significance = 8 [features.field_presence = IMPLICIT];
 }
 
-// Only size is available in constraints and on references to a list IE.
-// On a repeated occurrence, format/iei here delimit the entire list.
-// Occurrence.format/iei still delimit each element.
-message SequenceOf {
-  ElementSet size = 1;
-  NasIeFormat format = 2;
-  uint32 iei = 3;
-  codec.Count count = 4;
-}
+message SequenceOf { ElementSet size = 1; }
 
 message Occurrence {
   reserved 44, 47;
