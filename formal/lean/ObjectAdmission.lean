@@ -2316,4 +2316,24 @@ theorem gselector_unresolved_rejected (a : Authority) (site : Operands.Site) (n 
     rw [hno q hreq] at hres
     contradiction
 
+theorem gselector_malformed_trace (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) :
+    (Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) .malformed)).2 =
+        .error .outOfDomain := rfl
+
+theorem gselector_malformed_run (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (lim : Budget.Vector) (b : Budget.Book) :
+    Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) .malformed) =
+        (b,.done (.error .outOfDomain)) := rfl
+
 end ObjectAdmission
