@@ -58,12 +58,12 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `4bc4c828`: 358 tests in debug and 358 in release.
+- Local Rust 1.101.0 on code candidate `a7374fa0`: 359 tests in debug and 359 in release.
   - `budget` 11, `call` 12, `descriptor` 305, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
 - `.cargo/config.toml` sets `RUST_MIN_STACK=16777216` for deep test threads.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `4bc4c828`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `a7374fa0`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -170,7 +170,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 05 C4 row-framed bare SIZE.RANGE octets: a prefix-key row PREFIX_BITS 8 with a bare SIZE.RANGE 0..4 octet arm round-trips 01 02 AA BB and 01 00; 5-byte payloads fail InvalidLength on decode and InvalidStructuredValue on encode, and removing the row frame rejects at Load.
 - 05 C6 self-delimited counted repeated table items: a Body COUNT.PREFIX_BITS 8 MAX_PHYSICAL 4 list of Item messages with no field FRAME, each a single real CHOICE oneof with row-framed alpha octet and beta message arms, round-trips two mixed items as 02 01 02 AA BB 02 01 07 FF and zero items as 00 FF.
 - 05 C4/C6 Packet joint regression: real packet.proto loads; 18-byte receive A3 00 0E 04 01 01 41 02 01 00 03 01 06 EE 01 F0 FF 05 decodes to alpha 41 plus beta 0 and re-encodes as 12-byte A3 00 08 02 01 01 41 02 01 00 FF 05; duplicate beta fails ExcessOccurrence, beta 08 skips both betas, echo 04 fails the exit check. Pair SKIP_ON_CHECK equal skips only an unequal pair and preserves a later alpha.
-- 05 R1/R2/A-F2 fixture roots: rebinding packet.proto ROOT to UnitCase verifies EMPTY key 00, selected-zero 01 00 and receive-only 02 send refusal; Packet ROOT verifies R2 A0 05 01 02 01 00 FF 05 with one beta item; SpanCase ROOT verifies A-F2 03 02 07 FF deriving n=3 and n=2 failing InvalidLength.
+- 05 R1/R2/A-F2 fixture roots: rebinding packet.proto ROOT to UnitCase verifies EMPTY key 00, selected-zero 01 00 and receive-only 02 send refusal; Packet ROOT verifies R2 A0 05 01 02 01 00 FF 05 with one beta item; SpanCase ROOT verifies A-F2 03 02 07 FF deriving n=3 and n=2 failing InvalidLength. Packet ROOT also verifies R2 budget: EvaluationSteps 39 refuses at demo.Item.body bit 24 with 39 paid steps and dimension EvaluationSteps.
 - 05 A-F1 Packet fixture root: equal pair encodes A0 06 01 04 02 01 01 FF 05; unequal pair fails demo.Pair.CHECK[equal] after selection; beta.value=8 fails child demo.Beta.value with InvalidStructuredValue.
 - Packet writer-cut blocker: zero OutputOctetsWritten with ample steps refuses at demo.Packet.kind bit0 after 6 evaluation steps; no separate measurement-to-writer-reservation-to-emission-token phase exists, so #59 cut points (1,0), (3,0), (10,1), (11,1) remain unverified.
 - 05 C2 MATCH ABSENT_EMPTY: guarded list false guard -> absent, MATCH zero; true guard with explicit zero-count -> zero and encodes 01 00; true guard with two matches fails zero threshold; without ABSENT_EMPTY absent guarded list fails InvalidConditionState.
