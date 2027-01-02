@@ -44,6 +44,17 @@ jobs:
               PYTHONPATH=bindings python -B -c 'import nas_pb2,nas_ies_pb2; assert len(nas_pb2.DESCRIPTOR.message_types_by_name)==58'
             )
           done
+      - name: Compare normalized NAS sites, boundaries and shared octets
+        run: |
+          python -B "$TESTS/widths.py" "$OUT" converged
+          python -B "$TESTS/widths.py" "$OUT" widths
+          python -B "$TESTS/widths.py" "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-prefix-widths
+          path: out-width/
+          if-no-files-found: error
   admission-control:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
