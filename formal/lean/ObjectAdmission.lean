@@ -2030,4 +2030,66 @@ theorem gcompiled_first_exact (a : Authority) (site : Operands.Site) (n : Nat)
     funext x
     exact propext (hfld.2.2.2 x).symm
 
+theorem gselector_evaluate_value_admitted (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (arm : Inverse.Arm) (lim : Budget.Vector) (b c : Budget.Book)
+    (k : ObjectRows.Key) (e : ObjectRows.Entry X)
+    (hwidth : Supply.widths columns = t.widths)
+    (hpaid : Located.run lim b
+      (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+        (c,.done (.ok ⟨k,e⟩)))
+    (child : ObjectRows.Entry X → X → Bool)
+    (s : BoundRows.Instance X) (xv : X)
+    (hkey : s.keys s.whereAt = some k) (hbody : s.bodies s.whereAt = some xv) :
+    ∃ r, (r ∈ t.ordered ∨ L.fallbackSource = some r) ∧ arm = L.arm r ∧
+      ActionMatches r e.edge ∧ e.edge.writable = true ∧
+      (BoundRows.evaluate t.widths
+        (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback child s = true ↔
+        child e xv = true) := by
+  have heval := gselector_evaluate_value a site n keys xs t ht L columns staticOK
+    alias inverse forward entry arm lim b c k e hwidth hpaid child s xv hkey hbody
+  have hsp := (gselector_paid a site n keys xs t ht L columns staticOK
+    alias inverse forward entry (.value arm) lim b c k e).mp hpaid
+  obtain ⟨ready,hq,fees⟩ := hsp
+  obtain ⟨q,hreq,hres,heff⟩ := hq
+  have hqeq : q = .data arm := by simpa [Supply.Requested] using hreq
+  have hw := OneChoice.writable
+    (gselector (X := X) a site n keys xs t ht L columns staticOK
+      alias inverse forward entry) q k hres
+  have hwithin : ObjectRows.within t.widths k = true := by
+    have h := hw.1
+    change ObjectRows.within (Supply.widths columns) k = true at h
+    rw [hwidth] at h
+    exact h
+  obtain ⟨e0,heff0,hperm⟩ := hw.2.2.2
+  change ObjectRows.EffectiveRow
+    (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback k e at heff
+  change ObjectRows.EffectiveRow
+    (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback k e0 at heff0
+  have hlookup : ObjectRows.lookup t.widths
+      (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback (some k) =
+        .chosen e :=
+    (ObjectRows.lookup_exact t.widths
+      (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback k e).mpr
+        ⟨hwithin,heff⟩
+  have hlookup0 : ObjectRows.lookup t.widths
+      (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback (some k) =
+        .chosen e0 :=
+    (ObjectRows.lookup_exact t.widths
+      (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback k e0).mpr
+        ⟨hwithin,heff0⟩
+  have heq : e0 = e := ObjectRows.lookup_chosen_unique _ _ _ _ _ _ hlookup0 hlookup
+  subst e0
+  have hperm' : Inverse.permits (.data arm) k e.edge = true := by
+    simpa [hqeq] using hperm
+  have hact : e.edge.action = .value arm := permits_data_value hperm'
+  rcases gcompiled_chosen_admitted a site n keys xs t ht L k e hlookup with
+    ⟨r,hr,hmatch,hwrit,hval⟩ | ⟨r,hr,hmatch,hwrit,hval⟩
+  · exact ⟨r,Or.inl hr,hval arm hact,hmatch,hwrit,heval⟩
+  · exact ⟨r,Or.inr hr,hval arm hact,hmatch,hwrit,heval⟩
+
 end ObjectAdmission
