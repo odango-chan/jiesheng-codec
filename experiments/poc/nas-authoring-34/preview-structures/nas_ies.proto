@@ -4968,7 +4968,7 @@ message ReceivedMbsContainer {
     size: {range: {min: 6 max: 65535}}
   };
 
-  repeated ReceivedMbsInformation raw_mbs_information = 1;
+  repeated ReceivedMbsInformation received_mbs_information = 1;
 }
 
 message ReceivedMbsInformation {
