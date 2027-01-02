@@ -17,7 +17,7 @@ This is the top-level instruction entry point for Jiesheng Codec.
 
 The Owner accepted #10 A and B and #59 batch 00. Authorization currently covers [#59 batch 01a](https://github.com/odango-chan/jiesheng-codec/issues/59) only. Keep changes within the private workspace, data conventions, tools, independent vectors and engineering checks. Wire execution, budgeting, error arbitration and subsequent batches require separate authorization. A completed chapter, example or CI run cannot expand that scope.
 
-Lean formalization proceeds independently. It is not a prerequisite for engineering-design completion.
+[Owner decision #55](https://github.com/odango-chan/jiesheng-codec/issues/55) authorizes Lean 4 work for all 22 A2/A3 obligations, starting with six, at the #10 A freeze. Follow the [scope and start rules](docs/engineering/verification/formal-verification.md#proof-start). Keep proofs under `formal/lean/`. Lean completion is optional for engineering acceptance. This mandate leaves #59 unchanged.
 
 ## Design convergence and assurance
 

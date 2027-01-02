@@ -30,7 +30,7 @@ The generic register uses “this directory” for the wider design area. Follow
 | What is admitted and compiled? | [Compilation](language/compilation-design.md) | [Language, Rust and assurance](language/language-implementation-proof.md) |
 | Who owns state, values and errors? | [Runtime](runtime/rust-runtime.md) | [Runtime validation](runtime/README.md), [open design #44](https://github.com/odango-chan/jiesheng-codec/pull/44) |
 | How is Python delivered? | [Repository and binding design](repository/repository-architecture.md) | [Directory ownership](repository/directory-ownership.md), [repository register](repository/README.md) and [instructions](repository/AGENTS.md) |
-| What needs proof? | [A0–A8 plan](verification/formal-verification.md) · [single ledger](verification/traceability/TRACEABILITY.md) | [Verification](verification/scope.md) · [Proof outline](verification/reviews/PROOF-OUTLINE-2026-12-30.md), [inventories and reviews](verification/README.md) |
+| What needs proof? | [A0–A8 plan](verification/formal-verification.md) · [single ledger](verification/traceability/TRACEABILITY.md) · [Phase 1 Lean evidence](verification/traceability/TRACEABILITY.md#lean-phase-one) | [Verification](verification/scope.md) · [Proof outline](verification/reviews/PROOF-OUTLINE-2026-12-30.md), [inventories and reviews](verification/README.md) |
 
 ## Evidence by task
 

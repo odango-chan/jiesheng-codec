@@ -25,7 +25,7 @@ Follow §1.1 of `formal-verification.md` and the assurance map in `traceability/
 - A8 connects the public Python API, FFI and installed wheel to the relevant Rust build and platform.
 - Retain legacy A0–A5 labels with their source revision. Follow the proposition when assigning current responsibility.
 
-Compose only matching domains, assumptions, observations and evidence. Retain T0–T8, F01–F08 and feature IDs. Qualify collisions by source revision and section. Record primary claim, dependencies, affected scope and status. Recheck affected claims after change. Keep authoring-only work in #34. Require preservation for any adopted rewrite. Apply §16 to proof and production work.
+Compose only matching domains, assumptions, observations and evidence. Retain T0–T8, F01–F08 and feature IDs. Qualify collisions by source revision and section. Record primary claim, dependencies, affected scope and status. Recheck affected claims after change. Keep authoring-only work in #34. Require preservation for any adopted rewrite. Apply the proof and implementation-design boundary to proof and production work.
 
 ## Rules
 
@@ -35,6 +35,6 @@ Compose only matching domains, assumptions, observations and evidence. Retain T0
 - Separate generic constructor/composition theorems from per-Profile conformance obligations.
 - Do not derive protocol truth from Go/Rust implementation behavior or test fixtures.
 - Distinguish proposed proof obligations, mechanized proofs, reviewed proofs, and test evidence.
-- Lean is optional future assurance and is not an engineering-design acceptance prerequisite under the current project decision.
+- Follow the [layer-specific start rules](formal-verification.md#proof-start). #55 authorizes all 22 A2 and A3 obligations, starting with six. Record partial results in the single ledger and audit every named Lean proof. Engineering acceptance does not require completion.
 - Do not begin implementation or claim proof completion without explicit evidence and authorization.
 - Use English Markdown for engineering and retain historical evidence in its original language. Use paired LaTeX for publication. Agent instructions remain English-only.
