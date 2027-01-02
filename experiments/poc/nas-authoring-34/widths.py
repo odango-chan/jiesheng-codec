@@ -66,7 +66,7 @@ def dump(mode):
                 assert obj==cls()
                 samples['fields']+=1
                 # A C wrapper preserves absent vs explicitly empty.
-                if (mode=='widths' and f.GetOptions().HasExtension(o.C) and f.message_type
+                if (f.GetOptions().HasExtension(o.C) and f.message_type
                     and len(f.message_type.fields)==1 and f.message_type.fields[0].is_repeated
                     and f.message_type.fields[0].GetOptions().HasExtension(c.SEQUENCE_OF)
                     and f.message_type.fields[0].GetOptions().Extensions[c.SEQUENCE_OF].HasField('COUNT')):
@@ -75,8 +75,7 @@ def dump(mode):
                     assert cls.FromString(obj.SerializeToString()).HasField(f.name)
                     samples['conditional counts']+=1
     print('Widths PB',mode,dict(samples),flush=True)
-    if mode=='widths':
-        assert samples['conditional counts']==5
+    (here/'pb.json').write_text(json.dumps(samples))
     (here/'snapshot.json').write_text(json.dumps(docs,sort_keys=True))
 
 
@@ -430,6 +429,8 @@ def costs():
     return costs
 
 
+sample_a,sample_b=[json.loads((out/d/'pb.json').read_text()) for d in ('converged','widths')]
+assert sample_b['conditional counts']-sample_a['conditional counts']==5
 normalize()
 project()
 shared()
