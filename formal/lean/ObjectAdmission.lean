@@ -3378,4 +3378,271 @@ theorem gselector_unready_budget_iff_empty
     exact gselector_unready_run_error_of_budget_empty a site n keys xs t ht L
       columns staticOK alias inverse forward entry slot hready lim b hb
 
+theorem run_error_of_trace_iff_budget {V : Type} (p : Supply.Program V)
+    (d : Dispatch.Stop) (htrace : (Located.trace p).2 = .error d)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (Located.run lim b p =
+      (Prefixes.finish b ((Located.trace p).1.map Located.Tick.cost),
+        .done (.error d))) ↔
+    (∀ k, Prefixes.required b
+      ((Located.trace p).1.map Located.Tick.cost) k ≤ lim k) := by
+  constructor
+  · intro hr
+    exact ((Located.full lim b _ _ (.error d)).mp hr).1
+  · intro hbudget
+    exact run_error_of_trace_of_budget p d htrace lim b hbudget
+
+theorem gselector_unresolved_budget_iff_value
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (arm : Inverse.Arm)
+    (hready : ∀ c ∈ columns, Supply.Ready c)
+    (hno : OneChoice.resolved (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) (.data arm) = none)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) (.value arm)) =
+      (Prefixes.finish b
+        ((Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry) (.value arm))).1.map
+            Located.Tick.cost),
+        .done (.error .inverse))) ↔
+    (∀ k, Prefixes.required b
+      ((Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm))).1.map
+          Located.Tick.cost) k ≤ lim k) := by
+  obtain ⟨xs',hxs1,hxs2⟩ := prepare_trace_ok_value_of_ready columns hready arm
+  exact run_error_of_trace_iff_budget _
+    .inverse
+    (request_unresolved_trace_value
+      (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) arm hxs2 hno)
+    lim b
+
+theorem gselector_unresolved_budget_iff_empty
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (slot : Nat)
+    (hready : ∀ c ∈ columns, Supply.Ready c)
+    (hno : ∀ k, OneChoice.resolved (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) (.unit slot k) = none)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    ((Supply.retained columns = none ∧
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+        (Prefixes.finish b
+          ((Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry) (.empty slot))).1.map
+              Located.Tick.cost),
+          .done (.error .unavailable))) ∨
+      (∃ k, Supply.retained columns = some k ∧
+        Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry) (.empty slot)) =
+          (Prefixes.finish b
+            ((Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+              columns staticOK alias inverse forward entry) (.empty slot))).1.map
+                Located.Tick.cost),
+            .done (.error .inverse)))) ↔
+    (∀ kdim, Prefixes.required b
+      ((Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot))).1.map
+          Located.Tick.cost) kdim ≤ lim kdim) := by
+  constructor
+  · rintro (⟨hret,hr⟩ | ⟨k,hret,hr⟩)
+    · exact ((Located.full lim b _ _ (.error .unavailable)).mp hr).1
+    · exact ((Located.full lim b _ _ (.error .inverse)).mp hr).1
+  · intro hb
+    cases hret : Supply.retained columns with
+    | none =>
+      left
+      refine ⟨rfl,?_⟩
+      exact run_error_of_trace_of_budget _
+        .unavailable
+        (request_empty_trace_unavailable
+          (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry) slot hready hret)
+        lim b hb
+    | some k =>
+      right
+      refine ⟨k,rfl,?_⟩
+      exact run_error_of_trace_of_budget _
+        .inverse
+        (request_empty_trace_inverse
+          (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry) slot k hready hret (hno k))
+        lim b hb
+
+theorem gcompiled_admitted_full (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t) :
+    GCompiledAdmitted (X := X) a site n keys xs t ht L
+      (KeySpace.domain t.widths) (ObjectRows.within t.widths) := by
+  apply gcompiled_admitted a site n keys xs t ht L
+  · intro k hk
+    exact (KeySpace.covers t.widths k).mp hk
+  · intro k hk
+    exact hk
+
+theorem gselector_value_outcomes
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (arm : Inverse.Arm)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (tbook : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .refused i d)) ∨
+    (∃ (tbook : Budget.Book) (d : Dispatch.Stop),
+      prepareFirstError columns = some d ∧
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .done (.error d))) ∨
+    (∃ tbook : Budget.Book,
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .done (.error .inverse))) ∨
+    (∃ (tbook : Budget.Book) (k : ObjectRows.Key) (e : ObjectRows.Entry X),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .done (.ok ⟨k,e⟩)) ∧ e.edge.action = .value arm) := by
+  by_cases hready : ∀ c ∈ columns, Supply.Ready c
+  · obtain ⟨xs',hxs1,hxs2⟩ := prepare_trace_ok_value_of_ready columns hready arm
+    cases hres : OneChoice.resolved (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) (.data arm) with
+    | none =>
+      rcases gselector_unresolved_run_classified_value a site n keys xs t ht L
+          columns staticOK alias inverse forward entry arm hready hres lim b with
+        ⟨tb,i,d,hr⟩ | ⟨tb,hr⟩
+      · left; exact ⟨tb,i,d,hr⟩
+      · right; right; left; exact ⟨tb,hr⟩
+    | some k =>
+      obtain ⟨hwithin,hstatic,hagree,e,heff,hperm⟩ := OneChoice.writable
+        (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry) (.data arm) k hres
+      have hpick : (Located.trace (OneChoice.choose (gselector (X := X) a site n
+          keys xs t ht L columns staticOK alias inverse forward entry)
+            (.data arm))).2 = .ok ⟨k,e⟩ :=
+        (OneChoice.picked _ (.data arm) k e).mpr ⟨hres,heff⟩
+      have hreq : (Located.trace (OneChoice.request (gselector (X := X) a site n
+          keys xs t ht L columns staticOK alias inverse forward entry)
+            (.value arm))).2 = .ok ⟨k,e⟩ := by
+        change (Located.trace (OneChoice.bind (Supply.prepare columns (.value arm))
+          (OneChoice.choose (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry)))).2 = .ok ⟨k,e⟩
+        rw [(OneChoice.sequence (Supply.prepare columns (.value arm))
+          (OneChoice.choose (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry))).2]
+        rw [hxs2]
+        simpa using hpick
+      rcases run_classified_of_trace_ok
+          (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry) (.value arm))
+          ⟨k,e⟩ hreq lim b with ⟨tb,i,d,hr⟩ | ⟨tb,hr⟩
+      · left; exact ⟨tb,i,d,hr⟩
+      · right; right; right
+        have hperm' : Inverse.permits (.data arm) k e.edge = true := by
+          simpa [OneChoice.writable] using hperm
+        refine ⟨tb,k,e,hr,?_⟩
+        exact permits_data_value hperm'
+  · rcases gselector_unready_run_classified_value a site n keys xs t ht L
+      columns staticOK alias inverse forward entry arm hready lim b with
+    ⟨tb,i,d,hr⟩ | ⟨tb,d,hcode,hr⟩
+    · left; exact ⟨tb,i,d,hr⟩
+    · right; left; exact ⟨tb,d,hcode,hr⟩
+
+theorem gselector_empty_outcomes
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (slot : Nat)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (tbook : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .refused i d)) ∨
+    (∃ (tbook : Budget.Book) (d : Dispatch.Stop),
+      prepareFirstError columns = some d ∧
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .done (.error d))) ∨
+    (∃ tbook : Budget.Book,
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .done (.error .unavailable))) ∨
+    (∃ tbook : Budget.Book,
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .done (.error .inverse))) ∨
+    (∃ (tbook : Budget.Book) (k : ObjectRows.Key) (e : ObjectRows.Entry X),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .done (.ok ⟨k,e⟩)) ∧ e.edge.action = .empty slot) := by
+  by_cases hready : ∀ c ∈ columns, Supply.Ready c
+  · rcases prepare_trace_empty_of_ready columns slot hready with
+      ⟨hret,herr⟩ | ⟨k,hret,hok⟩
+    · have htr := request_empty_trace_unavailable
+        (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry) slot hready hret
+      rcases run_classified_of_trace
+          (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry) (.empty slot))
+          (.error .unavailable) htr lim b with ⟨tb,i,d,hr⟩ | ⟨tb,hr⟩
+      · left; exact ⟨tb,i,d,hr⟩
+      · right; right; left; exact ⟨tb,hr⟩
+    · cases hres : OneChoice.resolved (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.unit slot k) with
+      | none =>
+        have htr := request_empty_trace_inverse
+          (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry) slot k hready hret hres
+        rcases run_classified_of_trace
+            (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+              columns staticOK alias inverse forward entry) (.empty slot))
+            (.error .inverse) htr lim b with ⟨tb,i,d,hr⟩ | ⟨tb,hr⟩
+        · left; exact ⟨tb,i,d,hr⟩
+        · right; right; right; left; exact ⟨tb,hr⟩
+      | some key =>
+        obtain ⟨hwithin,hstatic,hagree,e,heff,hperm⟩ := OneChoice.writable
+          (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry) (.unit slot k) key hres
+        have hpick : (Located.trace (OneChoice.choose (gselector (X := X) a site n
+            keys xs t ht L columns staticOK alias inverse forward entry)
+              (.unit slot k))).2 = .ok ⟨key,e⟩ :=
+          (OneChoice.picked _ (.unit slot k) key e).mpr ⟨hres,heff⟩
+        have hreq : (Located.trace (OneChoice.request (gselector (X := X) a site n
+            keys xs t ht L columns staticOK alias inverse forward entry)
+              (.empty slot))).2 = .ok ⟨key,e⟩ := by
+          change (Located.trace (OneChoice.bind (Supply.prepare columns (.empty slot))
+            (OneChoice.choose (gselector (X := X) a site n keys xs t ht L
+              columns staticOK alias inverse forward entry)))).2 = .ok ⟨key,e⟩
+          rw [(OneChoice.sequence (Supply.prepare columns (.empty slot))
+            (OneChoice.choose (gselector (X := X) a site n keys xs t ht L
+              columns staticOK alias inverse forward entry))).2]
+          rw [hok]
+          simpa using hpick
+        rcases run_classified_of_trace_ok
+            (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+              columns staticOK alias inverse forward entry) (.empty slot))
+            ⟨key,e⟩ hreq lim b with ⟨tb,i,d,hr⟩ | ⟨tb,hr⟩
+        · left; exact ⟨tb,i,d,hr⟩
+        · right; right; right; right
+          refine ⟨tb,key,e,hr,?_⟩
+          exact permits_unit_empty hperm
+  · rcases gselector_unready_run_classified_empty a site n keys xs t ht L
+      columns staticOK alias inverse forward entry slot hready lim b with
+      ⟨tb,i,d,hr⟩ | ⟨tb,d,hcode,hr⟩
+    · left; exact ⟨tb,i,d,hr⟩
+    · right; left; exact ⟨tb,d,hcode,hr⟩
+
 end ObjectAdmission
