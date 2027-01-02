@@ -6,9 +6,11 @@
 
 旧试验把“构造时最多几项”和“接收时何时可以停止解释余部”分别存成数字。前一个数字有时能复用，后一个动作不能由它推出。**本轮建议删掉重复数字和接收专用字段，保留约束对象的区别。若不接受这个 NAS 约定，结论只能是不能无损全删。** 不建议把接收行为藏在类型名、字段号、方向、IEI 或编译器特例里。
 
-- [X.680 §§51.2、51.4–51.7](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-X.680-202102-I!!PDF-E&lang=e&type=items) 的单值、值域、SIZE 和内部成分约束用于限定值。OCTET STRING 的 SIZE 数八位组，SEQUENCE OF 的 SIZE 数项。WITH COMPONENTS 可限定映射成分缺席。扩展标记也不指定“丢弃第九项起的余部”。Protobuf 中的 size 与 sequence_of 是这些构造的映射。ASN.1 没有下面的 NAS 处置算法。
+- [X.680 §§51.2、51.4、51.5、51.8、52](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-X.680-202102-I!!PDF-E&lang=e&type=items) 的单值、值域、SIZE 和内部成分约束用于限定值。OCTET STRING 的 SIZE 数八位组，SEQUENCE OF 的 SIZE 数项。WITH COMPONENTS 可限定映射成分缺席。扩展标记也不指定“丢弃第九项起的余部”。Protobuf 中的 size 与 sequence_of 是这些构造的映射。ASN.1 没有下面的 NAS 处置算法。
 - [24.501 §9.11.3.37](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=949) 的 Requested 和 Allowed 均为 1..8，前者没有后者的截取指令。UE 对 Allowed 存前 8 项并忽略其余八位组。Configured（含默认）和 Pending 对应 16。[§9.11.3.18C](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=932) 的首 16 组与 [总长 34..2675](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=928) 也是两种量。总长减 3 得 V 为 31..2672，两者之间没有乘法推导关系。
-- [24.007 V19.5.0 §11.4.2](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf#page=119) 与 [前轮 §7.7.1、§7.8 对照](nas-receive-review.md) 仍适用。先检查真实 L 和父界。已知 Type 4/6 多余内容按适用规则忽略，短值需有早期正确编码依据。完整值用途不符、内层语法错误、物理截断各自处理。消费始终以真实外框为准。
+- [24.007 V19.5.0 §11.4.2](https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf#page=119) 与 [前轮 24.501 §7.7.1、§7.8 对照](nas-receive-review.md) 仍适用。先检查真实 L 和父界。已知 Type 4/6 多余内容按适用规则忽略，短值需有早期正确编码依据。完整值用途不符、内层语法错误、物理截断各自处理。消费始终以真实外框为准。
+
+**不能只靠删字得到等价实现。** 两个独立声明若在接收端能观察到的信息完全相同，对相同的 V 必须作出相同决定。下文三处 NSSAI 的反例要求两个不同决定。把选择藏到 URI、IEI 或代码里仍然需要业务映射。A 用声明位置保存这个区别，它有成本。若不接受这项编码约定，就保留待裁决状态，不另造一个接收开关。
 
 ## 如何只写一次
 
@@ -39,7 +41,7 @@ CipheringKeyData ciphering_key_data = 39 [(O) = {iei: 0x74 format: TLV_E size: {
 |M|3|#31、33、35 由 [§5.4.7](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=342)、[响应](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=343)、[结果](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=345) 和 [§9.11.2.8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=873) 的两个 mapped 成分 ABSENT，合法构造长度只剩 {1,4}。共享结构含 {1,2,4,5,8}。V=2 即使过上限检查也违反用途，去掉 4 还会放开 5..8 的普通区间。|
 |I1|2|#05、18 的 4 是表中 6 减 2。[§9.11.3.4](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=897) 到 [身份编码](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=904) 包括短至 1 的无身份形式。两处用途需单独核实允许的身份和过程前提，不能从共享类型或最短表值推出一律拒绝。暂留旧界。|
 |I2|5|#07、09、24 的 GUTI 为 11，#20 的 S-TMSI 为 7，#27 的 IMEISV 为 9。[身份图](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=899) 的固定臂选定后长度可得。反向凭长度不能推码或臂。同长 MAC 与 S-TMSI 是反例。复用[前轮身份测试](nas-receive-review.md)，本次未移除这些普通界。|
-|I3|1|#28 的非 IMEISV PEI 表给下限 4。[身份字段](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=903) 中 MAC 和 EUI-64 使用 7、9。需用允许的身份分支约束，禁止用 ≥4 代替身份判别。|
+|I3|1|#28 的非 IMEISV PEI 表给下限 4。[身份图 7、8](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=900) 中 MAC 和 EUI-64 使用 7、9。需用允许的身份分支约束，禁止用 ≥4 代替身份判别。|
 |S|1|#15 的 [SOR 确认](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=973) 为 1+16。更新另需计数等成分，缺字段和完整更新不可等同。仅在确认分支可推出 17。|
 |A|1|#43 依 [建立过程](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=684) 与 [§9.11.4.10](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=1058)，建议 IPv6 接口标识的 1+8 可推。9 字节不能证明选的是 IPv6 且没有附加地址。|
 |P|1|#30 的 [§8.2.28 注](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=831) 明示测试模式可为 2。V 自身不带 L，65535 没有从 V 自动推出的依据。两个旧端点暂留，上限需独立的父界或承载依据。|
@@ -50,7 +52,7 @@ CipheringKeyData ciphering_key_data = 39 [(O) = {iei: 0x74 format: TLV_E size: {
 
 ## 试验结果与边界
 
-[第一批 Actions](https://github.com/odango-chan/jiesheng-codec/actions/runs/53228628625/job/164836144242) · [A/B 编译工件及逐项观测](https://github.com/odango-chan/jiesheng-codec/actions/runs/53228628625/artifacts/18437820333) · [比较驱动](../../experiments/poc/nas-authoring-34/bounds_review.py) · [隔离探针](../../experiments/poc/nas-authoring-34/bounds_probe.py)
+[三版 Actions](https://github.com/odango-chan/jiesheng-codec/actions/runs/53228952619/job/164837172805) · [A/B/C 编译工件及逐项观测](https://github.com/odango-chan/jiesheng-codec/actions/runs/53228952619/artifacts/18437885259) · [比较驱动](../../experiments/poc/nas-authoring-34/bounds_review.py) · [隔离探针](../../experiments/poc/nas-authoring-34/bounds_probe.py)
 
 正式稿中两个 receive 字段各用一次，均在 Ciphering Key Data。上轮试验又为两个 Allowed 各写了一次项数。A 将上轮的 **3 次 receive_keep_items、1 次 receive_prefix_octets 降到 0**，不新建业务类型、同名副本、路径引用或动作枚举。数字只保留在原位的有类型约束里。试验依赖 PB 描述符，基准、Markdown 字段定位和测试数据只用于构造与对比，未作为解析分派规则。源文件和 FDS 大小为五份试验文件合计及含导入的描述符。
 
@@ -59,12 +61,13 @@ CipheringKeyData ciphering_key_data = 39 [(O) = {iei: 0x74 format: TLV_E size: {
 |上轮|49 / 57|223,984 / 248,917|原始普通长度位置。分方向测量不计入这一列|
 |A|47 / 54|223,761 / 248,841|原来 49 处只省 #29 与 #37。源码少 223 字节，FDS 少 76 字节。#37 限定现行 LV。Ciphering 的新位置 size 位于原 49 处之外，单独对照测量|
 |B|20 / 27|223,028 / 248,631|在 A 之上再少 27 处。保留 #40 的下限。普通域不同，不建议整体采用|
+|C|47 / 54|224,040 / 248,907|在 A 上补入 6 处协议要求。相对上轮净增 56 字节，FDS 仍少 10 字节。新增覆盖不作等价优化计数|
 |变异|47 / 54|同 A|仅将 Registration Accept 的 Allowed 从 8 改成 7，旧语料 2 个输出改变。固定 8 项样本从可写、读 8 项变为拒写、读 7 项，物理消费仍为 16。同类型另外两处不变|
 
-- 两版分别将 49 处的名称与原有端点同表格核对。每版 49 × 65,537 = 3,211,313 次整数判定，覆盖 V=0..65536。比较类型、原位界和 L 容量的交集。此处只算连续区间，不代表所有整数都对应合法结构，也不将 V=65536 写进双字节 L。A 的端点交集相同。B 的新增 228 对来自 3×72 + 3×4，少的一对为 #40 的 1501。不能以净增 227 抵销。
+- A、B、C 分别将 49 处的名称与原有端点同表格核对。每版 49 × 65,537 = 3,211,313 次整数判定，覆盖 V=0..65536。比较类型、原位界和 L 容量的交集。此处只算连续区间，不代表所有整数都对应合法结构，也不将 V=65536 写进双字节 L。A 和 C 的端点交集均与基线相同。B 的新增 228 对来自 3×72 + 3×4，少的一对为 #40 的 1501。不能以净增 227 抵销。
 - 继续在 58 入口编译独立 Python 类、存根和 FDS，对照 488 个业务及辅助类型、2,134 字段的结构与 12 个既有业务跳转。旧稿已移除的两个枚举不在 12 个之内。A 的 2,526 个局部外框有 290 个同字节输出、2,236 个同拒，V 和消费终点相同。B 有一个输出变化（样本序号从零起 1884），另用内部长度自洽的 1501 字节 Request 复现。两版均能定位 V 末端 1503，不能从编码判定反推接收动作。
 - A 的原有 30 个超数样本同上轮。另做 3×8 组列表及坏尾测试，比较完整读取、按位置读取、统一截取。逐字节截断及哨兵验证外框。对照 45 组独立测量、15 组焦点观察和两种布局的 5 条整消息，3 条原字节往返，2 条有用途问题，67 个截断或尾随拒绝。Ciphering 只在独立字节数和项数层比较，没有校验每个数据集内部结构。测量的两个最小值不能拼出一份保证有效的列表。
-- C 在 A 上增加 6 处独立声明，见[试验稿](bounds-example.md)。Configured 两处和 Pending 一处来自 §9.11.3.37。另有 [§9.11.3.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=941) 的 LADN Indication，网络取前 8 个 DNN，以及 §9.11.3.30 的两处 LADN Information，UE 取前 8 个 LADN。这三处均有可变长度，所有位置均由各自外框确定物理终点。扩展检查共 48 组，覆盖单段及双段 LV、K 之前和之后的坏项、空列表和完整超数。扩展项没有同范围的旧接收基准，不能计入 A 的等价数量。
+- C 在 A 上增加 6 处独立声明，见[试验稿](bounds-example.md)。Configured 两处和 Pending 一处来自 §9.11.3.37。另有 [§9.11.3.29](https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf#page=941) 的 LADN Indication，网络取前 8 个 DNN，以及 §9.11.3.30 的两处 LADN Information，UE 取前 8 个 LADN。这三处均有可变长度，所有位置均由各自外框确定物理终点。C 对原 2,526 个局部外框未观察到差异。扩展检查共 48 组，覆盖单段及双段 LV、K 之前和之后的坏项、空列表和完整超数。LADN Indication 是网络接收，LADN Information 是 UE 接收，不能由方向推断截取。扩展项没有同范围的旧接收基准，不能计入 A 的等价数量。
 - 正式 Schema、Language V1 和运行时均未更改。没有完成任意 PDU、所有共享 IE 入口、内部委托、过程状态、首错、资源和事务等价性证明。尤其不能把测试中局部保留项数等同于整条消息的最终有效值。建议采纳 A 的去重原则，EAP 单独裁决，切片普通上限暂留。C 作为补充覆盖，不能据此宣称其他列表全部满足协议。
 
 ## 逐位置复核
