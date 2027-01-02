@@ -39,12 +39,14 @@ def envelopes(control):
     sites={}
     for m in ie.DESCRIPTOR.message_types_by_name.values():
         for f in m.fields:
+            if root.name=='L' and any(row[:2]==[m.name,f.number] for row in control['singular']):
+                continue
             if not f.containing_oneof and f.GetOptions().HasExtension(o.M) and attribute(f).HasField('format'):
                 sites[m.name,f.number]=width(f)
     for owner,_,_,_,number,fmt in control['examples']:
         if (owner,number) not in sites:
             # The driver has verified the descriptor quotient for J.
-            require(root.name in ('J','K'))
+            require(root.name in ('J','K','L'))
             stats['folded']+=1
             continue
         n=sites.pop((owner,number))
@@ -65,7 +67,7 @@ def envelopes(control):
             stats['frames']+=1
         rejects(write,n,bytes(top+1))
         stats['overflow']+=1
-    assert stats['folded']=={'K':7,'J':1}.get(root.name,0)
+    assert stats['folded']=={'K':7,'L':7,'J':1}.get(root.name,0)
     return sites
 
 
@@ -248,7 +250,7 @@ def check_headers():
                 assert take(size,actual+b'!',len(tag),len(actual))==(payload,len(actual))
                 stats['tag_headers']+=1
             stats['tag_sites']+=1
-    assert stats['counts']==32 and stats['tag_sites']==(6 if root.name=='K' else 12)
+    assert stats['counts']==32 and stats['tag_sites']==(6 if root.name in ('K','L') else 12)
 
 
 def embedded():
@@ -319,9 +321,50 @@ def direct_tags(oracle):
     assert stats['unknown']==234 and stats['tv']==16
 
 
+def singular(rows):
+    for name,num,kind,_,marker,fmt in rows:
+        m=ie.DESCRIPTOR.message_types_by_name[name]
+        f=m.fields_by_number[num]
+        assert f.message_type.name==kind and not f.is_repeated
+        assert f.GetOptions().HasExtension(getattr(o,marker))
+        n=width(f)
+        assert n=={'LV':1,'LV_E':2}[fmt]
+        def emit(x,v):
+            if not x.HasField(f.name):
+                require(f.containing_oneof is not None or f.GetOptions().HasExtension(o.C))
+                return b''
+            return write(width(f),v)
+        obj=message_factory.GetMessageClass(m)()
+        if f.containing_oneof:
+            other=next(a for a in f.containing_oneof.fields if a!=f)
+            getattr(obj,other.name).SetInParent()
+        if f.containing_oneof or marker=='C':
+            assert emit(obj,b'')==b''
+            stats['unselected']+=1
+        else:
+            rejects(emit,obj,b'')
+            stats['required_missing']+=1
+        getattr(obj,f.name).SetInParent()
+        obj=type(obj).FromString(obj.SerializeToString())
+        if f.containing_oneof:
+            assert obj.WhichOneof(f.containing_oneof.name)==f.name
+        for size in ([3,6] if n==1 else [1,12,255,256,65535]):
+            v=bytes(size)
+            expected=(bytes([size]) if fmt=='LV' else bytes([size//256,size%256]))+v
+            raw=emit(obj,v)
+            assert raw==expected and take(n,raw+b'!',0,len(raw))==(v,len(raw))
+            for end in {0,n-1,len(raw)-1}:
+                rejects(take,n,raw+b'!',0,end)
+                stats['lift_short']+=1
+            stats['lift_frames']+=1
+    assert stats['unselected']==3 and stats['required_missing']==1
+
+
 def main():
     control=json.loads((root.parent/'summary.json').read_text())
-    if root.name=='K':
+    if root.name=='L':
+        singular(control['singular'])
+    if root.name in ('K','L'):
         direct_tags(control['tag_oracle'])
     check_headers()
     embedded()

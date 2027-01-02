@@ -16,7 +16,9 @@ protoc -I. --include_imports --descriptor_set_out=out/nas.pb \
 
 Actions 使用 protoc 37.1，并显式提供发行包中 descriptor.proto 的 include 目录。Python 从 nas_pb2 导入消息，从 nas_ies_pb2 导入 IE。运行生产 Load 的准入条件没有改变。
 
-**[最新评审 · 从项数与单项布局推导 72、4 和 144](extent-review.md)**
+**[最新评审 · SnssaiValue、整表与逐项 LV、计数和 138 处声明索引](nested-review.md)**
+
+**[前轮评审 · 从项数与单项布局推导 72、4 和 144](extent-review.md)**
 
 旧稿三处 72 可从 1..8 项及每项的 L 和 V 恢复。允许构造的完整值、真实消费和可忽略余部独立判定。另测认证的三个 4 与配置列表的 144。所有变体均在隔离目录编译。
 

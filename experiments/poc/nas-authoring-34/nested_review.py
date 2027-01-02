@@ -1,4 +1,4 @@
-"""Compare the entire F business graph to the existing ledger, then compile G through K."""
+"""Compare the entire F business graph to the existing ledger, then compile G through L."""
 import csv
 import json
 import re
@@ -282,6 +282,69 @@ def direct_arms(text,block):
     return text,witness
 
 
+def lift(text):
+    # Only a leading unconditional L over the whole product, all uses singular.
+    # Use the F graph, then verify the actual delta against compiled K below.
+    import nas_pb2
+    refs={}
+    for mod in (ie,nas_pb2):
+        for m in mod.DESCRIPTOR.message_types_by_name.values():
+            for f in m.fields:
+                if f.message_type:
+                    refs.setdefault(f.message_type.full_name,[]).append(f)
+    rows=[]
+    for m in ie.DESCRIPTOR.message_types_by_name.values():
+        if len(m.fields)<3:
+            continue
+        lead=m.fields[0]
+        kind,bits=role(lead)
+        if kind!='Length' or bits not in (8,16) or lead.GetOptions().ListFields():
+            continue
+        uses=refs.get(m.full_name,[])
+        if not uses or any(f.is_repeated or f.file!=ie.DESCRIPTOR for f in uses):
+            continue
+        fmt='LV' if bits==8 else 'LV_E'
+        text,n=re.subn(r'(?m)^  \w+ '+lead.name+r' = '+str(lead.number)+r';',
+                       '  reserved '+str(lead.number)+';',text)
+        assert n==1
+        for f in uses:
+            conditional=f.GetOptions().HasExtension(o.C)
+            assert len(f.GetOptions().ListFields())==int(conditional)
+            marker='C' if conditional else 'M'
+            field=m.name+' '+f.name+' = '+str(f.number)
+            old=field+(' [(C) = {}]' if conditional else '')+';'
+            new=field+' [('+marker+') = {format: '+fmt+'}];'
+            assert text.count(old)==1
+            text=text.replace(old,new)
+            rows.append([f.containing_type.name,f.number,m.name,lead.number,marker,fmt])
+    assert len(rows)==4 and len({r[2] for r in rows})==3
+    print('Nested singular',rows,flush=True)
+    return text,rows
+
+
+def compare_lift(rows):
+    before=ds(out/'K')['nas_ies.proto']
+    after=ds(out/'L')['nas_ies.proto']
+    old={m.name:m for m in before.message_type}
+    new={m.name:m for m in after.message_type}
+    for owner,num,target,prefix,marker,fmt in rows:
+        f,=[x for x in new[owner].field if x.number==num]
+        ref,=[x for x in old[owner].field if x.number==num]
+        assert f.type_name.split('.')[-1]==target and f.label!=f.LABEL_REPEATED
+        assert f.options.Extensions[getattr(o,marker)].format==o.NasIeFormat.Value(fmt)
+        f.options.Extensions[getattr(o,marker)].ClearField('format')
+        if marker=='M':
+            f.options.ClearExtension(o.M)
+            if not f.options.ListFields():
+                f.ClearField('options')
+        assert f==ref
+    for target,prefix in {(r[2],r[3]) for r in rows}:
+        assert old[target].field[0].number==prefix
+        del old[target].field[0]
+        old[target].reserved_range.add(start=prefix,end=prefix+1)
+    assert before==after
+
+
 def main():
     moves,stats=inventory()
     doc=Path('examples/NAS-Protobuf/nested-review.md').read_text()
@@ -303,13 +366,16 @@ def main():
     check_fold(changes)
     k,stats['tag_oracle']=direct_arms(j,arms)
     stats['costs']['K']=build('K',k)
+    last,stats['singular']=lift(k)
+    stats['costs']['L']=build('L',last)
+    compare_lift(stats['singular'])
     stats['reserves']=sum(len(l.split(';')[0])+1 for l in g.splitlines() if l.startswith('  reserved '))-sum(
         len(l.split(';')[0])+1 for l in original.splitlines() if l.startswith('  reserved '))
     print('Nested folds',changes,flush=True)
     print('Nested costs',stats['costs'],flush=True)
     stats['examples']=[[a,b,f.number,t.name,t.number,fmt] for (a,b),(f,t,fmt) in moves.items()]
     (out/'summary.json').write_text(json.dumps(stats,indent=2))
-    for variant in ['G','H','J','K']:
+    for variant in ['G','H','J','K','L']:
         subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('nested_probe.py')),
                         str(out/variant),str(old)],check=True,timeout=100)
 
