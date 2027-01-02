@@ -39,14 +39,14 @@ def envelopes(control):
     sites={}
     for m in ie.DESCRIPTOR.message_types_by_name.values():
         for f in m.fields:
-            if root.name=='L' and any(row[:2]==[m.name,f.number] for row in control['singular']):
+            if root.name in ('L','review') and any(row[:2]==[m.name,f.number] for row in control['singular']):
                 continue
             if not f.containing_oneof and f.GetOptions().HasExtension(o.M) and attribute(f).HasField('format'):
                 sites[m.name,f.number]=width(f)
     for owner,_,_,_,number,fmt in control['examples']:
         if (owner,number) not in sites:
             # The driver has verified the descriptor quotient for J.
-            require(root.name in ('J','K','L'))
+            require(root.name in ('J','K','L','review'))
             stats['folded']+=1
             continue
         n=sites.pop((owner,number))
@@ -67,7 +67,7 @@ def envelopes(control):
             stats['frames']+=1
         rejects(write,n,bytes(top+1))
         stats['overflow']+=1
-    assert stats['folded']=={'K':7,'L':7,'J':1}.get(root.name,0)
+    assert stats['folded']=={'K':7,'L':7,'review':7,'J':1}.get(root.name,0)
     return sites
 
 
@@ -250,7 +250,7 @@ def check_headers():
                 assert take(size,actual+b'!',len(tag),len(actual))==(payload,len(actual))
                 stats['tag_headers']+=1
             stats['tag_sites']+=1
-    assert stats['counts']==32 and stats['tag_sites']==(6 if root.name in ('K','L') else 12)
+    assert stats['counts']==32 and stats['tag_sites']==(6 if root.name in ('K','L','review') else 12)
 
 
 def embedded():
@@ -357,14 +357,16 @@ def singular(rows):
                 rejects(take,n,raw+b'!',0,end)
                 stats['lift_short']+=1
             stats['lift_frames']+=1
-    assert stats['unselected']==3 and stats['required_missing']==1
+    assert (stats['unselected'],stats['required_missing'])==((2,0) if root.name=='review' else (3,1))
 
 
 def main():
     control=json.loads((root.parent/'summary.json').read_text())
+    if root.name=='review':
+        singular(control['single_use'])
     if root.name=='L':
         singular(control['singular'])
-    if root.name in ('K','L'):
+    if root.name in ('K','L','review'):
         direct_tags(control['tag_oracle'])
     check_headers()
     embedded()

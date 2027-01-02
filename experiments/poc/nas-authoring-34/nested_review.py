@@ -282,7 +282,7 @@ def direct_arms(text,block):
     return text,witness
 
 
-def lift(text):
+def lift(text,single_use=False):
     # Only a leading unconditional L over the whole product, all uses singular.
     # Use the F graph, then verify the actual delta against compiled K below.
     import nas_pb2
@@ -303,6 +303,8 @@ def lift(text):
         uses=refs.get(m.full_name,[])
         if not uses or any(f.is_repeated or f.file!=ie.DESCRIPTOR for f in uses):
             continue
+        if single_use and len(uses)!=1:
+            continue
         fmt='LV' if bits==8 else 'LV_E'
         text,n=re.subn(r'(?m)^  \w+ '+lead.name+r' = '+str(lead.number)+r';',
                        '  reserved '+str(lead.number)+';',text)
@@ -317,14 +319,14 @@ def lift(text):
             assert text.count(old)==1
             text=text.replace(old,new)
             rows.append([f.containing_type.name,f.number,m.name,lead.number,marker,fmt])
-    assert len(rows)==4 and len({r[2] for r in rows})==3
+    assert (len(rows),len({r[2] for r in rows}))==((2,2) if single_use else (4,3))
     print('Nested singular',rows,flush=True)
     return text,rows
 
 
-def compare_lift(rows):
+def compare_lift(rows,name):
     before=ds(out/'K')['nas_ies.proto']
-    after=ds(out/'L')['nas_ies.proto']
+    after=ds(out/name)['nas_ies.proto']
     old={m.name:m for m in before.message_type}
     new={m.name:m for m in after.message_type}
     for owner,num,target,prefix,marker,fmt in rows:
@@ -351,6 +353,13 @@ def main():
     sample,=re.findall(r'^```protobuf\n(.*?)\n```',doc,re.M|re.S)
     blocks,common,arms=re.findall(r'^~~~protobuf\n(.*?)\n~~~',doc,re.M|re.S)
     original=(src/'nas_ies.proto').read_text()
+    lines=original.splitlines()
+    positions=re.findall(r'^\| \[(\w+)\.(\w+)\]\(.*?/preview-f/nas_ies.proto#L(\d+)\) \| (\w+) \|',doc,re.M)
+    assert len(positions)==len({r[2] for r in positions})==138
+    for owner,field,line,marker in positions:
+        f=ie.DESCRIPTOR.message_types_by_name[owner].fields_by_name[field]
+        assert f.message_type.name==marker and role(f)[0]
+        assert lines[int(line)-1].strip().startswith(marker+' '+field+' = '+str(f.number))
     g=replace(original,moves)
     assert sample in re.sub(r'  //.*','',g)
     h=g
@@ -368,14 +377,18 @@ def main():
     stats['costs']['K']=build('K',k)
     last,stats['singular']=lift(k)
     stats['costs']['L']=build('L',last)
-    compare_lift(stats['singular'])
+    compare_lift(stats['singular'],'L')
+    picked,stats['single_use']=lift(k,single_use=True)
+    stats['costs']['review']=build('review',picked)
+    compare_lift(stats['single_use'],'review')
+    assert stats['costs']['review'][0]==232232 and stats['costs']['L'][0]==232249
     stats['reserves']=sum(len(l.split(';')[0])+1 for l in g.splitlines() if l.startswith('  reserved '))-sum(
         len(l.split(';')[0])+1 for l in original.splitlines() if l.startswith('  reserved '))
     print('Nested folds',changes,flush=True)
     print('Nested costs',stats['costs'],flush=True)
     stats['examples']=[[a,b,f.number,t.name,t.number,fmt] for (a,b),(f,t,fmt) in moves.items()]
     (out/'summary.json').write_text(json.dumps(stats,indent=2))
-    for variant in ['G','H','J','K','L']:
+    for variant in ['G','H','J','K','L','review']:
         subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('nested_probe.py')),
                         str(out/variant),str(old)],check=True,timeout=100)
 
