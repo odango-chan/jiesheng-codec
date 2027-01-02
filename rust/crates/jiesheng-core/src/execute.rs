@@ -534,9 +534,6 @@ fn decode_check_operand_charged<'root, 'p>(
                 charge_eval_steps(call, site, 1)?;
                 if decode_bool_expr(call, frame, site, &spec.test, item_fields)? {
                     count = count.saturating_add(1).min(spec.cap);
-                    if count == spec.cap {
-                        break;
-                    }
                 }
             }
             Ok(count)
@@ -647,9 +644,6 @@ fn encode_check_operand_charged<'root, 'p>(
                 charge_eval_steps(call, site, 1)?;
                 if encode_bool_expr(call, site, &spec.test, &item_values, bit)? {
                     count = count.saturating_add(1).min(spec.cap);
-                    if count == spec.cap {
-                        break;
-                    }
                 }
             }
             Ok(count)
@@ -1166,9 +1160,6 @@ fn decode_check_operand(operand: &CheckOperand, fields: &FieldMap) -> Result<u64
             for item_fields in items {
                 if decode_bool_expr_value(&spec.test, item_fields)? {
                     count = count.saturating_add(1).min(spec.cap);
-                    if count == spec.cap {
-                        break;
-                    }
                 }
             }
             Ok(count)
@@ -1248,9 +1239,6 @@ fn encode_check_operand(
                 }
                 if encode_bool_expr_value(&spec.test, &item_values)? {
                     count = count.saturating_add(1).min(spec.cap);
-                    if count == spec.cap {
-                        break;
-                    }
                 }
             }
             Ok(count)

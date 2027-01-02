@@ -21702,3 +21702,117 @@ message Item {
     };
     assert_eq!(first_fields.get(values), Some(&repeated(Vec::new())));
 }
+
+#[test]
+fn c2_match_saturation_keeps_visiting_validating_and_charging() {
+    let source = r#"syntax = "proto3";
+package prsc;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".prsc.MatchSaturation" };
+message MatchSaturation {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "at_least_two"
+    TEST_EXPR: {
+      OP: EQ
+      ARG: {
+        MATCH: {
+          PATH: "items[]"
+          TEST: {
+            OP: AND
+            ARG: { OP: LT ARG: { REF: "value" } ARG: { U: 3 } }
+            ARG: {
+              OP: EQ
+              ARG: {
+                OP: DIV_EXACT
+                ARG: { REF: "value" }
+                ARG: { OP: SUB ARG: { U: 2 } ARG: { REF: "value" } }
+              }
+              ARG: { U: 1 }
+            }
+          }
+          CAP: 2
+        }
+      }
+      ARG: { U: 2 }
+    }
+  };
+  repeated Item items = 1 [
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { END: true MAX_PHYSICAL: 4 }
+  ];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let list = plan.contract.message("prsc.MatchSaturation").unwrap();
+    let item = plan.contract.message("prsc.Item").unwrap();
+    let (list_field, item_value) = (list.fields[0].id, item.fields[0].id);
+    let limits = roomy_call(bytes.len());
+    let make_item = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            item_value,
+            Presence::Present(Value::UInt { width: 8, value }),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    // Once CAP is reached the later item is still visited: its test divides by
+    // zero, so the first error is the later arithmetic failure, not success.
+    let error = decode_plan(&plan, &[0x01, 0x01, 0x02], limits).unwrap_err();
+    assert_eq!(error.code, Code::ArithmeticOverflow);
+    let mut bad = EncodeInput::new();
+    bad.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(1), make_item(1), make_item(2)]),
+    );
+    let error = encode_plan(&plan, &bad, limits).unwrap_err();
+    assert_eq!(error.code, Code::ArithmeticOverflow);
+
+    // A fully matching third item still incurs its visit and test evaluation.
+    let two = decode_plan(&plan, &[0x01, 0x01], limits).unwrap();
+    let three = decode_plan(&plan, &[0x01, 0x01, 0x01], limits).unwrap();
+    let two_steps = two.budget.usage().get(Dimension::EvaluationSteps);
+    let three_steps = three.budget.usage().get(Dimension::EvaluationSteps);
+    assert!(three_steps > two_steps);
+    let mut exact = limits;
+    exact.set(Dimension::EvaluationSteps, three_steps);
+    assert!(decode_plan(&plan, &[0x01, 0x01, 0x01], exact).is_ok());
+    let mut short = limits;
+    short.set(Dimension::EvaluationSteps, three_steps - 1);
+    let error = decode_plan(&plan, &[0x01, 0x01, 0x01], short).unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::EvaluationSteps));
+
+    // Encoding the same post-cap list charges the same later evaluation.
+    let mut all_match = EncodeInput::new();
+    all_match.insert(
+        list_field,
+        Value::repeated(list_field, vec![make_item(1), make_item(1), make_item(1)]),
+    );
+    let encoded = encode_plan(&plan, &all_match, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x01, 0x01]);
+    let mut encode_exact = limits;
+    encode_exact.set(
+        Dimension::EvaluationSteps,
+        encoded.budget.usage().get(Dimension::EvaluationSteps),
+    );
+    assert_eq!(
+        encode_plan(&plan, &all_match, encode_exact).unwrap().bytes,
+        vec![0x01, 0x01, 0x01]
+    );
+    encode_exact.set(
+        Dimension::EvaluationSteps,
+        encoded.budget.usage().get(Dimension::EvaluationSteps) - 1,
+    );
+    let error = encode_plan(&plan, &all_match, encode_exact).unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::EvaluationSteps));
+}
