@@ -111,10 +111,9 @@ def frame_cases():
         if not b:
             continue
         # Old isolated source: enclosing format or local prefix, then complete items.
-        earlier=plan['outer'].get(source,[None,plan['restored'].get(source)])[1]
-        bits={'LV':8,'LV_E':16,None:24}[earlier]
-        step={'LV':1,'LV_E':2,'':0}[plan['item'].get(source,[None,''])[1]]
-        assert (b,n)==(bits,step)
+        bits,old_format=info['old_widths'][k]
+        step={'LV':1,'LV_E':2,'':0}[old_format]
+        assert (b,n)==(bits,step),k
         for parts in [[],[b'a'],[b'ab',b'xyz'],[bytes(8),bytes(7),b'!']]:
             value=b''.join(len(x).to_bytes(step,'big')+x if step else x for x in parts)
             wire=write(b//8,body_wire(n,parts) if n else b''.join(parts))

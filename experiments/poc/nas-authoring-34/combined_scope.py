@@ -232,6 +232,17 @@ def plan_variant(mode):
     info=dict(many=many,markers=audit,wrappers=wrappers,dropped=sorted(m.name for m in dropped),
               single={key(z):[key(r),fmt(r)] for z,r in single.items()},
               transfer={key(z):code for z,code in transfers.items()})
+    info['old_widths']={}
+    for dest,(source,b,*_) in many.items():
+        if b:
+            r=lookup[source]
+            if source==dest:
+                prior=r.containing_type.fields[r.index-1]
+                assert role(prior)[0]=='Length'
+                physical=role(prior)[1]
+            else:
+                physical={'LV':8,'LV_E':16}[fmt(lookup[dest])]
+            info['old_widths'][dest]=[physical,fmt(r)]
     info['cost']=compile_variant(mode,text)
     print('Combined',mode,'cost',info['cost'],'lists',len(reduce),'values',len(single),'dropped',info['dropped'],flush=True)
     return info

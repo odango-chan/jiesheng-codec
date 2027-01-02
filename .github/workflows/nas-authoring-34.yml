@@ -249,12 +249,27 @@ jobs:
           name: nas-list-scope
           path: out-pb/trials/list-scope/
           if-no-files-found: error
+      - name: Compile the standalone scoped preview
+        run: |
+          dest="$GITHUB_WORKSPACE/out-pb/preview-scoped"
+          mkdir -p "$dest/generated"
+          cp -R "$TESTS/preview-scoped/." "$dest/"
+          cd "$dest"
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=generated/nas.pb --python_out=generated --pyi_out=generated core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+          PYTHONPATH=generated python -B -c 'import nas_pb2, nas_ies_pb2; assert len(nas_pb2.DESCRIPTOR.message_types_by_name) == 58'
       - name: Combine item LV with the existing list FRAME and COUNT options
         run: python -B "$TESTS/combined_scope.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
       - uses: actions/upload-artifact@v4
         with:
           name: nas-combined-scope
           path: out-pb/trials/combined/
+          if-no-files-found: error
+      - name: Match the published preview to the tested descriptor closure
+        run: cmp out-pb/preview-scoped/generated/nas.pb out-pb/trials/combined/scoped/bindings/nas.pb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-preview-scoped
+          path: out-pb/preview-scoped/
           if-no-files-found: error
       - name: Check documented examples in an isolated environment
         run: |
