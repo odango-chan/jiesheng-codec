@@ -942,6 +942,14 @@ impl<'root, 'ctx> CallState<'root, 'ctx> {
         Some(value)
     }
 
+    /// A successful emission must consume every measured occurrence record,
+    /// decision and cached delegate reply exactly once.
+    pub fn emission_replay_complete(&self) -> bool {
+        self.measured_replay == self.measured_tokens.len()
+            && self.decision_replay == self.decisions.len()
+            && self.delegate_replay == self.delegate_cache.len()
+    }
+
     /// Require the current cursor to be exactly at the active frame end. The
     /// exit comparison is one charged plan step.
     pub fn exact(

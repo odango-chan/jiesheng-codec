@@ -9978,6 +9978,15 @@ fn encode_plan_at_with_host<'a>(
                 Some(BitOffset(offset)),
             ));
         }
+        if !call.emission_replay_complete() {
+            let site = root_site(plan, next_event(&mut event));
+            return Err(fail(
+                &mut call,
+                &site,
+                Code::InternalInvariantViolation,
+                Some(BitOffset(offset)),
+            ));
+        }
         if let Err(diagnostic) = call.commit() {
             let budget = call.budget();
             return Err(exec_error(&diagnostic, budget));
