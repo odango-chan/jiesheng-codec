@@ -2353,4 +2353,53 @@ theorem gselector_prepare_error (a : Authority) (site : Operands.Site) (n : Nat)
       columns staticOK alias inverse forward entry)))).2 = .error d
   rw [hseq,h]
 
+theorem gather_trace_error_of_unready {V : Type} (last : Unit → Supply.Program V)
+    (cs : List Supply.Column)
+    (hnot : ¬ ∀ c ∈ cs, Supply.Ready c) :
+    ∃ d, (Located.trace (Supply.gather last cs)).2 = .error d := by
+  induction cs with
+  | nil => exact (hnot (by intro c hc; simp at hc)).elim
+  | cons c cs ih =>
+    cases hc : c.source with
+    | derive =>
+      have htail : ¬ ∀ d ∈ cs, Supply.Ready d := by
+        intro hall
+        apply hnot
+        intro d hd
+        rcases List.mem_cons.mp hd with rfl | hd'
+        · simp [Supply.Ready,hc]
+        · exact hall d hd'
+      simpa [Supply.gather,hc] using ih htail
+    | require i value fee =>
+      cases value with
+      | none =>
+        refine ⟨.unavailable,?_⟩
+        simp [Supply.gather,hc,Located.trace]
+      | some n =>
+        by_cases hlt : n < 2 ^ c.width
+        · have htail : ¬ ∀ d ∈ cs, Supply.Ready d := by
+            intro hall
+            apply hnot
+            intro d hd
+            rcases List.mem_cons.mp hd with hdc | hd'
+            · rw [hdc]
+              simpa [Supply.Ready,hc] using
+                (show ∃ j, some n = some j ∧ j < 2 ^ c.width from ⟨n,rfl,hlt⟩)
+            · exact hall d hd'
+          simpa [Supply.gather,hc,hlt] using ih htail
+        · refine ⟨.outOfDomain,?_⟩
+          simp [Supply.gather,hc,hlt,Located.trace]
+
+theorem prepare_trace_error_of_unready (cs : List Supply.Column) (x : Supply.Shape)
+    (hnot : ¬ ∀ c ∈ cs, Supply.Ready c) :
+    ∃ d, (Located.trace (Supply.prepare cs x)).2 = .error d := by
+  cases x with
+  | malformed => exact ⟨.outOfDomain,rfl⟩
+  | value a =>
+    simpa [Supply.prepare] using
+      gather_trace_error_of_unready (fun _ => Supply.shape cs (.value a)) cs hnot
+  | empty i =>
+    simpa [Supply.prepare] using
+      gather_trace_error_of_unready (fun _ => Supply.shape cs (.empty i)) cs hnot
+
 end ObjectAdmission
