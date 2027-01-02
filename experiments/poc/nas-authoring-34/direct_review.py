@@ -14,7 +14,7 @@ target=root/'trials'/'direct'
 doc=Path('examples/NAS-Protobuf/direct-example.md').read_text()
 declaration,replacements,positions=re.findall(r'^~~~protobuf\n(.*?)\n~~~',doc,re.M|re.S)
 
-def author():
+def author(target=target,declaration=declaration,replacements=replacements,positions=positions,doc=doc):
     for name in ('source','review','bindings'):
         (target/name).mkdir(parents=True,exist_ok=True)
     src=target/'source'
@@ -64,7 +64,7 @@ def old_limits():
                                      if a.HasField('value_max_octets') else 2**64-1]]
     return result
 
-def compare_shapes():
+def compare_shapes(target=target):
     from google.protobuf.descriptor_pb2 import FileDescriptorSet
     from option_navigation import navigate
     def shape(folder):

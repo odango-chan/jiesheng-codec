@@ -12,49 +12,6 @@ on:
 permissions:
   contents: read
 jobs:
-  protocol-evidence:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
-    strategy:
-      fail-fast: false
-      matrix:
-        topic: [context]
-    steps:
-      - name: Locate applicable NAS clauses in the pinned ETSI publications
-        env:
-          TOPIC: ${{ matrix.topic }}
-        run: |
-          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
-          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
-          if ! command -v pdftotext; then
-            sudo apt-get update -qq
-            sudo apt-get install -y poppler-utils
-          fi
-          pdftotext -layout nas.pdf nas.txt
-          if [ "$TOPIC" = codes ]; then
-            curl --proto '=https' -fsSL --retry 3 --max-time 85 https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf -o fmt.pdf
-            echo "708502ece5dc2233593f1bcf253e458c9c86b63bf02f561a88083018981ba3dd  fmt.pdf" | sha256sum -c -
-            pdftotext -layout fmt.pdf fmt.txt
-          fi
-          python - <<'PY'
-          import os,re
-          topic=os.environ['TOPIC']
-          def show(src,first,last,pattern,pre,post):
-              for page,data in enumerate(open(src+'.txt').read().split('\f'),1):
-                  if not first<=page<=last: continue
-                  lines=[' '.join(s.split()) for s in data.splitlines() if s.strip()]
-                  ids=set()
-                  for j,s in enumerate(lines):
-                      if re.search(pattern,s,re.I):
-                          ids.update(range(max(j-pre,0),min(j+post+1,len(lines))))
-                  for j in sorted(ids):
-                      print(src,page,j,lines[j])
-          show('nas',176,615,r'(?:NETWORK SLICE-SPECIFIC AUTHENTICATION|HPLMN S-NSSAI|subscribed SNPN S-NSSAI|5G-GUTI IE.*(?:shall|set)|S-NSSAI IE.*(?:HPLMN|SNPN)|RELAY AUTHENTICATION REQUEST message|UE shall include a valid 5G-S-TMSI|^5\.[0-9.]+ +(?:Network slice-specific authentication|Relay authentication|Service request procedure|UE configuration update))',1,2)
-          show('nas',679,685,r'^6\.[0-9.]+ |Suggested interface identifier',1,2)
-          show('nas',787,850,r'8\.2\.19\.[456]|8\.2\.26\.4|8\.2\.37\.1|8\.2\.16\.1|5G-GUTI IE|EUI-64',0,2)
-          show('nas',971,977,r'NOTE [1-8]:|CounterSOR|SOR-MAC-IUE|acknowledgement data|octets 5 to 20|SOR data type|MSSI|Octet 4',0,2)
-          show('nas',1111,1112,r'QFIPI|PFPI|when both|both the|at least one|presence|delay budget value|packet filter list',0,1)
-          PY
   admission-control:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -229,6 +186,15 @@ jobs:
         with:
           name: nas-direct-review
           path: out-pb/trials/direct/
+          if-no-files-found: error
+      - name: Separate NAS framing, constraints and effective reception without exceptions
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/nas_receive_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-receive-review
+          path: out-pb/trials/nas-receive/
           if-no-files-found: error
       - name: Check documented examples in an isolated environment
         run: |

@@ -26,7 +26,8 @@ def check_pattern(p,negative=False):
                 require(v in d.enum_type.values_by_number)
 
 def validate(m,c):
-    require(c.exception in (ie.Constraint.REJECT,ie.Constraint.RETAIN_PARENT))
+    if 'exception' in c.DESCRIPTOR.fields_by_name:
+        require(c.exception in (ie.Constraint.REJECT,ie.Constraint.RETAIN_PARENT))
     require(not c.HasField('value') and any(d.name!='exception' for d,_ in c.ListFields()))
     if c.HasField('size'):
         intervals(c.size)
@@ -100,7 +101,8 @@ def bind():
         if opts.HasExtension(ie.TYPE_CONSTRAINT):
             c=opts.Extensions[ie.TYPE_CONSTRAINT]
             validate(m,c)
-            require(c.exception==ie.Constraint.REJECT)
+            if 'exception' in c.DESCRIPTOR.fields_by_name:
+                require(c.exception==ie.Constraint.REJECT)
             print('Shared extents',sorted(shapes(m,shared)),flush=True)
         for f in m.fields:
             if not f.GetOptions().HasExtension(ie.CONSTRAINT):
@@ -132,7 +134,7 @@ def measure(f,c,size,count):
         return [ok,min(size,a.receive_prefix_octets),min(count,a.receive_keep_items),size]
     return [ok,size,count,size]
 
-def plain(owners,rules,raw):
+def parse_plain(owners,raw):
     choices=[(p[0],m,p[1]) for m in owners.values()
              if (p:=prefix(m)) is not None and raw.startswith(p[0])]
     require(len(choices)==1)
@@ -155,6 +157,10 @@ def plain(owners,rules,raw):
         parts.append((f,n,product_read(f.message_type,raw[i:i+size],shared)))
         i+=size
     require(i==len(raw))
+    return head,parts
+
+def plain(owners,rules,raw):
+    head,parts=parse_plain(owners,raw)
     verdicts=[permitted(f,x,len(product_write(x)),rules) for f,n,x in parts]
     if not all(receive(f,v,rules) for (f,_,_),v in zip(parts,verdicts)):
         return ['rejected',None]
