@@ -157,6 +157,8 @@ def main():
                    mutation_delta=mutation['delta'],sizes=[a['cost'],alt['cost'],expanded['cost']],B_delta=alt['delta'])
         (trial/'review.json').write_text(json.dumps(stats,indent=2))
         print('Bounds review',stats,flush=True)
+        from extent_review import review
+        review(data,trial/'C',apply_fields)
 
 
 if __name__=='__main__':
