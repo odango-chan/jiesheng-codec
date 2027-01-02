@@ -216,6 +216,22 @@ def lists():
         n = int.from_bytes(raw,'big')
         assert (n==int.from_bytes(raw[1:],'big')) == (raw[0]==0)
         assert n==raw[0]*65536+int.from_bytes(raw[1:],'big')
+    # A tag width cannot be obtained from the largest observed tag.
+    assert max((13,35,36,48,49,50,65,81,86)).bit_length()==7
+    # Same PB repeated value with a missing count or a present zero.
+    for f in fields.values():
+        if not f.message_type or 'Count' not in f.message_type.enum_types_by_name or role(f) is not o.C:
+            continue
+        rows = f.containing_type.fields[f.index+1]
+        assert rows.is_repeated and not rows.has_presence
+        cls = message_factory.GetMessageClass(f.containing_type)
+        absent, present = cls(), cls()
+        getattr(present,f.name).SetInParent()
+        assert len(getattr(absent,rows.name))==len(getattr(present,rows.name))==0
+        assert absent.SerializeToString()!=present.SerializeToString()
+        assert not absent.HasField(f.name) and present.HasField(f.name)
+        hits['conditional count collisions']+=1
+    assert hits['conditional count collisions']==5
     # The parent may rule out large lengths. Still consume three length
     # octets even at small values. Neither a tag nor a two-byte L does this.
     raw = bytes.fromhex('000006000003010203ff')
@@ -295,15 +311,24 @@ def wide_tables():
             else:
                 assert node is last and key not in arms and got==key
             hits['tag probes'] += 1
+        # Independent protocol witnesses from TS 24.008 table 10.5.154,
+        # scoped to modeled known arms. Never consulted by the candidate.
+        common = {0x41:2,0x51:2,0x56:2}
+        uplink = {13:1,35:1,36:1,**common}
+        downlink = {13:1,35:2,36:2,48:2,49:2,50:2,**common}
+        assert by_id in (uplink,downlink)
+        expected_width = uplink if by_id == uplink else downlink
+        hits['uplink table' if by_id==uplink else 'downlink table']+=1
         for tag,n in by_id.items():
             for length in (0,1,3,255,256**n-1):
                 val = bytes(length)
-                expected = bytes(divmod(tag,256))+length.to_bytes(n,'big')+val
+                expected = bytes(divmod(tag,256))+length.to_bytes(expected_width[tag],'big')+val
                 raw = tag.to_bytes(width_bytes,'big')+write(n,val)
                 assert raw==expected
                 assert take(n,raw+b'!',width_bytes,len(raw))==(val,len(raw))
                 rejects(take,n,raw,width_bytes,len(raw)-1)
                 hits['known envelopes'] += 1
+    assert hits['uplink table']==hits['downlink table']==1
     assert len(wrappers)==6
     return wrappers
 
@@ -367,6 +392,21 @@ def carriers():
                         if k in f.message_type.enum_types_by_name:
                             note('retain '+k,f,f.message_type.name)
                 assert orig==new, (f.full_name,orig,new)
+    # Real references to the unknown catch-all are retained. Erasing their
+    # direction creates an equally shaped, sendable field; it cannot be
+    # recovered from the PB type alone.
+    for m in api.DESCRIPTOR.message_types_by_name.values():
+        for f in m.fields:
+            v=occ(f)
+            if not v.decoder_only:
+                continue
+            alternate=o.Occurrence()
+            alternate.CopyFrom(v)
+            alternate.ClearField('decoder_only')
+            assert not alternate.decoder_only and v.decoder_only
+            assert alternate.repetition == v.repetition
+            hits['direction controls']+=1
+    assert hits['direction controls']==1
     for name in b:
         if name!='core/options.proto':
             assert a[name]==b[name],name
