@@ -2519,4 +2519,334 @@ theorem gselector_unresolved_run_not_ok (a : Authority) (site : Operands.Site) (
     gselector_unresolved_rejected a site n keys xs t ht L columns staticOK
       alias inverse forward entry x hno p) lim b tbook v
 
+theorem gather_run_classified {V : Type} (last : Unit → Supply.Program V)
+    (cs : List Supply.Column) (hnot : ¬ ∀ c ∈ cs, Supply.Ready c)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (t : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (Supply.gather last cs) = (t, .refused i d)) ∨
+    (∃ (t : Budget.Book) (d : Dispatch.Stop),
+      prepareFirstError cs = some d ∧
+      Located.run lim b (Supply.gather last cs) = (t, .done (.error d))) := by
+  induction cs generalizing lim b with
+  | nil => exact (hnot (by intro c hc; simp at hc)).elim
+  | cons c cs ih =>
+    cases hc : c.source with
+    | derive =>
+      have htail : ¬ ∀ d ∈ cs, Supply.Ready d := by
+        intro hall
+        apply hnot
+        intro d hd
+        rcases List.mem_cons.mp hd with hdc | hd'
+        · rw [hdc]; simp [Supply.Ready,hc]
+        · exact hall d hd'
+      have hres := ih htail lim b
+      simpa [Supply.gather,hc,prepareFirstError] using hres
+    | require i value fee =>
+      let tick : Located.Tick :=
+        ⟨i,⟨i.pos.getD 0,Budget.zero,Budget.zero,fee⟩⟩
+      cases value with
+      | none =>
+        cases hscan : Budget.scan lim (Prefixes.release b tick.cost)
+            tick.cost.demand Budget.order with
+        | some d =>
+          left
+          refine ⟨Prefixes.release b tick.cost, i, d, ?_⟩
+          simp [Supply.gather,hc,tick,Located.run,hscan]
+        | none =>
+          right
+          refine ⟨Prefixes.next b tick.cost, .unavailable, by simp [prepareFirstError,hc], ?_⟩
+          simp [Supply.gather,hc,tick,Located.run,hscan]
+      | some n =>
+        by_cases hlt : n < 2 ^ c.width
+        · have hready : Supply.Ready c := by
+            simpa [Supply.Ready,hc] using
+              (show ∃ j, some n = some j ∧ j < 2 ^ c.width from ⟨n,rfl,hlt⟩)
+          have htail : ¬ ∀ d ∈ cs, Supply.Ready d := by
+            intro hall
+            apply hnot
+            intro d hd
+            rcases List.mem_cons.mp hd with hdc | hd'
+            · rw [hdc]; exact hready
+            · exact hall d hd'
+          cases hscan : Budget.scan lim (Prefixes.release b tick.cost)
+              tick.cost.demand Budget.order with
+          | some d =>
+            left
+            refine ⟨Prefixes.release b tick.cost, i, d, ?_⟩
+            simp [Supply.gather,hc,hlt,tick,Located.run,hscan]
+          | none =>
+            have hres := ih htail lim (Prefixes.next b tick.cost)
+            rcases hres with ⟨t,i,d,hr⟩ | ⟨t,d,hpe,hr⟩
+            · left
+              refine ⟨t,i,d,?_⟩
+              rw [show Located.run lim b (Supply.gather last (c :: cs)) =
+                  Located.run lim (Prefixes.next b tick.cost)
+                    (Supply.gather last cs) by
+                simp [Supply.gather,hc,hlt,tick,Located.run,hscan]]
+              exact hr
+            · right
+              refine ⟨t,d,?_ ,?_⟩
+              · simpa [prepareFirstError,hc,hlt] using hpe
+              · rw [show Located.run lim b (Supply.gather last (c :: cs)) =
+                    Located.run lim (Prefixes.next b tick.cost)
+                      (Supply.gather last cs) by
+                  simp [Supply.gather,hc,hlt,tick,Located.run,hscan]]
+                exact hr
+        · cases hscan : Budget.scan lim (Prefixes.release b tick.cost)
+              tick.cost.demand Budget.order with
+          | some d =>
+            left
+            refine ⟨Prefixes.release b tick.cost, i, d, ?_⟩
+            simp [Supply.gather,hc,hlt,tick,Located.run,hscan]
+          | none =>
+            right
+            refine ⟨Prefixes.next b tick.cost, .outOfDomain, by simp [prepareFirstError,hc,hlt], ?_⟩
+            simp [Supply.gather,hc,hlt,tick,Located.run,hscan]
+
+theorem prepare_run_classified_value (cs : List Supply.Column) (a : Inverse.Arm)
+    (hnot : ¬ ∀ c ∈ cs, Supply.Ready c)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (t : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (Supply.prepare cs (.value a)) = (t, .refused i d)) ∨
+    (∃ (t : Budget.Book) (d : Dispatch.Stop),
+      prepareFirstError cs = some d ∧
+      Located.run lim b (Supply.prepare cs (.value a)) = (t, .done (.error d))) := by
+  simpa [Supply.prepare] using
+    gather_run_classified (fun _ => Supply.shape cs (.value a)) cs hnot lim b
+
+theorem prepare_run_classified_empty (cs : List Supply.Column) (slot : Nat)
+    (hnot : ¬ ∀ c ∈ cs, Supply.Ready c)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (t : Budget.Book) (i' : Located.Site) (d : Budget.Dim),
+      Located.run lim b (Supply.prepare cs (.empty slot)) = (t, .refused i' d)) ∨
+    (∃ (t : Budget.Book) (d : Dispatch.Stop),
+      prepareFirstError cs = some d ∧
+      Located.run lim b (Supply.prepare cs (.empty slot)) = (t, .done (.error d))) := by
+  simpa [Supply.prepare] using
+    gather_run_classified (fun _ => Supply.shape cs (.empty slot)) cs hnot lim b
+
+theorem bind_run_done_error {A B : Type} (p : Supply.Program A)
+    (k : A → Supply.Program B) (lim : Budget.Vector) (b c : Budget.Book)
+    (d : Dispatch.Stop)
+    (h : Located.run lim b p = (c, .done (.error d))) :
+    Located.run lim b (OneChoice.bind p k) = (c, .done (.error d)) := by
+  induction p generalizing b with
+  | done r =>
+    cases r with
+    | ok x => simp [Located.run] at h
+    | error e =>
+      simpa [OneChoice.bind,Located.run] using h
+  | action e f ih =>
+    rw [Located.run] at h
+    cases hs : Budget.scan lim (Prefixes.release b e.cost) e.cost.demand Budget.order with
+    | some d0 =>
+      rw [hs] at h
+      simp at h
+    | none =>
+      rw [hs] at h
+      rw [OneChoice.bind,Located.run,hs]
+      exact ih () (Prefixes.next b e.cost) h
+
+theorem gselector_unready_run_classified_value
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (arm : Inverse.Arm)
+    (hready : ¬ ∀ col ∈ columns, Supply.Ready col)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (tbook : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .refused i d)) ∨
+    (∃ (tbook : Budget.Book) (d : Dispatch.Stop),
+      prepareFirstError columns = some d ∧
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .done (.error d))) := by
+  have hp := prepare_run_classified_value columns arm hready lim b
+  rcases hp with ⟨tb,i,d,hr⟩ | ⟨tb,d,hcode,hr⟩
+  · left
+    refine ⟨tb,i,d,?_⟩
+    simpa [OneChoice.request] using
+      OneChoice.denied (Supply.prepare columns (.value arm))
+        (OneChoice.choose (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry)) lim b tb i d hr
+  · right
+    refine ⟨tb,d,hcode,?_⟩
+    simpa [OneChoice.request] using
+      bind_run_done_error (Supply.prepare columns (.value arm))
+        (OneChoice.choose (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry)) lim b tb d hr
+
+theorem gselector_unready_run_classified_empty
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (slot : Nat)
+    (hready : ¬ ∀ col ∈ columns, Supply.Ready col)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (tbook : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .refused i d)) ∨
+    (∃ (tbook : Budget.Book) (d : Dispatch.Stop),
+      prepareFirstError columns = some d ∧
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+          (tbook, .done (.error d))) := by
+  have hp := prepare_run_classified_empty columns slot hready lim b
+  rcases hp with ⟨tb,i,d,hr⟩ | ⟨tb,d,hcode,hr⟩
+  · left
+    refine ⟨tb,i,d,?_⟩
+    simpa [OneChoice.request] using
+      OneChoice.denied (Supply.prepare columns (.empty slot))
+        (OneChoice.choose (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry)) lim b tb i d hr
+  · right
+    refine ⟨tb,d,hcode,?_⟩
+    simpa [OneChoice.request] using
+      bind_run_done_error (Supply.prepare columns (.empty slot))
+        (OneChoice.choose (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry)) lim b tb d hr
+
+theorem choose_unresolved_run_classified (r : OneChoice.SiteTable X)
+    (q : Supply.Request) (hno : OneChoice.resolved r q = none)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ d : Budget.Dim,
+      Located.run lim b (OneChoice.choose r q) =
+        (Prefixes.release b (OneChoice.inverse r).cost,
+          .refused (OneChoice.inverse r).whereAt d)) ∨
+    Located.run lim b (OneChoice.choose r q) =
+      (Prefixes.next b (OneChoice.inverse r).cost, .done (.error .inverse)) := by
+  cases hs : Budget.scan lim (Prefixes.release b (OneChoice.inverse r).cost)
+      (OneChoice.inverse r).cost.demand Budget.order with
+  | some d =>
+    left
+    refine ⟨d,?_⟩
+    simp [OneChoice.choose,hno,Located.run,hs]
+  | none =>
+    right
+    simp [OneChoice.choose,hno,Located.run,hs]
+
+theorem bind_run_done_ok {A B : Type} (p : Supply.Program A)
+    (k : A → Supply.Program B) (lim : Budget.Vector) (b c : Budget.Book)
+    (x : A) (h : Located.run lim b p = (c, .done (.ok x))) :
+    Located.run lim b (OneChoice.bind p k) = Located.run lim c (k x) := by
+  induction p generalizing b with
+  | done r =>
+    cases r with
+    | error e => simp [Located.run] at h
+    | ok y =>
+      simp only [Located.run] at h
+      cases h
+      simp [OneChoice.bind]
+  | action e f ih =>
+    rw [Located.run] at h
+    cases hs : Budget.scan lim (Prefixes.release b e.cost) e.cost.demand Budget.order with
+    | some d0 =>
+      rw [hs] at h
+      simp at h
+    | none =>
+      rw [hs] at h
+      rw [OneChoice.bind,Located.run,hs]
+      exact ih () (Prefixes.next b e.cost) h
+
+theorem run_classified_of_trace_ok {V : Type} (p : Supply.Program V) (v : V)
+    (h : (Located.trace p).2 = .ok v) (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (t : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b p = (t, .refused i d)) ∨
+    (∃ t : Budget.Book, Located.run lim b p = (t, .done (.ok v))) := by
+  induction p generalizing b with
+  | done r =>
+    cases r with
+    | error d => simp [Located.trace] at h
+    | ok y =>
+      simp only [Located.trace] at h
+      obtain rfl := Except.ok.inj h
+      exact Or.inr ⟨b,rfl⟩
+  | action e k ih =>
+    simp only [Located.trace] at h
+    rw [Located.run]
+    cases hs : Budget.scan lim (Prefixes.release b e.cost) e.cost.demand Budget.order with
+    | some d0 => exact Or.inl ⟨_,_,_,rfl⟩
+    | none =>
+      dsimp only
+      exact ih () h (Prefixes.next b e.cost)
+
+theorem prepare_trace_ok_value_of_ready (cs : List Supply.Column)
+    (hready : ∀ c ∈ cs, Supply.Ready c) (arm : Inverse.Arm) :
+    ∃ xs, (Located.trace (Supply.prepare cs (.value arm))).1 = xs ∧
+      (Located.trace (Supply.prepare cs (.value arm))).2 = .ok (.data arm) := by
+  have hg : Located.trace
+      (Supply.gather (fun _ => Supply.shape cs (.value arm)) cs) =
+      (cs.flatMap Supply.costs, .ok (.data arm)) :=
+    (Supply.gathered (fun _ => Supply.shape cs (.value arm)) cs
+      (.data arm) (cs.flatMap Supply.costs)).mpr
+      ⟨hready, [], by simp [Supply.shape,Located.trace], by simp⟩
+  have hg' : Located.trace (Supply.prepare cs (.value arm)) =
+      (cs.flatMap Supply.costs, .ok (.data arm)) := by
+    simpa [Supply.prepare] using hg
+  exact ⟨cs.flatMap Supply.costs, by rw [hg'], by rw [hg']⟩
+
+theorem request_unresolved_run_classified_value (r : OneChoice.SiteTable X)
+    (arm : Inverse.Arm)
+    (hready : ∀ c ∈ r.columns, Supply.Ready c)
+    (hno : OneChoice.resolved r (.data arm) = none)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (t : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (OneChoice.request r (.value arm)) = (t, .refused i d)) ∨
+    (∃ t : Budget.Book,
+      Located.run lim b (OneChoice.request r (.value arm)) =
+        (t, .done (.error .inverse))) := by
+  obtain ⟨xs,hxs1,hxs2⟩ := prepare_trace_ok_value_of_ready r.columns hready arm
+  rcases run_classified_of_trace_ok (Supply.prepare r.columns (.value arm))
+      (.data arm) hxs2 lim b with ⟨t,i,d,hr⟩ | ⟨t,hr⟩
+  · left
+    refine ⟨t,i,d,?_⟩
+    simpa [OneChoice.request] using
+      OneChoice.denied (Supply.prepare r.columns (.value arm))
+        (OneChoice.choose r) lim b t i d hr
+  · have hbind : Located.run lim b (OneChoice.request r (.value arm)) =
+        Located.run lim t (OneChoice.choose r (.data arm)) := by
+      simpa [OneChoice.request] using
+        bind_run_done_ok (Supply.prepare r.columns (.value arm))
+          (OneChoice.choose r) lim b t (.data arm) hr
+    rcases choose_unresolved_run_classified r (.data arm) hno lim t with ⟨d,hc⟩ | hc
+    · left
+      refine ⟨Prefixes.release t (OneChoice.inverse r).cost,
+        (OneChoice.inverse r).whereAt, d, ?_⟩
+      rw [hbind]
+      exact hc
+    · right
+      refine ⟨Prefixes.next t (OneChoice.inverse r).cost, ?_⟩
+      rw [hbind]
+      exact hc
+
+theorem gselector_unresolved_run_classified_value
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (arm : Inverse.Arm)
+    (hready : ∀ c ∈ columns, Supply.Ready c)
+    (hno : OneChoice.resolved (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) (.data arm) = none)
+    (lim : Budget.Vector) (b : Budget.Book) :
+    (∃ (tbook : Budget.Book) (i : Located.Site) (d : Budget.Dim),
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .refused i d)) ∨
+    (∃ tbook : Budget.Book,
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.value arm)) =
+          (tbook, .done (.error .inverse))) :=
+  request_unresolved_run_classified_value
+    (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) arm hready hno lim b
+
 end ObjectAdmission

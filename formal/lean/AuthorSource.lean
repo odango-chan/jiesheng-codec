@@ -2063,3 +2063,63 @@ theorem delegate_items_formed_of_resolved (n : Nat) (x : DelegateDecl)
     OptionTrees.Formed (n+1) (frameAtomItem x) :=
   delegate_items_formed_of_data n x (resolve_name_nonempty hresolve)
     (frameTree_typed_of_load d (n+1) x ys p htree hload)
+
+theorem assemblyDelegated_of_mixed (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item)
+    (hnd : s.intents.Nodup)
+    (huniq : ∀ x ∈ s.intents, ∀ y ∈ s.intents,
+      y.field.id = x.field.id → y = x)
+    (hintentsFields : ∀ x ∈ s.intents, x.field ∈ fields s)
+    (hcoverLocal : ∀ f ∈ fields s, s.externalUse f.id = none →
+      ∃ x ∈ s.intents, x.field = f)
+    (hu : FieldsUnowned s)
+    (hdisjDel : ∀ x ∈ s.intents, ∀ d ∈ delegates, d.owner ≠ x.field.id)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
+    (hintents : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a])
+    (hsite : ∀ x ∈ s.intents, SiteAt s x)
+    (htype : ∀ x ∈ s.intents, DeclaredFromSource s items x.element)
+    (hlocalUse : ∀ x ∈ s.intents, s.externalUse x.field.id = none)
+    (hdelegateCover : ∀ f ∈ fields s, ∀ u,
+      s.externalUse f.id = some u → ∃ d ∈ delegates, d.owner = f.id ∧ d.use = u)
+    (hdelNodup : delegates.Nodup)
+    (hdelUniq : ∀ x ∈ delegates, ∀ y ∈ delegates, y.owner = x.owner → y = x)
+    (hdelField : ∀ d ∈ delegates, d.owner ∈ fieldIds s)
+    (hdelDisjLocal : ∀ d ∈ delegates, ∀ x ∈ s.intents, x.field.id ≠ d.owner)
+    (hdelSpell : ∀ d ∈ delegates,
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        d.file d.delegateSpelling = [.delegate] ∧
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        d.file d.frameSpelling = [.frame])
+    (hdelSiteOwner : ∀ d ∈ delegates, (s.sites d.owner).owner = d.owner)
+    (hdelFits : ∀ d ∈ delegates, ∀ f ∈ fields s, f.id = d.owner →
+      ClosureProgram.fits f (s.sites f.id) = true)
+    (hdelSite : ∀ d ∈ delegates,
+      (s.sites d.owner).site = .singular ∧
+      (s.sites d.owner).carrier = d.use.carrier ∧
+      DelegateRules.Operation.decode ∈ d.use.required)
+    (hdelFrame : ∀ d ∈ delegates, ∃ ys, d.frameTree = .node ys ∧
+      FrameRules.load (s.sites d.owner).here s.environment.depth ys =
+        some (FrameRules.Parameters.mk .rest none none none none))
+    (hdelResolve : ∀ d ∈ delegates, ∃ c,
+      DelegateRules.resolve s.contracts d.use = some c)
+    (entry : ProfileOptions.Profile)
+    (hentry : ProfileOptions.select
+      (ClosureProgram.profile (toInputDelegates s delegates))
+      s.environment.depth items = some entry)
+    (henums : ∃ enums, CheckPlans.annotate (ClosureProgram.enumerationUse items)
+      s.source.enums = some enums)
+    (hmessages : ∃ messages, CheckPlans.annotate (ClosureProgram.message items)
+      s.source.messages = some messages) :
+    ∃ a : AssemblyDelegated s delegates items, a.entry = entry :=
+  assemblyDelegated_of_parts s delegates items entry hentry henums hmessages
+    (fields_admitted_mixed s delegates items hnd huniq hintentsFields hcoverLocal
+      hu hdisjDel hv hintents hspell hsite htype hlocalUse hdelegateCover
+      hdelNodup hdelUniq hdelField hdelDisjLocal hdelSpell hdelSiteOwner
+      hdelFits hdelSite hdelFrame hdelResolve)
