@@ -1277,7 +1277,9 @@ theorem field_local (s : Authoring) (items : List OptionTrees.Item)
     (f : MessageSlots.Field) (hf : f ∈ fields s) :
     ∃ x ∈ s.intents, x.field = f ∧
       ∃ b : NativeFields.Field,
-        ClosureProgram.field (toInput s) items f = some (.localBody b) := by
+        ClosureProgram.field (toInput s) items f = some (.localBody b) ∧
+        b.position = none ∧ b.boundary = none ∧ b.whenGuard = none ∧
+        b.deriveValue = none := by
   obtain ⟨x,hx,hxf,huniq⟩ := hm.2.1 f hf
   have hlegal := hintents x hx
   have hlegalFull := hintents x hx
@@ -1324,7 +1326,7 @@ theorem field_local (s : Authoring) (items : List OptionTrees.Item)
       ⟨hfit,hext x hx,hbody,hcomp,hOK,hdeclb⟩
   refine ⟨x,hx,hxf,?_⟩
   rw [← hxf]
-  exact ⟨b,hfieldx⟩
+  exact ⟨b,hfieldx,hpos,hbnd,hwh,hder⟩
 
 theorem fields_admitted_of_source (s : Authoring) (items : List OptionTrees.Item)
     (hm : IntentsMatch s) (hu : FieldsUnowned s)
@@ -1342,7 +1344,7 @@ theorem fields_admitted_of_source (s : Authoring) (items : List OptionTrees.Item
     (hext : ∀ x ∈ s.intents, s.externalUse x.field.id = none) :
     ∀ f ∈ fields s, ∃ b, ClosureProgram.field (toInput s) items f = some b := by
   intro f hf
-  obtain ⟨x,hx,hxf,b,hfield⟩ :=
+  obtain ⟨x,hx,hxf,b,hfield,hpos,hbnd,hwh,hder⟩ :=
     field_local s items hm hu hv hintents hspell hsite htype hext f hf
   exact ⟨.localBody b,hfield⟩
 
@@ -1904,7 +1906,9 @@ theorem field_local_with_delegates (s : Authoring) (delegates : List DelegateDec
     (hfext : s.externalUse f.id = none) :
     ∃ x ∈ s.intents, x.field = f ∧
       ∃ b : NativeFields.Field,
-        ClosureProgram.field (toInput s) items f = some (.localBody b) := by
+        ClosureProgram.field (toInput s) items f = some (.localBody b) ∧
+        b.position = none ∧ b.boundary = none ∧ b.whenGuard = none ∧
+        b.deriveValue = none := by
   obtain ⟨x,hx,hxf⟩ := hcoverLocal f hf hfext
   have hxfield : x.field ∈ fields s := hintentsFields x hx
   have hlegal := hintents x hx
@@ -1949,7 +1953,7 @@ theorem field_local_with_delegates (s : Authoring) (delegates : List DelegateDec
       ⟨hfit,hlocalUse x hx,hbody,hcomp,hOK,hdeclb⟩
   refine ⟨x,hx,hxf,?_⟩
   rw [← hxf]
-  exact ⟨b,hfieldx⟩
+  exact ⟨b,hfieldx,hpos,hbnd,hwh,hder⟩
 
 theorem field_toInputDelegates (s : Authoring) (delegates : List DelegateDecl)
     (items : List OptionTrees.Item) (f : MessageSlots.Field) :
@@ -2003,14 +2007,21 @@ theorem fields_admitted_mixed (s : Authoring) (delegates : List DelegateDecl)
         some (FrameRules.Parameters.mk .rest none none none none))
     (hdelResolve : ∀ d ∈ delegates, ∃ c,
       DelegateRules.resolve s.contracts d.use = some c) :
-    ∀ f ∈ fields s, ∃ b, ClosureProgram.field (toInput s) items f = some b := by
+    ∀ f ∈ fields s, ∃ b : ClosureProgram.Binding,
+      ClosureProgram.field (toInput s) items f = some b ∧
+      (∀ body, b = .localBody body → body.position = none ∧
+        body.boundary = none ∧ body.whenGuard = none ∧ body.deriveValue = none) := by
   intro f hf
   cases huse : s.externalUse f.id with
   | none =>
-    obtain ⟨x,hx,hxf,b,hfield⟩ :=
+    obtain ⟨x,hx,hxf,b,hfield,hpos,hbnd,hwh,hder⟩ :=
       field_local_with_delegates s delegates items hnd huniq hcoverLocal
         hintentsFields hu hdisjDel hv hintents hspell hsite htype hlocalUse f hf huse
-    exact ⟨.localBody b,hfield⟩
+    refine ⟨.localBody b,hfield,?_⟩
+    intro body hbody
+    injection hbody with hb
+    subst body
+    exact ⟨hpos,hbnd,hwh,hder⟩
   | some u =>
     obtain ⟨d,hd,hdid,hdu⟩ := hdelegateCover f hf u huse
     have hfid : f.id = d.owner := hdid.symm
@@ -2030,7 +2041,9 @@ theorem fields_admitted_mixed (s : Authoring) (delegates : List DelegateDecl)
       hdelNodup (hdelUniq d hd) (hdelField d hd) hu (hdelDisjLocal d hd) hv
       (hdelSpell d hd).1 (hdelSpell d hd).2 (hdelSiteOwner d hd) f hfid
       hfit hext hsiteD hframeD hc
-    exact ⟨.delegated c',hfieldDel⟩
+    refine ⟨.delegated c',hfieldDel,?_⟩
+    intro body hbody
+    cases hbody
 
 theorem assemblyDelegated_of_parts (s : Authoring) (delegates : List DelegateDecl)
     (items : List OptionTrees.Item)
@@ -2119,10 +2132,12 @@ theorem assemblyDelegated_of_mixed (s : Authoring) (delegates : List DelegateDec
       s.source.messages = some messages) :
     ∃ a : AssemblyDelegated s delegates items, a.entry = entry :=
   assemblyDelegated_of_parts s delegates items entry hentry henums hmessages
-    (fields_admitted_mixed s delegates items hnd huniq hintentsFields hcoverLocal
-      hu hdisjDel hv hintents hspell hsite htype hlocalUse hdelegateCover
-      hdelNodup hdelUniq hdelField hdelDisjLocal hdelSpell hdelSiteOwner
-      hdelFits hdelSite hdelFrame hdelResolve)
+    (fun f hf => by
+      obtain ⟨b,hb,_⟩ := fields_admitted_mixed s delegates items hnd huniq
+        hintentsFields hcoverLocal hu hdisjDel hv hintents hspell hsite htype
+        hlocalUse hdelegateCover hdelNodup hdelUniq hdelField hdelDisjLocal
+        hdelSpell hdelSiteOwner hdelFits hdelSite hdelFrame hdelResolve f hf
+      exact ⟨b,hb⟩)
 
 theorem assemblyDelegated_unique {s : Authoring} {delegates : List DelegateDecl}
     {items : List OptionTrees.Item}
@@ -2148,3 +2163,109 @@ theorem assemblyDelegated_unique {s : Authoring} {delegates : List DelegateDecl}
       subst hm
       subst hsl
       rfl
+
+theorem scan_true_of_group_none (pos : Option Nat)
+    (xs : List LayoutRules.Slot)
+    (h : ∀ x ∈ xs, x.options.group = none) :
+    OrderedGroups.scan pos xs = true := by
+  induction xs generalizing pos with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [OrderedGroups.scan]
+    have hx := h x (by simp)
+    simp [OrderedGroups.validHead,hx]
+    exact ih (OrderedGroups.advance pos x)
+      (fun y hy => h y (List.mem_cons_of_mem x hy))
+
+theorem verified_delegates_of_shapes (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item) (a : AssemblyDelegated s delegates items)
+    (hpos : ∀ (f : MessageSlots.Field) (b : NativeFields.Field),
+      f ∈ fields s →
+      ClosureProgram.field (toInputDelegates s delegates) items f =
+        some (.localBody b) → b.position = none) :
+    OrderedGroups.verified s.source (AssemblyDelegated.program a) = true := by
+  unfold OrderedGroups.verified
+  apply List.all_eq_true.mpr
+  intro m hm
+  apply scan_true_of_group_none
+  intro x hx
+  simp only [OrderedGroups.stream,List.mem_map] at hx
+  obtain ⟨pair,hpair,rfl⟩ := hx
+  rcases pair with ⟨f,b⟩
+  have hslotProg : (f,b) ∈ (AssemblyDelegated.program a).slots :=
+    (List.mem_filter.mp hpair).1
+  have hslot : (f,b) ∈ a.slots := by
+    simpa [AssemblyDelegated.program] using hslotProg
+  have hann := (CheckPlans.aligned
+    (ClosureProgram.field (toInputDelegates s delegates) items)
+    (fields s) a.slots).mp a.slotsOK
+  have hfield := hann.2 (f,b) hslot
+  have hfmem : f ∈ fields s := by
+    have hm : f ∈ a.slots.map Prod.fst := List.mem_map.mpr ⟨(f,b),hslot,rfl⟩
+    simpa [hann.1] using hm
+  cases b with
+  | delegated c =>
+    simp [OrderedGroups.project,OrderedGroups.blank]
+  | localBody body =>
+    have hp := hpos f body hfmem hfield
+    simp [OrderedGroups.project,OrderedGroups.blank,hp]
+
+theorem verified_delegates_of_mixed (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item)
+    (hnd : s.intents.Nodup)
+    (huniq : ∀ x ∈ s.intents, ∀ y ∈ s.intents,
+      y.field.id = x.field.id → y = x)
+    (hintentsFields : ∀ x ∈ s.intents, x.field ∈ fields s)
+    (hcoverLocal : ∀ f ∈ fields s, s.externalUse f.id = none →
+      ∃ x ∈ s.intents, x.field = f)
+    (hu : FieldsUnowned s)
+    (hdisjDel : ∀ x ∈ s.intents, ∀ d ∈ delegates, d.owner ≠ x.field.id)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
+    (hintents : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a])
+    (hsite : ∀ x ∈ s.intents, SiteAt s x)
+    (htype : ∀ x ∈ s.intents, DeclaredFromSource s items x.element)
+    (hlocalUse : ∀ x ∈ s.intents, s.externalUse x.field.id = none)
+    (hdelegateCover : ∀ f ∈ fields s, ∀ u,
+      s.externalUse f.id = some u → ∃ d ∈ delegates, d.owner = f.id ∧ d.use = u)
+    (hdelNodup : delegates.Nodup)
+    (hdelUniq : ∀ x ∈ delegates, ∀ y ∈ delegates, y.owner = x.owner → y = x)
+    (hdelField : ∀ d ∈ delegates, d.owner ∈ fieldIds s)
+    (hdelDisjLocal : ∀ d ∈ delegates, ∀ x ∈ s.intents, x.field.id ≠ d.owner)
+    (hdelSpell : ∀ d ∈ delegates,
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        d.file d.delegateSpelling = [.delegate] ∧
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        d.file d.frameSpelling = [.frame])
+    (hdelSiteOwner : ∀ d ∈ delegates, (s.sites d.owner).owner = d.owner)
+    (hdelFits : ∀ d ∈ delegates, ∀ f ∈ fields s, f.id = d.owner →
+      ClosureProgram.fits f (s.sites f.id) = true)
+    (hdelSite : ∀ d ∈ delegates,
+      (s.sites d.owner).site = .singular ∧
+      (s.sites d.owner).carrier = d.use.carrier ∧
+      DelegateRules.Operation.decode ∈ d.use.required)
+    (hdelFrame : ∀ d ∈ delegates, ∃ ys, d.frameTree = .node ys ∧
+      FrameRules.load (s.sites d.owner).here s.environment.depth ys =
+        some (FrameRules.Parameters.mk .rest none none none none))
+    (hdelResolve : ∀ d ∈ delegates, ∃ c,
+      DelegateRules.resolve s.contracts d.use = some c)
+    (a : AssemblyDelegated s delegates items) :
+    OrderedGroups.verified s.source (AssemblyDelegated.program a) = true := by
+  apply verified_delegates_of_shapes s delegates items a
+  intro f b hfmem hfield
+  rw [field_toInputDelegates] at hfield
+  obtain ⟨b',hfield',hshape⟩ := fields_admitted_mixed s delegates items hnd huniq
+    hintentsFields hcoverLocal hu hdisjDel hv hintents hspell hsite htype hlocalUse
+    hdelegateCover hdelNodup hdelUniq hdelField hdelDisjLocal hdelSpell
+    hdelSiteOwner hdelFits hdelSite hdelFrame hdelResolve f hfmem
+  have hb : b' = .localBody b := by
+    rw [hfield'] at hfield
+    exact Option.some.inj hfield
+  subst b'
+  exact (hshape b rfl).1
