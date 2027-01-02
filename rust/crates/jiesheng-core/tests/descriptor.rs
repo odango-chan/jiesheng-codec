@@ -20789,6 +20789,9 @@ fn nas_library_extracts_alternate_iei_and_condition_reference() {
 
 #[test]
 fn nas_native_rejected_nssai_round_trips_nibble_length_records() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
     let source = r#"edition = "2023";
 package ca.protocol.nas.v1;
 import "core/options.proto";
@@ -20876,6 +20879,10 @@ message RejectedTestRoot {
         let encoded = encode_plan(&plan, &input, limits).unwrap();
         assert_eq!(encoded.bytes, wire);
     }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }
 
 #[test]
@@ -22593,4 +22600,114 @@ message Outer {
         )
         .unwrap_err();
     assert_eq!(error.code, Code::UnsupportedRequiredConstruct);
+}
+
+#[test]
+fn c6_count_prefixed_self_delimited_table_items_round_trip() {
+    let source = r#"syntax = "proto3";
+package pcsv;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  ROOT: ".pcsv.Body"
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "alpha" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "beta" KEY: 2 MEMBER: 3 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Body {
+  option (codec.SEQUENCE) = true;
+  repeated Item items = 1 [
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }
+  ];
+  uint32 end = 2 [
+    (codec.BITS) = 8,
+    (codec.INTEGER).UNSIGNED_VALUE = 255
+  ];
+}
+message Item {
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
+    bytes alpha = 2 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 0 MAX: 4 }];
+    Beta beta = 3;
+  }
+}
+message Beta {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let body = plan.contract.message("pcsv.Body").unwrap();
+    let item = plan.contract.message("pcsv.Item").unwrap();
+    let beta = plan.contract.message("pcsv.Beta").unwrap();
+    let (items_field, end_field) = (body.fields[0].id, body.fields[1].id);
+    let alpha_field = item.fields[0].id;
+    let beta_value = beta.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let make_alpha = |value: Vec<u8>| {
+        let mut fields = FieldMap::default();
+        fields.insert(alpha_field, Presence::Present(Value::Bytes(value)));
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+    let make_beta = |value: u64| {
+        let mut fields = FieldMap::default();
+        fields.insert(
+            beta_value,
+            Presence::Present(Value::uint(8, value).unwrap()),
+        );
+        Value::Message {
+            message_id: item.id,
+            fields,
+        }
+    };
+
+    let wire = [0x02, 0x01, 0x02, 0xAA, 0xBB, 0x02, 0x01, 0x07, 0xFF];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(72));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(items_field),
+        Some(&Presence::Present(Value::repeated(
+            items_field,
+            vec![make_alpha(vec![0xAA, 0xBB]), make_beta(7)]
+        )))
+    );
+    assert_eq!(
+        fields.get(end_field),
+        Some(&Presence::Present(Value::uint(8, 255).unwrap()))
+    );
+    let decoded = decode_plan(&plan, &[0x00, 0xFF], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(items_field),
+        Some(&Presence::Present(Value::repeated(items_field, Vec::new())))
+    );
+
+    let mut input = EncodeInput::new();
+    input.insert(end_field, Value::uint(8, 255).unwrap());
+    input.insert(
+        items_field,
+        Value::repeated(
+            items_field,
+            vec![make_alpha(vec![0xAA, 0xBB]), make_beta(7)],
+        ),
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+
+    let mut input = EncodeInput::new();
+    input.insert(end_field, Value::uint(8, 255).unwrap());
+    input.insert(items_field, Value::repeated(items_field, Vec::new()));
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0xFF]);
 }

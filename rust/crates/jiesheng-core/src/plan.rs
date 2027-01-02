@@ -6667,6 +6667,66 @@ fn collect_checked_fields(node: &CheckedNode, out: &mut Vec<crate::value::FieldI
     }
 }
 
+fn self_delimited_table_max_bits(spec: &TableChoiceSpec) -> Option<u64> {
+    let mut max = 0u64;
+    for row in &spec.rows {
+        if (row.spec.is_some() || row.skip) && row.frame_prefix_bits.is_none() {
+            return None;
+        }
+        let arm_bits = row.spec.as_ref().map_or(0, TableArmSpec::width);
+        let row_bits = row.frame_prefix_bits.unwrap_or(0).checked_add(arm_bits)?;
+        max = max.max(row_bits);
+    }
+    spec.prefix_bits.unwrap_or(0).checked_add(max)
+}
+
+fn single_choice_oneof_message(
+    contract_message: &crate::contract::ContractMessage,
+    source: &MessageDescriptor,
+) -> bool {
+    if contract_message.fields.is_empty() || contract_message.fields.len() != source.fields.len() {
+        return false;
+    }
+    let Some(index) = contract_message.fields[0].real_oneof else {
+        return false;
+    };
+    if contract_message
+        .fields
+        .iter()
+        .any(|field| field.real_oneof != Some(index))
+    {
+        return false;
+    }
+    let Some(oneof) = source.oneofs.get(index) else {
+        return false;
+    };
+    !oneof.synthetic
+        && codec_options(&oneof.options.decoded)
+            .any(|option| option_suffix(&option.extension) == "CHOICE")
+}
+
+fn self_delimited_table_body(node: CheckedNode) -> Option<(CheckedNode, u64)> {
+    let CheckedNode::Sequence {
+        mut children,
+        tail: SequenceTail::Exact,
+        checks,
+    } = node
+    else {
+        return None;
+    };
+    if !checks.is_empty() || children.len() != 1 {
+        return None;
+    }
+    let CheckedNode::TableChoice(spec) = children.pop()? else {
+        return None;
+    };
+    let max = self_delimited_table_max_bits(&spec)?;
+    if max == 0 {
+        return None;
+    }
+    Some((CheckedNode::TableChoice(spec), max))
+}
+
 enum LoweredRepeatedMessage {
     Fixed(RepeatedMessageSpec),
     Prefixed(RepeatedPrefixedMessageSpec),
@@ -7408,6 +7468,45 @@ fn lower_repeated_message(
         .options
         .decoded
         .retain(|option| !matches!(option_suffix(&option.extension), "SEQUENCE_OF" | "WHEN"));
+    if !source
+        .options
+        .decoded
+        .iter()
+        .any(|option| option_suffix(&option.extension) == "FRAME")
+        && matches!(
+            termination,
+            RepeatTermination::CountPrefix { .. }
+                | RepeatTermination::FixedCount { .. }
+                | RepeatTermination::FieldRef { .. }
+        )
+        && let Some(contract_message) = contract.message_by_id(message)
+        && let Some(element_source) = find_message(contract, &contract_message.full_name)
+        && single_choice_oneof_message(contract_message, element_source)
+        && let Ok((node, _, _)) = lower_root_node(
+            artifact,
+            budget,
+            contract,
+            tables,
+            &contract_message.full_name,
+        )
+        && let Some((body, max_element_bits)) = self_delimited_table_body(node)
+    {
+        return Ok(Some(LoweredRepeatedMessage::Fixed(RepeatedMessageSpec {
+            field: contract_field.id,
+            message,
+            name: contract_field.full_name.clone(),
+            termination,
+            element_bits: max_element_bits,
+            min_physical,
+            max_physical,
+            size,
+            finish_below_bits,
+            count_map,
+            logical_field,
+            at_bit,
+            body: Box::new(body),
+        })));
+    }
     let child = lower_message_call(
         artifact,
         budget,
@@ -8731,7 +8830,7 @@ fn lower_sequence(
             ));
         }
     }
-    if !ordered {
+    if !ordered && !single_choice_oneof_message(contract_message, source) {
         return Err(plan_error(
             artifact,
             budget,

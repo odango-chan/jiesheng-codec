@@ -4628,7 +4628,13 @@ fn decode_node<'p, 'root>(
                 if items.len() as u64 >= *max_physical {
                     return Err(fail(call, &site, Code::InvalidCount, Some(item_start)));
                 }
-                if *element_bits == 0 || remaining < *element_bits {
+                if *element_bits == 0
+                    || remaining == 0
+                    || (!matches!(
+                        plan.nodes.get(body.0 as usize),
+                        Some(PlanNode::TableChoice(_))
+                    ) && remaining < *element_bits)
+                {
                     return Err(fail(call, &site, Code::InvalidLength, Some(item_start)));
                 }
                 if let Err(diagnostic) = call.charge_steps(site, 1) {
@@ -4649,7 +4655,22 @@ fn decode_node<'p, 'root>(
                             Some(item_start),
                         )
                     })?;
-                if consumed != *element_bits {
+                if matches!(
+                    plan.nodes.get(body.0 as usize),
+                    Some(PlanNode::TableChoice(_))
+                ) {
+                    if consumed == 0 {
+                        return Err(fail(call, &site, Code::InvalidLength, Some(item_start)));
+                    }
+                    if consumed > *element_bits {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InternalInvariantViolation,
+                            Some(item_start),
+                        ));
+                    }
+                } else if consumed != *element_bits {
                     return Err(fail(
                         call,
                         &site,
@@ -8110,7 +8131,24 @@ fn encode_node<'p, 'root>(
                         Some(BitOffset(before)),
                     )
                 })?;
-                if written != *element_bits {
+                if matches!(
+                    plan.nodes.get(body.0 as usize),
+                    Some(PlanNode::TableChoice(_))
+                ) && written == 0
+                {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidLength,
+                        Some(BitOffset(before)),
+                    ));
+                }
+                if written > *element_bits
+                    || (!matches!(
+                        plan.nodes.get(body.0 as usize),
+                        Some(PlanNode::TableChoice(_))
+                    ) && written != *element_bits)
+                {
                     return Err(fail(
                         call,
                         &site,
