@@ -1114,7 +1114,11 @@ enum OctetLowering {
     Length(LengthOctetsSpec),
     Rest(RestOctetsSpec),
     RowBounded(RowBoundedOctetsSpec),
-    Delegate { name: String, length: u64 },
+    Delegate {
+        name: String,
+        length: u64,
+        at_bit: Option<u64>,
+    },
 }
 
 fn lower_bit_string(
@@ -1809,7 +1813,6 @@ fn lower_octets(
             || reserve_bits.is_some()
             || included_bits.is_some()
             || unit.is_some()
-            || at_bit.is_some()
             || length.checked_mul(8).is_none()
         {
             return Err(plan_error(
@@ -1823,6 +1826,7 @@ fn lower_octets(
         return Ok(OctetLowering::Delegate {
             name: delegate,
             length,
+            at_bit,
         });
     }
     match (fixed, range, prefix_bits, length_ref) {
@@ -4351,6 +4355,7 @@ fn lower_table_arm(
             OctetLowering::Delegate {
                 name: delegate,
                 length,
+                at_bit,
             } => {
                 let input_bits = length.checked_mul(8).ok_or_else(|| {
                     plan_error(
@@ -4372,7 +4377,7 @@ fn lower_table_arm(
                         value_type: DelegateValueType::Bytes { length },
                         input_bits,
                         constraint: None,
-                        at_bit: None,
+                        at_bit,
                     }),
                     plan_node: None,
                 })
@@ -9630,7 +9635,11 @@ fn lower_sequence(
                         OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
                         OctetLowering::Length(spec) => CheckedNode::LengthOctets(spec),
                         OctetLowering::Rest(spec) => CheckedNode::RestOctets(spec),
-                        OctetLowering::Delegate { name, length } => {
+                        OctetLowering::Delegate {
+                            name,
+                            length,
+                            at_bit,
+                        } => {
                             let input_bits = length.checked_mul(8).ok_or_else(|| {
                                 plan_error(
                                     artifact,
@@ -9647,7 +9656,7 @@ fn lower_sequence(
                                 value_type: DelegateValueType::Bytes { length },
                                 input_bits,
                                 constraint: None,
-                                at_bit: None,
+                                at_bit,
                             }
                         }
                         OctetLowering::RowBounded(_) => {
@@ -9729,7 +9738,6 @@ fn lower_sequence(
                 delegate_option_name(artifact, budget, source_field, &contract_field.full_name)?
             {
                 if group_bits.is_some()
-                    || spec.at_bit.is_some()
                     || spec.byte_order != ByteOrder::Big
                     || spec.bit_order != BitOrder::MsbFirst
                     || spec.width == 0
@@ -9754,7 +9762,7 @@ fn lower_sequence(
                             .expect("validated scalar delegate type"),
                         input_bits: spec.width,
                         constraint: spec.constraint.clone(),
-                        at_bit: None,
+                        at_bit: spec.at_bit,
                     }),
                     field: contract_field.id,
                     body_fields: vec![contract_field.id],
@@ -10183,7 +10191,11 @@ fn lower_sequence(
                     );
                     children.push(CheckedNode::RestOctets(spec));
                 }
-                OctetLowering::Delegate { name, length } => {
+                OctetLowering::Delegate {
+                    name,
+                    length,
+                    at_bit,
+                } => {
                     let input_bits = length.checked_mul(8).ok_or_else(|| {
                         plan_error(
                             artifact,
@@ -10204,7 +10216,7 @@ fn lower_sequence(
                         value_type: DelegateValueType::Bytes { length },
                         input_bits,
                         constraint: None,
-                        at_bit: None,
+                        at_bit,
                     });
                 }
                 OctetLowering::RowBounded(_) => {
