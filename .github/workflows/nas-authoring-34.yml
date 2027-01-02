@@ -12,6 +12,80 @@ on:
 permissions:
   contents: read
 jobs:
+  wire-only:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-wire
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/poc/nas-authoring-34/preview-wire/
+            /experiments/poc/nas-authoring-34/wire_trial.py
+            /experiments/poc/nas-authoring-34/wire_vectors.py
+            /experiments/poc/nas-authoring-34/list_usage.py
+            /experiments/poc/nas-rc1/requirements.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile only the six new inputs
+        run: |
+          for d in structures lists widths; do test ! -e "$TESTS/preview-$d"; done
+          mkdir -p "$OUT/bindings"
+          cp -R "$TESTS/preview-wire/." "$OUT/"
+          cp "$TESTS"/{wire_trial.py,wire_vectors.py,list_usage.py} "$OUT/bindings/"
+          cd "$OUT"
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+      - name: Exercise the new descriptor without prior schemas, layouts or artifacts
+        run: |
+          cd "$OUT/bindings"
+          python -B wire_vectors.py
+          python -B list_usage.py
+          npm install --prefix "$RUNNER_TEMP/checker" --no-audit --no-fund pyright@1.1.414
+          "$RUNNER_TEMP/checker/node_modules/.bin/pyright" --pythonversion 3.14 list_usage.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-only
+          path: out-wire/
+          if-no-files-found: error
+  wire-compare:
+    needs: [positions, wire-only]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nas-only
+          path: after
+      - uses: actions/download-artifact@v4
+        with:
+          name: nas-positions
+          path: before
+      - name: Compare inputs only after isolated execution
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          import json, pathlib
+          def read(fn): return json.loads(pathlib.Path(fn).read_text())
+          old = read('before/vectors.json') + read('before/areas.json')
+          new = read('after/bindings/new-samples.json')
+          assert len(old)==len(new)==2236
+          assert Counter((t,h) for t,h,*_ in old)==Counter(map(tuple,new))
+          a,b = read('before/list-results.json'),read('after/bindings/wire-results.json')
+          for k,j in [('cuts','cuts'),('area cuts','area cuts'),('area pairs','area'),('area canonical changes','normalized area'),('SOR canonical changes','normalized SOR'),('recomputed quantities','area edits')]:
+              assert a[k]==b[j],(k,j,a[k],b[j])
+          print('Wire comparison', len(old), 'matching inputs, matching totals')
+          PY
   positions:
     env:
       TESTS: experiments/poc/nas-authoring-34
