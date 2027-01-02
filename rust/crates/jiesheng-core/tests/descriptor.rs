@@ -21816,3 +21816,219 @@ message Item {
     assert_eq!(error.code, Code::ResourceExhausted);
     assert_eq!(error.dimension, Some(Dimension::EvaluationSteps));
 }
+
+#[test]
+fn c8_scoped_duplicate_instances_isolate_match_and_absent_empty() {
+    std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(|| {
+            let source = r#"syntax = "proto3";
+package pc8m;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pc8m.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Wrapper wrapper = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+message Wrapper {
+  option (codec.SEQUENCE) = true;
+  Item first = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+  Item second = 2 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  option (codec.CHECK) = {
+    ID: "zero_matches"
+    TEST_EXPR: {
+      OP: EQ
+      ARG: {
+        MATCH: {
+          PATH: "entries[]"
+          TEST: { OP: EQ ARG: { REF: "value" } ARG: { U: 1 } }
+          CAP: 2
+          ABSENT_EMPTY: true
+        }
+      }
+      ARG: { U: 0 }
+    }
+  };
+  uint32 flag = 1 [(codec.BITS) = 8];
+  repeated Entry entries = 2 [
+    (codec.WHEN) = {
+      SEND: { OP: EQ ARG: { REF: "flag" } ARG: { U: 1 } }
+      RECEIVE: { OP: EQ ARG: { REF: "flag" } ARG: { U: 1 } }
+    },
+    (codec.FRAME) = { FIXED: 8 UNIT: BITS },
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }
+  ];
+}
+message Entry {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+            let (bytes, plan) = authoring_plan(source);
+            let wrapper = plan.contract.message("pc8m.Wrapper").unwrap();
+            let item = plan.contract.message("pc8m.Item").unwrap();
+            let entry = plan.contract.message("pc8m.Entry").unwrap();
+            let (first, second) = (wrapper.fields[0].id, wrapper.fields[1].id);
+            let (flag, entries) = (item.fields[0].id, item.fields[1].id);
+            let entry_value = entry.fields[0].id;
+            let limits = roomy_call(bytes.len());
+            let make_entry = |value: u64| {
+                let mut fields = FieldMap::default();
+                fields.insert(
+                    entry_value,
+                    Presence::Present(Value::UInt { width: 8, value }),
+                );
+                Value::Message {
+                    message_id: entry.id,
+                    fields,
+                }
+            };
+            let make_item = |flag_value: u64, values: Option<Vec<u64>>| {
+                let mut fields = FieldMap::default();
+                fields.insert(
+                    flag,
+                    Presence::Present(Value::UInt {
+                        width: 8,
+                        value: flag_value,
+                    }),
+                );
+                if let Some(values) = values {
+                    fields.insert(
+                        entries,
+                        Presence::Present(Value::repeated(
+                            entries,
+                            values.into_iter().map(make_entry).collect(),
+                        )),
+                    );
+                }
+                Value::Message {
+                    message_id: item.id,
+                    fields,
+                }
+            };
+
+            // The first instance has an explicit empty list; the second has flag0 and
+            // no list at all. ABSENT_EMPTY makes both project to a zero match count.
+            let wire = [0x05, 0x02, 0x01, 0x00, 0x01, 0x00];
+            let decoded = decode_plan(&plan, &wire, limits).unwrap();
+            assert_eq!(decoded.end, BitOffset(48));
+            let Value::Message { fields, .. } = &decoded.value else {
+                panic!("message expected");
+            };
+            let Some(Presence::Present(Value::Message {
+                fields: first_fields,
+                ..
+            })) = fields.get(first)
+            else {
+                panic!("first scoped instance expected");
+            };
+            let Some(Presence::Present(Value::Message {
+                fields: second_fields,
+                ..
+            })) = fields.get(second)
+            else {
+                panic!("second scoped instance expected");
+            };
+            assert_eq!(
+                first_fields.get(entries),
+                Some(&Presence::Present(Value::repeated(entries, Vec::new())))
+            );
+            assert_eq!(second_fields.get(entries), None);
+
+            let mut input = EncodeInput::new();
+            input.insert(first, make_item(1, Some(Vec::new())));
+            input.insert(second, make_item(0, None));
+            let encoded = encode_plan(&plan, &input, limits).unwrap();
+            assert_eq!(encoded.bytes, wire);
+
+            // Without ABSENT_EMPTY the absent second list is a missing dependency,
+            // even though the sibling has an explicit empty list.
+            let without_absent = source.replace("          ABSENT_EMPTY: true\n", "");
+            assert_ne!(without_absent, source);
+            let (plain_bytes, plain_plan) = authoring_plan(&without_absent);
+            let plain_wrapper = plain_plan.contract.message("pc8m.Wrapper").unwrap();
+            let plain_item = plain_plan.contract.message("pc8m.Item").unwrap();
+            let plain_entry = plain_plan.contract.message("pc8m.Entry").unwrap();
+            let (plain_first, plain_second) =
+                (plain_wrapper.fields[0].id, plain_wrapper.fields[1].id);
+            let (plain_flag, plain_entries) = (plain_item.fields[0].id, plain_item.fields[1].id);
+            let plain_entry_value = plain_entry.fields[0].id;
+            let plain_limits = roomy_call(plain_bytes.len());
+            let make_plain_entry = |value: u64| {
+                let mut fields = FieldMap::default();
+                fields.insert(
+                    plain_entry_value,
+                    Presence::Present(Value::UInt { width: 8, value }),
+                );
+                Value::Message {
+                    message_id: plain_entry.id,
+                    fields,
+                }
+            };
+            let make_plain_item = |flag_value: u64, values: Option<Vec<u64>>| {
+                let mut fields = FieldMap::default();
+                fields.insert(
+                    plain_flag,
+                    Presence::Present(Value::UInt {
+                        width: 8,
+                        value: flag_value,
+                    }),
+                );
+                if let Some(values) = values {
+                    fields.insert(
+                        plain_entries,
+                        Presence::Present(Value::repeated(
+                            plain_entries,
+                            values.into_iter().map(make_plain_entry).collect(),
+                        )),
+                    );
+                }
+                Value::Message {
+                    message_id: plain_item.id,
+                    fields,
+                }
+            };
+            let error = decode_plan(&plain_plan, &wire, plain_limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+            let mut plain_input = EncodeInput::new();
+            plain_input.insert(plain_first, make_plain_item(1, Some(Vec::new())));
+            plain_input.insert(plain_second, make_plain_item(0, None));
+            let error = encode_plan(&plain_plan, &plain_input, plain_limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+
+            // Each scoped instance runs its own CHECK. A match in the first or second
+            // instance must fail even when the sibling has no matching entries.
+            let first_match = [0x08, 0x03, 0x01, 0x01, 0x01, 0x03, 0x01, 0x01, 0x02];
+            let error = decode_plan(&plan, &first_match, limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+            let mut first_input = EncodeInput::new();
+            first_input.insert(first, make_item(1, Some(vec![1])));
+            first_input.insert(second, make_item(1, Some(vec![2])));
+            let error = encode_plan(&plan, &first_input, limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+
+            let second_match = [0x08, 0x03, 0x01, 0x01, 0x02, 0x03, 0x01, 0x01, 0x01];
+            let error = decode_plan(&plan, &second_match, limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+            let mut second_input = EncodeInput::new();
+            second_input.insert(first, make_item(1, Some(vec![2])));
+            second_input.insert(second, make_item(1, Some(vec![1])));
+            let error = encode_plan(&plan, &second_input, limits).unwrap_err();
+            assert_eq!(error.code, Code::InvalidConditionState);
+
+            let clean = [0x08, 0x03, 0x01, 0x01, 0x02, 0x03, 0x01, 0x01, 0x03];
+            let decoded = decode_plan(&plan, &clean, limits).unwrap();
+            assert_eq!(decoded.end, BitOffset(72));
+            let mut clean_input = EncodeInput::new();
+            clean_input.insert(first, make_item(1, Some(vec![2])));
+            clean_input.insert(second, make_item(1, Some(vec![3])));
+            let encoded = encode_plan(&plan, &clean_input, limits).unwrap();
+            assert_eq!(encoded.bytes, clean);
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
