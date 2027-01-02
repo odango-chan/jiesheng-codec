@@ -2457,3 +2457,90 @@ theorem closedDAG_of_mixed (s : Authoring) (delegates : List DelegateDecl)
     exact local_slot_element_of_mixed s delegates items hnd huniq hcoverLocal
       hintentsFields hu hdisjDel hv hintents hspell hsite htype hlocalUse a f b hslot
   · exact horder
+
+def FieldFileAgrees (s : Authoring) : Prop :=
+  ∀ m ∈ s.source.messages, ∀ f ∈ m.schema.fields, s.fileOf f.id = m.file
+
+def DelegateFileAgrees (s : Authoring) (d : DelegateDecl) : Prop :=
+  ∀ m ∈ s.source.messages, d.owner ∈ m.schema.fields.map (fun f => f.id) →
+    d.file = m.file
+
+def ClaimsDistinct (s : SchemaOwners.Source) : Prop :=
+  ((SchemaOwners.claims s).map SchemaOwners.Claim.owner).Nodup ∧
+    (s.messages.map SchemaOwners.Message.qualified).Nodup
+
+def ClaimsInClosure (s : SchemaOwners.Source) : Prop :=
+  ∀ c ∈ SchemaOwners.claims s, c.file ∈ SchemaOwners.fileSet s
+
+theorem expected_atomItem (s : Authoring) (owner : Nat)
+    (a : Spellings.Atom Vocabulary.Tree) :
+    SchemaOwners.expected (atomItem s owner a) =
+      ⟨owner,s.fileOf owner,.field⟩ := by
+  cases a <;>
+    simp [SchemaOwners.expected,atomItem,atomRequest,Spellings.label,
+      OptionGroups.assign,OptionGroups.host,Vocabulary.extensionSpec]
+
+theorem expected_delegateAtomItem (x : DelegateDecl) :
+    SchemaOwners.expected (delegateAtomItem x) = ⟨x.owner,x.file,.field⟩ := by
+  simp [SchemaOwners.expected,delegateAtomItem,OptionGroups.host]
+
+theorem expected_frameAtomItem (x : DelegateDecl) :
+    SchemaOwners.expected (frameAtomItem x) = ⟨x.owner,x.file,.field⟩ := by
+  simp [SchemaOwners.expected,frameAtomItem,OptionGroups.host]
+
+theorem expected_atomItem_mem_claims (s : Authoring)
+    (hfile : FieldFileAgrees s) (owner : Nat)
+    (hf : owner ∈ fieldIds s)
+    (a : Spellings.Atom Vocabulary.Tree) :
+    SchemaOwners.expected (atomItem s owner a) ∈ SchemaOwners.claims s.source := by
+  unfold fieldIds at hf
+  simp only [List.mem_map] at hf
+  obtain ⟨f,hf,hfid⟩ := hf
+  have hf' : f ∈ ClosureProgram.fields s.source := by simpa [fields] using hf
+  simp only [ClosureProgram.fields,List.mem_flatMap] at hf'
+  obtain ⟨m,hm,hfm⟩ := hf'
+  have hmfile := hfile m hm f hfm
+  rw [expected_atomItem,← hfid,hmfile]
+  simp only [SchemaOwners.claims,SchemaOwners.body,
+    List.mem_append,List.mem_flatMap,List.mem_cons,List.mem_map]
+  left; right
+  refine ⟨m,hm,?_⟩
+  right; right
+  exact ⟨f,hfm,rfl⟩
+
+theorem expected_delegateAtomItem_mem_claims (s : Authoring) (d : DelegateDecl)
+    (hf : d.owner ∈ fieldIds s)
+    (hfile : DelegateFileAgrees s d) :
+    SchemaOwners.expected (delegateAtomItem d) ∈ SchemaOwners.claims s.source := by
+  unfold fieldIds at hf
+  simp only [List.mem_map] at hf
+  obtain ⟨f,hf,hfid⟩ := hf
+  have hf' : f ∈ ClosureProgram.fields s.source := by simpa [fields] using hf
+  simp only [ClosureProgram.fields,List.mem_flatMap] at hf'
+  obtain ⟨m,hm,hfm⟩ := hf'
+  have hmfile := hfile m hm (List.mem_map.mpr ⟨f,hfm,hfid⟩)
+  rw [expected_delegateAtomItem,← hfid,hmfile]
+  simp only [SchemaOwners.claims,SchemaOwners.body,
+    List.mem_append,List.mem_flatMap,List.mem_cons,List.mem_map]
+  left; right
+  refine ⟨m,hm,?_⟩
+  right; right
+  exact ⟨f,hfm,rfl⟩
+
+theorem expected_frameAtomItem_mem_claims (s : Authoring) (d : DelegateDecl)
+    (hf : d.owner ∈ fieldIds s)
+    (hfile : DelegateFileAgrees s d) :
+    SchemaOwners.expected (frameAtomItem d) ∈ SchemaOwners.claims s.source := by
+  rw [expected_frameAtomItem]
+  have h := expected_delegateAtomItem_mem_claims s d hf hfile
+  rw [expected_delegateAtomItem] at h
+  exact h
+
+theorem closed_of_attribution (s : SchemaOwners.Source)
+    (items : List OptionTrees.Item)
+    (hd : ClaimsDistinct s)
+    (hfiles : ClaimsInClosure s)
+    (hattr : ∀ y ∈ items, SchemaOwners.expected y ∈ SchemaOwners.claims s) :
+    SchemaOwners.closed s items = true := by
+  rw [SchemaOwners.scope]
+  exact ⟨hd.1,hd.2,hfiles,hattr⟩
