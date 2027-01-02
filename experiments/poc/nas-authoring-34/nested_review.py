@@ -1,4 +1,4 @@
-"""Compare the entire F business graph to the existing ledger, then compile G and H."""
+"""Compare the entire F business graph to the existing ledger, then compile G through K."""
 import csv
 import json
 import re
@@ -97,6 +97,11 @@ def inventory():
                 else:
                     fmt='LV' if bits==8 else 'LV_E'
                     t=span[0]
+                    from google.protobuf import message_factory
+                    obj=message_factory.GetMessageClass(owner)()
+                    assert not obj.HasField(f.name)
+                    getattr(obj,f.name).SetInParent()
+                    assert type(obj).FromString(obj.SerializeToString()).HasField(f.name)
                     moves[key]=(f,t,fmt)
                     actions[key]=fmt+(' on entire list' if t.is_repeated else ' on field')
                     sites[r['scope']]+=1
@@ -254,11 +259,34 @@ def check_fold(changes):
     assert before==after
 
 
+def direct_arms(text,block):
+    from protobuf_author import keymap
+    owner=block.split()[1]
+    desc=ie.DESCRIPTOR.message_types_by_name[owner]
+    group,=desc.oneofs
+    keys=keymap(desc,group)
+    witness=[]
+    for arm in group.fields:
+        if arm.name not in keys:
+            continue
+        wrapper=arm.message_type
+        fields=wrapper.fields
+        assert role(fields[0])[0]=='Selector'
+        bits=role(fields[0])[1]
+        length=0 if len(fields)==2 else role(fields[1])[1]//8
+        witness.append([arm.name,keys[arm.name],bits,length,fields[-1].message_type.full_name])
+        text,n=re.subn(r'(?ms)^message '+wrapper.name+r' \{.*?^\}\n*','',text)
+        assert n==1
+    text,n=re.subn(r'(?ms)^message '+owner+r' \{.*?^\}',lambda _:block,text)
+    assert n==1 and len(witness)==7
+    return text,witness
+
+
 def main():
     moves,stats=inventory()
     doc=Path('examples/NAS-Protobuf/nested-review.md').read_text()
-    sample,=re.findall(r'^'+'```protobuf\n(.*?)\n'+'```',doc,re.M|re.S)
-    blocks,common=re.findall(r'^~~~protobuf\n(.*?)\n~~~',doc,re.M|re.S)
+    sample,=re.findall(r'^```protobuf\n(.*?)\n```',doc,re.M|re.S)
+    blocks,common,arms=re.findall(r'^~~~protobuf\n(.*?)\n~~~',doc,re.M|re.S)
     original=(src/'nas_ies.proto').read_text()
     g=replace(original,moves)
     assert sample in re.sub(r'  //.*','',g)
@@ -273,11 +301,15 @@ def main():
     assert common in j
     stats['costs']['J']=build('J',j)
     check_fold(changes)
+    k,stats['tag_oracle']=direct_arms(j,arms)
+    stats['costs']['K']=build('K',k)
+    stats['reserves']=sum(len(l.split(';')[0])+1 for l in g.splitlines() if l.startswith('  reserved '))-sum(
+        len(l.split(';')[0])+1 for l in original.splitlines() if l.startswith('  reserved '))
     print('Nested folds',changes,flush=True)
     print('Nested costs',stats['costs'],flush=True)
     stats['examples']=[[a,b,f.number,t.name,t.number,fmt] for (a,b),(f,t,fmt) in moves.items()]
     (out/'summary.json').write_text(json.dumps(stats,indent=2))
-    for variant in ['G','H','J']:
+    for variant in ['G','H','J','K']:
         subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('nested_probe.py')),
                         str(out/variant),str(old)],check=True,timeout=100)
 

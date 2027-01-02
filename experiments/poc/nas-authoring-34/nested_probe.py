@@ -39,12 +39,12 @@ def envelopes(control):
     sites={}
     for m in ie.DESCRIPTOR.message_types_by_name.values():
         for f in m.fields:
-            if f.GetOptions().HasExtension(o.M) and attribute(f).HasField('format'):
+            if not f.containing_oneof and f.GetOptions().HasExtension(o.M) and attribute(f).HasField('format'):
                 sites[m.name,f.number]=width(f)
     for owner,_,_,_,number,fmt in control['examples']:
         if (owner,number) not in sites:
             # The driver has verified the descriptor quotient for J.
-            require(root.name=='J')
+            require(root.name in ('J','K'))
             stats['folded']+=1
             continue
         n=sites.pop((owner,number))
@@ -65,7 +65,7 @@ def envelopes(control):
             stats['frames']+=1
         rejects(write,n,bytes(top+1))
         stats['overflow']+=1
-    assert stats['folded']==int(root.name=='J')
+    assert stats['folded']=={'K':7,'J':1}.get(root.name,0)
     return sites
 
 
@@ -117,6 +117,15 @@ def lists(oracle):
             member,=fields
             if member.message_type is None or not member.message_type.GetOptions().HasExtension(ie.TYPE_CONSTRAINT):
                 continue
+            if not stats['scope_collision']:
+                parts=[bytes.fromhex(v) for v in ['01','02 00 00 00']]
+                t=member.message_type
+                framed=b''.join(write(width(member),product_write(product_read(t,v,shared))) for v in parts)
+                wrong=write(1,b''.join(parts))
+                assert framed.hex()=='01010402000000' and wrong.hex()=='050102000000'
+                v,end=take(1,wrong,0,len(wrong))
+                assert product_write(product_read(t,v,shared))==v and end==len(wrong)
+                stats['scope_collision']+=1
             samples=oracle.pop(f.full_name)['samples']
             for label,(raw,old_domain,expected) in samples.items():
                 actual=replay(f,r,member,bytes.fromhex(raw))
@@ -239,7 +248,7 @@ def check_headers():
                 assert take(size,actual+b'!',len(tag),len(actual))==(payload,len(actual))
                 stats['tag_headers']+=1
             stats['tag_sites']+=1
-    assert stats['counts']==32 and stats['tag_sites']==12
+    assert stats['counts']==32 and stats['tag_sites']==(6 if root.name=='K' else 12)
 
 
 def embedded():
@@ -269,8 +278,51 @@ def embedded():
     assert stats['embedded']==30
 
 
+def direct_tags(oracle):
+    arms=[]
+    for m in ie.DESCRIPTOR.message_types_by_name.values():
+        for f in m.fields:
+            if not f.containing_oneof or not f.GetOptions().HasExtension(o.M):
+                continue
+            a=attribute(f)
+            if not a.HasField('iei'):
+                continue
+            n={o.TV:0,o.TLV:1,o.TLV_E:2}[a.format]
+            bits=8-a.value_bits if not n else 8
+            assert 0<=a.iei<(1<<bits)
+            arms.append([f.name,a.iei,bits,n,f.message_type.full_name])
+            obj=message_factory.GetMessageClass(m)()
+            getattr(obj,f.name).SetInParent()
+            assert type(obj).FromString(obj.SerializeToString()).WhichOneof(f.containing_oneof.name)==f.name
+            stats['direct_arms']+=1
+    assert len(arms)==7
+    for head in range(256):
+        matches=[row for row in arms if head>>(8-row[2])==row[1]]
+        expected=[row for row in oracle if (head if row[2]==8 else head//16)==row[1]]
+        assert matches==expected and len(matches)<=1
+        if not matches:
+            stats['unknown']+=1
+            continue
+        _,tag,bits,n,_=matches[0]
+        if not n:
+            assert bits==4 and (tag<<4 | head&15)==head
+            stats['tv']+=1
+            continue
+        for length in sorted({0,1,255,256**n-1}):
+            v=bytes(length)
+            raw=bytes([tag])+write(n,v)
+            assert raw==bytes([head])+length.to_bytes(expected[0][3],'big')+v
+            assert take(n,raw+b'!',1,len(raw))==(v,len(raw))
+            rejects(take,n,raw+b'!',1,len(raw)-1)
+            rejects(take,n,raw+b'!',1,n)
+            stats['direct_frames']+=1
+    assert stats['unknown']==234 and stats['tv']==16
+
+
 def main():
     control=json.loads((root.parent/'summary.json').read_text())
+    if root.name=='K':
+        direct_tags(control['tag_oracle'])
     check_headers()
     embedded()
     extra=envelopes(control)

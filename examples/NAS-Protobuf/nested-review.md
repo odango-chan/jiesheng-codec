@@ -54,3 +54,38 @@ message UnmappedSnssaiValue {
   ];
 }
 ~~~
+
+## K · 仅在已选择的 CHOICE 臂上放一次 T
+
+在 J 的基础上，把 AA 七个已知臂各自的固定标签和格式放在臂上。选中后才读取该臂的内容，M 不要求全部选择臂同时存在。旧枚举和七个专用包装不再声明。这是隔离 PB 试验的约定。未知臂保持原样，不将完整字节 0A 当作 A-。下列字段号为新的 PB 编号，不参与 NAS 标签推导。
+
+~~~protobuf
+message ServiceLevelAaParameter {
+  reserved 1 to 7;
+  oneof value {
+    ServiceLevelDeviceId service_level_device_id = 9 [
+      (M) = {iei: 0x10 format: TLV}
+    ];
+    ServiceLevelAaServerAddress service_level_aa_server_address = 10 [
+      (M) = {iei: 0x20 format: TLV}
+    ];
+    ServiceLevelAaResponse service_level_aa_response = 11 [
+      (M) = {iei: 0x30 format: TLV}
+    ];
+    ServiceLevelAaPayloadTypeIndicator service_level_aa_payload_type = 12 [
+      (M) = {iei: 0x40 format: TLV}
+    ];
+    ServiceLevelAaPayload service_level_aa_payload = 13 [
+      (M) = {iei: 0x70 format: TLV_E}
+    ];
+    ServiceLevelAaPendingIndication service_level_aa_pending_indication = 14 [
+      (M) = {iei: 0x0A format: TV value_bits: 4}
+    ];
+    ServiceLevelAaServiceStatusIndication service_level_aa_service_status_indication = 15 [
+      (M) = {iei: 0x50 format: TLV}
+    ];
+    UnknownServiceLevelAaParameter unknown = 8;
+  }
+}
+~~~
+
