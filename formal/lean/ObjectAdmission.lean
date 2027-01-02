@@ -2469,4 +2469,54 @@ theorem prepare_trace_error_first_empty (cs : List Supply.Column) (i : Nat)
   simpa [Supply.prepare] using
     gather_trace_error_first (fun _ => Supply.shape cs (.empty i)) cs hnot
 
+theorem located_run_not_ok_of_trace_not_ok {V D : Type} (p : Located.Plan V D)
+    (h : ∀ v, (Located.trace p).2 ≠ .ok v) (lim : Budget.Vector) (b t : Budget.Book)
+    (v : V) :
+    Located.run lim b p ≠ (t,.done (.ok v)) := by
+  intro hr
+  have hf := (Located.full lim b t p (.ok v)).mp hr
+  exact h v hf.2.2
+
+theorem gselector_unready_run_not_ok (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (x : Supply.Shape)
+    (hready : ¬ ∀ col ∈ columns, Supply.Ready col)
+    (lim : Budget.Vector) (b tbook : Budget.Book) (v : OneChoice.Pick X) :
+    Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) x) ≠ (tbook,.done (.ok v)) :=
+  located_run_not_ok_of_trace_not_ok _ (fun p =>
+    gselector_unready_rejected a site n keys xs t ht L columns staticOK
+      alias inverse forward entry x hready p) lim b tbook v
+
+theorem gselector_malformed_run_not_ok (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (lim : Budget.Vector) (b tbook : Budget.Book) (v : OneChoice.Pick X) :
+    Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) .malformed) ≠ (tbook,.done (.ok v)) :=
+  located_run_not_ok_of_trace_not_ok _ (fun p =>
+    gselector_malformed_rejected a site n keys xs t ht L columns staticOK
+      alias inverse forward entry p) lim b tbook v
+
+theorem gselector_unresolved_run_not_ok (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (x : Supply.Shape)
+    (hno : ∀ q, Supply.Requested columns x q →
+      OneChoice.resolved (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) q = none)
+    (lim : Budget.Vector) (b tbook : Budget.Book) (v : OneChoice.Pick X) :
+    Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) x) ≠ (tbook,.done (.ok v)) :=
+  located_run_not_ok_of_trace_not_ok _ (fun p =>
+    gselector_unresolved_rejected a site n keys xs t ht L columns staticOK
+      alias inverse forward entry x hno p) lim b tbook v
+
 end ObjectAdmission
