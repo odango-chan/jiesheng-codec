@@ -25973,3 +25973,63 @@ message Outer {
     let error = decode_plan(&plan, &[0x03, 0x04, 0x02, 0xAA, 0xBB, 0xCC], limits).unwrap_err();
     assert_eq!(error.code, Code::InvalidLength);
 }
+
+#[test]
+fn c4_table_otherwise_scalar_member_with_row_prefix_round_trips() {
+    let source = r#"syntax = "proto3";
+package pothsc;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1" ROOT: ".pothsc.Outer"
+  SET: {
+    NAME: "arms" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 MEMBER: 2 FRAME: { PREFIX_BITS: 8 } }
+    ROW: { ID: "b" OTHERWISE: true MEMBER: 3 FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 key = 1 [(codec.BITS) = 8];
+  oneof body {
+    option (codec.CHOICE) = { TABLE: "arms" KEY: { REF: "key" } };
+    uint32 a = 2 [(codec.BITS) = 8];
+    uint32 b = 3 [(codec.BITS) = 8];
+  }
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let outer = plan.contract.message("pothsc.Outer").unwrap();
+    let (key, a, b) = (outer.fields[0].id, outer.fields[1].id, outer.fields[2].id);
+    let limits = roomy_call(bytes.len());
+
+    let decoded = decode_plan(&plan, &[0x01, 0x01, 0xCC], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(a),
+        Some(&Presence::Present(Value::uint(8, 0xCC).unwrap()))
+    );
+    assert_eq!(fields.get(b), None);
+
+    let decoded = decode_plan(&plan, &[0x03, 0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(b),
+        Some(&Presence::Present(Value::uint(8, 0xAA).unwrap()))
+    );
+    assert_eq!(fields.get(a), None);
+
+    let mut input = EncodeInput::new();
+    input.insert(key, Value::uint(8, 3).unwrap());
+    input.insert(b, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x03, 0x01, 0xAA]);
+
+    let error = decode_plan(&plan, &[0x03, 0x02, 0xAA, 0xBB], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+}
