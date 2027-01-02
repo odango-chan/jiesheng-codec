@@ -30,13 +30,13 @@ jobs:
               'extended protocol discriminator', 'plain 5gs nas message', 'security protected 5gs nas message',
               'spare half octet', 'IMEISV request', 'Non-3GPP NW provided policies', 'Release assistance indication',
               'Length of ECS supported PLMNs information list contents','Length of supported PLMN information contents',
-              'Length of TMGI','TMGI','Number of optional IEs', 'Number of IPv4 port ranges',
+              'TMGI (octets 6 to j)','TMGI','Number of optional IEs', 'Number of IPv4 port ranges',
               'Number of packet filters', 'rule operation code', 'Length of QoS rule',
               'Length of CAG','CAG-ID list','Length of S-NSSAI list', 'Length of ECSP identifier contents'],
             '124000_124099/124007/19.05.00_60/ts_124007v190500p': [
               'Type 1 IE','Type 6 IE','half octet','comprehension required'],
             '124000_124099/124008/19.05.00_60/ts_124008v190500p': [
-              'Table 10.5.154','Container identifier','Length of container identifier contents'],
+              'Length of temporary mobile group identity contents','10.5.6.13 Temporary mobile group identity','Table 10.5.154','Container identifier','Length of container identifier contents'],
           }
           for path, terms in docs.items():
               url = 'https://www.etsi.org/deliver/etsi_ts/'+path+'.pdf'
@@ -61,7 +61,7 @@ jobs:
                             (1020,1022,'length of|LCI|CAILI'),(1103,1103,'octet .?[pqr]|length of'),
                             (1000,1130,'length.*TMGI|TMGI.*octet')],
                   '124007':[(1,300,'type 1 IE|type 6 IE|half octet.*(IEI|identifier)')],
-                  '124008':[(655,660,'container identifier.*octet|octet.*container identifier|2 octets|two octets')]}
+                  '124008':[(640,760,'length of temporary mobile group identity|10.5.6.13 +temporary'),(655,660,'container identifier.*octet|octet.*container identifier|2 octets|two octets')]}
               for key, ranges in questions.items():
                   if key not in url: continue
                   for start,stop,pat in ranges:
@@ -361,6 +361,17 @@ jobs:
         with:
           name: nas-unified-scope
           path: out-pb/preview-unified/
+          if-no-files-found: error
+      - name: Compare the 12 authoring families with the complete unified baseline
+        run: |
+          base="$GITHUB_WORKSPACE/out-pb"
+          cp "$base/trials/combined"/{index,plan}.json "$base/twelve/"
+          python -B "$TESTS/converged_scope.py" "$base/twelve/scoped" "$base/trials/extent/F" "$base/preview-unified/scoped"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-converged
+          path: out-pb/twelve/
           if-no-files-found: error
       - name: Check documented examples in an isolated environment
         run: |
