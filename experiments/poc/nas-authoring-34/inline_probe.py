@@ -395,6 +395,19 @@ def probe(path,owners,rules):
                 require(admits(c.size,lo) and admits(c.size,hi))
             if len(c.size.single_value)>1:
                 lo,hi=min(c.size.single_value),max(c.size.single_value)
+                view=type(c)()
+                view.CopyFrom(c)
+                view.ClearField('size')
+                legal=[]
+                for n,layout in shapes(f.message_type).items():
+                    x=message_factory.GetMessageClass(f.message_type)()
+                    for field,_ in layout:
+                        getattr(x,field.name).SetInParent()
+                    if ordinary(f,n) and test(view,x,n):
+                        legal.append(n)
+                require(sorted(legal)==sorted(c.size.single_value))
+                changed['derived_sets']+=1
+                print('Derived without explicit discrete size',f.full_name,sorted(legal),flush=True)
                 changed['holes']+=sum(not admits(c.size,n) for n in range(lo,hi+1))
         rows.append(dict(owner=f.full_name,contract=str(c)))
     (root/'review'/'bindings.json').write_text(json.dumps(rows,indent=2))

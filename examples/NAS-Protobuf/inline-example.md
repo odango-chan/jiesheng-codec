@@ -86,7 +86,6 @@ message Snssai {
       {mapped_hplmn_sd: ABSENT},
       {sd: PRESENT mapped_hplmn_sst: PRESENT mapped_hplmn_sd: PRESENT}
     ]}
-    ]}
   };
   UInt8 sst = 1;
   UInt24 sd = 2 [(O) = {}];
