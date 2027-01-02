@@ -79,3 +79,10 @@ NAS and NEWNAS must be loaded as separate SourceContracts. The pinned NEWNAS sna
 ## Selecting a joint RC1 input
 
 Use one [NAS entry](../profiles/nas/nas-schema-mapping.md#joint-nas) and its transitive imports. The common vocabulary and the pinned library form one versioned family. The generator emits an all-files inventory for audit only. Reject it as a Load request because it has 58 PROFILE owners. One valid request has one root, one registry and no legacy option import. A retained NasIeFormat **value enum** preserves the public type of the unknown IE observation. Do not load the historic and candidate generated modules into one global descriptor pool. A new source path, extension family or generated import requires a distinct artifact identity even with identical PB field numbers.
+
+<a id="authoring-revision"></a>
+## Proposed Language V1 revision boundary
+
+**PROPOSED · [#68](https://github.com/odango-chan/jiesheng-codec/pull/68).** The [structural authoring revision](../language/language-design.md#authoring-v1) is an alternative interpretation for review under a distinct, positively identified encoding edition. The [frozen revision](../README.md#status) and all current production inputs retain their original interpretation. RC1, extension identities, the single Load entry and the one-root requirement are unchanged.
+
+For this experiment compare the two interpretations explicitly against the pinned artifact. An eventual deployable edition must be uniquely recognizable from its validated source closure before applying any default. No such production binding is assigned here. A missing COMPONENT, an absent registry, a path name, a caller flag or successful PB compilation cannot select the revision. Do not retry a rejected old input under the proposal. The registry-free authoring corpus remains an experiment and gains no admission exception.

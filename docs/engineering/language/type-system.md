@@ -51,3 +51,39 @@ NAS SEND specializes WITH COMPONENTS on a message use. A row is a conjunction, r
 **NAS adapter.** Apply §4.4.1 ImplicitAssertion to EPD, MESSAGE_CODE, PLAIN and SPARE and to implicit uint32 value_source "derived" carriers with a unique count or length binding. For an optional derived field use Checked. An incoming value remains observable. Clear a stale nonzero assertion before requesting recomputation. Keep every ordinary input unchanged. A supplied 0 on an optional field asserts zero. Binding an implicit field where that distinction is required is an error.
 
 The only string adapter in this edition is explicit COMPONENT utf8 true on a singular string. Project Unicode scalar sequences to OCTET STRING using shortest-form UTF-8, no normalization or BOM insertion. Invert strictly after a bounded C1 read, preserving all valid scalars including an initial BOM. Reject missing, false, incompatible or duplicate adapters at Load. Reject invalid, surrogate, overlong, incomplete or out-of-range sequences as value failures. Measure encoded octets before writing. Precharge input visits and bounded output storage before conversion. Publish nothing on failure.
+
+<a id="authoring-types"></a>
+## Proposed V1 type defaults
+
+**PROPOSED · [scope](language-design.md#authoring-v1).** Preserve PB host types, presence at both wrapper levels, and explicit defaults. A single unsigned wrapper with one independently established w-bit binary slot and no narrower restriction already limits its value to 0 through 2^w − 1. Equal local endpoints add no value distinction. Omission cannot remove a separate failure site, a debit, an override or a source obligation. Keep a narrower digit domain, a reserved value and a required minimum list size. The bit count of the largest named enumerator is insufficient evidence of its wire width.
+
+**Text.** The explicit-only string rule above still governs the frozen edition. For the proposed edition, an encoding family may give the [bounded text default](encoding-rules.md#authoring-text). Where applicable, an omitted adapter supplies exactly the conversion, rejection, measurement, budget and failure behavior of the explicit true adapter above. Keep omission distinct in the extracted artifact. An explicit true selects the same conversion once. False, duplicate, conflicting and incompatible declarations remain errors. Outside that default, omission still fails. A PB string alone makes no assertion about a protocol alphabet.
+
+For an independent bound of 255 octets, 85 copies of U+754C fit and 86 exceed the bound. An initial U+FEFF is data. A present empty value differs from an absent field even when the former fails a size minimum. A malformed byte sequence fails in its bounded value region. No normalization, replacement character or resynchronization is introduced.
+
+<a id="sized-values"></a>
+### Proposed V1 shorthand for fixed values
+
+Within the [proposed edition](language-design.md#authoring-v1), a shared declaration may package one existing constrained value. Resolve that declaration by identity and check its member and constraints. A spelling such as UInt4 does not make an arbitrary message a numeric type. No prefix matching, new extension, alias file or runtime dispatch is involved.
+
+| Shorthand | Abstract value | Existing representation and NAS interpretation |
+|---|---|---|
+| Boolean | BOOLEAN | One bool, false or true, one bit |
+| UIntN | INTEGER (0..2ᴺ−1) | One unsigned host with BITS N, 1 ≤ N ≤ 64 and within host capacity. Emit exactly N bits, high bit first |
+| BitN | BIT STRING (SIZE (N)) | One bytes value with BIT_STRING.SIZE.FIXED N. Count significant bits, preserve leading zeroes, require zero unused low bits in the PB container |
+| Fixed octets | OCTET STRING (SIZE (k)) | One bytes value constrained to k octets. Preserve all octets. A size in bits divisible by eight does not by itself select this type |
+
+These are library conventions. N and k stand for concrete sizes. The NAS encoding family fixes the unsigned representation. ASN.1 subtype notation alone does not prescribe that encoding. A four-bit unsigned 10 and the four-bit string 1010 have equal transmitted bits. Their PB values are the integer 10 and the single octet A0 respectively. The octet 0A is invalid storage for that bit string because its unused low bits are nonzero. UInt1, Boolean and Bit1 have different value domains even when they occupy one bit. An enum retains its symbolic identity, unknown-code policy and independent wire map.
+
+Use a shared type when the same meaning recurs. Do not generate one wrapper per field, range or protocol role. Keep narrower independent constraints such as 0..9 on a four-bit decimal digit. A fixed opaque octet sequence needs no conversion to a number or a bit string. A singleton that already consumes an independently fixed whole region needs no additional width carrier.
+
+For a proposed transparent value wrapper the outer presence occupies the old slot. A present outer message must have a present inner value, including for zero, false and all-zero octets. An empty wrapper has no scalar preimage and fails value admission. Neither implicit PB defaults nor the absence of an outer field can stand in for it. Do not migrate an implicit derived field by this rule. This proposal is confined to proven value correspondences and does not silently change existing structured wrappers.
+
+<a id="direct-pb-domain"></a>
+### Proposed V1 revision · direct PB value domains
+
+The [direct source](language-design.md#direct-pb) uses ordinary nested PB enum declarations for finite endpoints. Their members declare constants. They add neither a data field nor a choice arm. In a business product, `Size` narrows the cardinality of the sole repeated field and `Range` narrows the sole singular UIntN field. Require exactly one eligible target outside a union. An ambiguous owner cannot use this shorthand. No field spelling or field number selects a target.
+
+The two forms in this candidate require exactly three distinct symbols, the zero sentinel SIZE_UNSET or RANGE_UNSET, MIN and MAX. The sentinel supplies no bound. Require positive ordered endpoints within the independently established host and transfer domains. The candidate uses distinct endpoint numbers and no aliases. These two finite forms do not specify arbitrary constraints. A local domain must be a nonempty subset of its inherited domain. It cannot authorize a wider wire value or an alternative receive action.
+
+For example, the NS-AoS list narrows 1..65535 to 1..300 without changing its prefix. The supported packet filter quantity narrows a UInt11 to 17..1024. Both constraints apply to semantic values even if the PB API admits a wider value. Wire interpretation belongs to [direct transfer](encoding-rules.md#direct-pb-transfer).

@@ -29,3 +29,26 @@ Use a record to explain the engineering choice. The linked contract determines i
 [Evidence archive](../../archive/README.md) · [Edition review](../../publications/AGENTS.md)
 
 [Runtime review chronology](runtime-studies.md) preserves the design, counterexample and assurance sources for the first sixteen rounds of #44.
+
+<a id="authoring-decision"></a>
+## Structural authoring and COMPONENT
+
+**PROPOSED · [#34](https://github.com/odango-chan/jiesheng-codec/issues/34), [#68](https://github.com/odango-chan/jiesheng-codec/pull/68).** Reuse the [earlier layout study](../../archive/through-m/audit-54.md) and the [scope of the frozen decision](../README.md#status). The Owner authorized a Language V1 revision for review. This does not move the accepted baseline.
+
+Compare retaining explicit facts, dropping every annotation, and using [structural defaults](../language/language-design.md#authoring-v1) where an independent witness exists. The last approach preserves the distinction between the shape of a value and its wire interpretation. Two different bit splits and two opposite assignments of tagged arms can produce the same unannotated PB structure. Moving those facts to another option, external table or implementation would not eliminate them. Keep the explicit form where the default lacks a unique interpretation. Revisit broader omission only with a discriminator, boundary and outcome argument independent of member names and old rules.
+
+[Experimental evidence](../../../experiments/poc/nas-authoring-34/component_audit.py) · [Assurance and edition impact](../language/language-implementation-proof.md).
+
+### Constrained values and the remaining sites
+
+Keep [UIntN and BitN](../language/type-system.md#sized-values) as distinct shorthands under the proposal. Prefer an already bounded sole member over any new wrapper. Otherwise compare shared declarations against repeated width annotations and the additional PB states. Keep raw octets distinct from significant bits. Do not turn a one-use protocol fact into a special type solely to reduce a field-option count.
+
+The [residual study](../../../experiments/poc/nas-authoring-34/residual.py) contrasts shared types, fixed-product reuse, and complete erasure after restructuring. Only the first two have scoped positive evidence. The last loses independent count domains and frame choices even after the width changes. No migration of existing examples, new encoding edition binding or production implementation follows from this comparison.
+
+### Structural omission with physical counts
+
+For [#68](https://github.com/odango-chan/jiesheng-codec/pull/68), retain [independent framing and selection facts](../language/encoding-rules.md#physical-list). A oneof and a sibling enum can have the same cardinality and disagree on order. A subfield length can end before another sibling. A list containing a discarded item can project to an empty value. These witnesses rule out unconditional defaults. Keep scoped reductions proposed, with protocol corrections and proof status tracked separately in the PR. The original [list scenarios](../../archive/m-u1/u1.md) and [length evidence](../../archive/through-m/length-boundary-v8.csv) remain historical comparisons only.
+
+### #68 · retain direct Protobuf authoring · proposed
+
+The earlier [standalone ASN.1 experiment](https://github.com/odango-chan/jiesheng-codec/commit/9c88e12fc0399483fcb2d1b450c3046c1adcf251) was a source-language detour. Retain ASN.1 value semantics and [author the actual Protobuf files](../../../examples/NAS-Protobuf/README.md). Preserve the old PB baseline as comparison evidence. Charge the new scalar types, singleton slots, frame products and enum entries to the design. Removing an annotation neither removes an independent fact nor establishes coverage. No production adoption, version switch or runtime change follows.

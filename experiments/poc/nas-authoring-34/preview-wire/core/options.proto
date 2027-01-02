@@ -1,0 +1,66 @@
+edition = "2023";
+package codec;
+import "google/protobuf/descriptor.proto";
+import "nas_options.proto";
+
+// Only the bindings exercised by this NAS preview. Same extension numbers.
+// An absent COUNT emits no count. An explicit COUNT {} owns eight bits.
+message Count {
+  uint32 PREFIX_BITS = 1 [default = 8];
+}
+
+message SizeConstraint {
+  nas.study.ValueRange range = 2;
+}
+
+message SequenceOfOptions {
+  SizeConstraint size = 1;
+  Count COUNT = 2;
+  nas.study.NasIeFormat format = 10;
+  uint32 iei = 11;
+  uint32 PREFIX_BITS = 12 [default = 8];
+}
+
+// NAS review subset of the existing CHOICE binding (51011).
+// format owns a length around the selected value. BIT_WIDTH owns a key.
+// The two cases are disjoint in this preview.
+message ChoiceOptions {
+  uint32 BIT_WIDTH = 2;
+  uint32 PREFIX_BITS = 5 [default = 8];
+  nas.study.NasIeFormat format = 10;
+}
+
+extend google.protobuf.OneofOptions {
+  ChoiceOptions CHOICE = 51011;
+}
+
+extend google.protobuf.FieldOptions {
+  SequenceOfOptions SEQUENCE_OF = 51007;
+}
+
+// Unmodified definitions and extension numbers from examples/NAS/core/options.proto.
+message Probe { uint32 OFFSET = 1; uint32 WIDTH = 2; }
+message Expr {
+  enum Op { EQ = 0; LT = 1; AND = 2; OR = 3; NOT = 4; ADD = 5; SUB = 6;
+    MUL = 7; DIV_EXACT = 8; MASK = 9; IF = 10; }
+  oneof term {
+    string REF = 1; string PRESENT = 2; uint64 U = 3; sint64 S = 4; bool B = 5;
+    Op OP = 6; Probe PEEK = 7; bool REMAINING_BITS = 8; Match MATCH = 9;
+  }
+  repeated Expr ARG = 10;
+}
+message Match { string PATH = 1; Expr TEST = 2; uint64 CAP = 3; bool ABSENT_EMPTY = 4; }
+message Derivation {
+  oneof value { string MEASURE_BITS = 1; string MEASURE_OCTETS = 2; string COUNT = 3; Expr COMPUTE = 4; }
+  bool OUTPUT_ONLY = 5;
+}
+message Layout {
+  bool LITTLE_ENDIAN = 1;
+  bool LSB_FIRST = 2;
+  uint32 GROUP_BITS = 3;
+  uint64 AT_BIT = 4;
+}
+extend google.protobuf.FieldOptions {
+  Derivation DERIVE = 51015;
+  Layout LAYOUT = 51016;
+}

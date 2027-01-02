@@ -1,0 +1,30 @@
+// #34 structural draft. Isolated bindings only. Protocol validation is incomplete.
+// Shared representations for NAS. Occurrence constraints remain at each use.
+edition = "2023";
+
+package ca.protocol;
+
+import "core/options.proto";
+
+option java_package = "dev.connectionagent.protocol";
+option java_multiple_files = true;
+
+message Boolean {
+  option (codec.SEQUENCE) = true;
+  bool value = 1 [(codec.BITS) = 1];
+}
+
+message UInt3 {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 3];
+}
+
+message UInt4 {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 4];
+}
+
+message UInt8 {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}

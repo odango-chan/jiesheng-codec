@@ -1,0 +1,631 @@
+name: NAS authoring verification
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'examples/NAS-Protobuf/**'
+      - 'examples/NAS/**'
+      - 'examples/NAS-Authoring/**'
+      - '.github/workflows/nas-authoring-34.yml'
+      - 'experiments/poc/nas-authoring-34/**'
+      - 'experiments/poc/nas-rc1/**'
+permissions:
+  contents: read
+jobs:
+  wire-only:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-wire
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /experiments/poc/nas-authoring-34/preview-wire/
+            /experiments/poc/nas-authoring-34/wire_trial.py
+            /experiments/poc/nas-authoring-34/wire_vectors.py
+            /experiments/poc/nas-authoring-34/list_usage.py
+            /experiments/poc/nas-rc1/requirements.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile only the six new inputs
+        run: |
+          for d in structures lists widths; do test ! -e "$TESTS/preview-$d"; done
+          mkdir -p "$OUT/bindings"
+          cp -R "$TESTS/preview-wire/." "$OUT/"
+          cp "$TESTS"/{wire_trial.py,wire_vectors.py,list_usage.py} "$OUT/bindings/"
+          cd "$OUT"
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+      - name: Exercise the new descriptor without prior schemas, layouts or artifacts
+        run: |
+          cd "$OUT/bindings"
+          python -B wire_vectors.py
+          python -B list_usage.py
+          npm install --prefix "$RUNNER_TEMP/checker" --no-audit --no-fund pyright@1.1.414
+          "$RUNNER_TEMP/checker/node_modules/.bin/pyright" --pythonversion 3.14 list_usage.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-only
+          path: out-wire/
+          if-no-files-found: error
+  wire-compare:
+    needs: [positions, wire-only]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nas-only
+          path: after
+      - uses: actions/download-artifact@v4
+        with:
+          name: nas-positions
+          path: before
+      - name: Compare inputs only after isolated execution
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          import json, pathlib
+          def read(fn): return json.loads(pathlib.Path(fn).read_text())
+          old = read('before/vectors.json') + read('before/areas.json')
+          new = read('after/bindings/new-samples.json')
+          assert len(old)==len(new)==2236
+          assert Counter((t,h) for t,h,*_ in old)==Counter(map(tuple,new))
+          a,b = read('before/list-results.json'),read('after/bindings/wire-results.json')
+          for k,j in [('cuts','cuts'),('area cuts','area cuts'),('area pairs','area'),('area canonical changes','normalized area'),('SOR canonical changes','normalized SOR'),('recomputed quantities','area edits')]:
+              assert a[k]==b[j],(k,j,a[k],b[j])
+          print('Wire comparison', len(old), 'matching inputs, matching totals')
+          PY
+  positions:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-positions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile three complete previews in independent processes
+        run: |
+          for mode in widths structures lists; do
+            d="$OUT/$mode"
+            mkdir -p "$d/bindings"
+            cp -R "$TESTS/preview-$mode/." "$d/"
+            (
+              cd "$d"
+              protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+              PYTHONPATH=bindings python -B -c 'import nas_pb2,nas_ies_pb2; assert len(nas_pb2.DESCRIPTOR.message_types_by_name)==58'
+            )
+          done
+      - name: Compare restructured business types with the preceding independent prefix preview
+        run: |
+          python -B "$TESTS/positions.py" "$OUT" widths
+          python -B "$TESTS/positions.py" "$OUT" structures
+      - name: Audit all 477 arms and compare compact list values with the old layout
+        run: |
+          python -B "$TESTS/positions.py" "$OUT" lists
+          cd "$OUT/lists/bindings"
+          npm install --prefix "$RUNNER_TEMP/checker" --no-audit --no-fund pyright@1.1.414
+          cp "$GITHUB_WORKSPACE/$TESTS/list_usage.py" .
+          python -B list_usage.py
+          "$RUNNER_TEMP/checker/node_modules/.bin/pyright" --pythonversion 3.14 list_usage.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-positions
+          path: out-positions/
+          if-no-files-found: error
+  prefix-widths:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-width
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile the two complete previews in independent processes
+        run: |
+          for mode in converged widths; do
+            d="$OUT/$mode"
+            mkdir -p "$d/bindings"
+            cp -R "$TESTS/preview-$mode/." "$d/"
+            (
+              cd "$d"
+              protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+              PYTHONPATH=bindings python -B -c 'import nas_pb2,nas_ies_pb2; assert len(nas_pb2.DESCRIPTOR.message_types_by_name)==58'
+            )
+          done
+      - name: Compare normalized NAS sites, boundaries and shared octets
+        run: |
+          python -B "$TESTS/widths.py" "$OUT" converged
+          python -B "$TESTS/widths.py" "$OUT" widths
+          python -B "$TESTS/widths.py" "$OUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-prefix-widths
+          path: out-width/
+          if-no-files-found: error
+  admission-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3595259c995b954b29af2e56bf1a4ef5ceef70fe
+          persist-credentials: false
+          path: pinned-core
+          sparse-checkout: |
+            rust
+            examples/NAS
+      - name: Compile 58 ordinary RC1 inputs and the single direct closure without changes
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          diff -qr examples/NAS pinned-core/examples/NAS
+          mkdir -p admission/rc1
+          target="$GITHUB_WORKSPACE/admission"
+          export PATH="$RUNNER_TEMP/pb/bin:$PATH"
+          args=(-I. -I"$RUNNER_TEMP/pb/include" --include_imports)
+          (cd examples/NAS
+            for entry in entry/*.proto; do
+              protoc "${args[@]}" --descriptor_set_out="$target/rc1/$(basename "$entry" .proto).pb" "$entry"
+            done)
+          (cd examples/NAS-Protobuf
+            protoc "${args[@]}" --descriptor_set_out="$target/nas.pb" *.proto)
+      - name: Run external preflight against the pinned review candidate
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal --no-self-update
+          cargo +1.101.0 build --locked --manifest-path pinned-core/Cargo.toml --lib -p jiesheng-core --target-dir "$RUNNER_TEMP/compiled"
+          lib="$RUNNER_TEMP/compiled/debug"
+          rustc +1.101.0 --edition 2024 experiments/poc/nas-authoring-34/admission_probe.rs --extern jiesheng_core="$lib/libjiesheng_core.rlib" -L dependency="$lib/deps" -o "$RUNNER_TEMP/probe"
+          "$RUNNER_TEMP/probe" admission/rc1/*.pb admission/nas.pb | tee admission/load.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-admission-control
+          path: admission/load.tsv
+          if-no-files-found: warn
+  protobuf:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-pb/baseline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile the complete convergence preview independently
+        run: |
+          d="$GITHUB_WORKSPACE/out-pb/twelve/scoped"
+          mkdir -p "$d/bindings"
+          cp -R "$TESTS/preview-converged/." "$d/"
+          cd "$d"
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+          PYTHONPATH=bindings python -B -c 'import nas_pb2,nas_ies_pb2; from core import options_pb2 as c; assert c.Count().PREFIX_BITS == 8'
+      - name: Check document links and engineering examples
+        run: python3 tools/check_docs.py
+      - name: Compile the five authored PB files in isolation
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out-pb"/{source,bindings,review}
+          cp examples/NAS-Protobuf/*.proto "$GITHUB_WORKSPACE/out-pb/source/"
+          cd "$GITHUB_WORKSPACE/out-pb/source"
+          test "$(find . -name '*.proto' | wc -l)" -eq 5
+          protoc --version
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --python_out=../bindings --pyi_out=../bindings --descriptor_set_out=../bindings/nas.pb --include_imports *.proto
+          cd "$GITHUB_WORKSPACE"
+          PYTHONPATH="$GITHUB_WORKSPACE/out-pb/bindings" python -c 'import nas_pb2, nas_ies_pb2, nas_types_pb2, nas_numbers_pb2'
+      - name: Pin the pre-adoption control after standalone compilation
+        uses: actions/checkout@v4
+        with:
+          ref: b3c74ad8747abc63fdc53cbb04a55cda2c8b2e7c
+          path: reference-68
+          persist-credentials: false
+          sparse-checkout: |
+            examples/NAS-Protobuf
+            experiments/poc/nas-authoring-34/instances
+      - name: Confirm promotion of the tested public library without divergence
+        run: cmp examples/NAS-Protobuf/nas_types.proto "reference-68/$TESTS/instances/nas_types.proto"
+      - name: Compile the pre-adoption control in isolation
+        run: |
+          mkdir -p "$OUT"/{source,bindings,review}
+          cp reference-68/examples/NAS-Protobuf/*.proto "$OUT/source/"
+          cd "$OUT/source"
+          test "$(find . -name '*.proto' | wc -l)" -eq 5
+          protoc --version
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --python_out=../bindings --pyi_out=../bindings --descriptor_set_out=../bindings/nas.pb --include_imports *.proto
+          cd "$GITHUB_WORKSPACE"
+          PYTHONPATH="$OUT/bindings" python -c 'import nas_pb2, nas_ies_pb2, nas_types_pb2, nas_numbers_pb2'
+      - name: Check classes and NAS witnesses from the new descriptors alone
+        run: python -B "$TESTS/protobuf_author.py" "$OUT"
+      - name: Compare reduced PB sources in separate compiler and Python processes
+        run: python -B "$TESTS/slot_costs.py" "$OUT" baseline -I"$RUNNER_TEMP/pb/include"
+      - name: Independently reconstruct derived slots and check the negative control
+        run: python -B "$TESTS/derived_slots.py" "$OUT" baseline -I"$RUNNER_TEMP/pb/include"
+      - name: Compare native Protobuf constraint and parameter carriers
+        run: |
+          python -m pip install types-protobuf==7.37.0.20261227
+          npm install --prefix "$RUNNER_TEMP/checker" --no-audit --no-fund pyright@1.1.414
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/parameter_trials.py" "$OUT" reference -I"$RUNNER_TEMP/pb/include"
+      - name: Test a fixed public instance library and native ASN.1 reading comments
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/instance_trials.py" "$OUT" reference -I"$RUNNER_TEMP/pb/include"
+      - name: Compare the current schema and exercise protocol boundaries
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/adoption.py" "$GITHUB_WORKSPACE/out-pb" public -I"$RUNNER_TEMP/pb/include"
+      - name: Compile historical authoring source for comparison only
+        run: |
+          mkdir -p "$OUT"/{previous,src/core}
+          cp -R examples/NAS-Authoring/. "$OUT/src/"
+          cp examples/NAS/core/options.proto "$OUT/src/core/"
+          cp examples/NAS/{nas_rc1,nas_format}.proto "$OUT/src/"
+          cd "$OUT/src"
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=../previous/all.pb --python_out=../previous $(find . -name '*.proto' | sort)
+          cd "$GITHUB_WORKSPACE"
+          python -B "$TESTS/protobuf_author.py" "$OUT" --compare
+      - name: Audit residual CHOICE paths and VLAN against the unchanged authoring source
+        run: python -B "$TESTS/choice_witnesses.py" "$GITHUB_WORKSPACE/out-pb"
+      - name: Check source scope, unknown item disposition and limits of exact replay
+        run: python -B "$TESTS/receive_witnesses.py" "$GITHUB_WORKSPACE/out-pb"
+      - name: Compare previously unchecked attributes against the current closure
+        run: python -B "$TESTS/convergence.py" "$GITHUB_WORKSPACE/out-pb"
+      - name: Audit item, list and suffix boundaries and IE metadata independently
+        run: python -B "$TESTS/boundary_audit.py" "$GITHUB_WORKSPACE/out-pb"
+      - name: Compare value, size, occurrence and physical domains
+        run: python -B "$TESTS/domain_audit.py" "$GITHUB_WORKSPACE/out-pb"
+      - name: Compare isolated native option carriers and generated Python navigation
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/option_trials.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - name: Reverse audit existing NAS options and recover disposable descriptors
+        run: python -B "$TESTS/reverse_options.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - name: Compile the review copy without SEND and compare isolated Python bindings
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/without_send.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - name: Compare Protobuf declared subtypes without a business rule lookup
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/declarative_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-declarative-review
+          path: out-pb/trials/declarative/
+          if-no-files-found: error
+      - name: Verify use-site subtypes without service or field paths
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/inline_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-inline-review
+          path: out-pb/trials/inline/
+          if-no-files-found: error
+      - name: Test direct IE patterns and separate constraint membership from recovery
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/direct_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-direct-review
+          path: out-pb/trials/direct/
+          if-no-files-found: error
+      - name: Separate NAS framing, constraints and effective reception without exceptions
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/nas_receive_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-receive-review
+          path: out-pb/trials/nas-receive/
+          if-no-files-found: error
+      - name: Compare structural and complete list bounds across all 49 uses
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/bounds_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-bounds-review
+          path: out-pb/trials/bounds/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-extent-review
+          path: out-pb/trials/extent/
+          if-no-files-found: error
+      - name: Compile the standalone F preview and compare its entire descriptor set
+        run: |
+          out="$GITHUB_WORKSPACE/out-pb/preview-f"
+          mkdir -p "$out/generated"
+          cp "$TESTS"/preview-f/*.proto "$TESTS"/preview-f/README.md "$out/"
+          cd "$out"
+          test "$(find . -name '*.proto' | wc -l)" -eq 5
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=generated/nas.pb \
+            --python_out=generated --pyi_out=generated *.proto
+          cmp generated/nas.pb ../trials/extent/F/bindings/nas.pb
+          PYTHONPATH=generated python -B - <<'PY'
+          import nas_pb2, nas_ies_pb2, nas_options_pb2 as o
+          messages = list(nas_pb2.DESCRIPTOR.message_types_by_name.values())
+          ies = list(nas_ies_pb2.DESCRIPTOR.message_types_by_name.values())
+          assert all(m.GetOptions().HasExtension(o.MESSAGE) for m in messages)
+          counts = (len(messages), sum(len(m.fields) for m in messages),
+                    sum(m.GetOptions().HasExtension(o.IE) for m in ies), len(ies))
+          print("Preview messages, message fields, IEs, total IE-file types", counts)
+          assert counts == (58, 670, 178, 431)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-preview-f
+          path: out-pb/preview-f/
+          if-no-files-found: error
+      - name: Compare nested LV and LV-E on the complete F graph
+        run: python -B "$TESTS/nested_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-nested-review
+          path: out-pb/trials/nested/
+          if-no-files-found: error
+      - name: Compare whole-list and per-element frames on the isolated review schema
+        run: python -B "$TESTS/list_scope.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-list-scope
+          path: out-pb/trials/list-scope/
+          if-no-files-found: error
+      - name: Compile the standalone scoped preview
+        run: |
+          dest="$GITHUB_WORKSPACE/out-pb/preview-scoped"
+          mkdir -p "$dest/generated"
+          cp -R "$TESTS/preview-scoped/." "$dest/"
+          cd "$dest"
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=generated/nas.pb --python_out=generated --pyi_out=generated core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+          PYTHONPATH=generated python -B -c 'import nas_pb2, nas_ies_pb2; assert len(nas_pb2.DESCRIPTOR.message_types_by_name) == 58'
+      - name: Combine item LV with the existing list FRAME and COUNT options
+        run: python -B "$TESTS/combined_scope.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-combined-scope
+          path: out-pb/trials/combined/
+          if-no-files-found: error
+      - name: Match the published preview to the tested descriptor closure
+        run: cmp out-pb/preview-scoped/generated/nas.pb out-pb/trials/combined/scoped/bindings/nas.pb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-preview-scoped
+          path: out-pb/preview-scoped/
+          if-no-files-found: error
+      - name: Check implicit stop, item and whole LV/TLV and count in the isolated preview
+        run: |
+          base="$GITHUB_WORKSPACE/out-pb"
+          dest="$base/preview-unified"
+          prior="$base/trials/combined"
+          mkdir -p "$dest"/{scoped/bindings,no-end}
+          cp -R "$TESTS/preview-unified/." "$dest/scoped/"
+          cp "$prior"/{index,plan}.json "$dest/"
+          cp "$TESTS/unified_controls.proto" "$dest/"
+          (
+            cd "$dest/scoped"
+            src=(core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto)
+            protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings "${src[@]}"
+            protoc -I. -I.. -I"$RUNNER_TEMP/pb/include" --descriptor_set_out=../evidence.pb ../unified_controls.proto
+            cd ../no-end
+            cp -R "$base/preview-scoped"/{core,*.proto} .
+            sed -i '/(codec.FRAME) = /{s/,$//;n;/(codec.SEQUENCE_OF) = {END: true}/d;}' nas_ies.proto
+            protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=nas.pb "${src[@]}"
+          )
+          python -B "$TESTS/unified_scope.py" "$dest/scoped" "$base/trials/extent/F" "$base/preview-scoped/generated/nas.pb" "$prior/scoped"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-unified-scope
+          path: out-pb/preview-unified/
+          if-no-files-found: error
+      - name: Compare the 12 authoring families with the complete unified baseline
+        run: |
+          base="$GITHUB_WORKSPACE/out-pb"
+          cp "$base/trials/combined"/{index,plan}.json "$base/twelve/"
+          python -B "$TESTS/converged_scope.py" "$base/twelve/scoped" "$base/trials/extent/F" "$base/preview-unified/scoped"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-converged
+          path: out-pb/twelve/
+          if-no-files-found: error
+      - name: Check documented examples in an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/asn-review"
+          "$RUNNER_TEMP/asn-review/bin/python" -m pip install asn1tools==0.167.0 pyparsing==3.2.3 bitstruct==8.21.0
+          "$RUNNER_TEMP/asn-review/bin/python" -B "$TESTS/review_examples.py" "$GITHUB_WORKSPACE/out-pb/trials/without-send" "$(command -v python)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-without-send-review
+          path: out-pb/trials/without-send/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-protobuf-review
+          path: |
+            examples/NAS-Protobuf/
+            out-pb/bindings/
+            out-pb/review/
+            out-pb/trials/
+            out-pb/baseline/review/
+            out-pb/baseline/trials/
+          if-no-files-found: error
+  authoring:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-34
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
+        run: |
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Generate isolated descriptors, Python classes and stubs
+        run: |
+          set -euo pipefail
+          protoc --version
+          test ! -e examples/NAS-Authoring/nas_rules.proto
+          for mode in base candidate; do
+            root="$OUT/$mode"
+            mkdir -p "$root"/{src/core,gen,entries}
+            if [[ "$mode" == base ]]; then
+              cp -R examples/NAS/. "$root/src/"
+            else
+              cp -R examples/NAS-Authoring/. "$root/src/"
+              cp examples/NAS/core/options.proto "$root/src/core/"
+              cp examples/NAS/{nas_rc1,nas_format}.proto "$root/src/"
+              test "$(find "$root/src" -name '*.proto' | wc -l)" -eq 69
+            fi
+            (
+              cd "$root/src"
+              args=(-I. -I"$RUNNER_TEMP/pb/include" --include_imports)
+              mapfile -t sources < <(find . -name '*.proto' | sort)
+              protoc "${args[@]}" --descriptor_set_out=../gen/all.pb --python_out=../gen --pyi_out=../gen "${sources[@]}"
+              for e in entry/*.proto; do
+                protoc "${args[@]}" --descriptor_set_out="../entries/$(basename "$e" .proto).pb" "$e"
+              done
+            )
+          done
+      - name: Check every entry, generated class and presence
+        run: |
+          for mode in base candidate; do
+            python -B "$TESTS/probe.py" "$OUT/$mode"
+          done
+      - name: Isolate the pre-repair counterexamples (historical only)
+        uses: actions/checkout@v4
+        with:
+          ref: 797af25cd082f53c56cac5268ccffe5013a6034a
+          path: structural
+          persist-credentials: false
+          sparse-checkout: examples/NAS-Authoring
+      - name: Compile structural control separately
+        run: |
+          mkdir -p "$OUT/native"/{src/core,entries,gen}
+          cp -R structural/examples/NAS-Authoring/. "$OUT/native/src/"
+          cp examples/NAS/core/options.proto "$OUT/native/src/core/"
+          cp examples/NAS/{nas_rc1,nas_format}.proto "$OUT/native/src/"
+          (
+            cd "$OUT/native/src"
+            mapfile -t sources < <(find . -name '*.proto' | sort)
+            args=(-I. -I"$RUNNER_TEMP/pb/include" --include_imports)
+            protoc "${args[@]}" --descriptor_set_out=../gen/all.pb --python_out=../gen "${sources[@]}"
+            for e in entry/*.proto; do
+              protoc "${args[@]}" --descriptor_set_out="../entries/$(basename "$e" .proto).pb" "$e"
+            done
+          )
+          python -B "$TESTS/probe.py" "$OUT/native"
+      - name: Retrieve previous draft for comparison only after isolated compilation
+        uses: actions/checkout@v4
+        with:
+          ref: 9c92818dddd2fbe936b89ad97610fd2c910fff17
+          path: previous
+          persist-credentials: false
+          sparse-checkout: examples/NAS-Authoring
+      - name: Compile historical oracle for the unchanged #34 comparisons
+        run: |
+          mkdir -p "$OUT/draft"/{src/core,gen}
+          cp -R previous/examples/NAS-Authoring/. "$OUT/draft/src/"
+          cp examples/NAS/core/options.proto "$OUT/draft/src/core/"
+          cp examples/NAS/{nas_rc1,nas_format}.proto "$OUT/draft/src/"
+          cd "$OUT/draft/src"
+          mapfile -t sources < <(find . -name '*.proto' | sort)
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --python_out=../gen --descriptor_set_out=../gen/all.pb "${sources[@]}"
+
+      - name: Compare candidate outer frames and reproduce historical counterexamples
+        run: python -B "$TESTS/layout.py" "$OUT"
+      - name: Historical oracle only - check prior rule decisions
+        if: ${{ !cancelled() }}
+        run: python -B "$TESTS/rule_audit.py" "$OUT"
+      - name: Historical only - pre-repair reachability and deltas
+        run: python -B "$TESTS/review.py" "$OUT"
+      - name: Compare candidate closure and test scoped NAS fragments
+        run: python -B "$TESTS/fragments.py" "$OUT"
+      - name: Historical oracle only - check presence controls
+        if: ${{ !cancelled() }}
+        run: python -B "$TESTS/defaults.py" "$OUT/draft"
+      - name: Check generated types and definition targets
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install types-protobuf==7.37.0.20261227
+          npm install --prefix "$RUNNER_TEMP/checker" --no-audit --no-fund pyright@1.1.414 @bufbuild/buf@1.76.0
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/typing_check.py" "$OUT/candidate"
+          python -B "$TESTS/navigate.py" "$OUT/candidate"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-authoring-34
+          path: |
+            out-34/candidate/gen/**/*_pb2.py
+            out-34/candidate/gen/**/*_pb2.pyi
+            out-34/candidate/gen/all.pb
+            out-34/candidate/entries/
+            out-34/candidate/*.json
+            out-34/candidate/review/
+            out-34/comparison/
+          if-no-files-found: error

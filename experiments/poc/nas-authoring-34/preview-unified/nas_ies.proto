@@ -1,0 +1,4186 @@
+edition = "2023";
+
+package nas.study;
+
+import "google/protobuf/descriptor.proto";
+import "nas_options.proto";
+import "nas_types.proto";
+import "nas_numbers.proto";
+import "core/options.proto";
+
+message AdditionalInformation {
+  option (IE) = {
+    name: "Additional information"
+    clause: "9.11.2.1"
+    table: "9.11.2.1.1"
+    size: { range: { min: 1 max: 255 } }
+  };
+
+  bytes value = 1;  // SIZE (1..255)
+}
+
+message AccessType {
+  option (IE) = {
+    name: "Access type"
+    clause: "9.11.2.1A"
+    table: "9.11.2.1A.1"
+    size: { single_value: 1 }
+  };
+
+  Spare2 spare_region_1 = 1;
+  Code2.AccessTypeValue access_type = 2;
+}
+
+message Dnn {
+  option (IE) = {
+    name: "DNN"
+    clause: "9.11.2.1B"
+    table: "9.11.2.1B.1"
+    size: { range: { min: 1 max: 100 } }
+  };
+
+  bytes value = 1;  // SIZE (1..100)
+}
+
+message EapMessage {
+  option (IE) = {
+    name: "EAP message"
+    clause: "9.11.2.2"
+    table: "9.11.2.2.1"
+    size: { range: { min: 4 max: 1501 } }
+  };
+
+  bytes value = 1;  // SIZE (4..1501)
+}
+
+message GprsTimer {
+  option (IE) = {
+    name: "GPRS timer"
+    clause: "9.11.2.3"
+    table: "9.11.2.3.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message GprsTimer2 {
+  option (IE) = {
+    name: "GPRS timer 2"
+    clause: "9.11.2.4"
+    table: "9.11.2.4.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message GprsTimer3 {
+  option (IE) = {
+    name: "GPRS timer 3"
+    clause: "9.11.2.5"
+    table: "9.11.2.5.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message IntraN1ModeNasTransparentContainer {
+  option (IE) = {
+    name: "Intra N1 mode NAS transparent container"
+    clause: "9.11.2.6"
+    table: "9.11.2.6.1"
+    size: { single_value: 7 }
+  };
+
+  UInt32 message_authentication_code = 1;
+  Code4.FiveGCipheringAlgorithm type_of_ciphering_algorithm = 2;
+  Code4.FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 3;
+  Spare3 spare_region_1 = 4;
+  Boolean kacf = 5;
+  Boolean tsc = 6;
+  UInt3 key_set_identifier_in_5_g = 7;
+  UInt8 sequence_number = 8;
+}
+
+message N1ModeToS1ModeNasTransparentContainer {
+  option (IE) = {
+    name: "N1 mode to S1 mode NAS transparent container"
+    clause: "9.11.2.7"
+    table: "9.11.2.7.1"
+    size: { single_value: 1 }
+  };
+
+  UInt8 sequence_number = 1;
+}
+
+message Snssai {
+  option (IE) = {
+    name: "S-NSSAI"
+    clause: "9.11.2.8"
+    table: "9.11.2.8.1"
+  };
+
+  option (TYPE_CONSTRAINT) = {
+    with_components: [
+      { absent: { slice: { mapped_hplmn_sd: {} } } },
+      { present: { slice: { sd: {} mapped_hplmn_sst: {} mapped_hplmn_sd: {} } } }
+    ]
+  };
+
+  UInt8 sst = 1;
+  UInt24 sd = 2 [(O) = {}];
+  UInt8 mapped_hplmn_sst = 3 [(O) = {}];
+  UInt24 mapped_hplmn_sd = 4 [(O) = {}];
+}
+
+message S1ModeToN1ModeNasTransparentContainer {
+  option (IE) = {
+    name: "S1 mode to N1 mode NAS transparent container"
+    clause: "9.11.2.9"
+    table: "9.11.2.9.1"
+    size: { single_value: 8 }
+  };
+
+  UInt32 message_authentication_code = 1;
+  Code4.FiveGCipheringAlgorithm type_of_ciphering_algorithm = 2;
+  Code4.FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 3;
+  Spare1 spare_region_1 = 4;
+  UInt3 ncc = 5;
+  Boolean tsc = 6;
+  UInt3 key_set_identifier_in_5_g = 7;
+  Spare8 spare_region_2 = 8;
+  Spare8 spare_region_3 = 9;
+}
+
+message TimeDuration {
+  option (IE) = {
+    name: "Time duration"
+    clause: "9.11.2.19"
+    table: "9.11.2.19.1"
+    size: { single_value: 3 }
+  };
+
+  Octets3 value = 1;
+}
+
+message UnavailabilityInformation {
+  option (IE) = {
+    name: "Unavailability information"
+    clause: "9.11.2.20"
+    table: "9.11.2.20.1"
+    size: { range: { min: 1 max: 7 } }
+  };
+
+  bytes value = 1;  // SIZE (1..7)
+}
+
+message UnavailabilityConfiguration {
+  option (IE) = {
+    name: "Unavailability configuration"
+    clause: "9.11.2.21"
+    table: "9.11.2.21.1"
+    size: { range: { min: 1 max: 7 } }
+  };
+
+  bytes value = 1;  // SIZE (1..7)
+}
+
+message FiveGmmCapability {
+  option (IE) = {
+    name: "5GMM capability"
+    clause: "9.11.3.1"
+    table: "9.11.3.1.1"
+    size: { range: { min: 1 max: 13 } }
+  };
+
+  Boolean sgc = 1;
+  Boolean five_g_iphc_cp_cio_t = 2;
+  Boolean n3_data = 3;
+  Boolean five_g_cp_cio_t = 4;
+  Boolean restrict_ec = 5;
+  Boolean lpp = 6;
+  Boolean ho_attach = 7;
+  Boolean s1_mode = 8;
+  Boolean racs = 9 [(O) = {}];
+  Boolean nssaa = 10 [(O) = {}];
+  Boolean five_g_lcs = 11 [(O) = {}];
+  Boolean v2_xcnpc5 = 12 [(O) = {}];
+  Boolean v2_xcepc5 = 13 [(O) = {}];
+  Boolean v2_x_uu = 14 [(O) = {}];
+  Boolean five_g_up_cio_t = 15 [(O) = {}];
+  Boolean five_gs_rvcc = 16 [(O) = {}];
+  Boolean n_5_g_pro_se_l2relay = 17 [(O) = {}];
+  Boolean n_5_g_pro_se_dc = 18 [(O) = {}];
+  Boolean n_5_g_pro_se_dd = 19 [(O) = {}];
+  Boolean er_nssai = 20 [(O) = {}];
+  Boolean five_g_ehc_cp_cio_t = 21 [(O) = {}];
+  Boolean multiple_up = 22 [(O) = {}];
+  Boolean wusa = 23 [(O) = {}];
+  Boolean cag = 24 [(O) = {}];
+  Boolean pr = 25 [(O) = {}];
+  Boolean rpr = 26 [(O) = {}];
+  Boolean piv = 27 [(O) = {}];
+  Boolean ncr = 28 [(O) = {}];
+  Boolean nr_pssi = 29 [(O) = {}];
+  Boolean n_5_g_pro_se_l3rmt = 30 [(O) = {}];
+  Boolean n_5_g_pro_se_l2rmt = 31 [(O) = {}];
+  Boolean n_5_g_pro_se_l3relay = 32 [(O) = {}];
+  Boolean mpsiu = 33 [(O) = {}];
+  Boolean uas = 34 [(O) = {}];
+  Boolean nsag = 35 [(O) = {}];
+  Boolean ex_cag = 36 [(O) = {}];
+  Boolean ssnpnsi = 37 [(O) = {}];
+  Boolean event_notification = 38 [(O) = {}];
+  Boolean mint = 39 [(O) = {}];
+  Boolean nssrg = 40 [(O) = {}];
+  Boolean sbts = 41 [(O) = {}];
+  Boolean nsr = 42 [(O) = {}];
+  Boolean ladn_ds = 43 [(O) = {}];
+  Boolean rantiming = 44 [(O) = {}];
+  Boolean eci = 45 [(O) = {}];
+  Boolean esi = 46 [(O) = {}];
+  Boolean rcman = 47 [(O) = {}];
+  Boolean rcmap = 48 [(O) = {}];
+  Boolean n_5_g_pro_se_l2end = 49 [(O) = {}];
+  Boolean n_5_g_pro_se_l3_u2_u_relay = 50 [(O) = {}];
+  Boolean n_5_g_pro_se_l2_u2_u_relay = 51 [(O) = {}];
+  Boolean rslps = 52 [(O) = {}];
+  Boolean sbns = 53 [(O) = {}];
+  Boolean un_per = 54 [(O) = {}];
+  Boolean a2_xnpc5 = 55 [(O) = {}];
+  Boolean a2_xepc5 = 56 [(O) = {}];
+  Boolean a2_x_uu = 57 [(O) = {}];
+  Boolean slvi = 58 [(O) = {}];
+  Boolean temp_ns = 59 [(O) = {}];
+  Boolean supl = 60 [(O) = {}];
+  Boolean lcs_upp = 61 [(O) = {}];
+  Boolean pns = 62 [(O) = {}];
+  Boolean rslp = 63 [(O) = {}];
+  Boolean n_5_g_pro_se_l3end = 64 [(O) = {}];
+  Boolean lp_wuspsai_si = 65 [(O) = {}];
+  Boolean atuc = 66 [(O) = {}];
+  Boolean rslppu = 67 [(O) = {}];
+  Boolean rslpvu = 68 [(O) = {}];
+  Boolean nsuc = 69 [(O) = {}];
+  Boolean rslpl = 70 [(O) = {}];
+  Boolean nvl_satnr = 71 [(O) = {}];
+  Boolean mcsiu = 72 [(O) = {}];
+  Boolean lwd = 73 [(O) = {}];
+  Boolean ef5_l = 74 [(O) = {}];
+  Boolean mint_eps = 75 [(O) = {}];
+  Boolean n_5_g_pro_se_l2_imrelay = 76 [(O) = {}];
+  Boolean n_5_g_pro_se_l3_imrelay = 77 [(O) = {}];
+  Boolean mlcsup = 78 [(O) = {}];
+  Boolean n_5_g_pro_se_mci = 79 [(O) = {}];
+  Boolean ophpae = 80 [(O) = {}];
+  bytes spare_region_tail = 81;  // zero octets, SIZE (0..3)
+}
+
+message FiveGmmCause {
+  option (IE) = {
+    name: "5GMM cause"
+    clause: "9.11.3.2"
+    table: "9.11.3.2.1"
+    size: { single_value: 1 }
+  };
+
+  Code8.FiveGmmCauseValue cause_value = 1;
+}
+
+message FiveGsDrxParameters {
+  option (IE) = {
+    name: "5GS DRX parameters"
+    clause: "9.11.3.2A"
+    table: "9.11.3.2A.1"
+    size: { single_value: 1 }
+  };
+
+  Spare4 spare_region_1 = 1;
+  Code4.FiveGsDrxValue drx_value = 2;
+}
+
+message FiveGsIdentityType {
+  option (IE) = {
+    name: "5GS identity type"
+    clause: "9.11.3.3"
+    table: "9.11.3.3.1"
+    size: { single_value: 1 }
+  };
+
+  Spare1 spare_region_1 = 1;
+  Code3.FiveGsIdentityTypeValue type_ofidentity = 2;
+}
+
+message FiveGsMobileIdentity {
+  option (IE) = {
+    name: "5GS mobile identity"
+    clause: "9.11.3.4"
+    table: "9.11.3.4.1"
+    size: { range: { min: 1 max: 65535 } }
+  };
+
+  Code3.FiveGsMobileIdentityType type_of_identity = 1;
+  Fixed30 guti_or_stmsi_fixed_bits = 2 [(C) = {}];
+  UInt4 identity_digit_1 = 3 [(C) = {}];
+  Boolean odd_even_indication = 4 [(C) = {}];
+  Code3.SupiFormat supi_format = 5 [(C) = {}];
+  Spare1 suci_spare_bit8 = 6 [(C) = {}];
+  Spare1 suci_spare_bit4 = 7 [(C) = {}];
+  Boolean mauri = 8 [(C) = {}];
+  Spare4 mac_spare_bits = 9 [(C) = {}];
+  Spare5 no_identity_spare_bits = 10 [(C) = {}];
+  Spare5 eui64_spare_bits = 11 [(C) = {}];
+  oneof identity {
+    FiveGsGutiIdentity five_g_guti = 12;
+    ImeiOrImeisvIdentity imei_or_imeisv = 13;
+    SuciIdentity suci = 14;
+    FiveGsSTmsiIdentity five_g_s_tmsi = 15;
+    MacAddressIdentity mac_address = 16;
+    Eui64Identity eui64 = 17;
+    NoIdentity no_identity = 18;
+  }
+}
+
+message FiveGsGutiIdentity {
+  UInt4 mcc_digit_2 = 1;
+  UInt4 mcc_digit_1 = 2;
+  UInt4 mnc_digit_3 = 3;
+  UInt4 mcc_digit_3 = 4;
+  UInt4 mnc_digit_2 = 5;
+  UInt4 mnc_digit_1 = 6;
+  UInt8 amf_region_id = 7;
+  UInt10 amf_set_id = 8;
+  UInt6 amf_pointer = 9;
+  UInt32 five_g_tmsi = 10;
+}
+
+message FiveGsSTmsiIdentity {
+  UInt10 amf_set_id = 1;
+  UInt6 amf_pointer = 2;
+  UInt32 five_g_tmsi = 3;
+}
+
+message ImeiOrImeisvIdentity {
+  bytes identity_digits = 1;  // SIZE (7..8)
+}
+
+message SuciIdentity {
+  enum SuciContentKey {
+    SUCI_CONTENT_SUCI_IMSI = 0;
+  }
+  oneof suci_content {
+    SuciImsiContent suci_imsi = 1;
+    SuciNaiContent suci_nai = 2;
+  }
+}
+
+message SuciImsiContent {
+  enum SchemeOutputKey {
+    SCHEME_OUTPUT_MSIN_DIGITS = 0;
+  }
+  UInt4 mcc_digit_2 = 1;
+  UInt4 mcc_digit_1 = 2;
+  UInt4 mnc_digit_3 = 3;
+  UInt4 mcc_digit_3 = 4;
+  UInt4 mnc_digit_2 = 5;
+  UInt4 mnc_digit_1 = 6;
+  UInt4 routing_indicator_digit_2 = 7;
+  UInt4 routing_indicator_digit_1 = 8;
+  UInt4 routing_indicator_digit_4 = 9;
+  UInt4 routing_indicator_digit_3 = 10;
+  Spare4 spare_region_1 = 11;
+  Code4.ProtectionSchemeId protection_scheme_id = 12;
+  UInt8 home_network_public_key_identifier = 13;  // 0..254
+  oneof scheme_output {
+    bytes msin_digits = 14;  // SIZE (1..65527)
+    bytes encrypted_scheme_output = 15;  // SIZE (1..65527)
+  }
+}
+
+message SuciNaiContent {
+  bytes suci_nai = 1;  // SIZE (1..65534)
+}
+
+message MacAddressIdentity {
+  Octets6 mac_address = 1;
+}
+
+message Eui64Identity {
+  Octets8 eui64 = 1;
+}
+
+message NoIdentity {
+
+}
+
+message FiveGsNetworkFeatureSupport {
+  option (IE) = {
+    name: "5GS network feature support"
+    clause: "9.11.3.5"
+    table: "9.11.3.5.1"
+    size: { range: { min: 1 max: 4 } }
+  };
+
+  Boolean mpsi = 1;
+  Boolean iwk_n26 = 2;
+  Code2.FiveGsEmfValue emf = 3;
+  Code2.FiveGsEmcValue emc = 4;
+  Boolean ims_vo_ps_n3_gpp = 5;
+  Boolean ims_vo_ps_3_gpp = 6;
+  Boolean five_g_up_cio_t = 7 [(O) = {}];
+  Boolean five_g_iphc_cp_cio_t = 8 [(O) = {}];
+  Boolean n3_data = 9 [(O) = {}];
+  Boolean five_g_cp_cio_t = 10 [(O) = {}];
+  Code2.RestrictEcValue restrict_ec = 11 [(O) = {}];
+  Boolean mcsi = 12 [(O) = {}];
+  Boolean emcn3 = 13 [(O) = {}];
+  Boolean un_per = 14 [(O) = {}];
+  Boolean pr = 15 [(O) = {}];
+  Boolean rpr = 16 [(O) = {}];
+  Boolean piv = 17 [(O) = {}];
+  Boolean ncr = 18 [(O) = {}];
+  Boolean five_g_ehc_cp_cio_t = 19 [(O) = {}];
+  Boolean ats_ind = 20 [(O) = {}];
+  Boolean five_g_lcs = 21 [(O) = {}];
+  Spare2 spare_region_1 = 22;  // optional
+  Boolean ef5_l = 23 [(O) = {}];
+  Boolean mlcsup = 24 [(O) = {}];
+  Boolean rslp = 25 [(O) = {}];
+  Boolean supl = 26 [(O) = {}];
+  Boolean lcs_upp = 27 [(O) = {}];
+  Boolean naps = 28 [(O) = {}];
+}
+
+message FiveGsRegistrationResult {
+  option (IE) = {
+    name: "5GS registration result"
+    clause: "9.11.3.6"
+    table: "9.11.3.6.1"
+    size: { single_value: 1 }
+  };
+
+  Spare1 spare_region_1 = 1;
+  Boolean disaster_roaming_registration_result_value = 2;
+  Boolean emergency_registered = 3;
+  Boolean nssaa_performed = 4;
+  Boolean sms_allowed = 5;
+  Code3.FiveGsRegistrationResultValue five_gs_registration_result_value = 6;
+}
+
+message FiveGsRegistrationType {
+  option (IE) = {
+    name: "5GS registration type"
+    clause: "9.11.3.7"
+    table: "9.11.3.7.1"
+    size: { single_value: 1 }
+  };
+
+  Boolean for = 1;
+  Code3.FiveGsRegistrationTypeValue five_gs_registration_type_value = 2;
+}
+
+message FiveGsTrackingAreaIdentity {
+  option (IE) = {
+    name: "5GS tracking area identity"
+    clause: "9.11.3.8"
+    table: "9.11.3.8.1"
+    size: { single_value: 6 }
+  };
+
+  UInt4 mcc_digit_2 = 1;
+  UInt4 mcc_digit_1 = 2;
+  UInt4 mnc_digit_3 = 3;
+  UInt4 mcc_digit_3 = 4;
+  UInt4 mnc_digit_2 = 5;
+  UInt4 mnc_digit_1 = 6;
+  UInt24 tac = 7;
+}
+
+message TrackingAreaCode {
+  UInt24 tac = 1;
+}
+
+message FiveGsTrackingAreaIdentityList {
+  option (IE) = {
+    name: "5GS tracking area identity list"
+    clause: "9.11.3.9"
+    table: "9.11.3.9.1"
+    size: { range: { min: 7 max: 112 } }
+  };
+
+  repeated PartialTrackingAreaIdentityList partial_tracking_area_identity_lists = 1;
+}
+
+message PartialTrackingAreaIdentityList {
+  Spare1 spare_region_1 = 1;
+  Code2.TrackingAreaListType type_of_list = 2;
+  UInt5 number_of_elements = 3;
+  oneof content {
+    NonConsecutiveTacList non_consecutive_tac_list = 4;
+    ConsecutiveTacList consecutive_tac_list = 5;
+    DifferentPlmnTaiList different_plmn_tai_list = 6;
+  }
+}
+
+message NonConsecutiveTacList {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2;
+}
+
+message ConsecutiveTacList {
+  PlmnIdentity plmn = 1;
+  TrackingAreaCode first_tac = 2;
+}
+
+message DifferentPlmnTaiList {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 1;
+}
+
+message FiveGsUpdateType {
+  option (IE) = {
+    name: "5GS update type"
+    clause: "9.11.3.9A"
+    table: "9.11.3.9A.1"
+    size: { single_value: 1 }
+  };
+
+  Spare2 spare_region_1 = 1;
+  UInt2 eps_pnb_cio_t = 2;
+  Code2.FiveGsPnbCiotValue five_gs_pnb_cio_t = 3;
+  Boolean ng_ran_rcu = 4;
+  Boolean sms_requested = 5;
+}
+
+message Abba {
+  option (IE) = {
+    name: "ABBA"
+    clause: "9.11.3.10"
+    table: "9.11.3.10.1"
+    size: { range: { min: 2 max: 255 } }
+  };
+
+  bytes value = 1;  // SIZE (2..255)
+}
+
+message Additional5gSecurityInformation {
+  option (IE) = {
+    name: "Additional 5G security information"
+    clause: "9.11.3.12"
+    table: "9.11.3.12.1"
+    size: { single_value: 1 }
+  };
+
+  Spare6 spare_region_1 = 1;
+  Boolean rinmr = 2;
+  Boolean hdp = 3;
+}
+
+message AdditionalInformationRequested {
+  option (IE) = {
+    name: "Additional information requested"
+    clause: "9.11.3.12A"
+    table: "9.11.3.12A.1"
+    size: { single_value: 1 }
+  };
+
+  Spare7 spare_region_1 = 1;
+  Boolean cipher_key = 2;
+}
+
+message AllowedPduSessionStatus {
+  option (IE) = {
+    name: "Allowed PDU session status"
+    clause: "9.11.3.13"
+    table: "9.11.3.13.1"
+    size: { range: { min: 2 max: 32 } }
+  };
+
+  Boolean psi_7 = 1;
+  Boolean psi_6 = 2;
+  Boolean psi_5 = 3;
+  Boolean psi_4 = 4;
+  Boolean psi_3 = 5;
+  Boolean psi_2 = 6;
+  Boolean psi_1 = 7;
+  Boolean psi_0 = 8;
+  Boolean psi_15 = 9;
+  Boolean psi_14 = 10;
+  Boolean psi_13 = 11;
+  Boolean psi_12 = 12;
+  Boolean psi_11 = 13;
+  Boolean psi_10 = 14;
+  Boolean psi_9 = 15;
+  Boolean psi_8 = 16;
+  bytes spare_region_tail = 17;  // zero octets, SIZE (0..30)
+}
+
+message AuthenticationFailureParameter {
+  option (IE) = {
+    name: "Authentication failure parameter"
+    clause: "9.11.3.14"
+    table: "9.11.3.14.1"
+    size: { single_value: 14 }
+  };
+
+  Octets14 value = 1;
+}
+
+message AuthenticationParameterAutn {
+  option (IE) = {
+    name: "Authentication parameter AUTN"
+    clause: "9.11.3.15"
+    table: "9.11.3.15.1"
+    size: { single_value: 16 }
+  };
+
+  Octets16 value = 1;
+}
+
+message AuthenticationParameterRand {
+  option (IE) = {
+    name: "Authentication parameter RAND"
+    clause: "9.11.3.16"
+    table: "9.11.3.16.1"
+    size: { single_value: 16 }
+  };
+
+  Octets16 value = 1;
+}
+
+message AuthenticationResponseParameter {
+  option (IE) = {
+    name: "Authentication response parameter"
+    clause: "9.11.3.17"
+    table: "9.11.3.17.1"
+    size: { single_value: 16 }
+  };
+
+  Octets16 value = 1;
+}
+
+message ConfigurationUpdateIndication {
+  option (IE) = {
+    name: "Configuration update indication"
+    clause: "9.11.3.18"
+    table: "9.11.3.18.1"
+    size: { single_value: 1 }
+  };
+
+  Spare2 spare_region_1 = 1;
+  Boolean red = 2;
+  Boolean ack = 3;
+}
+
+message CagInformationList {
+  option (IE) = {
+    name: "CAG information list"
+    clause: "9.11.3.18A"
+    table: "9.11.3.18A.1"
+    size: { range: { min: 0 max: 65535 } }
+  };
+
+  repeated CagInformationListEntry entries = 1 [(M).format = LV];
+}
+
+message CagInformationListEntry {
+  reserved 1;
+  UInt4 mcc_digit_2 = 2;
+  UInt4 mcc_digit_1 = 3;
+  UInt4 mnc_digit_3 = 4;
+  UInt4 mcc_digit_3 = 5;
+  UInt4 mnc_digit_2 = 6;
+  UInt4 mnc_digit_1 = 7;
+  Spare6 spare_region_1 = 8;
+  UInt1 spare_bit_2 = 9;
+  Boolean cag_only = 10;
+  repeated CagId cag_ids = 11;
+}
+
+message CagId {
+  UInt32 cag_id = 1;
+}
+
+message CiotSmallDataContainer {
+  option (IE) = {
+    name: "CIoT small data container"
+    clause: "9.11.3.18B"
+    table: "9.11.3.18B.1"
+    size: { range: { min: 2 max: 255 } }
+  };
+
+  Code3.CiotDataContainerDataType data_type = 1;
+  oneof contents {
+    CiotControlPlaneUserData control_plane_user_data = 2;
+    CiotSmsData sms_data = 3;
+    CiotLocationServicesMessage location_services_message = 4;
+  }
+}
+
+message CiotControlPlaneUserData {
+  Code2.CiotDownlinkDataExpected ddx = 1;
+  Code3.CiotPduSessionIdentity pdu_session_identity = 2;
+  bytes control_plane_user_data = 3;  // SIZE (1..254)
+}
+
+message CiotSmsData {
+  Spare5 spare_bits = 1;
+  bytes sms_message = 2;  // SIZE (1..254)
+}
+
+message CiotLocationServicesMessage {
+  Code2.CiotDownlinkDataExpected ddx = 1;
+  Spare3 spare_bits = 2;
+  reserved 3;  // Original prefix range: 0..253
+  bytes additional_information = 4 [(M) = {format: LV}];  // SIZE (0..253)
+  bytes location_services_message = 5;  // SIZE (0..253)
+}
+
+message CipheringKeyData {
+  option (IE) = {
+    name: "Ciphering key data"
+    clause: "9.11.3.18C"
+    table: "9.11.3.18C.1"
+    size: { range: { min: 30 max: 65535 } }
+  };
+
+  repeated CipheringDataSet ciphering_data_sets = 1;
+}
+
+message CipheringDataSet {
+  UInt16 ciphering_set_id = 1;
+  Octets16 ciphering_key = 2;
+  Spare3 spare_region_1 = 3;
+  UInt5 c0_length = 4;  // 0..16
+  bytes c0 = 5;  // SIZE (0..16)
+  Spare4 eutra_pos_sib_length_spare_bits = 6;
+  UInt4 eutra_pos_sib_length = 7;
+  bytes eutra_pos_sib_applicability = 8;  // SIZE (0..15)
+  Spare4 nr_pos_sib_length_spare_bits = 9;
+  UInt4 nr_pos_sib_length = 10;
+  bytes nr_pos_sib_applicability = 11;  // SIZE (0..15)
+  Octets5 validity_start_time = 12;
+  UInt16 validity_duration = 13;
+  Length8 length_of_tais_list = 14;  // 0..112
+  FiveGsTrackingAreaIdentityList tais_list = 15 [(C) = {}];
+}
+
+message ControlPlaneServiceType {
+  option (IE) = {
+    name: "Control plane service type"
+    clause: "9.11.3.18D"
+    table: "9.11.3.18D.1"
+    size: { single_value: 1 }
+  };
+
+  Spare1 spare_region_1 = 1;
+  Code3.ControlPlaneServiceTypeValue control_plane_service_typevalue = 2;
+}
+
+message DaylightSavingTime {
+  option (IE) = {
+    name: "Daylight saving time"
+    clause: "9.11.3.19"
+    table: "9.11.3.19.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message DeRegistrationType {
+  option (IE) = {
+    name: "De-registration type"
+    clause: "9.11.3.20"
+    table: "9.11.3.20.1"
+    size: { single_value: 1 }
+  };
+
+  Boolean switchoff = 1;
+  Boolean re_registration_required = 2;
+  Code2.DeregistrationAccessTypeValue access_type = 3;
+}
+
+message EmergencyNumberList {
+  option (IE) = {
+    name: "Emergency number list"
+    clause: "9.11.3.23"
+    table: "9.11.3.23.1"
+    size: { range: { min: 3 max: 48 } }
+  };
+
+  bytes value = 1;  // SIZE (3..48)
+}
+
+message EpsBearerContextStatus {
+  option (IE) = {
+    name: "EPS bearer context status"
+    clause: "9.11.3.23A"
+    table: "9.11.3.23A.1"
+    size: { single_value: 2 }
+  };
+
+  Octets2 value = 1;
+}
+
+message EpsNasMessageContainer {
+  option (IE) = {
+    name: "EPS NAS message container"
+    clause: "9.11.3.24"
+    table: "9.11.3.24.1"
+    size: { range: { min: 1 max: 65535 } }
+  };
+
+  bytes value = 1;  // SIZE (1..65535)
+}
+
+message EpsNasSecurityAlgorithms {
+  option (IE) = {
+    name: "EPS NAS security algorithms"
+    clause: "9.11.3.25"
+    table: "9.11.3.25.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message ExtendedEmergencyNumberList {
+  option (IE) = {
+    name: "Extended emergency number list"
+    clause: "9.11.3.26"
+    table: "9.11.3.26.1"
+    size: { range: { min: 4 max: 65535 } }
+  };
+
+  bytes value = 1;  // SIZE (4..65535)
+}
+
+message ExtendedDrxParameters {
+  option (IE) = {
+    name: "Extended DRX parameters"
+    clause: "9.11.3.26A"
+    table: "9.11.3.26A.1"
+    size: { range: { min: 1 max: 2 } }
+  };
+
+  bytes value = 1;  // SIZE (1..2)
+}
+
+message ImeisvRequest {
+  option (IE) = {
+    name: "IMEISV request"
+    clause: "9.11.3.28"
+    table: "9.11.3.28.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message LadnIndication {
+  option (IE) = {
+    name: "LADN indication"
+    clause: "9.11.3.29"
+    table: "9.11.3.29.1"
+    size: { range: { min: 0 max: 808 } }
+  };
+
+  repeated bytes ladn_dnn_values = 1 [(M).format = LV];
+}
+
+message LadnInformation {
+  option (IE) = {
+    name: "LADN information"
+    clause: "9.11.3.30"
+    table: "9.11.3.30.1"
+    size: { range: { min: 0 max: 1712 } }
+  };
+
+  repeated LadnInformationEntry entries = 1;
+}
+
+message LadnInformationEntry {
+  reserved 1;  // Original prefix range: 1..100
+  bytes dnn_value = 2 [(M) = {format: LV}];  // SIZE (1..100)
+  reserved 3;  // Original prefix range: 7..112
+  FiveGsTrackingAreaIdentityList tracking_area_identity_list = 4 [(M) = {format: LV}];
+}
+
+message MicoIndication {
+  option (IE) = {
+    name: "MICO indication"
+    clause: "9.11.3.31"
+    table: "9.11.3.31.1"
+    size: { single_value: 1 }
+  };
+
+  Spare2 spare_region_1 = 1;
+  Boolean sprti = 2;
+  Boolean raai = 3;
+}
+
+message MaPduSessionInformation {
+  option (IE) = {
+    name: "MA PDU session information"
+    clause: "9.11.3.31A"
+    table: "9.11.3.31A.1"
+    size: { single_value: 1 }
+  };
+
+  Code4.MaPduSessionInformationValue ma_pdu_session_information_value = 1;
+}
+
+message MappedNssai {
+  option (IE) = {
+    name: "Mapped NSSAI"
+    clause: "9.11.3.31B"
+    table: "9.11.3.31B.1"
+    size: { range: { min: 1 max: 40 } }
+  };
+
+  repeated MappedSnssaiContent mapped_snssai_contents = 1 [(M).format = LV];
+}
+
+message MappedSnssaiContent {
+  reserved 1;
+  UInt8 mapped_hplmn_sst = 2;
+  UInt24 mapped_hplmn_sd = 3 [(C) = {}];
+}
+
+message MobileStationClassmark2 {
+  option (IE) = {
+    name: "Mobile station classmark 2"
+    clause: "9.11.3.31C"
+    table: "9.11.3.31C.1"
+    size: { single_value: 3 }
+  };
+
+  Octets3 value = 1;
+}
+
+message NasKeySetIdentifier {
+  option (IE) = {
+    name: "NAS key set identifier"
+    clause: "9.11.3.32"
+    table: "9.11.3.32.1"
+    size: { single_value: 1 }
+  };
+
+  Boolean tsc = 1;
+  UInt3 nas_key_set_identifier = 2;
+}
+
+message NasMessageContainer {
+  option (IE) = {
+    name: "NAS message container"
+    clause: "9.11.3.33"
+    table: "9.11.3.33.1"
+    size: { range: { min: 1 max: 65535 } }
+  };
+
+  bytes value = 1;  // SIZE (1..65535)
+}
+
+message NasSecurityAlgorithms {
+  option (IE) = {
+    name: "NAS security algorithms"
+    clause: "9.11.3.34"
+    table: "9.11.3.34.1"
+    size: { single_value: 1 }
+  };
+
+  Code4.FiveGCipheringAlgorithm type_of_ciphering_algorithm = 1;
+  Code4.FiveGIntegrityProtectionAlgorithm type_of_integrity_protection_algorithm = 2;
+}
+
+message NetworkName {
+  option (IE) = {
+    name: "Network name"
+    clause: "9.11.3.35"
+    table: "9.11.3.35.1"
+    size: { range: { min: 1 max: 255 } }
+  };
+
+  bytes value = 1;  // SIZE (1..255)
+}
+
+message NetworkSlicingIndication {
+  option (IE) = {
+    name: "Network slicing indication"
+    clause: "9.11.3.36"
+    table: "9.11.3.36.1"
+    size: { single_value: 1 }
+  };
+
+  Spare2 spare_region_1 = 1;
+  Boolean dcni = 2;
+  Boolean nssci = 3;
+}
+
+message Non3gppNwProvidedPolicies {
+  option (IE) = {
+    name: "Non-3GPP NW provided policies"
+    clause: "9.11.3.36A"
+    table: "9.11.3.36A.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message Nssai {
+  option (IE) = {
+    name: "NSSAI"
+    clause: "9.11.3.37"
+    table: "9.11.3.37.1"
+  };
+
+  repeated Snssai snssai_values = 1 [
+    (M).format = LV,
+    (CONSTRAINT) = { size: { range: { min: 1 max: 16 } } }
+  ];
+}
+
+message NssaiInclusionMode {
+  option (IE) = {
+    name: "NSSAI inclusion mode"
+    clause: "9.11.3.37A"
+    table: "9.11.3.37A.1"
+    size: { single_value: 1 }
+  };
+
+  Spare2 spare_region_1 = 1;
+  Code2.NssaiInclusionModeValue nssai_inclusion_mode = 2;
+}
+
+message OperatorDefinedAccessCategoryDefinitions {
+  option (IE) = {
+    name: "Operator-defined access category definitions"
+    clause: "9.11.3.38"
+    table: "9.11.3.38.1"
+    size: { range: { min: 0 max: 8320 } }
+  };
+
+  repeated OperatorDefinedAccessCategoryDefinition definitions = 1 [(M).format = LV];
+}
+
+message OperatorDefinedAccessCategoryDefinition {
+  reserved 1;
+  UInt8 precedence_value = 2;
+  Boolean psac = 3;
+  Spare2 spare_region_1 = 4;
+  UInt5 operator_defined_access_category_number = 5;
+  reserved 6;
+  repeated OperatorDefinedAccessCategoryCriteriaComponent criteria = 7 [
+    (M) = {},
+    (codec.SEQUENCE_OF).format = LV
+  ];
+  OperatorDefinedStandardizedAccessCategoryOctet standardized_access_category_octet = 8 [
+    (C) = {}
+  ];
+}
+
+message OperatorDefinedStandardizedAccessCategoryOctet {
+  Spare3 spare_region_1 = 1;
+  Code5.OperatorDefinedStandardizedAccessCategory standardized_access_category = 2;
+}
+
+message OperatorDefinedAccessCategoryCriteriaComponent {
+  Code8.OperatorDefinedAccessCategoryCriteriaType criteria_type = 1;
+  oneof criteria_value {
+    OperatorDefinedDnnCriteria dnn = 2;
+    OperatorDefinedOsAppCriteria os_app = 3;
+    OperatorDefinedSnssaiCriteria snssai = 4;
+  }
+}
+
+message OperatorDefinedDnnCriteria {
+  reserved 1;
+  repeated bytes dnn_pairs = 2 [
+    (M).format = LV,
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
+  ];
+}
+
+message OperatorDefinedOsAppCriteria {
+  reserved 1;
+  repeated OperatorDefinedOsAppId app_ids = 2 [
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
+  ];
+}
+
+message OperatorDefinedOsAppId {
+  Octets16 os_id = 1;
+  reserved 2;
+  bytes os_app_id_value = 3 [(M) = {format: LV}];
+}
+
+message OperatorDefinedSnssaiCriteria {
+  reserved 1;
+  repeated UnmappedSnssai snssai_pairs = 2 [
+    (M).format = LV,
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
+  ];
+}
+
+message UnmappedSnssai {
+  UInt8 sst = 1;
+  UInt24 sd = 2 [(O) = {}];
+}
+
+message PayloadContainer {
+  option (IE) = {
+    name: "Payload container"
+    clause: "9.11.3.39"
+    table: "9.11.3.39.1"
+    size: { range: { min: 1 max: 65535 } }
+  };
+
+  enum ContentKey {
+    CONTENT_UNSPECIFIED = 0;
+    CONTENT_EVENT_NOTIFICATION = 10;
+    CONTENT_MULTIPLE_PAYLOADS = 15;
+  }
+  oneof content {
+    PayloadContainerEventNotification event_notification = 1;
+    PayloadContainerMultiplePayloads multiple_payloads = 2;
+    bytes payload_content = 3;
+  }
+}
+
+message PayloadContainerEventNotification {
+  reserved 1;
+  repeated PayloadContainerEventNotificationIndicator indicators = 2 [
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
+  ];
+}
+
+message PayloadContainerEventNotificationIndicator {
+  Code8.PayloadContainerEventNotificationIndicatorType type_of_event_notification_indicator = 1;
+  reserved 2;
+  bytes indicator_value = 3 [(M) = {format: LV}];
+}
+
+message PayloadContainerMultiplePayloads {
+  reserved 1;
+  repeated PayloadContainerEntry entries = 2 [
+    (M).format = LV_E,
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
+  ];
+}
+
+message PayloadContainerEntry {
+  reserved 1;
+  Count4 number_of_optional_ies = 2;
+  Code4.PayloadContainerTypeValue payload_container_type = 3;
+  repeated PayloadContainerOptionalIe optional_ies = 4;
+  bytes payload_container_entry_contents = 5;
+}
+
+message PayloadContainerOptionalIe {
+  Code8.PayloadContainerOptionalIeType type_of_optional_ie = 1;
+  reserved 2;
+  bytes ie_value = 3 [(M) = {format: LV}];
+}
+
+message PayloadContainerType {
+  option (IE) = {
+    name: "Payload container type"
+    clause: "9.11.3.40"
+    table: "9.11.3.40.1"
+    size: { single_value: 1 }
+  };
+
+  Code4.PayloadContainerTypeValue payload_container_type_value = 1;
+}
+
+message PduSessionIdentity2 {
+  option (IE) = {
+    name: "PDU session identity 2"
+    clause: "9.11.3.41"
+    table: "9.11.3.41.1"
+    size: { single_value: 1 }
+  };
+
+  UInt8 pdu_session_identity_2_value = 1;  // 0..15
+}
+
+message PduSessionReactivationResult {
+  option (IE) = {
+    name: "PDU session reactivation result"
+    clause: "9.11.3.42"
+    table: "9.11.3.42.1"
+    size: { range: { min: 2 max: 32 } }
+  };
+
+  Boolean psi_7 = 1;
+  Boolean psi_6 = 2;
+  Boolean psi_5 = 3;
+  Boolean psi_4 = 4;
+  Boolean psi_3 = 5;
+  Boolean psi_2 = 6;
+  Boolean psi_1 = 7;
+  Boolean psi_0 = 8;
+  Boolean psi_15 = 9;
+  Boolean psi_14 = 10;
+  Boolean psi_13 = 11;
+  Boolean psi_12 = 12;
+  Boolean psi_11 = 13;
+  Boolean psi_10 = 14;
+  Boolean psi_9 = 15;
+  Boolean psi_8 = 16;
+  bytes spare_region_tail = 17;  // zero octets, SIZE (0..30)
+}
+
+message PduSessionReactivationResultErrorCause {
+  option (IE) = {
+    name: "PDU session reactivation result error cause"
+    clause: "9.11.3.43"
+    table: "9.11.3.43.1"
+    size: { range: { min: 2 max: 512 } }
+  };
+
+  repeated PduSessionReactivationResultErrorCauseEntry entries = 1;  // SIZE (1..MAX)
+}
+
+message PduSessionReactivationResultErrorCauseEntry {
+  UInt8 pdu_session_id = 1;  // 1..15
+  UInt8 cause_value = 2;
+}
+
+message PduSessionStatus {
+  option (IE) = {
+    name: "PDU session status"
+    clause: "9.11.3.44"
+    table: "9.11.3.44.1"
+    size: { range: { min: 2 max: 32 } }
+  };
+
+  Boolean psi_7 = 1;
+  Boolean psi_6 = 2;
+  Boolean psi_5 = 3;
+  Boolean psi_4 = 4;
+  Boolean psi_3 = 5;
+  Boolean psi_2 = 6;
+  Boolean psi_1 = 7;
+  Boolean psi_0 = 8;
+  Boolean psi_15 = 9;
+  Boolean psi_14 = 10;
+  Boolean psi_13 = 11;
+  Boolean psi_12 = 12;
+  Boolean psi_11 = 13;
+  Boolean psi_10 = 14;
+  Boolean psi_9 = 15;
+  Boolean psi_8 = 16;
+  bytes spare_region_tail = 17;  // zero octets, SIZE (0..30)
+}
+
+message PlmnList {
+  option (IE) = {
+    name: "PLMN list"
+    clause: "9.11.3.45"
+    table: "9.11.3.45.1"
+    size: { range: { min: 3 max: 45 } }
+  };
+
+  bytes value = 1;  // SIZE (3..45)
+}
+
+message RejectedNssai {
+  option (IE) = {
+    name: "Rejected NSSAI"
+    clause: "9.11.3.46"
+    table: "9.11.3.46.1"
+    size: { range: { min: 2 max: 40 } }
+  };
+
+  repeated RejectedNssaiEntry rejected_snssais = 1;  // SIZE (1..8)
+}
+
+message RejectedNssaiEntry {
+  Length4 length_of_rejected_snssai = 1;  // 1..4
+  Code4.RejectedNssaiCauseValue cause_value = 2;
+  UInt8 sst = 3;
+  UInt24 sd = 4 [(C) = {}];
+}
+
+message ReleaseAssistanceIndication {
+  option (IE) = {
+    name: "Release assistance indication"
+    clause: "9.11.3.46A"
+    table: "9.11.3.46A.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message RequestType {
+  option (IE) = {
+    name: "Request type"
+    clause: "9.11.3.47"
+    table: "9.11.3.47.1"
+    size: { single_value: 1 }
+  };
+
+  Spare1 spare_region_1 = 1;
+  Code3.RequestTypeValue request_type_value = 2;
+}
+
+message S1UeNetworkCapability {
+  option (IE) = {
+    name: "S1 UE network capability"
+    clause: "9.11.3.48"
+    table: "9.11.3.48.1"
+    size: { range: { min: 2 max: 13 } }
+  };
+
+  bytes value = 1;  // SIZE (2..13)
+}
+
+message S1UeSecurityCapability {
+  option (IE) = {
+    name: "S1 UE security capability"
+    clause: "9.11.3.48A"
+    table: "9.11.3.48A.1"
+    size: { range: { min: 2 max: 5 } }
+  };
+
+  bytes value = 1;  // SIZE (2..5)
+}
+
+message ServiceAreaList {
+  option (IE) = {
+    name: "Service area list"
+    clause: "9.11.3.49"
+    table: "9.11.3.49.1"
+    size: { range: { min: 4 max: 112 } }
+  };
+
+  repeated ServiceAreaListPartialList partial_lists = 1;  // SIZE (1..MAX)
+}
+
+message ServiceAreaListPartialList {
+  Boolean allowed_type = 1;
+  Code2.ServiceAreaListTypeOfList type_of_list = 2;
+  UInt5 number_of_elements = 3;
+  oneof content {
+    ServiceAreaListPlmnTacs non_consecutive_tac_list = 4;
+    ServiceAreaListConsecutiveTacList consecutive_tac_list = 5;
+    ServiceAreaListDifferentPlmnTais different_plmn_tai_list = 6;
+    ServiceAreaListAllTais all_tais = 7;
+  }
+}
+
+message ServiceAreaListPlmn {
+  UInt4 mcc_digit_2 = 1;
+  UInt4 mcc_digit_1 = 2;
+  UInt4 mnc_digit_3 = 3;
+  UInt4 mcc_digit_3 = 4;
+  UInt4 mnc_digit_2 = 5;
+  UInt4 mnc_digit_1 = 6;
+}
+
+message ServiceAreaListTac {
+  UInt24 tac = 1;
+}
+
+message ServiceAreaListPlmnTacs {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2;  // SIZE (1..MAX)
+}
+
+message ServiceAreaListConsecutiveTacList {
+  ServiceAreaListPlmn plmn = 1;
+  ServiceAreaListTac first_tac = 2;
+}
+
+message ServiceAreaListTai {
+  ServiceAreaListPlmn plmn = 1;
+  ServiceAreaListTac tac = 2;
+}
+
+message ServiceAreaListDifferentPlmnTais {
+  repeated ServiceAreaListTai tais = 1;  // SIZE (1..MAX)
+}
+
+message ServiceAreaListAllTais {
+  ServiceAreaListPlmn plmn = 1;
+}
+
+message ServiceType {
+  option (IE) = {
+    name: "Service type"
+    clause: "9.11.3.50"
+    table: "9.11.3.50.1"
+    size: { single_value: 1 }
+  };
+
+  Code4.ServiceTypeValue service_type_value = 1;
+}
+
+message SmsIndication {
+  option (IE) = {
+    name: "SMS indication"
+    clause: "9.11.3.50A"
+    table: "9.11.3.50A.1"
+    size: { single_value: 1 }
+  };
+
+  Spare3 spare_region_1 = 1;
+  Boolean sai = 2;
+}
+
+message SorTransparentContainer {
+  option (IE) = {
+    name: "SOR transparent container"
+    clause: "9.11.3.51"
+    table: "9.11.3.51.1"
+    size: { range: { min: 17 max: 65535 } }
+  };
+
+  enum Bit4FlagKey {
+    BIT4_FLAG_ACK = 0;
+    BIT4_FLAG_MSSSNPNSILS = 1;
+  }
+  enum Bit3FlagKey {
+    BIT3_FLAG_LIST_TYPE = 0;
+    BIT3_FLAG_MSSNPNSI = 1;
+  }
+  enum Bit2FlagKey {
+    BIT2_FLAG_LIST_INDICATION = 0;
+    BIT2_FLAG_MSSI = 1;
+  }
+  enum PayloadKey {
+    PAYLOAD_UPDATE_DATA = 0;
+    PAYLOAD_ACKNOWLEDGEMENT_DATA = 1;
+  }
+  Spare3 spare_region_1 = 1;
+  Boolean ap = 2 [(C) = {}];
+  oneof bit4_flag {
+    Boolean ack = 3;
+    Boolean msssnpnsils = 4;
+  }
+  oneof bit3_flag {
+    Boolean list_type = 5;
+    Boolean mssnpnsi = 6;
+  }
+  oneof bit2_flag {
+    Boolean list_indication = 7;
+    Boolean mssi = 8;
+  }
+  Code1.SorDataType sor_data_type = 9;
+  oneof payload {
+    SorUpdateData update_data = 10;
+    SorAcknowledgementData acknowledgement_data = 11;
+  }
+}
+
+message SorUpdateData {
+  Octets16 sor_mac_iausf = 1;
+  Octets2 counter_sor = 2;
+  bytes secured_packet = 3 [(C) = {}];
+  SorPlmnAccessTechnologyList plmn_id_and_access_technology_list = 4 [(C) = {}];
+  SorAdditionalParameters additional_parameters = 5 [(C) = {}];
+}
+
+message SorAcknowledgementData {
+  Octets16 sor_mac_iue = 1;
+}
+
+message SorPlmnAccessTechnologyList {
+  Length8 length_of_plmn_id_and_access_technology_list = 1 [(C) = {}];
+  repeated SorPlmnAccessTechnologyEntry entries = 2;
+}
+
+message SorPlmnAccessTechnologyEntry {
+  Octets3 plmn_id = 1;
+  Octets2 access_technology_identifier = 2;
+}
+
+message SorAdditionalParameters {
+  Spare4 spare_region_1 = 1;
+  Boolean sssli = 2;
+  Boolean sssi = 3;
+  Boolean sscmi = 4;
+  Boolean si = 5;
+  SorCmci sor_cmci = 6 [(C) = {format: LV_E}];
+  SorSnpnSi sor_snpn_si = 7 [(C) = {format: LV_E}];
+  SorSnpnSiLs sor_snpn_si_ls = 8 [(C) = {format: LV_E}];
+}
+
+message SorCmci {
+  reserved 1;
+  repeated SorCmciRule rules = 2 [(M).format = LV_E];
+}
+
+message SorCmciRule {
+  reserved 1;
+  UInt8 tsor_cm_timer_value = 2;
+  Code8.SorCmciCriterionType criterion_type = 3;
+  oneof criterion_value {
+    bytes dnn = 4 [(M) = {format: LV}];
+    UInt8 snssai_sst = 5;
+    SorCmciSnssaiSstSd snssai_sst_and_sd = 6;
+  }
+}
+
+message SorCmciSnssaiSstSd {
+  UInt8 sst = 1;
+  UInt24 sd = 2;
+}
+
+message SorSnpnSi {
+  reserved 1;  // Original prefix range: 1..65535
+  Spare6 spare_region_1 = 2;
+  Boolean clgi = 3;
+  Boolean clsi = 4;
+  SorSnpnList ch_controlled_prioritized_list_of_preferred_snpns = 5 [(C) = {format: LV_E}];
+  SorGinList ch_controlled_prioritized_list_of_gins = 6 [(C) = {format: LV_E}];
+}
+
+message SorSnpnList {
+  reserved 1;  // Original prefix range: 9..65535
+  repeated SorSnpnIdentity snpn_identities = 2;  // SIZE (1..MAX)
+}
+
+message SorGinList {
+  reserved 1;  // Original prefix range: 9..65535
+  repeated SorSnpnIdentity gins = 2;  // SIZE (1..MAX)
+}
+
+message SorSnpnIdentity {
+  ServiceAreaListPlmn plmn = 1;
+  Spare4 spare_region_1 = 2;
+  UInt4 nid_assignment_mode = 3;
+  Octets5 nid_value = 4;
+}
+
+message SorSnpnSiLs {
+  reserved 1;  // Original prefix range: 1..65535
+  Spare6 spare_region_1 = 2;
+  Boolean clglsi = 3;
+  Boolean clslsi = 4;
+  SorSnpnInfoList ch_controlled_prioritized_list_of_preferred_snpns_for_localized_services = 5 [
+    (C) = {format: LV_E}
+  ];
+  SorGinInfoList ch_controlled_prioritized_list_of_preferred_gins_for_localized_services = 6 [
+    (C) = {format: LV_E}
+  ];
+}
+
+message SorSnpnInfoList {
+  reserved 1;  // Original prefix range: 9..65535
+  repeated SorSnpnInfo snpn_infos = 2 [(M).format = LV_E];  // SIZE (1..MAX)
+}
+
+message SorGinInfoList {
+  reserved 1;  // Original prefix range: 9..65535
+  repeated SorSnpnInfo gin_infos = 2 [(M).format = LV_E];  // SIZE (1..MAX)
+}
+
+message SorSnpnInfo {
+  reserved 1;
+  Spare5 spare_region_1 = 2;
+  Boolean lvii = 3;
+  Boolean laii = 4;
+  Boolean time_ind = 5;
+  SorSnpnIdentity snpn_identity = 6;
+  SorTimeValidityInformation time_validity_information = 7 [(C) = {}];
+  SorLocationAssistanceInformation location_assistance_information = 8 [(C) = {}];
+  SorLocationValidityInformation location_validity_information = 9 [(C) = {}];
+}
+
+message SorTimeValidityInformation {
+  reserved 1;
+  repeated SorTimePeriod time_periods = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
+}
+
+message SorTimePeriod {
+  Octets16 time_period = 1;
+}
+
+message SorLocationAssistanceInformation {
+  Spare5 spare_region_1 = 1;
+  Boolean taisi = 2;
+  Boolean taipi = 3;
+  Boolean gadi = 4;
+  SorGeographicalAreaDescriptions geographical_area_descriptions = 5 [(C) = {}];
+  SorTaiOfPlmnList tracking_area_information_of_plmns = 6 [(C) = {}];
+  SorTaiOfSnpnList tracking_area_information_of_snpns = 7 [(C) = {}];
+}
+
+message SorGeographicalAreaDescriptions {
+  reserved 1;
+  repeated SorGeographicalAreaDescription descriptions = 2 [
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8
+  ];
+}
+
+message SorGeographicalAreaDescription {
+  enum ShapeKey {
+    SHAPE_POINT = 0;
+    SHAPE_CIRCLE = 1;
+    SHAPE_ELLIPSE = 3;
+    SHAPE_POLYGON = 5;
+    SHAPE_ALTITUDE = 8;
+    SHAPE_ALTITUDE_ELLIPSOID = 9;
+    SHAPE_ARC = 10;
+    SHAPE_HIGH_ACCURACY_ELLIPSE = 11;
+    SHAPE_HIGH_ACCURACY_ELLIPSOID = 12;
+    SHAPE_SCALABLE_ELLIPSE = 13;
+    SHAPE_SCALABLE_ELLIPSOID = 14;
+  }
+  Selector4 type_of_shape = 1;
+  oneof shape {
+    Octets6 point = 2;
+    Octets7 circle = 3;
+    Octets10 ellipse = 4;
+    SorPolygon polygon = 5;
+    Octets8 altitude = 6;
+    Octets13 altitude_ellipsoid = 7;
+    Octets12 arc = 8;
+    Octets12 high_accuracy_ellipse = 9;
+    Octets17 high_accuracy_ellipsoid = 10;
+    Octets12 scalable_ellipse = 11;
+    Octets17 scalable_ellipsoid = 12;
+  }
+}
+
+message SorPolygon {
+  reserved 1;
+  repeated SorPoint points = 2 [
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 4} SIZE: {RANGE: {MIN: 3}}}
+  ];
+}
+
+message SorPoint {
+  Octets6 coordinates = 1;
+}
+
+message SorTaiOfPlmnList {
+  reserved 1;
+  repeated SorTaiOfPlmn tais = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
+}
+
+message SorTaiOfPlmn {
+  ServiceAreaListPlmn plmn = 1;
+  SorTacList tac_list = 2;
+}
+
+message SorTaiOfSnpnList {
+  reserved 1;
+  repeated SorTaiOfSnpn tais = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
+}
+
+message SorTaiOfSnpn {
+  SorSnpnIdentity snpn_identity = 1;
+  SorTacList tac_list = 2;
+}
+
+message SorTacList {
+  reserved 1;
+  repeated ServiceAreaListTac tacs = 2 [
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
+  ];
+}
+
+message SorLocationValidityInformation {
+  Spare7 spare_region_1 = 1;
+  Boolean taci = 2;
+  SorTacList tac_list = 3 [(C) = {}];
+}
+
+message SupportedCodecList {
+  option (IE) = {
+    name: "Supported codec list"
+    clause: "9.11.3.51A"
+    table: "9.11.3.51A.1"
+    size: { range: { min: 3 max: 255 } }
+  };
+
+  bytes value = 1;  // SIZE (3..255)
+}
+
+message TimeZone {
+  option (IE) = {
+    name: "Time zone"
+    clause: "9.11.3.52"
+    table: "9.11.3.52.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message TimeZoneAndTime {
+  option (IE) = {
+    name: "Time zone and time"
+    clause: "9.11.3.53"
+    table: "9.11.3.53.1"
+    size: { single_value: 7 }
+  };
+
+  Octets7 value = 1;
+}
+
+message UeParametersUpdateTransparentContainer {
+  option (IE) = {
+    name: "UE parameters update transparent container"
+    clause: "9.11.3.53A"
+    table: "9.11.3.53A.1"
+    size: { range: { min: 17 max: 65535 } }
+  };
+
+  enum Bit2FlagKey {
+    BIT2_FLAG_ACK = 0;
+    BIT2_FLAG_UHP = 1;
+  }
+  enum PayloadKey {
+    PAYLOAD_LIST_DATA = 0;
+    PAYLOAD_ACK_DATA = 1;
+  }
+  Spare5 spare_region_1 = 1;
+  Boolean reg = 2 [(C) = {}];
+  oneof bit2_flag {
+    Boolean ack = 3;
+    Boolean uhp = 4;
+  }
+  Code1.UeParametersUpdateDataType upu_data_type = 5;
+  oneof payload {
+    UeParametersUpdateListData list_data = 6;
+    UeParametersUpdateAckData ack_data = 7;
+  }
+}
+
+message UeParametersUpdateListData {
+  Octets16 upu_mac_iausf = 1;
+  Octets2 counter_upu = 2;
+  repeated UeParametersUpdateDataSet update_data_sets = 3;
+}
+
+message UeParametersUpdateAckData {
+  Octets16 upu_mac_iue = 1;
+}
+
+message UeParametersUpdateDataSet {
+  Spare4 spare_region_1 = 1;
+  Code4.UeParametersUpdateDataSetType data_set_type = 2;
+  Length16 length_of_data_set = 3;  // 1..65535
+  oneof data_set {
+    bytes secured_packet = 4;
+    Nssai default_configured_nssai = 5;
+    UeParametersUpdateDisasterRoamingInformation disaster_roaming_information = 6;
+    UeParametersUpdateRoutingIndicator me_routing_indicator = 7;
+    UeParametersUpdateProtectedHeader protected_header_information = 8;
+  }
+}
+
+message UeParametersUpdateDisasterRoamingInformation {
+  Spare5 spare_region_1 = 1;
+  Boolean dreieps = 2;
+  Boolean aol = 3;
+  Boolean drei = 4;
+}
+
+message UeParametersUpdateRoutingIndicator {
+  UInt4 routing_indicator_digit_2 = 1;
+  UInt4 routing_indicator_digit_1 = 2;
+  UInt4 routing_indicator_digit_4 = 3;
+  UInt4 routing_indicator_digit_3 = 4;
+}
+
+message UeParametersUpdateProtectedHeader {
+  Spare5 spare_region_1 = 1;
+  Boolean reg = 2;
+  Boolean ack = 3;
+  Code1.UeParametersUpdateDataType upu_data_type = 4;
+}
+
+message UeSecurityCapability {
+  option (IE) = {
+    name: "UE security capability"
+    clause: "9.11.3.54"
+    table: "9.11.3.54.1"
+    size: { range: { min: 2 max: 8 } }
+  };
+
+  Boolean five_g_ea0 = 1;
+  Boolean n_128_five_g_ea1 = 2;
+  Boolean n_128_five_g_ea2 = 3;
+  Boolean n_128_five_g_ea3 = 4;
+  Boolean five_g_ea4 = 5;
+  Boolean five_g_ea5 = 6;
+  Boolean five_g_ea6 = 7;
+  Boolean five_g_ea7 = 8;
+  Boolean five_g_ia0 = 9;
+  Boolean n_128_five_g_ia1 = 10;
+  Boolean n_128_five_g_ia2 = 11;
+  Boolean n_128_five_g_ia3 = 12;
+  Boolean five_g_ia4 = 13;
+  Boolean five_g_ia5 = 14;
+  Boolean five_g_ia6 = 15;
+  Boolean five_g_ia7 = 16;
+  Boolean eea0 = 17 [(O) = {}];
+  Boolean n_128_eea1 = 18 [(O) = {}];
+  Boolean n_128_eea2 = 19 [(O) = {}];
+  Boolean n_128_eea3 = 20 [(O) = {}];
+  Boolean eea4 = 21 [(O) = {}];
+  Boolean eea5 = 22 [(O) = {}];
+  Boolean eea6 = 23 [(O) = {}];
+  Boolean eea7 = 24 [(O) = {}];
+  Boolean eia0 = 25 [(O) = {}];
+  Boolean n_128_eia1 = 26 [(O) = {}];
+  Boolean n_128_eia2 = 27 [(O) = {}];
+  Boolean n_128_eia3 = 28 [(O) = {}];
+  Boolean eia4 = 29 [(O) = {}];
+  Boolean eia5 = 30 [(O) = {}];
+  Boolean eia6 = 31 [(O) = {}];
+  Boolean eia7 = 32 [(O) = {}];
+  bytes spare_region_tail = 33;  // zero octets, SIZE (0..4)
+}
+
+message UeUsageSetting {
+  option (IE) = {
+    name: "UE's usage setting"
+    clause: "9.11.3.55"
+    table: "9.11.3.55.1"
+    size: { single_value: 1 }
+  };
+
+  Spare7 spare_region_1 = 1;
+  Boolean ue_s_usage_setting = 2;
+}
+
+message UeStatus {
+  option (IE) = {
+    name: "UE status"
+    clause: "9.11.3.56"
+    table: "9.11.3.56.1"
+    size: { single_value: 1 }
+  };
+
+  Spare6 spare_region_1 = 1;
+  Boolean n1_mode_reg = 2;
+  Boolean s1_mode_reg = 3;
+}
+
+message UplinkDataStatus {
+  option (IE) = {
+    name: "Uplink data status"
+    clause: "9.11.3.57"
+    table: "9.11.3.57.1"
+    size: { range: { min: 2 max: 32 } }
+  };
+
+  Boolean psi_7 = 1;
+  Boolean psi_6 = 2;
+  Boolean psi_5 = 3;
+  Boolean psi_4 = 4;
+  Boolean psi_3 = 5;
+  Boolean psi_2 = 6;
+  Boolean psi_1 = 7;
+  Boolean psi_0 = 8;
+  Boolean psi_15 = 9;
+  Boolean psi_14 = 10;
+  Boolean psi_13 = 11;
+  Boolean psi_12 = 12;
+  Boolean psi_11 = 13;
+  Boolean psi_10 = 14;
+  Boolean psi_9 = 15;
+  Boolean psi_8 = 16;
+  bytes spare_region_tail = 17;  // zero octets, SIZE (0..30)
+}
+
+message UeRadioCapabilityId {
+  option (IE) = {
+    name: "UE radio capability ID"
+    clause: "9.11.3.68"
+    table: "9.11.3.68.1"
+    size: { range: { min: 1 max: 255 } }
+  };
+
+  bytes value = 1;  // SIZE (1..255)
+}
+
+message UeRadioCapabilityIdDeletionIndication {
+  option (IE) = {
+    name: "UE radio capability ID deletion indication"
+    clause: "9.11.3.69"
+    table: "9.11.3.69.1"
+    size: { single_value: 1 }
+  };
+
+  Spare1 spare_region_1 = 1;
+  Code3.UeRadioCapabilityIdDeletionRequestValue deletion_request = 2;
+}
+
+message Truncated5gSTmsiConfiguration {
+  option (IE) = {
+    name: "Truncated 5G-S-TMSI configuration"
+    clause: "9.11.3.70"
+    table: "9.11.3.70.1"
+    size: { single_value: 1 }
+  };
+
+  UInt4 truncated_amf_set_id_value = 1;  // 1..10
+  UInt4 truncated_amf_pointer_value = 2;  // 1..6
+}
+
+message WusAssistanceInformation {
+  option (IE) = {
+    name: "WUS assistance information"
+    clause: "9.11.3.71"
+    table: "9.11.3.71.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message N5gcIndication {
+  option (IE) = {
+    name: "N5GC indication"
+    clause: "9.11.3.72"
+    table: "9.11.3.72.1"
+    size: { single_value: 1 }
+  };
+
+  Spare3 spare_region_1 = 1;
+  Boolean n5_gcreg = 2;
+}
+
+message NbN1ModeDrxParameters {
+  option (IE) = {
+    name: "NB-N1 mode DRX parameters"
+    clause: "9.11.3.73"
+    table: "9.11.3.73.1"
+    size: { single_value: 1 }
+  };
+
+  Spare4 spare_region_1 = 1;
+  Code4.NbN1ModeDrxValue nb_n1_mode_drx_value = 2;
+}
+
+message AdditionalConfigurationIndication {
+  option (IE) = {
+    name: "Additional configuration indication"
+    clause: "9.11.3.74"
+    table: "9.11.3.74.1"
+    size: { single_value: 1 }
+  };
+
+  Spare3 spare_region_1 = 1;
+  Boolean scmr = 2;
+}
+
+message ExtendedRejectedNssai {
+  option (IE) = {
+    name: "Extended rejected NSSAI"
+    clause: "9.11.3.75"
+    table: "9.11.3.75.1"
+    size: { range: { min: 3 max: 88 } }
+  };
+
+  repeated ExtendedRejectedNssaiPartialList partial_lists = 1;  // SIZE (1..MAX)
+}
+
+message ExtendedRejectedNssaiPartialList {
+  Spare1 spare_region_1 = 1;
+  Code3.ExtendedRejectedNssaiTypeOfList type_of_list = 2;
+  UInt4 number_of_elements = 3;
+  UInt8 back_off_timer_value = 4 [(C) = {}];
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 5;  // SIZE (1..MAX)
+}
+
+message ExtendedRejectedNssaiRejectedSnssai {
+  Length4 length_of_rejected_snssai = 1;  // 1..8
+  Code4.ExtendedRejectedNssaiCauseValue cause_value = 2;
+  UInt8 sst = 3;
+  UInt24 sd = 4 [(C) = {}];
+  UInt8 mapped_hplmn_sst = 5 [(C) = {}];
+  UInt24 mapped_hplmn_sd = 6 [(C) = {}];
+}
+
+message UeRequestType {
+  option (IE) = {
+    name: "UE request type"
+    clause: "9.11.3.76"
+    table: "9.11.3.76.1"
+    size: { single_value: 1 }
+  };
+
+  Octets1 value = 1;
+}
+
+message PagingRestriction {
+  option (IE) = {
+    name: "Paging restriction"
+    clause: "9.11.3.77"
+    table: "9.11.3.77.1"
+    size: { range: { min: 1 max: 33 } }
+  };
+
+  Spare4 spare_region_1 = 1;
+  Code4.PagingRestrictionType paging_restriction_type = 2;
+  PagingRestrictionPduSessionMasks pdu_session_masks = 3 [(C) = {}];
+}
+
+message PagingRestrictionPduSessionMasks {
+  Boolean psi_7 = 1;
+  Boolean psi_6 = 2;
+  Boolean psi_5 = 3;
+  Boolean psi_4 = 4;
+  Boolean psi_3 = 5;
+  Boolean psi_2 = 6;
+  Boolean psi_1 = 7;
+  Spare1 spare_region_1 = 8;
+  Boolean psi_15 = 9;
+  Boolean psi_14 = 10;
+  Boolean psi_13 = 11;
+  Boolean psi_12 = 12;
+  Boolean psi_11 = 13;
+  Boolean psi_10 = 14;
+  Boolean psi_9 = 15;
+  Boolean psi_8 = 16;
+  bytes trailing_spare_octets = 17;
+}
+
+message Nid {
+  option (IE) = {
+    name: "NID"
+    clause: "9.11.3.79"
+    table: "9.11.3.79.1"
+    size: { single_value: 6 }
+  };
+
+  Octets6 value = 1;
+}
+
+message PeipsAssistanceInformation {
+  option (IE) = {
+    name: "PEIPS assistance information"
+    clause: "9.11.3.80"
+    table: "9.11.3.80.1"
+    size: { single_value: 1 }
+  };
+
+  PeipsAssistanceInformationTypeParameter type_parameter = 1;
+}
+
+message PeipsAssistanceInformationTypeParameter {
+  Code3.PeipsAssistanceInformationType type_of_information = 1;
+  oneof information_value {
+    UInt5 paging_subgroup_id = 2;  // 0..7
+    Code5.PeipsUePagingProbability ue_paging_probability = 3;
+  }
+}
+
+message FiveGsAdditionalRequestResult {
+  option (IE) = {
+    name: "5GS additional request result"
+    clause: "9.11.3.81"
+    table: "9.11.3.81.1"
+    size: { single_value: 1 }
+  };
+
+  Spare6 spare_region_1 = 1;
+  Code2.PagingRestrictionDecisionValue prd = 2;
+}
+
+message NssrgInformation {
+  option (IE) = {
+    name: "NSSRG information"
+    clause: "9.11.3.82"
+    table: "9.11.3.82.1"
+    size: { range: { min: 4 max: 4096 } }
+  };
+
+  repeated NssrgValuesForSnssai nssrg_values_for_snssai = 1 [
+    (M).format = LV
+  ];  // SIZE (1..MAX)
+}
+
+message NssrgValuesForSnssai {
+  reserved 1;
+  reserved 2;  // Original prefix range: 1..8
+  Snssai snssai = 3 [(M) = {format: LV}];
+  repeated NssrgValue nssrg_values = 4;  // SIZE (1..MAX)
+}
+
+message NssrgValue {
+  UInt8 nssrg_value = 1;
+}
+
+message ListOfPlmnsToBeUsedInDisasterCondition {
+  option (IE) = {
+    name: "List of PLMNs to be used in disaster condition"
+    clause: "9.11.3.83"
+    table: "9.11.3.83.1"
+    size: { range: { min: 0 max: 255 } }
+  };
+
+  repeated PlmnIdentity plmn_ids = 1;
+}
+
+message RegistrationWaitRange {
+  option (IE) = {
+    name: "Registration wait range"
+    clause: "9.11.3.84"
+    table: "9.11.3.84.1"
+    size: { single_value: 2 }
+  };
+
+  UInt8 minimum_registration_wait_time = 1;
+  UInt8 maximum_registration_wait_time = 2;
+}
+
+message PlmnIdentity {
+  option (IE) = {
+    name: "PLMN identity"
+    clause: "9.11.3.85"
+    table: "9.11.3.85.1"
+    size: { single_value: 3 }
+  };
+
+  UInt4 mcc_digit_2 = 1;
+  UInt4 mcc_digit_1 = 2;
+  UInt4 mnc_digit_3 = 3;
+  UInt4 mcc_digit_3 = 4;
+  UInt4 mnc_digit_2 = 5;
+  UInt4 mnc_digit_1 = 6;
+}
+
+message ExtendedCagInformationList {
+  option (IE) = {
+    name: "Extended CAG information list"
+    clause: "9.11.3.86"
+    table: "9.11.3.86.1"
+    size: { range: { min: 0 max: 65535 } }
+  };
+
+  repeated ExtendedCagInformationListEntry entries = 1 [(M).format = LV_E];
+}
+
+message ExtendedCagInformationListEntry {
+  reserved 1;
+  PlmnIdentity plmn_identity = 2;
+  Spare4 spare_region_1 = 3;
+  Boolean caili = 4;
+  Boolean lci = 5;
+  Spare1 spare_region_2 = 6;
+  Boolean cag_only = 7;
+  Size16 length_of_cag_id_list = 8 [(C) = {}];  // 4..65532
+  repeated ExtendedCagId cag_ids = 9;
+  Size16 length_of_additional_info_list = 10 [(C) = {}];  // 7..65535
+  repeated ExtendedCagIdWithAdditionalInfo additional_info_items = 11 [
+    (C).format = LV_E
+  ];  // SIZE (1..MAX)
+}
+
+message ExtendedCagId {
+  Octets4 cag_id = 1;
+}
+
+message ExtendedCagIdWithAdditionalInfo {
+  reserved 1;
+  ExtendedCagId cag_id = 2;
+  Spare1 spare_region_1 = 3;
+  Code6.ExtendedCagValidityInformationIndicator svii = 4;
+  Boolean tvii = 5;
+  ExtendedCagTimeValidityInformation time_validity_information = 6 [(C) = {}];
+}
+
+message ExtendedCagTimeValidityInformation {
+  reserved 1;
+  repeated ExtendedCagTimePeriod time_periods = 2 [
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
+  ];
+}
+
+message ExtendedCagTimePeriod {
+  Octets16 time_period = 1;
+}
+
+message NsagInformation {
+  option (IE) = {
+    name: "NSAG information"
+    clause: "9.11.3.87"
+    table: "9.11.3.87.1"
+    size: { range: { min: 6 max: 3140 } }
+  };
+
+  repeated NsagEntry nsag_entries = 1 [(M).format = LV];  // SIZE (1..MAX)
+}
+
+message NsagEntry {
+  reserved 1;
+  UInt8 nsag_identifier = 2;
+  repeated UnmappedSnssai snssai_list = 3 [
+    (M).format = LV,
+    (codec.SEQUENCE_OF).format = LV
+  ];
+  UInt8 nsag_priority = 4;
+  FiveGsTrackingAreaIdentityList tai_list = 5 [(O) = {format: LV}];
+}
+
+message ProSeRelayTransactionIdentity {
+  option (IE) = {
+    name: "ProSe relay transaction identity"
+    clause: "9.11.3.88"
+    table: "9.11.3.88.1"
+    size: { single_value: 1 }
+  };
+
+  UInt8 pro_se_relay_transaction_identity_value = 1;  // 0..254
+}
+
+message RelayKeyRequestParameters {
+  option (IE) = {
+    name: "Relay key request parameters"
+    clause: "9.11.3.89"
+    table: "9.11.3.89.1"
+    size: { range: { min: 21 max: 65535 } }
+  };
+
+  Octets3 relay_service_code = 1;
+  Octets16 nonce_1 = 2;
+  Spare7 spare_region_1 = 3;
+  Code1.RelayKeyUeIdType ue_id_type = 4;
+  oneof ue_id {
+    FiveGsMobileIdentity suci = 5 [(M) = {format: LV_E}];
+    bytes cp_pruk_id = 6;
+  }
+}
+
+message RelayKeyResponseParameters {
+  option (IE) = {
+    name: "Relay key response parameters"
+    clause: "9.11.3.90"
+    table: "9.11.3.90.1"
+    size: { range: { min: 49 max: 65535 } }
+  };
+
+  Octets32 key_knr_prose = 1;
+  Octets16 nonce_2 = 2;
+  bytes cp_pruk_id = 3;
+}
+
+message PriorityIndicator {
+  option (IE) = {
+    name: "Priority indicator"
+    clause: "9.11.3.91"
+    table: "9.11.3.91.1"
+    size: { single_value: 1 }
+  };
+
+  Spare2 spare_region_1 = 1;
+  Boolean mcsi = 2;
+  Boolean mpsi = 3;
+}
+
+message SnpnList {
+  option (IE) = {
+    name: "SNPN list"
+    clause: "9.11.3.92"
+    table: "9.11.3.92.1"
+    size: { range: { min: 9 max: 135 } }
+  };
+
+  repeated SnpnIdentity snpn_identities = 1;  // SIZE (1..MAX)
+}
+
+message SnpnIdentity {
+  PlmnIdentity plmn_identity = 1;
+  Octets6 nid = 2;
+}
+
+message N3iwfIdentifier {
+  option (IE) = {
+    name: "N3IWF identifier"
+    clause: "9.11.3.93"
+    table: "9.11.3.93.1"
+    size: { range: { min: 5 max: 255 } }
+  };
+
+  Code8.N3iwfIdentifierType n3iwf_identifier_type = 1;
+  oneof identifier_entry {
+    Octets4 ipv4_address = 2;
+    Octets16 ipv6_address = 3;
+    N3iwfIpv4v6Address ipv4v6_address = 4;
+    bytes fqdn = 5;
+  }
+}
+
+message N3iwfIpv4v6Address {
+  Octets4 ipv4_address = 1;
+  Octets16 ipv6_address = 2;
+}
+
+message TnanInformation {
+  option (IE) = {
+    name: "TNAN information"
+    clause: "9.11.3.94"
+    table: "9.11.3.94.1"
+    size: { range: { min: 1 max: 255 } }
+  };
+
+  Spare6 spare_region_1 = 1;
+  Boolean ssid_ind = 2;
+  Boolean tngf_id_ind = 3;
+  reserved 4;
+  bytes tngf_id = 5 [(C) = {format: LV}];
+  reserved 6;
+  bytes ssid = 7 [(C) = {format: LV}];
+}
+
+message RanTimingSynchronization {
+  option (IE) = {
+    name: "RAN timing synchronization"
+    clause: "9.11.3.95"
+    table: "9.11.3.95.1"
+    size: { single_value: 1 }
+  };
+
+  Spare7 spare_region_1 = 1;
+  Boolean rec_req = 2;
+}
+
+message ExtendedLadnInformation {
+  option (IE) = {
+    name: "Extended LADN information"
+    clause: "9.11.3.96"
+    table: "9.11.3.96.1"
+    size: { range: { min: 0 max: 1784 } }
+  };
+
+  repeated ExtendedLadnEntry ladns = 1;
+}
+
+message ExtendedLadnEntry {
+  reserved 1;  // Original prefix range: 1..100
+  bytes dnn_value = 2 [(M) = {format: LV}];  // SIZE (1..100)
+  reserved 3;  // Original prefix range: 1..8
+  Snssai snssai = 4 [(M) = {format: LV}];
+  reserved 5;  // Original prefix range: 7..112
+  FiveGsTrackingAreaIdentityList tai_list = 6 [(M) = {format: LV}];
+}
+
+message AlternativeNssai {
+  option (IE) = {
+    name: "Alternative NSSAI"
+    clause: "9.11.3.97"
+    table: "9.11.3.97.1"
+    size: { range: { min: 0 max: 144 } }
+  };
+
+  repeated AlternativeNssaiEntry entries = 1;  // SIZE (0..8)
+}
+
+message AlternativeNssaiEntry {
+  Snssai snssai_to_be_replaced = 1 [(M) = {format: LV}];
+  Snssai alternative_snssai = 2 [(M) = {format: LV}];
+}
+
+message Type6IeContainer {
+  option (IE) = {
+    name: "Type 6 IE container"
+    clause: "9.11.3.98"
+    table: "9.11.3.98.1"
+    size: { range: { min: 3 max: 65535 } }
+  };
+
+  repeated Type6IeContainerEntry entries = 1;  // SIZE (1..MAX)
+}
+
+message Type6IeContainerEntry {
+  Code8.Type6IeContainerIei iei = 1;
+  Length16 length = 2;
+  oneof value {
+    ExtendedLadnInformation extended_ladn_information = 3;
+    SnssaiLocationValidityInformation snssai_location_validity_information = 4;
+    PartialNssai partially_allowed_nssai = 5;
+    PartialNssai partially_rejected_nssai = 6;
+    UnknownType6Ie unknown = 7;
+  }
+}
+
+message UnknownType6Ie {
+  bytes contents = 1;
+}
+
+message Non3gppAccessPathSwitchingIndication {
+  option (IE) = {
+    name: "Non-3GPP access path switching indication"
+    clause: "9.11.3.99"
+    table: "9.11.3.99.1"
+    size: { single_value: 1 }
+  };
+
+  Spare7 spare_region_1 = 1;
+  Boolean naps = 2;
+}
+
+message SnssaiLocationValidityInformation {
+  option (IE) = {
+    name: "S-NSSAI location validity information"
+    clause: "9.11.3.100"
+    table: "9.11.3.100.1"
+    size: { range: { min: 14 max: 38608 } }
+  };
+
+  repeated SnssaiLocationValidityEntry entries = 1 [(M).format = LV_E];  // SIZE (1..MAX)
+}
+
+message SnssaiLocationValidityEntry {
+  reserved 1;
+  Snssai snssai = 2 [(M) = {format: LV}];
+  repeated SnssaiLocationValidityNrCgi ns_aos = 3 [
+    (CONSTRAINT) = {size: {range: {min: 1 max: 300}}},
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 16
+  ];
+}
+
+message SnssaiLocationValidityNrCgi {
+  UInt36 nr_cell_id = 1;
+  Spare4 spare_region_1 = 2;
+  Digit mcc_digit_2 = 3;
+  Digit mcc_digit_1 = 4;
+  UInt4 mnc_digit_3 = 5;
+  Digit mcc_digit_3 = 6;
+  Digit mnc_digit_2 = 7;
+  Digit mnc_digit_1 = 8;
+}
+
+message SnssaiTimeValidityInformation {
+  option (IE) = {
+    name: "S-NSSAI time validity information"
+    clause: "9.11.3.101"
+    table: "9.11.3.101.1"
+    size: { range: { min: 21 max: 255 } }
+  };
+
+  repeated SnssaiTimeValidityEntry entries = 1 [(M).format = LV];  // SIZE (1..MAX)
+}
+
+message SnssaiTimeValidityEntry {
+  reserved 1;
+  Snssai snssai = 2 [(M) = {format: LV}];
+  repeated SnssaiTimeValidityWindow time_validity = 3 [
+    (M).format = LV,
+    (codec.SEQUENCE_OF).format = LV
+  ];
+}
+
+message SnssaiTimeValidityWindow {
+  reserved 1;
+  UInt64 start_time = 2;
+  UInt64 stop_time = 3;
+  SnssaiTimeValidityRecurrence recurrence = 4 [(C) = {}];
+}
+
+message SnssaiTimeValidityRecurrence {
+  Spare4 spare_region_1 = 1;
+  Code4.RecurrencePattern recurrence_pattern = 2;
+  UInt64 recurrence_end_time = 3 [(C) = {}];
+}
+
+message Non3gppPathSwitchingInformation {
+  option (IE) = {
+    name: "Non-3GPP path switching information"
+    clause: "9.11.3.102"
+    table: "9.11.3.102.1"
+    size: { single_value: 1 }
+  };
+
+  Spare7 spare_region_1 = 1;
+  Boolean nsonr = 2;
+}
+
+message PartialNssai {
+  option (IE) = {
+    name: "Partial NSSAI"
+    clause: "9.11.3.103"
+    table: "9.11.3.103.1"
+    size: { range: { min: 0 max: 805 } }
+  };
+
+  repeated PartialNssaiEntry entries = 1;
+}
+
+message PartialNssaiEntry {
+  Snssai snssai = 1 [(M) = {format: LV}];
+  FiveGsTrackingAreaIdentityList tracking_area_identity_list = 2 [(M) = {format: LV}];
+}
+
+message Aun3Indication {
+  option (IE) = {
+    name: "AUN3 indication"
+    clause: "9.11.3.104"
+    table: "9.11.3.104.1"
+    size: { single_value: 1 }
+  };
+
+  Spare7 spare_region_1 = 1;
+  Boolean aun3_reg = 2;
+}
+
+message FeatureAuthorizationIndication {
+  option (IE) = {
+    name: "Feature authorization indication"
+    clause: "9.11.3.105"
+    table: "9.11.3.105.1"
+    size: { range: { min: 1 max: 255 } }
+  };
+
+  Spare5 spare_region_1 = 1;
+  Boolean hpase = 2;
+  Code2.MbsrAuthorizationIndication mbsrai = 3;
+  bytes spare_octets = 4;  // SIZE (0..254)
+}
+
+message PayloadContainerInformation {
+  option (IE) = {
+    name: "Payload container information"
+    clause: "9.11.3.106"
+    table: "9.11.3.106.1"
+    size: { single_value: 1 }
+  };
+
+  Spare3 spare_region_1 = 1;
+  Boolean pru = 2;
+}
+
+message Aun3DeviceSecurityKey {
+  option (IE) = {
+    name: "AUN3 device security key"
+    clause: "9.11.3.107"
+    table: "9.11.3.107.1"
+    size: { range: { min: 34 max: 255 } }
+  };
+
+  Spare6 spare_region_1 = 1;
+  Code2.Aun3DeviceSecurityKeyType askt = 2;
+  reserved 3;  // Original prefix range: 32..253
+  bytes key_content = 4 [(M) = {format: LV}];
+}
+
+message OnDemandNssai {
+  option (IE) = {
+    name: "On-demand NSSAI"
+    clause: "9.11.3.108"
+    table: "9.11.3.108.1"
+    size: { range: { min: 3 max: 208 } }
+  };
+
+  repeated OnDemandNssaiInformation information = 1 [(M).format = LV];  // SIZE (1..MAX)
+}
+
+message OnDemandNssaiInformation {
+  reserved 1;
+  Snssai on_demand_snssai = 2 [(M) = {format: LV}];
+  SliceDeregistrationInactivityTimer slice_deregistration_inactivity_timer = 3 [(O) = {}];
+}
+
+message SliceDeregistrationInactivityTimer {
+  Octets3 value = 1;
+}
+
+message ExtendedFiveGmmCause {
+  option (IE) = {
+    name: "Extended 5GMM cause"
+    clause: "9.11.3.109"
+    table: "9.11.3.109.1"
+    size: { single_value: 1 }
+  };
+
+  Spare7 spare_region_1 = 1;
+  Boolean sat_nr = 2;
+}
+
+message AccessTechnologyUtilizationControl {
+  option (IE) = {
+    name: "Access technology utilization control"
+    clause: "9.11.3.110"
+    table: "9.11.3.110.1"
+    size: { range: { min: 0 max: 3 } }
+  };
+
+  bytes value = 1;  // SIZE (0..3)
+}
+
+message LpWuspsAssistanceInformation {
+  option (IE) = {
+    name: "LP-WUSPS assistance information"
+    clause: "9.11.3.111"
+    table: "9.11.3.111.1"
+    size: { range: { min: 0 max: 1 } }
+  };
+
+  LpWuspsAssistanceInformationType assistance_information_type = 1 [(O) = {}];
+}
+
+message LpWuspsAssistanceInformationType {
+  Code3.TypeOfInformation type_of_information = 1;
+  oneof value {
+    UInt5 lp_wusps_paging_subgroup_id = 2;  // 0..30
+    Code5.UePagingProbability ue_paging_probability_information = 3;
+  }
+}
+
+message LpWusStatus {
+  option (IE) = {
+    name: "LP-WUS status"
+    clause: "9.11.3.112"
+    table: "9.11.3.112.1"
+    size: { single_value: 1 }
+  };
+
+  Spare3 spare_region_1 = 1;
+  Boolean lws = 2;
+}
+
+message FiveGsmCapability {
+  option (IE) = {
+    name: "5GSM capability"
+    clause: "9.11.4.1"
+    table: "9.11.4.1.1"
+    size: { range: { min: 1 max: 13 } }
+  };
+
+  Boolean transfer_of_port_management_information_containers = 1;
+  Code4.AtsssSteering atsss_steering = 2;
+  Boolean ethernet_pdn_type_in_s1_mode = 3;
+  Boolean multi_homed_ipv6_pdu_session = 4;
+  Boolean reflective_qos = 5;
+  Boolean mpquic_ip_any_steering_mode = 6;  // optional
+  Boolean mpquic_udp_any_steering_mode = 7;  // optional
+  Boolean mptcp_any_steering_mode = 8;  // optional
+  Code2.AtsssLlSupport atsss_ll_support = 9;  // optional
+  Boolean srtp_multiplexed_media_identification_information = 10;  // optional
+  Boolean sdn_aepc_undefined_in_r19_6_2 = 11;  // optional
+  Boolean access_performance_measurements_per_qos_flow_rule = 12;  // optional
+  Spare6 spare_region_1 = 13;  // optional
+  Boolean extended_802_1q_pcp_dei = 14;  // optional
+  Boolean mpquic_e_any_steering_mode = 15;  // optional
+  bytes spare_octets = 16;  // SIZE (0..10)
+}
+
+message FiveGsmCause {
+  option (IE) = {
+    name: "5GSM cause"
+    clause: "9.11.4.2"
+    table: "9.11.4.2.1"
+    size: { single_value: 1 }
+  };
+
+  Code8.FiveGsmCauseValue cause = 1;
+}
+
+message MaxNumberOfSupportedPacketFilters {
+  option (IE) = {
+    name: "Maximum number of supported packet filters"
+    clause: "9.11.4.9"
+    table: "9.11.4.9.1"
+    size: { single_value: 2 }
+  };
+
+  UInt11 maximum_number_of_supported_packet_filters = 1 [
+    (CONSTRAINT) = { value: { range: { min: 17 max: 1024 } } }
+  ];
+  Spare5 spare_region_1 = 2;
+}
+
+message AlwaysOnPduSessionRequested {
+  option (IE) = {
+    name: "Always-on PDU session requested"
+    clause: "9.11.4.4"
+    table: "9.11.4.4.1"
+    size: { single_value: 1 }
+  };
+
+  Spare3 spare_region_1 = 1;
+  Boolean always_on_pdu_session_requested = 2;
+}
+
+message IntegrityProtectionMaximumDataRate {
+  option (IE) = {
+    name: "Integrity protection maximum data rate"
+    clause: "9.11.4.7"
+    table: "9.11.4.7.2"
+    size: { single_value: 2 }
+  };
+
+  Code8.IntegrityProtectionDataRate uplink = 1;
+  Code8.IntegrityProtectionDataRate downlink = 2;
+}
+
+message IpHeaderCompressionConfiguration {
+  option (IE) = {
+    name: "IP header compression configuration"
+    clause: "9.11.4.24"
+    table: "9.11.4.24.1"
+    size: { range: { min: 3 max: 255 } }
+  };
+
+  Spare1 spare_region_1 = 1;
+  Boolean rohc_profile_0x0104_ip = 2;
+  Boolean rohc_profile_0x0103_esp_ip = 3;
+  Boolean rohc_profile_0x0102_udp_ip = 4;
+  Boolean rohc_profile_0x0006_tcp_ip = 5;
+  Boolean rohc_profile_0x0004_ip = 6;
+  Boolean rohc_profile_0x0003_esp_ip = 7;
+  Boolean rohc_profile_0x0002_udp_ip = 8;
+  UInt16 max_cid = 9;  // 1..16383
+  Code8.IphcAdditionalContextParametersType additional_context_parameters_type = 10 [(C) = {}];
+  bytes additional_context_parameters_container = 11 [(C) = {}];  // SIZE (1..251)
+}
+
+message EthernetHeaderCompressionConfiguration {
+  option (IE) = {
+    name: "Ethernet header compression configuration"
+    clause: "9.11.4.28"
+    table: "9.11.4.28.1"
+    size: { single_value: 1 }
+  };
+
+  Spare6 spare_region_1 = 1;
+  Code2.EthernetHeaderCompressionCidLength cid_length = 2;
+}
+
+message PortManagementInformationContainer {
+  option (IE) = {
+    name: "Port management information container"
+    clause: "9.11.4.27"
+    table: "9.11.4.27.1"
+    size: { range: { min: 1 max: 65535 } }
+  };
+
+  bytes port_management_information_container = 1;  // SIZE (1..65535)
+}
+
+message UplinkExtendedProtocolConfigurationOptions {
+  option (IE) = {
+    name: "Extended protocol configuration options"
+    clause: "9.11.4.6"
+    table: "9.11.4.6"
+    size: { range: { min: 1 max: 65535 } }
+  };
+
+  EpcoHeader header = 1;
+  repeated ProtocolConfigurationOption protocol_options = 2;
+  repeated UplinkAdditionalParameter additional_parameters = 3;
+}
+
+message DownlinkExtendedProtocolConfigurationOptions {
+  option (IE) = {
+    name: "Extended protocol configuration options"
+    clause: "9.11.4.6"
+    table: "9.11.4.6"
+    size: { range: { min: 1 max: 65535 } }
+  };
+
+  EpcoHeader header = 1;
+  repeated ProtocolConfigurationOption protocol_options = 2;
+  repeated DownlinkAdditionalParameter additional_parameters = 3;
+}
+
+message EpcoHeader {
+  One1 spare_region_1 = 1;
+  Spare4 spare_region_2 = 2;
+  UInt3 configuration_protocol = 3;
+}
+
+message ProtocolConfigurationOption {
+  Code16.EpcoProtocol protocol_identifier = 1;
+  bytes contents = 2 [(M) = {format: LV}];
+}
+
+message UplinkAdditionalParameter {
+  enum ValueKey {
+    VALUE_UNSPECIFIED = 0;
+    VALUE_DNS_IPV4_REQUEST = 13;
+    VALUE_QOS_RULES_SUPPORT = 35;
+    VALUE_QOS_FLOWS_SUPPORT = 36;
+  }
+  oneof value {
+    WideTLVEpcoSupportIndicator dns_ipv4_request = 1;
+    WideTLVEpcoSupportIndicator qos_rules_support = 2;
+    WideTLVEpcoSupportIndicator qos_flows_support = 3;
+    CommonAdditionalParameter common = 4;
+  }
+}
+
+message DownlinkAdditionalParameter {
+  enum ValueKey {
+    VALUE_UNSPECIFIED = 0;
+    VALUE_DNS_IPV4 = 13;
+    VALUE_QOS_RULES = 35;
+    VALUE_QOS_FLOWS = 36;
+    VALUE_ATSSS_RESPONSE = 48;
+    VALUE_DNS_SECURITY = 49;
+    VALUE_ECS_ADDRESS = 50;
+  }
+  oneof value {
+    WideTLVOctets4 dns_ipv4 = 1;
+    WideTLVERequestedQosRules qos_rules = 2;
+    WideTLVERequestedQosFlowDescriptions qos_flows = 3;
+    WideTLVEBytes atsss_response = 4;
+    WideTLVEBytes dns_security = 5;
+    WideTLVEBytes ecs_address = 6;
+    CommonAdditionalParameter common = 7;
+  }
+}
+
+message CommonAdditionalParameter {
+  enum ValueKey {
+    VALUE_UNSPECIFIED = 0;
+    VALUE_SERVICE_LEVEL_AA_CONTAINER = 65;
+    VALUE_SDNAEPC_EAP = 81;
+    VALUE_UE_POLICY = 86;
+  }
+  oneof value {
+    WideTLVEServiceLevelAaContainer service_level_aa_container = 1;
+    WideTLVEBytes sdnaepc_eap = 2;
+    WideTLVEBytes ue_policy = 3;
+    UnknownAdditionalParameter unknown = 4;
+  }
+}
+
+message EpcoSupportIndicator {
+
+}
+
+message UnknownAdditionalParameter {
+  UInt16 container_identifier = 1;
+  bytes contents = 2 [(M) = {format: LV}];
+}
+
+message MappedEpsBearerContexts {
+  option (IE) = {
+    name: "Mapped EPS bearer contexts"
+    clause: "9.11.4.8"
+    table: "9.11.4.8.1"
+    size: { range: { min: 4 max: 65535 } }
+  };
+
+  repeated MappedEpsBearerContext contexts = 1;
+}
+
+message MappedEpsBearerContext {
+  UInt4 eps_bearer_identity = 1;
+  Spare4 spare_region_1 = 2;
+  Length16 length = 3;
+  Code2.EpsBearerOperationCode operation_code = 4;
+  Spare1 spare_region_2 = 5;
+  Boolean e_bit = 6;
+  reserved 7;
+  repeated EpsParameter eps_parameters = 8 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 4];
+}
+
+message EpsParameter {
+  Code8.EpsParameterIdentifier identifier = 1;
+  reserved 2;
+  bytes contents = 3 [(M) = {format: LV}];
+}
+
+message RequestedQosRules {
+  option (IE) = {
+    name: "Requested QoS rules"
+    clause: "9.11.4.13"
+    table: "9.11.4.13.1"
+    size: { range: { min: 4 max: 65535 } }
+  };
+
+  repeated QosRule qos_rules = 1;
+}
+
+message QosRule {
+  enum OperationKey {
+    OPERATION_UNSPECIFIED = 0;
+    OPERATION_CREATE = 1;
+    OPERATION_DELETE_RULE = 2;
+    OPERATION_ADD_FILTERS = 3;
+    OPERATION_REPLACE_FILTERS = 4;
+    OPERATION_DELETE_FILTERS = 5;
+    OPERATION_MODIFY_WITHOUT_FILTERS = 6;
+  }
+  UInt8 qos_rule_identifier = 1;
+  Length16 length_of_qos_rule = 2;
+  Selector3 rule_operation_code = 3;
+  Boolean dqr = 4;
+  oneof operation {
+    QosCreate create = 5;
+    QosDelete delete_rule = 6;
+    QosAddFilters add_filters = 7;
+    QosReplaceFilters replace_filters = 8;
+    QosDeleteFilters delete_filters = 9;
+    QosModifyWithoutFilters modify_without_filters = 10;
+  }
+}
+
+message QosCreate {
+  reserved 1;
+  repeated PacketFilter filters = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 4];
+  UInt8 precedence = 3;
+  QosFlowBinding flow = 4;
+}
+
+message QosDelete {
+  Zero4 count = 1;
+}
+
+message QosAddFilters {
+  reserved 1;
+  repeated PacketFilter filters = 2 [
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 4} SIZE: {RANGE: {MIN: 1}}}
+  ];
+  QosModificationTail tail = 3 [(C) = {}];
+}
+
+message QosReplaceFilters {
+  reserved 1;
+  repeated PacketFilter filters = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 4];
+  QosModificationTail tail = 3 [(C) = {}];
+}
+
+message QosDeleteFilters {
+  reserved 1;
+  repeated PacketFilterIdentifier identifiers = 2 [
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 4} SIZE: {RANGE: {MIN: 1}}}
+  ];
+  QosModificationTail tail = 3 [(C) = {}];
+}
+
+message QosModifyWithoutFilters {
+  Zero4 count = 1;
+  QosModificationTail tail = 2 [(C) = {}];
+}
+
+message QosModificationTail {
+  UInt8 precedence = 1;
+  QosFlowBinding flow = 2 [(C) = {}];
+}
+
+message QosFlowBinding {
+  Spare1 spare_region_1 = 1;
+  Boolean segregation = 2 [(C) = {}];
+  UInt6 qos_flow_identifier = 3;
+}
+
+message PacketFilterIdentifier {
+  Spare4 spare_region_1 = 1;
+  UInt4 identifier = 2;
+}
+
+message PacketFilterList {
+  repeated PacketFilter packet_filters = 1;
+}
+
+message PacketFilter {
+  Spare2 spare_region_1 = 1;
+  Code2.PacketFilterDirection direction = 2;
+  UInt4 identifier = 3;
+  reserved 4;
+  repeated PacketFilterComponent components = 5 [(codec.SEQUENCE_OF).format = LV];
+}
+
+message PacketFilterComponent {
+  enum ComponentKey {
+    COMPONENT_UNSPECIFIED = 0;
+    COMPONENT_MATCH_ALL = 1;
+    COMPONENT_IPV4_REMOTE_ADDRESS = 16;
+    COMPONENT_IPV4_LOCAL_ADDRESS = 17;
+    COMPONENT_IPV6_REMOTE_ADDRESS_PREFIX = 33;
+    COMPONENT_IPV6_LOCAL_ADDRESS_PREFIX = 35;
+    COMPONENT_PROTOCOL_IDENTIFIER_NEXT_HEADER = 48;
+    COMPONENT_SINGLE_LOCAL_PORT = 64;
+    COMPONENT_LOCAL_PORT_RANGE = 65;
+    COMPONENT_SINGLE_REMOTE_PORT = 80;
+    COMPONENT_REMOTE_PORT_RANGE = 81;
+    COMPONENT_SECURITY_PARAMETER_INDEX = 96;
+    COMPONENT_TYPE_OF_SERVICE_TRAFFIC_CLASS = 112;
+    COMPONENT_FLOW_LABEL = 128;
+    COMPONENT_DESTINATION_MAC_ADDRESS = 129;
+    COMPONENT_SOURCE_MAC_ADDRESS = 130;
+    COMPONENT_C_TAG_VID = 131;
+    COMPONENT_S_TAG_VID = 132;
+    COMPONENT_C_TAG_PCP_DEI = 133;
+    COMPONENT_S_TAG_PCP_DEI = 134;
+    COMPONENT_ETHERTYPE = 135;
+    COMPONENT_DESTINATION_MAC_ADDRESS_RANGE = 136;
+    COMPONENT_SOURCE_MAC_ADDRESS_RANGE = 137;
+    COMPONENT_EXTENDED_C_TAG_PCP_DEI = 138;
+    COMPONENT_EXTENDED_S_TAG_PCP_DEI = 139;
+    COMPONENT_RTP_MULTIPLEXED_MEDIA_IDENTIFICATION_INFORMATION = 145;
+  }
+  oneof component {
+    MatchAllComponent match_all = 1;
+    Ipv4AddressAndMask ipv4_remote_address = 2;
+    Ipv4AddressAndMask ipv4_local_address = 3;
+    Ipv6AddressAndPrefixLength ipv6_remote_address_prefix = 4;
+    Ipv6AddressAndPrefixLength ipv6_local_address_prefix = 5;
+    ProtocolIdentifierComponent protocol_identifier_next_header = 6;
+    SinglePortComponent single_local_port = 7;
+    PortRangeComponent local_port_range = 8;
+    SinglePortComponent single_remote_port = 9;
+    PortRangeComponent remote_port_range = 10;
+    SecurityParameterIndexComponent security_parameter_index = 11;
+    TypeOfServiceAndMask type_of_service_traffic_class = 12;
+    FlowLabelComponent flow_label = 13;
+    MacAddressComponent destination_mac_address = 14;
+    MacAddressComponent source_mac_address = 15;
+    VlanIdentifierComponent c_tag_vid = 16;
+    VlanIdentifierComponent s_tag_vid = 17;
+    VlanPcpDeiComponent c_tag_pcp_dei = 18;
+    ExtendedVlanPcpDeiComponent extended_c_tag_pcp_dei = 19;
+    VlanPcpDeiComponent s_tag_pcp_dei = 20;
+    ExtendedVlanPcpDeiComponent extended_s_tag_pcp_dei = 21;
+    EthertypeComponent ethertype = 22;
+    MacAddressRangeComponent destination_mac_address_range = 23;
+    MacAddressRangeComponent source_mac_address_range = 24;
+    RtpMultiplexedMediaIdentificationInformation rtp_multiplexed_media_identification_information = 25;
+    UnknownPacketFilterComponent unknown = 26;
+  }
+}
+
+message MatchAllComponent {
+
+}
+
+message Ipv4AddressAndMask {
+  Octets4 ipv4_address = 1;
+  Bit32 ipv4_address_mask = 2;
+}
+
+message Ipv6AddressAndPrefixLength {
+  Octets16 ipv6_address = 1;
+  UInt8 prefix_length = 2;
+}
+
+message ProtocolIdentifierComponent {
+  UInt8 protocol_identifier_next_header = 1;
+}
+
+message SinglePortComponent {
+  UInt16 port = 1;
+}
+
+message PortRangeComponent {
+  UInt16 port_range_low_limit = 1;
+  UInt16 port_range_high_limit = 2;
+}
+
+message SecurityParameterIndexComponent {
+  UInt32 security_parameter_index = 1;
+}
+
+message TypeOfServiceAndMask {
+  UInt8 type_of_service_traffic_class = 1;
+  UInt8 mask = 2;
+}
+
+message FlowLabelComponent {
+  Spare4 spare_region_1 = 1;
+  UInt20 flow_label = 2;
+}
+
+message MacAddressComponent {
+  Octets6 mac_address = 1;
+}
+
+message MacAddressRangeComponent {
+  Octets6 mac_address_range_low_limit = 1;
+  Octets6 mac_address_range_high_limit = 2;
+}
+
+message VlanIdentifierComponent {
+  Spare4 spare_region_1 = 1;
+  UInt12 vid = 2;
+}
+
+message VlanPcpDeiComponent {
+  Spare4 spare_region_1 = 1;
+  UInt3 pcp = 2;
+  Boolean dei = 3;
+}
+
+message ExtendedVlanPcpDeiComponent {
+  Spare2 spare_region_1 = 1;
+  UInt3 pcp = 2 [(C) = {}];
+  Boolean dei = 3 [(C) = {}];
+}
+
+message EthertypeComponent {
+  UInt16 ethertype = 1;
+}
+
+message RtpMultiplexedMediaIdentificationInformation {
+  reserved 1;
+  repeated RtpMultiplexedMediaIdentificationInformationEntry entries = 2 [
+    (M).format = LV,
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8
+  ];
+}
+
+message RtpMultiplexedMediaIdentificationInformationEntry {
+  reserved 1;
+  Spare3 spare_region_1 = 2;
+  Boolean rtcp_packet_type_present = 3;
+  Boolean rtp_sdes_header_extension_id_for_mid_present = 4;
+  Boolean mid_identification_tag_present = 5;
+  Boolean payload_type_present = 6;
+  Boolean ssrc_present = 7;
+  UInt32 ssrc = 8 [(C) = {}];
+  UInt8 payload_type = 9 [(C) = {}];
+  bytes mid_identification_tag = 10 [(C) = {format: LV}];
+  UInt8 rtp_sdes_header_extension_id_for_mid = 11 [(C) = {}];
+  UInt8 rtcp_packet_type = 12 [(C) = {}];
+}
+
+message UnknownPacketFilterComponent {
+  UInt8 type_identifier = 1;
+  bytes value = 2;
+}
+
+message RequestedQosFlowDescriptions {
+  option (IE) = {
+    name: "Requested QoS flow descriptions"
+    clause: "9.11.4.12"
+    table: "9.11.4.12.1"
+    size: { range: { min: 3 max: 65535 } }
+  };
+
+  repeated QosFlowDescription qos_flow_descriptions = 1;
+}
+
+message QosFlowDescription {
+  Spare2 spare_region_1 = 1;
+  PositiveUInt6 qos_flow_identifier = 2;
+  Code3.QosFlowOperationCode operation_code = 3;
+  Spare5 spare_region_2 = 4;
+  Spare1 spare_region_3 = 5;
+  Boolean e_bit = 6;
+  reserved 7;
+  repeated QosFlowParameter parameters = 8 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 6];
+}
+
+message QosFlowParameter {
+  Code8.QosFlowParameterIdentifier identifier = 1;
+  Length8 length = 2;
+  oneof value {
+    FiveQi five_qi = 3;
+    QosFlowBitRate gfbr_uplink = 4;
+    QosFlowBitRate gfbr_downlink = 5;
+    QosFlowBitRate mfbr_uplink = 6;
+    QosFlowBitRate mfbr_downlink = 7;
+    AveragingWindow averaging_window = 8;
+    EpsBearerIdentityParameter eps_bearer_identity = 9;
+    UnknownQosFlowParameter unknown = 10;
+  }
+}
+
+message FiveQi {
+  PositiveUInt8 value = 1;
+}
+
+message QosFlowBitRate {
+  Code8.BitRateUnitValue unit = 1;
+  UInt16 value = 2;
+}
+
+message AveragingWindow {
+  UInt16 milliseconds = 1;
+}
+
+message EpsBearerIdentityParameter {
+  UInt4 eps_bearer_identity = 1;
+  Spare4 spare_region_1 = 2;
+}
+
+message UnknownQosFlowParameter {
+  bytes value = 1;
+}
+
+message RequestedMbsContainer {
+  option (IE) = {
+    name: "Requested MBS container"
+    clause: "9.11.4.30"
+    table: "9.11.4.30.1"
+    size: { range: { min: 5 max: 65535 } }
+  };
+
+  repeated MulticastMbsSessionInformation multicast_mbs_session_information = 1;
+}
+
+message MulticastMbsSessionInformation {
+  Spare4 spare_region_1 = 1;
+  Code2.MbsOperation mbs_operation = 2;
+  Code2.MulticastMbsSessionIdType type_of_multicast_mbs_session_id = 3;
+  oneof multicast_mbs_session_id {
+    Tmgi tmgi = 4;
+    SourceSpecificIpMulticastAddressIpv4 source_specific_ip_multicast_address_ipv4 = 5;
+    SourceSpecificIpMulticastAddressIpv6 source_specific_ip_multicast_address_ipv6 = 6;
+  }
+}
+
+message Tmgi {
+  Length8 length_of_tmgi_contents = 1;  // 3..6
+  Octets3 mbms_service_id = 2;
+  Octets3 mcc_mnc = 3 [(C) = {}];
+}
+
+message SourceSpecificIpMulticastAddressIpv4 {
+  Octets4 source_ipv4_address = 1;
+  Octets4 destination_ipv4_address = 2;
+}
+
+message SourceSpecificIpMulticastAddressIpv6 {
+  Octets16 source_ipv6_address = 1;
+  Octets16 destination_ipv6_address = 2;
+}
+
+message ServiceLevelAaContainer {
+  option (IE) = {
+    name: "Service-level-AA container"
+    clause: "9.11.2.10"
+    table: "9.11.2.10.1"
+    size: { range: { min: 1 max: 65535 } }
+  };
+
+  repeated ServiceLevelAaParameter parameters = 1;
+}
+
+message ServiceLevelAaParameter {
+  reserved 1 to 7;
+  oneof value {
+    ServiceLevelDeviceId service_level_device_id = 9 [
+      (M) = {iei: 0x10 format: TLV}
+    ];
+    ServiceLevelAaServerAddress service_level_aa_server_address = 10 [
+      (M) = {iei: 0x20 format: TLV}
+    ];
+    ServiceLevelAaResponse service_level_aa_response = 11 [
+      (M) = {iei: 0x30 format: TLV}
+    ];
+    ServiceLevelAaPayloadTypeIndicator service_level_aa_payload_type = 12 [
+      (M) = {iei: 0x40 format: TLV}
+    ];
+    ServiceLevelAaPayload service_level_aa_payload = 13 [
+      (M) = {iei: 0x70 format: TLV_E}
+    ];
+    ServiceLevelAaPendingIndication service_level_aa_pending_indication = 14 [
+      (M) = {iei: 0x0A format: TV value_bits: 4}
+    ];
+    ServiceLevelAaServiceStatusIndication service_level_aa_service_status_indication = 15 [
+      (M) = {iei: 0x50 format: TLV}
+    ];
+    UnknownServiceLevelAaParameter unknown = 8;
+  }
+}
+
+message ServiceLevelDeviceId {
+  option (IE) = {
+    name: "Service-level device ID"
+    clause: "9.11.2.11"
+    table: "9.11.2.11.1"
+    size: { range: { min: 1 max: 255 } }
+  };
+
+  string device_id = 1;
+}
+
+message ServiceLevelAaServerAddress {
+  option (IE) = {
+    name: "Service-level-AA server address"
+    clause: "9.11.2.12"
+    table: "9.11.2.12.1"
+    size: { range: { min: 2 max: 255 } }
+  };
+
+  Code8.ServerAddressType address_type = 1;
+  oneof address {
+    Octets4 ipv4_address = 2;
+    Octets16 ipv6_address = 3;
+    ServiceLevelAaServerAddressIpv4v6 ipv4v6_address = 4;
+    bytes fqdn = 5;
+  }
+}
+
+message ServiceLevelAaServerAddressIpv4v6 {
+  Octets4 ipv4_address = 1;
+  Octets16 ipv6_address = 2;
+}
+
+message ServiceLevelAaPayload {
+  option (IE) = {
+    name: "Service-level-AA payload"
+    clause: "9.11.2.13"
+    table: "9.11.2.13.1"
+    size: { range: { min: 1 max: 65535 } }
+  };
+
+  bytes payload = 1;  // SIZE (1..65535)
+}
+
+message ServiceLevelAaResponse {
+  option (IE) = {
+    name: "Service-level-AA response"
+    clause: "9.11.2.14"
+    table: "9.11.2.14.1"
+    size: { single_value: 1 }
+  };
+
+  Spare4 spare_region_1 = 1;
+  Code2.ServiceLevelAaResult c2_authorization_result = 2;
+  Code2.ServiceLevelAaResult service_level_aa_result = 3;
+}
+
+message ServiceLevelAaPayloadTypeIndicator {
+  option (IE) = {
+    name: "Service-level-AA payload type"
+    clause: "9.11.2.15"
+    table: "9.11.2.15.1"
+    size: { single_value: 1 }
+  };
+
+  Code8.ServiceLevelAaPayloadTypeValue payload_type = 1;
+}
+
+message ServiceLevelAaPendingIndication {
+  option (IE) = {
+    name: "Service-level-AA pending indication"
+    clause: "9.11.2.17"
+    table: "9.11.2.17.1"
+    size: { single_value: 1 }
+  };
+
+  Spare3 spare_region_1 = 1;
+  Boolean service_level_aa_procedure_to_be_performed = 2;
+}
+
+message ServiceLevelAaServiceStatusIndication {
+  option (IE) = {
+    name: "Service-level-AA service status indication"
+    clause: "9.11.2.18"
+    table: "9.11.2.18.1"
+    size: { single_value: 1 }
+  };
+
+  Spare7 spare_region_1 = 2;
+  Boolean uas_services_enabled = 1;
+}
+
+message UnknownServiceLevelAaParameter {
+  Code8.ServiceLevelAaParameterType parameter_type = 1;
+  bytes contents = 2 [(M) = {format: LV}];
+}
+
+message Non3gppDelayBudget {
+  option (IE) = {
+    name: "Non-3GPP delay budget"
+    clause: "9.11.4.37"
+    table: "9.11.4.37.1"
+    size: { range: { min: 3 max: 65535 } }
+  };
+
+  repeated Non3gppDelayBudgetEntry delay_budgets = 1;
+}
+
+message Non3gppDelayBudgetEntry {
+  UInt16 non_3gpp_delay_budget_value = 1;
+  Spare6 spare_region_1 = 2;
+  Boolean qfi_present = 3;
+  Boolean packet_filter_present = 4;
+  Count8 number_of_qfis = 5 [(C) = {}];
+  repeated QosFlowIdentifierValue qfis = 6;
+  PacketFilterList packet_filters = 7 [(C) = {}];
+}
+
+message QosFlowIdentifierValue {
+  Spare2 spare_region_1 = 1;
+  PositiveUInt6 qfi = 2;
+}
+
+message UrspRuleEnforcementReports {
+  option (IE) = {
+    name: "URSP rule enforcement reports"
+    clause: "9.11.4.38"
+    table: "9.11.4.38.1"
+    size: { range: { min: 2 max: 255 } }
+  };
+
+  repeated UrspRuleEnforcementReport reports = 1;
+}
+
+message UrspRuleEnforcementReport {
+  reserved 1;
+  repeated ConnectionCapabilityIdentifier connection_capability_identifiers = 2 [
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
+  ];
+}
+
+message ConnectionCapabilityIdentifier {
+  Octets1 identifier = 1;
+}
+
+message Non3gppDeviceInformation {
+  option (IE) = {
+    name: "Non-3GPP device information"
+    clause: "9.11.4.41"
+    table: "9.11.4.41.1"
+    size: { range: { min: 4 max: 65535 } }
+  };
+
+  Spare5 spare_region_1 = 1;
+  Code3.Non3gppPduSessionType pdu_session_type = 2;
+  repeated Non3gppDevice devices = 3 [(M).format = LV];
+}
+
+message Non3gppDevice {
+  enum ConnectionInformationKey {
+    CONNECTION_INFORMATION_UNSPECIFIED = 0;
+    CONNECTION_INFORMATION_IPV4_CONNECTION_INFORMATION = 1;
+    CONNECTION_INFORMATION_IPV6_CONNECTION_INFORMATION = 2;
+    CONNECTION_INFORMATION_IPV4V6_CONNECTION_INFORMATION = 3;
+    CONNECTION_INFORMATION_ETHERNET_CONNECTION_INFORMATION = 5;
+  }
+  reserved 1;
+  Spare2 spare_region_1 = 2;
+  UInt6 length_of_non_3gpp_device_identifier = 3;
+  bytes non_3gpp_device_identifier = 4;  // SIZE (0..63)
+  oneof connection_information {
+    Ipv4ConnectionInformation ipv4_connection_information = 5;
+    Ipv6ConnectionInformation ipv6_connection_information = 6;
+    Ipv4v6ConnectionInformation ipv4v6_connection_information = 7;
+    EthernetConnectionInformation ethernet_connection_information = 8;
+  }
+}
+
+message PortRange {
+  UInt16 port_range_low_limit = 1;
+  UInt16 port_range_high_limit = 2;
+}
+
+message Ipv6AddressAndPrefix {
+  Octets16 ipv6_address = 1;
+  UInt8 prefix_length = 2;
+}
+
+message Ipv4ConnectionInformation {
+  Spare6 spare_region_1 = 1;
+  Boolean ipv4_port_range_present = 2;
+  Boolean ipv4_address_present = 3;
+  Octets4 ipv4_address = 4 [(C) = {}];
+  Count8 number_of_ipv4_port_ranges = 5 [(C) = {}];
+  repeated PortRange ipv4_port_ranges = 6;
+}
+
+message Ipv6ConnectionInformation {
+  enum Ipv6AddressOrPrefixKey {
+    IPV6_ADDRESS_OR_PREFIX_IPV6_ADDRESS = 0;
+    IPV6_ADDRESS_OR_PREFIX_IPV6_PREFIX = 1;
+  }
+  Spare6 spare_region_1 = 1;
+  Boolean ipv6_port_range_present = 2;
+  Boolean ipv6_prefix_present = 3;
+  oneof ipv6_address_or_prefix {
+    Octets16 ipv6_address = 4;
+    Ipv6AddressAndPrefix ipv6_prefix = 5;
+  }
+  Count8 number_of_ipv6_port_ranges = 6 [(C) = {}];
+  repeated PortRange ipv6_port_ranges = 7;
+}
+
+message Ipv4v6ConnectionInformation {
+  Spare2 spare_region_1 = 1;
+  Boolean ipv6_port_range_present = 2;
+  Code2.Ipv6AddressOrPrefixPresence ipv6_address_or_prefix_presence = 3;
+  Boolean ipv4_port_range_present = 4;
+  Code2.Ipv4AddressPresence ipv4_address_presence = 5;
+  Octets4 ipv4_address = 6 [(C) = {}];
+  Count8 number_of_ipv4_port_ranges = 7 [(C) = {}];
+  repeated PortRange ipv4_port_ranges = 8;
+  oneof ipv6_address_or_prefix {
+    Octets16 ipv6_address = 9;
+    Ipv6AddressAndPrefix ipv6_prefix = 10;
+  }
+  Count8 number_of_ipv6_port_ranges = 11 [(C) = {}];
+  repeated PortRange ipv6_port_ranges = 12;
+}
+
+message EthernetConnectionInformation {
+  Spare7 spare_region_1 = 1;
+  Boolean vlan_tag_id_present = 2;
+  Octets6 mac_address = 3;
+  UInt16 vlan_tag_id = 4 [(C) = {}];
+}
+
+message AlwaysOnPduSessionIndication {
+  option (IE) = {
+    name: "Always-on PDU session indication"
+    clause: "9.11.4.3"
+    table: "9.11.4.3.1"
+    size: { single_value: 1 }
+  };
+
+  Spare3 spare_region_1 = 1;
+  Boolean apsi = 2;
+}
+
+message AllowedSscMode {
+  option (IE) = {
+    name: "Allowed SSC mode"
+    clause: "9.11.4.5"
+    table: "9.11.4.5.1"
+    size: { single_value: 1 }
+  };
+
+  Spare1 spare_region_1 = 1;
+  Boolean ssc3 = 2;
+  Boolean ssc2 = 3;
+  Boolean ssc1 = 4;
+}
+
+message PduAddress {
+  option (IE) = {
+    name: "PDU address"
+    clause: "9.11.4.10"
+    table: "9.11.4.10.1"
+    size: { range: { min: 5 max: 29 } }
+  };
+
+  Spare4 spare_region_1 = 1;
+  Boolean si6lla = 2;
+  Code3.PduAddressSessionType pdu_session_type_value = 3;
+  oneof pdu_address_information {
+    PduAddressIpv4Information pdu_address_ipv4 = 4;
+    PduAddressIpv6Information pdu_address_ipv6 = 5;
+    PduAddressIpv4v6Information pdu_address_ipv4v6 = 6;
+  }
+  Octets16 smf_ipv6_link_local_address = 7 [(C) = {}];
+}
+
+message PduAddressIpv4Information {
+  Octets4 ipv4_address = 1;
+}
+
+message PduAddressIpv6Information {
+  Octets8 interface_identifier = 1;
+}
+
+message PduAddressIpv4v6Information {
+  Octets8 interface_identifier = 1;
+  Octets4 ipv4_address = 2;
+}
+
+message PduSessionType {
+  option (IE) = {
+    name: "PDU session type"
+    clause: "9.11.4.11"
+    table: "9.11.4.11.1"
+    size: { single_value: 1 }
+  };
+
+  Spare1 spare_region_1 = 1;
+  Code3.PduSessionTypeValue pdu_session_type_value = 2;
+}
+
+message SessionAmbr {
+  option (IE) = {
+    name: "Session-AMBR"
+    clause: "9.11.4.14"
+    table: "9.11.4.14.1"
+    size: { single_value: 6 }
+  };
+
+  Code8.BitRateUnitValue unit_for_session_ambr_for_downlink = 1;
+  UInt16 session_ambr_for_downlink = 2;
+  Code8.BitRateUnitValue unit_for_session_ambr_for_uplink = 3;
+  UInt16 session_ambr_for_uplink = 4;
+}
+
+message SmPduDnRequestContainer {
+  option (IE) = {
+    name: "SM PDU DN request container"
+    clause: "9.11.4.15"
+    table: "9.11.4.15.1"
+    size: { range: { min: 1 max: 253 } }
+  };
+
+  bytes value = 1;  // SIZE (1..253)
+}
+
+message SscMode {
+  option (IE) = {
+    name: "SSC mode"
+    clause: "9.11.4.16"
+    table: "9.11.4.16.1"
+    size: { single_value: 1 }
+  };
+
+  Spare1 spare_region_1 = 1;
+  Code3.SscModeValue ssc_mode_value = 2;
+}
+
+message ReattemptIndicator {
+  option (IE) = {
+    name: "Re-attempt indicator"
+    clause: "9.11.4.17"
+    table: "9.11.4.17.1"
+    size: { single_value: 1 }
+  };
+
+  Spare6 spare_region_1 = 1;
+  Boolean eplmnc = 2;
+  Boolean ratc = 3;
+}
+
+message FiveGsmNetworkFeatureSupport {
+  option (IE) = {
+    name: "5GSM network feature support"
+    clause: "9.11.4.18"
+    table: "9.11.4.18.1"
+    size: { range: { min: 1 max: 13 } }
+  };
+
+  Spare6 spare_region_1 = 1;
+  Boolean naps = 2;
+  Boolean ept_s1 = 3;
+  bytes spare_region_tail = 4;  // zero octets, SIZE (0..12)
+}
+
+message ServingPlmnRateControl {
+  option (IE) = {
+    name: "Serving PLMN rate control"
+    clause: "9.11.4.20"
+    table: "9.11.4.20.1"
+    size: { single_value: 2 }
+  };
+
+  Octets2 value = 1;
+}
+
+message FiveGsmCongestionReattemptIndicator {
+  option (IE) = {
+    name: "5GSM congestion re-attempt indicator"
+    clause: "9.11.4.21"
+    table: "9.11.4.21.1"
+    size: { single_value: 1 }
+  };
+
+  Spare6 spare_region_1 = 1;
+  Boolean catbo = 2;
+  Boolean abo = 3;
+}
+
+message AtsssContainer {
+  option (IE) = {
+    name: "ATSSS container"
+    clause: "9.11.4.22"
+    table: "9.11.4.22.1"
+    size: { range: { min: 0 max: 65535 } }
+  };
+
+  bytes value = 1;  // SIZE (0..65535)
+}
+
+message ControlPlaneOnlyIndication {
+  option (IE) = {
+    name: "Control plane only indication"
+    clause: "9.11.4.23"
+    table: "9.11.4.23.1"
+    size: { single_value: 1 }
+  };
+
+  Spare3 spare_region_1 = 1;
+  Boolean cpoi_value = 2;
+}
+
+message DsTtEthernetPortMacAddress {
+  option (IE) = {
+    name: "DS-TT Ethernet port MAC address"
+    clause: "9.11.4.25"
+    table: "9.11.4.25.1"
+    size: { single_value: 6 }
+  };
+
+  Octets6 ds_tt_ethernet_port_mac_address_contents = 1;
+}
+
+message UeDsTtResidenceTime {
+  option (IE) = {
+    name: "UE-DS-TT residence time"
+    clause: "9.11.4.26"
+    table: "9.11.4.26.1"
+    size: { single_value: 8 }
+  };
+
+  Octets8 ue_ds_tt_residence_time_contents = 1;
+}
+
+message RemoteUeContextList {
+  option (IE) = {
+    name: "Remote UE context list"
+    clause: "9.11.4.29"
+    table: "9.11.4.29.1"
+    size: { range: { min: 13 max: 65535 } }
+  };
+
+  reserved 1;
+  repeated RemoteUeContext remote_ue_contexts = 2 [
+    (M).format = LV,
+    (codec.SEQUENCE_OF) = {COUNT: {PREFIX_BITS: 8} SIZE: {RANGE: {MIN: 1}}}
+  ];
+}
+
+message RemoteUeContext {
+  reserved 1;
+  Spare4 spare_region_1 = 2;
+  Code1.RemoteUeIdFormat remote_ue_id_format = 3;
+  Code3.RemoteUeIdType remote_ue_id_type = 4;
+  reserved 5;  // Original prefix range: 1..255
+  RemoteUeId remote_ue_id = 6 [(M) = {format: LV}];
+  RemoteUeProtocolAndAddressInformation protocol_and_address_information = 7;
+  Octets3 hplmn_id = 8 [(C) = {}];
+}
+
+message RemoteUeId {
+  oneof remote_ue_id {
+    RemoteUeIdNai nai = 1;
+    RemoteUeId64BitString pruk_id_64bit = 2;
+    RemoteUeIdMobileIdentity mobile_identity = 3;
+  }
+}
+
+message RemoteUeIdNai {
+  bytes nai = 1;
+}
+
+message RemoteUeId64BitString {
+  Bit64 pruk_id_64bit = 1;
+}
+
+message RemoteUeIdMobileIdentity {
+  bytes mobile_identity = 1;
+}
+
+message RemoteUeProtocolAndAddressInformation {
+  Spare3 spare_region_1 = 1;
+  Boolean udp_port_range_for_ipv4_indicator = 2;
+  Boolean tcp_port_range_for_ipv4_indicator = 3;
+  Code3.RemoteUeProtocol protocol_used = 4;
+  oneof address_information {
+    RemoteUeIpv4AddressInformation ipv4_address_information = 5;
+    RemoteUeIpv4UdpPortRangeInformation ipv4_udp_port_range_information = 6;
+    RemoteUeIpv4TcpPortRangeInformation ipv4_tcp_port_range_information = 7;
+    RemoteUeIpv4UdpTcpPortRangeInformation ipv4_udp_tcp_port_range_information = 8;
+    RemoteUeIpv6AddressInformation ipv6_address_information = 9;
+    RemoteUeEthernetAddressInformation ethernet_address_information = 10;
+  }
+}
+
+message RemoteUeIpv4AddressInformation {
+  Octets4 ipv4_address = 1;
+}
+
+message RemoteUeIpv4UdpPortRangeInformation {
+  Octets4 ipv4_address = 1;
+  RemoteUePortRange udp_port_range = 2;
+}
+
+message RemoteUeIpv4TcpPortRangeInformation {
+  Octets4 ipv4_address = 1;
+  RemoteUePortRange tcp_port_range = 2;
+}
+
+message RemoteUeIpv4UdpTcpPortRangeInformation {
+  Octets4 ipv4_address = 1;
+  RemoteUePortRange udp_port_range = 2;
+  RemoteUePortRange tcp_port_range = 3;
+}
+
+message RemoteUeIpv6AddressInformation {
+  Octets8 ipv6_prefix = 1;
+}
+
+message RemoteUeEthernetAddressInformation {
+  Octets6 mac_address = 1;
+}
+
+message RemoteUePortRange {
+  UInt16 lowest_port = 1;
+  UInt16 highest_port = 2;
+}
+
+message ReceivedMbsContainer {
+  option (IE) = {
+    name: "Received MBS container"
+    clause: "9.11.4.31"
+    table: "9.11.4.31.1"
+    size: { range: { min: 6 max: 65535 } }
+  };
+
+  repeated ReceivedMbsInformation received_mbs_information = 1;
+}
+
+message ReceivedMbsInformation {
+  Code3.MbsRejectionCause rejection_cause = 1;
+  Code2.MbsServiceAreaIndication mbs_service_area_indication = 2;
+  Code3.MbsDecision mbs_decision = 3;
+  Spare3 spare_region_1 = 4;
+  Code1.MbsIpAddressType ip_address_type = 5;
+  Boolean mbs_security_container_indication = 6;
+  Code2.MbsTimerIndication mbs_timer_indication = 7;
+  Boolean ip_address_existence = 8;
+  Tmgi tmgi = 9;
+  bytes source_ipv4_address = 10 [(C) = {}];
+  bytes source_ipv6_address = 11 [(C) = {}];
+  bytes destination_ipv4_address = 12 [(C) = {}];
+  bytes destination_ipv6_address = 13 [(C) = {}];
+  bytes mbs_tai_list = 14 [(C) = {format: LV}];
+  NrCgiList nr_cgi_list = 15 [(C) = {format: LV}];
+  Octets6 mbs_start_time = 16 [(C) = {}];
+  Octets1 mbs_backoff_timer = 17 [(C) = {}];
+  MbsSecurityContainer mbs_security_container = 18 [(C) = {}];
+}
+
+message NrCgiList {
+  reserved 1;
+  repeated NrCgi nr_cgis = 2;
+}
+
+message NrCgi {
+  UInt36 nr_cell_id = 1;
+  Spare4 spare_region_1 = 2;
+  Octets3 mcc_mnc = 3;
+}
+
+message MbsSecurityContainer {
+  reserved 1;
+  repeated MbsSecurityKeysSet mbs_security_keys_sets = 2 [
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8
+  ];
+}
+
+message MbsSecurityKeysSet {
+  Spare7 spare_region_1 = 1;
+  Boolean mtk_indication = 2;
+  Octets3 key_domain_id = 3;
+  Octets4 msk_id = 4;
+  Octets16 msk = 5;
+  Octets2 mtk_id = 6 [(C) = {}];
+  Octets16 encrypted_mtk = 7 [(C) = {}];
+}
+
+message PduSessionPairId {
+  option (IE) = {
+    name: "PDU session pair ID"
+    clause: "9.11.4.32"
+    table: "9.11.4.32.1"
+    size: { single_value: 1 }
+  };
+
+  UInt8 pdu_session_pair_id = 1;  // 0..6
+}
+
+message Rsn {
+  option (IE) = {
+    name: "RSN"
+    clause: "9.11.4.33"
+    table: "9.11.4.33.1"
+    size: { single_value: 1 }
+  };
+
+  Code8.RsnValue rsn = 1;
+}
+
+message EcsAddress {
+  option (IE) = {
+    name: "ECS address"
+    clause: "9.11.4.34"
+    table: "9.11.4.34.1"
+    size: { range: { min: 5 max: 65535 } }
+  };
+
+  Code4.EcsSpatialValidityConditionType type_of_spatial_validity_condition = 1;
+  Code4.EcsAddressType type_of_ecs_address = 2;
+  oneof ecs_address {
+    EcsIpv4Address ipv4_address = 3;
+    EcsIpv6Address ipv6_address = 4;
+    bytes fqdn_address = 5 [(M) = {format: LV}];
+    EcsUnspecifiedAddressInformation unspecified_address_information = 6;
+  }
+  bytes geographical_validity_contents = 7 [(C) = {format: LV_E}];
+  EcsTrackingAreaValidityContents tracking_area_validity_contents = 8 [(C) = {format: LV_E}];
+  EcsCountryWideValidityContents country_wide_validity_contents = 9 [(C) = {format: LV_E}];
+  EcsInformationIndicators information_indicators = 10 [(C) = {}];
+  EcsAuthenticationMethods ecs_authentication_methods = 11 [(C) = {}];
+  EcsSupportedPlmnsInformationList ecs_supported_plmns_information_list = 12 [(C) = {}];
+}
+
+message EcsIpv4Address {
+  Octets4 ipv4_address = 1;
+}
+
+message EcsIpv6Address {
+  Octets16 ipv6_address = 1;
+}
+
+message EcsUnspecifiedAddressInformation {
+  bytes upper_layer_information = 1;
+}
+
+message EcsTrackingAreaValidityContents {
+  reserved 1;
+  repeated EcsTai tracking_areas = 2;
+}
+
+message EcsCountryWideValidityContents {
+  reserved 1;
+  repeated EcsMcc mccs = 2;
+}
+
+message EcsTai {
+  Octets3 plmn = 1;
+  UInt24 tac = 2;
+}
+
+message EcsMcc {
+  Digit mcc_digit_2 = 1;
+  Digit mcc_digit_1 = 2;
+  Ones4 spare_region_1 = 3;
+  UInt4 mcc_digit_3 = 4;
+}
+
+message EcsInformationIndicators {
+  Spare6 spare_region_1 = 1;
+  Boolean ecs_supported_plmns_information_list_indicator = 2;
+  Boolean ecs_authentication_methods_indicator = 3;
+}
+
+message EcsAuthenticationMethods {
+  Spare5 spare_region_1 = 1;
+  Boolean tls_with_gba_indicator = 2;
+  Boolean tls_with_akma_indicator = 3;
+  Boolean tls_client_server_certificate_indicator = 4;
+}
+
+message EcsSupportedPlmnsInformationList {
+  reserved 1;
+  repeated EcsSupportedPlmnInformation supported_plmn_information = 2 [
+    (codec.FRAME).PREFIX_BITS = 24
+  ];
+}
+
+message EcsSupportedPlmnInformation {
+  Length24 length_of_supported_plmn_information_contents = 1;
+  Octets3 plmn_identity = 2;
+  repeated bytes ecsp_information = 3 [(M).format = LV_E];
+}
+
+message N3qai {
+  option (IE) = {
+    name: "N3QAI"
+    clause: "9.11.4.36"
+    table: "9.11.4.36.1"
+    size: { range: { min: 6 max: 65535 } }
+  };
+
+  repeated N3qaiEntry n3qai_entries = 1;
+}
+
+message N3qaiEntry {
+  reserved 1;
+  repeated N3qaiQosFlowIdentifier qfis = 2 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
+  reserved 3;
+  repeated N3qaiParameter parameters = 4 [(codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8];
+}
+
+message N3qaiQosFlowIdentifier {
+  UInt8 qos_flow_identifier = 1;  // 1..63
+}
+
+message N3qaiParameter {
+  Code8.N3qaiParameterIdentifier identifier = 1;
+  Length8 length_of_parameter_contents = 2;
+  oneof contents {
+    FiveQi five_qi = 3;
+    QosFlowBitRate gfbr_uplink = 4;
+    QosFlowBitRate gfbr_downlink = 5;
+    QosFlowBitRate mfbr_uplink = 6;
+    QosFlowBitRate mfbr_downlink = 7;
+    AveragingWindow averaging_window = 8;
+    N3qaiDelegatedParameterContents resource_type = 9;
+    N3qaiDelegatedParameterContents priority_level = 10;
+    N3qaiDelegatedParameterContents packet_delay_budget = 11;
+    N3qaiDelegatedParameterContents packet_error_rate = 12;
+    N3qaiDelegatedParameterContents maximum_data_burst_volume = 13;
+    N3qaiDelegatedParameterContents maximum_packet_loss_rate_downlink = 14;
+    N3qaiDelegatedParameterContents maximum_packet_loss_rate_uplink = 15;
+    N3qaiArpParameter arp = 16;
+    N3qaiPeriodicityParameter periodicity = 17;
+    UnknownN3qaiParameterContents unknown_parameter = 18;
+  }
+}
+
+message N3qaiDelegatedParameterContents {
+  bytes parameter_contents = 1;
+}
+
+message N3qaiArpParameter {
+  UInt8 arp = 1;  // 1..15
+}
+
+message N3qaiPeriodicityParameter {
+  bytes periodicity_value = 1;
+}
+
+message UnknownN3qaiParameterContents {
+  bytes parameter_contents = 1;
+}
+
+message ProtocolDescription {
+  option (IE) = {
+    name: "Protocol description"
+    clause: "9.11.4.39"
+    table: "9.11.4.39.1"
+    size: { range: { min: 3 max: 65535 } }
+  };
+
+  repeated ProtocolDescriptionEntry entries = 1 [(M).format = LV_E];
+}
+
+message ProtocolDescriptionEntry {
+  reserved 1;
+  UInt8 qos_rule_identifier = 2;
+  ProtocolDescriptionFlags flags = 3 [(C) = {}];
+  RtpHeaderExtensionInformation rtp_header_extension_information = 4 [(C) = {}];
+  RtpPayloadInformationList rtp_payload_information_list = 5 [(C) = {format: LV_E}];
+}
+
+message ProtocolDescriptionFlags {
+  Spare2 spare_region_1 = 1;
+  Boolean rtp_payload_information_list_presence_indicator = 2;
+  Boolean rtp_header_extension_information_presence_indicator = 3;
+  Code4.ProtocolDescriptionTransportProtocol transport_protocol = 4;
+}
+
+message RtpHeaderExtensionInformation {
+  Code8.RtpHeaderExtensionType rtp_header_extension_type = 1;
+  PositiveUInt8 rtp_header_extension_id = 2;
+}
+
+message RtpPayloadInformationList {
+  reserved 1;
+  repeated RtpPayloadInformation rtp_payload_information = 2;
+}
+
+message RtpPayloadInformation {
+  Code8.RtpPayloadFormat rtp_payload_format = 1;
+  reserved 2;
+  repeated RtpPayloadType rtp_payload_types = 3 [
+    (codec.SEQUENCE_OF).COUNT.PREFIX_BITS = 8
+  ];
+}
+
+message RtpPayloadType {
+  UInt8 rtp_payload_type = 1;  // 0..127
+}
+
+message EcnMarkingForL4sIndication {
+  option (IE) = {
+    name: "ECN marking for L4S indication"
+    clause: "9.11.4.40"
+    table: "9.11.4.40.1"
+    size: { range: { min: 0 max: 255 } }
+  };
+
+  repeated EcnMarkingForL4sIndicationEntry entries = 1;
+}
+
+message EcnMarkingForL4sIndicationEntry {
+  UInt8 qos_rule_identifier = 1;
+}
+
+message UnknownInformationElement {
+  UInt32 iei = 1;
+  UInt32 iei_width_bits = 2;
+  Code8.NasIeFormat format = 3;
+  UInt32 length = 4;
+  bytes value = 5;
+  UInt32 value_bit_offset = 6;
+  UInt32 wire_position = 7;
+}
+
+message UnknownInformationElements {
+  repeated UnknownInformationElement elements = 1;
+}
+
+// Embedded frames use the same prefix types as other products.
+
+message WideTLVEpcoSupportIndicator {
+  Selector16 tag = 1;
+  reserved 2;
+  EpcoSupportIndicator value = 3 [(M) = {format: LV}];
+}
+
+message WideTLVOctets4 {
+  Selector16 tag = 1;
+  reserved 2;
+  Octets4 value = 3 [(M) = {format: LV}];
+}
+
+message WideTLVERequestedQosRules {
+  Selector16 tag = 1;
+  reserved 2;
+  RequestedQosRules value = 3 [(M) = {format: LV_E}];
+}
+
+message WideTLVERequestedQosFlowDescriptions {
+  Selector16 tag = 1;
+  reserved 2;
+  RequestedQosFlowDescriptions value = 3 [(M) = {format: LV_E}];
+}
+
+message WideTLVEBytes {
+  Selector16 tag = 1;
+  reserved 2;
+  bytes value = 3 [(M) = {format: LV_E}];
+}
+
+message WideTLVEServiceLevelAaContainer {
+  Selector16 tag = 1;
+  reserved 2;
+  ServiceLevelAaContainer value = 3 [(M) = {format: LV_E}];
+}
+
+message Constraint {
+  message Components {
+    oneof type {
+      Snssai slice = 1;
+      FiveGsMobileIdentity identity = 2;
+      SorTransparentContainer sor = 3;
+      PduAddress address = 4;
+    }
+  }
+  message WithComponents {
+    Components present = 1;
+    Components absent = 2;
+  }
+  message RequestContent {
+    UInt8 code = 1 [(CONSTRAINT) = { value: { single_value: 1 } }];
+    bytes remainder = 2;
+  }
+  ElementSet size = 1;
+  ElementSet value = 2;
+  repeated WithComponents with_components = 3;
+  RequestContent containing = 4;
+  SequenceOf sequence_of = 5;
+  reserved 6;
+}
+
+extend google.protobuf.FieldOptions { Constraint CONSTRAINT = 53301; }
+extend google.protobuf.MessageOptions { Constraint TYPE_CONSTRAINT = 53302; }
