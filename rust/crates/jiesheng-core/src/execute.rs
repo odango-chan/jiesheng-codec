@@ -2765,15 +2765,7 @@ fn select_entry_for_encode<'p>(
     let mut selected = None;
     for row in &spec.rows {
         if row.entry == Some(entry) {
-            if selected.is_some() {
-                return Err(entry_error(
-                    plan,
-                    Code::InvalidStructuredValue,
-                    Some(BitOffset(0)),
-                    limits,
-                ));
-            }
-            selected = Some(row);
+            selected.get_or_insert(row);
         }
     }
     let Some(row) = selected else {
@@ -2849,7 +2841,17 @@ fn check_entry_forward(
             (key << width) | value
         };
     }
-    if (key & row.mask) != row.case {
+    let matched_alias = spec.rows.iter().any(|candidate| {
+        candidate.entry == row.entry
+            && candidate.node.is_some()
+            && !candidate.receive_only
+            && !candidate.unsupported
+            && !candidate.denied
+            && candidate.frame_prefix_bits == row.frame_prefix_bits
+            && (candidate.otherwise
+                || (!candidate.otherwise && (key & candidate.mask) == candidate.case))
+    });
+    if !matched_alias {
         return Err(entry_error(
             plan,
             Code::InvalidStructuredValue,

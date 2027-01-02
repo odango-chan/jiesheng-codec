@@ -92,6 +92,7 @@ pub struct PlanEntryDispatchRow {
     pub receive_only: bool,
     pub unsupported: bool,
     pub denied: bool,
+    pub frame_prefix_bits: Option<u64>,
     pub entry: Option<MessageId>,
     pub full_name: String,
     pub node: Option<NodeId>,
@@ -11042,18 +11043,21 @@ fn dynamic_entry_dispatch(
         }
     }
     let mut saw_entry = false;
-    let mut seen_entries = BTreeMap::new();
+    let mut seen_entries: BTreeMap<String, (Option<u64>, bool)> = BTreeMap::new();
     for row in &table.rows {
         let Some(entry) = &row.entry else {
             continue;
         };
         saw_entry = true;
-        if seen_entries.insert(entry.clone(), ()).is_some() {
+        let signature = (row.frame_prefix_bits, row.receive_only);
+        if let Some(previous) = seen_entries.insert(entry.clone(), signature)
+            && previous != signature
+        {
             return Err(plan_error(
                 artifact,
                 budget,
                 Phase::Lower,
-                Code::AmbiguousReference,
+                Code::ContradictoryOption,
                 format!("profile.DISPATCH.ENTRY[{entry}]"),
             ));
         }
@@ -11925,6 +11929,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                     receive_only: row.receive_only,
                     unsupported: row.unsupported,
                     denied: row.denied,
+                    frame_prefix_bits: row.frame_prefix_bits,
                     entry: row.entry,
                     full_name: row.full_name.clone(),
                     node,

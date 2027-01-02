@@ -26508,3 +26508,100 @@ fn packet_post_reservation_four_cuts_verify_atomic_emission() {
         .join()
         .unwrap();
 }
+
+#[test]
+fn c11_peek_dispatch_inverse_aliases_share_entry_and_forward_check() {
+    let source = r#"syntax = "proto3";
+package pddalias;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  DISPATCH: { TABLE: "entries" KEY: { PEEK: { OFFSET: 0 WIDTH: 8 } } }
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 ENTRY: ".pddalias.A" }
+    ROW: { ID: "a_alias" KEY: 2 ENTRY: ".pddalias.A" }
+    ROW: { ID: "b" KEY: 3 ENTRY: ".pddalias.B" }
+  }
+};
+message A {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8];
+}
+message B {
+  option (codec.SEQUENCE) = true;
+  uint32 kind = 1 [(codec.BITS) = 8];
+  uint32 value = 2 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let a = plan.contract.message("pddalias.A").unwrap();
+    let b = plan.contract.message("pddalias.B").unwrap();
+    let (a_kind, a_value) = (a.fields[0].id, a.fields[1].id);
+    let (b_kind, b_value) = (b.fields[0].id, b.fields[1].id);
+    let limits = roomy_call(bytes.len());
+
+    for (wire, message, kind, value) in [
+        ([0x01, 0xAA], a, 1, 0xAA),
+        ([0x02, 0xBB], a, 2, 0xBB),
+        ([0x03, 0xCC], b, 3, 0xCC),
+    ] {
+        let decoded = decode_plan(&plan, &wire, limits).unwrap();
+        let Value::Message { message_id, fields } = &decoded.value else {
+            panic!("message expected");
+        };
+        assert_eq!(*message_id, message.id);
+        let (kind_field, value_field) = if message.id == a.id {
+            (a_kind, a_value)
+        } else {
+            (b_kind, b_value)
+        };
+        assert_eq!(
+            fields.get(kind_field),
+            Some(&Presence::Present(Value::uint(8, kind).unwrap()))
+        );
+        assert_eq!(
+            fields.get(value_field),
+            Some(&Presence::Present(Value::uint(8, value).unwrap()))
+        );
+    }
+
+    for (message, kind_field, value_field, wire) in [
+        (a, a_kind, a_value, vec![0x01, 0xAA]),
+        (a, a_kind, a_value, vec![0x02, 0xBB]),
+        (b, b_kind, b_value, vec![0x03, 0xCC]),
+    ] {
+        let mut input = EncodeInput::new();
+        input.insert(kind_field, Value::uint(8, u64::from(wire[0])).unwrap());
+        input.insert(value_field, Value::uint(8, u64::from(wire[1])).unwrap());
+        input.set_entry(message.id);
+        let encoded = encode_plan(&plan, &input, limits).unwrap();
+        assert_eq!(encoded.bytes, wire);
+    }
+
+    let mut wrong_alias_key = EncodeInput::new();
+    wrong_alias_key.insert(a_kind, Value::uint(8, 4).unwrap());
+    wrong_alias_key.insert(a_value, Value::uint(8, 0xAA).unwrap());
+    wrong_alias_key.set_entry(a.id);
+    let error = encode_plan(&plan, &wrong_alias_key, limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidStructuredValue);
+    assert_eq!(error.path, "profile.DISPATCH.ENTRY");
+
+    let incompatible = source.replace(
+        r#"ROW: { ID: "a_alias" KEY: 2 ENTRY: ".pddalias.A" }"#,
+        r#"ROW: { ID: "a_alias" KEY: 2 ENTRY: ".pddalias.A" FRAME: { PREFIX_BITS: 8 } }"#,
+    );
+    assert_ne!(incompatible, source);
+    let incompatible_bytes = compile_authoring(&incompatible);
+    let error = PlanStore::default()
+        .load(
+            "dispatch-incompatible-alias.pb",
+            &incompatible_bytes,
+            roomy_limits(incompatible_bytes.len()),
+            DescriptorLimits::default(),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
+    assert_eq!(error.path, "profile.DISPATCH.ENTRY[.pddalias.A]");
+}
