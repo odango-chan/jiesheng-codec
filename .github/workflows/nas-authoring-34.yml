@@ -30,11 +30,11 @@ jobs:
               'extended protocol discriminator', 'plain 5gs nas message', 'security protected 5gs nas message',
               'spare half octet', 'IMEISV request', 'Non-3GPP NW provided policies', 'Release assistance indication',
               'Length of ECS supported PLMNs information list contents','Length of supported PLMN information contents',
-              'Length of TMGI contents','Number of optional IEs', 'Number of IPv4 port ranges',
+              'Length of TMGI','TMGI','Number of optional IEs', 'Number of IPv4 port ranges',
               'Number of packet filters', 'rule operation code', 'Length of QoS rule',
-              'Length of CAG-ID list','Length of S-NSSAI list', 'Length of ECSP identifier contents'],
+              'Length of CAG','CAG-ID list','Length of S-NSSAI list', 'Length of ECSP identifier contents'],
             '124000_124099/124007/19.05.00_60/ts_124007v190500p': [
-              'Type 1 information element','Type 6 information element','comprehension required'],
+              'Type 1 IE','Type 6 IE','half octet','comprehension required'],
             '124000_124099/124008/19.05.00_60/ts_124008v190500p': [
               'Table 10.5.154','Container identifier','Length of container identifier contents'],
           }
@@ -43,6 +43,8 @@ jobs:
               subprocess.run(['curl','--proto','=https','--retry','2','--max-time','85','-fsSL',url,'-o','source.pdf'],check=True)
               digest = hashlib.sha256(pathlib.Path('source.pdf').read_bytes()).hexdigest()
               print(url,digest)
+              if '124007' in path: assert digest=='708502ece5dc2233593f1bcf253e458c9c86b63bf02f561a88083018981ba3dd'
+              if '124008' in path: assert digest=='2bb9cc2a0292561771223812b39ed3a2b88adfa0e60de52acab7d9ae8cb1060e'
               if '124501' in path:
                   assert digest=='7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a'
               raw=subprocess.check_output(['pdftotext','-layout','source.pdf','-'],text=True)
@@ -53,6 +55,18 @@ jobs:
               for t in terms:
                   hits=[(p,l) for p,l,s in lines if norm(t) in s]
                   print('Evidence',t,len(hits),[str(p)+' '+l[:108] for p,l in (hits[:1]+hits[-2:])])
+              questions={
+                  '124501':[(864,868,'spare half octet|message type|security header type|protocol discriminator'),
+                            (940,965,'type 1 (information element|IE)|request IEI|assistance indication IEI|provided policies IEI'),
+                            (1020,1022,'length of|LCI|CAILI'),(1103,1103,'octet .?[pqr]|length of'),
+                            (1000,1130,'length.*TMGI|TMGI.*octet')],
+                  '124007':[(1,300,'type 1 IE|type 6 IE|half octet.*(IEI|identifier)')],
+                  '124008':[(655,660,'container identifier.*octet|octet.*container identifier|2 octets|two octets')]}
+              for key, ranges in questions.items():
+                  if key not in url: continue
+                  for start,stop,pat in ranges:
+                      found=[(p,l[:100]) for p,l,_ in lines if start<=p<=stop and re.search(pat,l,re.I)]
+                      print('Fig',start,len(found),found[:18])
               assert len(pages)>100
           PY
   admission-control:
@@ -120,6 +134,14 @@ jobs:
           unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
           echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
           python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile the complete convergence preview independently
+        run: |
+          d="$GITHUB_WORKSPACE/out-pb/twelve/scoped"
+          mkdir -p "$d/bindings"
+          cp -R "$TESTS/preview-converged/." "$d/"
+          cd "$d"
+          protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+          PYTHONPATH=bindings python -B -c 'import nas_pb2,nas_ies_pb2; from core import options_pb2 as c; assert c.Count().PREFIX_BITS == 8'
       - name: Check document links and engineering examples
         run: python3 tools/check_docs.py
       - name: Compile the five authored PB files in isolation

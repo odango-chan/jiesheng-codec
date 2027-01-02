@@ -1,0 +1,28 @@
+edition = "2023";
+package codec;
+import "google/protobuf/descriptor.proto";
+import "nas_options.proto";
+
+// Only the bindings exercised by this NAS preview. Same extension numbers.
+// An absent COUNT emits no count. An explicit COUNT {} owns eight bits.
+message Count {
+  uint32 PREFIX_BITS = 1 [default = 8];
+}
+
+message SizeConstraint {
+  nas.study.ValueRange range = 2;
+}
+
+message SequenceOfOptions {
+  SizeConstraint size = 1;
+  Count COUNT = 2;
+  nas.study.NasIeFormat format = 10;
+  uint32 iei = 11;
+}
+
+message Frame { uint32 PREFIX_BITS = 2; }
+
+extend google.protobuf.FieldOptions {
+  SequenceOfOptions SEQUENCE_OF = 51007;
+  Frame FRAME = 51013;
+}
