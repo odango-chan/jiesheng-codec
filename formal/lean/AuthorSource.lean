@@ -2051,3 +2051,15 @@ theorem assemblyDelegated_of_parts (s : Authoring) (delegates : List DelegateDec
       obtain ⟨b,hb⟩ := hfields f hf
       exact ⟨b, by rw [field_toInputDelegates]; exact hb⟩)
   exact ⟨⟨entry,hentry,enums,henums,messages,hmessages,slots,hslots⟩,rfl⟩
+
+theorem delegate_items_formed_of_resolved (n : Nat) (x : DelegateDecl)
+    (d : NativeFields.SiteInfo) (ys : List Expressions.Child)
+    (p : FrameRules.Parameters) (cs : List DelegateRules.Contract)
+    (c : DelegateRules.Contract)
+    (hresolve : DelegateRules.resolve cs x.use = some c)
+    (htree : x.frameTree = .node ys)
+    (hload : FrameRules.load d.here (n+1) ys = some p) :
+    OptionTrees.Formed (n+1) (delegateAtomItem x) ∧
+    OptionTrees.Formed (n+1) (frameAtomItem x) :=
+  delegate_items_formed_of_data n x (resolve_name_nonempty hresolve)
+    (frameTree_typed_of_load d (n+1) x ys p htree hload)
