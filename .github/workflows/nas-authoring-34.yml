@@ -12,57 +12,6 @@ on:
 permissions:
   contents: read
 jobs:
-  protocol-evidence:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
-    strategy:
-      fail-fast: false
-      matrix:
-        topic: [follow49]
-    steps:
-      - name: Locate applicable NAS clauses in the pinned ETSI publications
-        env:
-          TOPIC: ${{ matrix.topic }}
-        run: |
-          curl --proto '=https' -fsSL --retry 3 --max-time 85 'https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf' -o nas.pdf
-          echo "7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a  nas.pdf" | sha256sum -c -
-          if ! command -v pdftotext; then
-            sudo apt-get update -qq
-            sudo apt-get install -y poppler-utils
-          fi
-          pdftotext -layout nas.pdf nas.txt
-          if [ "$TOPIC" = handling ]; then
-            curl --proto '=https' -fsSL --retry 3 --max-time 85 https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf -o fmt.pdf
-            echo "708502ece5dc2233593f1bcf253e458c9c86b63bf02f561a88083018981ba3dd  fmt.pdf" | sha256sum -c -
-            pdftotext -layout fmt.pdf fmt.txt
-          fi
-          python - <<'PY'
-          import os,re
-          topic=os.environ['TOPIC']
-          def show(src,first,last,pattern,pre,post):
-              for page,data in enumerate(open(src+'.txt').read().split('\f'),1):
-                  if not first<=page<=last: continue
-                  lines=[' '.join(s.split()) for s in data.splitlines() if s.strip()]
-                  ids=set()
-                  for j,s in enumerate(lines):
-                      if re.search(pattern,s,re.I):
-                          ids.update(range(max(j-pre,0),min(j+post+1,len(lines))))
-                  for j in sorted(ids):
-                      print(src,page,j,lines[j])
-          import subprocess as sp,hashlib
-          def extract(key,url,sha):
-              data=sp.check_output(['curl','--proto','=https','--proto-redir','=https','-fsSL','--retry','2','--max-time','75',url])
-              assert hashlib.sha256(data).hexdigest()==sha
-              open(key+'.pdf','wb').write(data)
-              sp.run(['pdftotext','-layout',key+'.pdf',key+'.txt'],check=True)
-          extract('tt','https://www.etsi.org/deliver/etsi_ts/124500_124599/124539/19.03.00_60/ts_124539v190300p.pdf','e727e7495182e466c51e028709b0d3165fb42c63dac8bd9ece93855135bac54c')
-          extract('fmt','https://www.etsi.org/deliver/etsi_ts/124000_124099/124007/19.05.00_60/ts_124007v190500p.pdf','708502ece5dc2233593f1bcf253e458c9c86b63bf02f561a88083018981ba3dd')
-          show('tt',8,62,r'PDU SESSION ESTABLISHMENT|PORT MANAGEMENT CAPABILITY message|port management capability (?:is|information element is)|M (?:TLV|LV|V) |8\.6\.1',1,3)
-          show('fmt',105,122,r'length.*(?:IEI|type 6|octets.*including)|type 6 .*length|(?:one|two) octet.*length indicator|LV-E',1,2)
-          show('nas',861,870,r'length.*(?:IEI|minimum|maximum|octet|including)|format and coding|9\.11\.1',1,2)
-          show('nas',130,770,r'(?:set.*?5GS mobile identity|(?:SUCI|5G-GUTI).*?(?:5GS mobile identity|DEREGISTRATION REQUEST)|(?:shall|may) include (?:the |its )?(?:SUCI|5G-GUTI|IMEI|PEI) in the (?:REGISTRATION|DEREGISTRATION) REQUEST|(?:DS-TT|MANAGEMENT CAPABILITY).*?(?:PDU SESSION ESTABLISHMENT|information container)|(?:PORT MANAGEMENT|DS-TT).*?(?:containing|CAPABILITY)|(?:no |without )LADN.*information|empty LADN|octets or less)',0,2)
-          show('nas',788,843,r'(?:LADN information|LP-WUSPS assistance information|Access technology utilization control|Port management information container|5GS mobile identity)$',0,4)
-          PY
   admission-control:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -246,6 +195,15 @@ jobs:
         with:
           name: nas-receive-review
           path: out-pb/trials/nas-receive/
+          if-no-files-found: error
+      - name: Compare structural and complete list bounds across all 49 uses
+        run: |
+          export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
+          python -B "$TESTS/bounds_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-bounds-review
+          path: out-pb/trials/bounds/
           if-no-files-found: error
       - name: Check documented examples in an isolated environment
         run: |

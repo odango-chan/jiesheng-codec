@@ -40,7 +40,7 @@ def wrap(f,v):
         raise AssertionError('accepted truncation')
     return raw.hex()
 
-def list_read(f,v):
+def list_read(f,v,cap=...):
     # Restricted to a single repeated product of Length8 and a fixed-width product IE.
     items,=f.message_type.fields
     length,body=items.message_type.fields
@@ -48,7 +48,7 @@ def list_read(f,v):
     a=attribute(f)
     pos=0
     kept=[]
-    limit=a.receive_keep_items if a.HasField('receive_keep_items') else None
+    limit=(a.receive_keep_items if a.HasField('receive_keep_items') else None) if cap is ... else cap
     while pos<len(v):
         if limit is not None and len(kept)==limit:
             break
