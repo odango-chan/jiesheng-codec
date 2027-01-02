@@ -4775,6 +4775,14 @@ fn decode_node<'p, 'root>(
                 if call.cursor_pos().0 <= item_start.0 {
                     return Err(fail(call, &site, Code::InvalidLength, Some(item_start)));
                 }
+                if items.try_reserve(1).is_err() {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(item_start),
+                    ));
+                }
                 items.push(Value::Message {
                     message_id: *message,
                     fields: local,
@@ -5109,11 +5117,27 @@ fn decode_node<'p, 'root>(
                             Some(item_start),
                         ));
                     }
+                    if items.try_reserve(1).is_err() {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InternalInvariantViolation,
+                            Some(item_start),
+                        ));
+                    }
                     items.push(Value::Message {
                         message_id: *message,
                         fields: delegate_fields.clone(),
                     });
                 } else {
+                    if items.try_reserve(1).is_err() {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InternalInvariantViolation,
+                            Some(item_start),
+                        ));
+                    }
                     items.push(Value::Message {
                         message_id: *message,
                         fields: local,
@@ -5253,6 +5277,22 @@ fn decode_node<'p, 'root>(
                                 Some(item_start),
                             )
                         })?;
+                        if items.try_reserve(1).is_err() {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InternalInvariantViolation,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                        if items.try_reserve(1).is_err() {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InternalInvariantViolation,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
                         items.push(value);
                     }
                 }
@@ -5290,6 +5330,22 @@ fn decode_node<'p, 'root>(
                                 Some(item_start),
                             )
                         })?;
+                        if items.try_reserve(1).is_err() {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InternalInvariantViolation,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                        if items.try_reserve(1).is_err() {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InternalInvariantViolation,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
                         items.push(value);
                     }
                 }
@@ -5364,6 +5420,22 @@ fn decode_node<'p, 'root>(
                                 Some(item_start),
                             )
                         })?;
+                        if items.try_reserve(1).is_err() {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InternalInvariantViolation,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                        if items.try_reserve(1).is_err() {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InternalInvariantViolation,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
                         items.push(value);
                     }
                 }
@@ -5435,6 +5507,14 @@ fn decode_node<'p, 'root>(
                             Some(item_start),
                         )
                     })?;
+                    if items.try_reserve(1).is_err() {
+                        return Err(fail(
+                            call,
+                            &site,
+                            Code::InternalInvariantViolation,
+                            Some(call.cursor_pos()),
+                        ));
+                    }
                     items.push(value);
                 },
                 RepeatTermination::End => {
@@ -5492,6 +5572,22 @@ fn decode_node<'p, 'root>(
                                 Some(item_start),
                             )
                         })?;
+                        if items.try_reserve(1).is_err() {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InternalInvariantViolation,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
+                        if items.try_reserve(1).is_err() {
+                            return Err(fail(
+                                call,
+                                &site,
+                                Code::InternalInvariantViolation,
+                                Some(call.cursor_pos()),
+                            ));
+                        }
                         items.push(value);
                     }
                 }
