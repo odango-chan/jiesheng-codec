@@ -124,6 +124,7 @@ pub enum PlanNode {
         delegate: String,
         value_type: DelegateValueType,
         input_bits: u64,
+        constraint: Option<ScalarConstraint>,
     },
     LengthMessageCall {
         message: crate::value::MessageId,
@@ -2452,6 +2453,7 @@ fn lower_message_call(
                     format!("{}.FRAME.FIXED", contract_field.full_name),
                 )
             })?,
+            constraint: None,
         });
     }
     let child_source = find_message(contract, &child.full_name).ok_or_else(|| {
@@ -4147,6 +4149,7 @@ fn lower_table_arm(
                         delegate,
                         value_type,
                         input_bits,
+                        constraint: None,
                     }),
                     plan_node: None,
                 })
@@ -4352,6 +4355,7 @@ fn lower_table_arm(
                         delegate,
                         value_type: DelegateValueType::Bytes { length },
                         input_bits,
+                        constraint: None,
                     }),
                     plan_node: None,
                 })
@@ -4378,8 +4382,7 @@ fn lower_table_arm(
     if let Some(delegate) =
         delegate_option_name(artifact, budget, source, &contract_field.full_name)?
     {
-        if spec.constraint.is_some()
-            || spec.byte_order != ByteOrder::Big
+        if spec.byte_order != ByteOrder::Big
             || spec.bit_order != BitOrder::MsbFirst
             || spec.width == 0
             || spec.width % 8 != 0
@@ -4409,6 +4412,7 @@ fn lower_table_arm(
                     width: spec.width,
                 },
                 input_bits: spec.width,
+                constraint: spec.constraint.clone(),
             }),
             plan_node: None,
         });
@@ -8071,6 +8075,7 @@ fn lower_repeated_message(
                     delegate,
                     value_type,
                     input_bits,
+                    constraint: None,
                 }),
             })))
         }
@@ -9627,6 +9632,7 @@ fn lower_sequence(
                                 delegate: name,
                                 value_type: DelegateValueType::Bytes { length },
                                 input_bits,
+                                constraint: None,
                             }
                         }
                         OctetLowering::RowBounded(_) => {
@@ -9708,7 +9714,6 @@ fn lower_sequence(
                 delegate_option_name(artifact, budget, source_field, &contract_field.full_name)?
             {
                 if group_bits.is_some()
-                    || spec.constraint.is_some()
                     || spec.at_bit.is_some()
                     || spec.byte_order != ByteOrder::Big
                     || spec.bit_order != BitOrder::MsbFirst
@@ -9738,6 +9743,7 @@ fn lower_sequence(
                             width: spec.width,
                         },
                         input_bits: spec.width,
+                        constraint: spec.constraint.clone(),
                     }),
                     field: contract_field.id,
                     body_fields: vec![contract_field.id],
@@ -10186,6 +10192,7 @@ fn lower_sequence(
                         delegate: name,
                         value_type: DelegateValueType::Bytes { length },
                         input_bits,
+                        constraint: None,
                     });
                 }
                 OctetLowering::RowBounded(_) => {
@@ -10214,7 +10221,6 @@ fn lower_sequence(
         {
             if group.is_some()
                 || group_bits.is_some()
-                || spec.constraint.is_some()
                 || spec.at_bit.is_some()
                 || spec.byte_order != ByteOrder::Big
                 || spec.bit_order != BitOrder::MsbFirst
@@ -10243,6 +10249,7 @@ fn lower_sequence(
                     width: spec.width,
                 },
                 input_bits: spec.width,
+                constraint: spec.constraint.clone(),
             });
             field_index += 1;
             continue;
@@ -11799,6 +11806,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             delegate,
             value_type,
             input_bits,
+            constraint,
         } => {
             let id = NodeId(nodes.len() as u32);
             nodes.push(PlanNode::Delegate {
@@ -11807,6 +11815,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 delegate: delegate.clone(),
                 value_type: *value_type,
                 input_bits: *input_bits,
+                constraint: constraint.clone(),
             });
             id
         }

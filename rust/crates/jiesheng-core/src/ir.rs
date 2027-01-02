@@ -520,6 +520,7 @@ pub enum CheckedNode {
         delegate: String,
         value_type: DelegateValueType,
         input_bits: u64,
+        constraint: Option<ScalarConstraint>,
     },
     LengthMessageCall {
         message: MessageId,

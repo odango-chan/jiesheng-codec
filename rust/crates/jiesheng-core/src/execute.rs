@@ -2668,8 +2668,12 @@ fn check_entry_forward(
     Ok(())
 }
 
-fn delegate_value_matches(value_type: DelegateValueType, value: &Value) -> bool {
-    match value_type {
+fn delegate_value_matches(
+    value_type: DelegateValueType,
+    value: &Value,
+    constraint: Option<&ScalarConstraint>,
+) -> bool {
+    let type_matches = match value_type {
         DelegateValueType::Message(message) => matches!(
             value,
             Value::Message {
@@ -2699,7 +2703,22 @@ fn delegate_value_matches(value_type: DelegateValueType, value: &Value) -> bool 
             ),
             _ => false,
         },
-    }
+    };
+    type_matches
+        && match constraint {
+            None => true,
+            Some(ScalarConstraint::Unsigned { min, max }) => matches!(
+                value,
+                Value::UInt { value, .. } if *value >= *min && *value <= *max
+            ),
+            Some(ScalarConstraint::Signed { min, max }) => matches!(
+                value,
+                Value::SInt { value, .. } if *value >= *min && *value <= *max
+            ),
+            Some(ScalarConstraint::Boolean { value: expected }) => {
+                matches!(value, Value::Bool(actual) if actual == expected)
+            }
+        }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2710,6 +2729,7 @@ fn decode_delegate_node<'p, 'root>(
     delegate: &'p str,
     value_type: DelegateValueType,
     input_bits: u64,
+    constraint: Option<&ScalarConstraint>,
     call: &mut CallState<'root, 'p>,
     frame: &mut Frame<'root>,
     event: &mut u64,
@@ -2797,7 +2817,7 @@ fn decode_delegate_node<'p, 'root>(
                     Some(start),
                 ));
             }
-            if !delegate_value_matches(value_type, &value) {
+            if !delegate_value_matches(value_type, &value, constraint) {
                 return Err(fail(
                     call,
                     &site,
@@ -2834,6 +2854,7 @@ fn encode_delegate_node<'p, 'root>(
     delegate: &'p str,
     value_type: DelegateValueType,
     input_bits: u64,
+    constraint: Option<&ScalarConstraint>,
     call: &mut CallState<'root, 'p>,
     frame: &mut Frame<'root>,
     event: &mut u64,
@@ -2858,7 +2879,7 @@ fn encode_delegate_node<'p, 'root>(
             Some(BitOffset(*offset)),
         ));
     };
-    if !delegate_value_matches(value_type, value) {
+    if !delegate_value_matches(value_type, value, constraint) {
         return Err(fail(
             call,
             &site,
@@ -4880,6 +4901,7 @@ fn decode_node<'p, 'root>(
             delegate,
             value_type,
             input_bits,
+            constraint,
         } => decode_delegate_node(
             plan,
             *field,
@@ -4887,6 +4909,7 @@ fn decode_node<'p, 'root>(
             delegate,
             *value_type,
             *input_bits,
+            constraint.as_ref(),
             call,
             frame,
             event,
@@ -8354,6 +8377,7 @@ fn encode_node<'p, 'root>(
             delegate,
             value_type,
             input_bits,
+            constraint,
         } => encode_delegate_node(
             plan,
             *field,
@@ -8361,6 +8385,7 @@ fn encode_node<'p, 'root>(
             delegate,
             *value_type,
             *input_bits,
+            constraint.as_ref(),
             call,
             frame,
             event,
