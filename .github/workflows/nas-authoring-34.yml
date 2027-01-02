@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
-      - name: Check integer lengths, cardinalities and excluded SOR keys in TS 24.501 V19.6.2
+      - name: Read coded element domains and exact identifier width in TS 24.501 V19.6.2
         run: |
           set -euo pipefail
           if ! command -v pdftotext; then
@@ -30,11 +30,15 @@ jobs:
           assert hashlib.sha256(pathlib.Path('source.pdf').read_bytes()).hexdigest()=='7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a'
           pages=subprocess.check_output(['pdftotext','-layout','source.pdf','-'],text=True).split('\f')
           print(url)
-          for i in range(875,1126):
-              lines=[' '.join(l.split()) for l in pages[i-1].splitlines() if l.strip()]
+          for i in [917,969,1009,1118,1119,1120,1121,1122,1123,1124,1125,1126,1127,1128]:
+              lines=[l for l in pages[i-1].splitlines() if l.strip()]
               for j,line in enumerate(lines):
-                  if re.search(r'c0 length|length of (the )?non-3gpp device|non-3gpp device identifier length|pos.*sib.*length|length of.*pos.*sib|number of elements|number of .*minus one|additional parameters can be set|rule operation code \(octet',line,re.I):
-                      print(i,' '.join(lines[j:j+3])[:245])
+                  if i<1100 and 'Number of elements (octet' in line:
+                      print(i,' '.join(' '.join(lines[j:j+12]).split())[:490])
+                  if i==1118 and 'Length of non-3GPP device identifier' in line:
+                      for l in lines[:17]: print(i,l[:144])
+                  if i>=1119 and re.search(r'device identif|non-3gpp device id|length of .*identifier|bits 6 to 1|bits 7 to 1',line,re.I):
+                      print(i,' '.join(' '.join(lines[j:j+3]).split())[:260])
           PY
   positions:
     env:
