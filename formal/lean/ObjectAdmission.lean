@@ -1066,4 +1066,53 @@ theorem root_lookup (a : Authority) (site : Operands.Site) (n : Nat)
     compiled_lookup_of_entry a site n keys xs t ht L i p k hwithin hentry
   exact ⟨root,⟨r,e,hout,hlookup,ho,hf,he,hacc⟩⟩
 
+def mixedAuthority : Authority := ⟨.group [1,2] false,false,true⟩
+
+def mixedTableRows : List Expressions.Child :=
+  [(1,.atom (.name "Table")),
+   (2,.atom (.unsigned 3)),
+   (3,.node [(1,.atom (.name "x")),(2,.atom (.unsigned 0)),
+     (4,.atom (.unsigned 1)),(13,.atom (.unsigned 8))]),
+   (3,.node [(1,.atom (.name "y")),(2,.atom (.unsigned 1)),
+     (4,.atom (.unsigned 2)),(13,.atom (.unsigned 3))]),
+   (3,.node [(1,.atom (.name "z")),(2,.atom (.unsigned 0)),
+     (7,.atom (.code 1)),(13,.atom (.unsigned 1))])]
+
+theorem mixed_table_shape :
+    ∃ t : ObjectSets.Table,
+      ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedTableRows = some t ∧
+      t.ordered.map RowOptions.Row.id = ["z","y","x"] ∧
+      t.ordered.map (fun r => decide (RowOptions.action r = .empty)) =
+        [true,false,false] := by
+  have h : (ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedTableRows).map
+      (fun t => (t.ordered.map RowOptions.Row.id,
+        t.ordered.map (fun r => decide (RowOptions.action r = .empty)))) =
+      some (["z","y","x"],[true,false,false]) := by decide
+  cases ht : ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedTableRows with
+  | none => simp [ht] at h
+  | some t =>
+    simp [ht] at h
+    exact ⟨t,rfl,h.1,h.2⟩
+
+theorem mixed_table_obstruction :
+    ∃ t : ObjectSets.Table,
+      ObjectSets.table mixedAuthority Operands.demo 3 [[0]] mixedTableRows = some t ∧
+      ∀ (L : Lowering t.widths Unit t),
+        ¬ ∃ S : SourceView Unit,
+          LoweringExact L S ∧
+          (∀ r, r.id = "z" → (S.edge r).action = .empty 0) := by
+  obtain ⟨t,ht,hids,_⟩ := mixed_table_shape
+  refine ⟨t,ht,?_⟩
+  intro L h
+  obtain ⟨S,hExact,hzEdge⟩ := h
+  have hm : "z" ∈ t.ordered.map RowOptions.Row.id := by
+    rw [hids]
+    simp
+  obtain ⟨z,hzmem,hzid⟩ := List.mem_map.mp hm
+  have hzok := L.edgeOK z hzmem
+  have heq := lowering_exact_edge L S hExact z
+  have hact := hzEdge z hzid
+  rw [heq,hact] at hzok
+  cases hzok.1
+
 end ObjectAdmission
