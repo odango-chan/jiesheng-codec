@@ -1007,13 +1007,14 @@ theorem flatMap_eq_single {α β : Type} (xs : List α) (x : α) (f : α → Lis
         (fun y hy hyx => hzero y (List.mem_cons_of_mem _ hy) hyx)]
 
 theorem filter_flatMap_intentRequests (s : Authoring) (x : AuthorFields.Intent)
-    (hx : x ∈ s.intents) (hm : IntentsMatch s) :
+    (hx : x ∈ s.intents) (hnd : s.intents.Nodup)
+    (huniq : ∀ y ∈ s.intents, y.field.id = x.field.id → y = x) :
     s.intents.flatMap (fun y => List.filter
       (fun r => decide (r.owner = x.field.id)) (intentRequests s y)) =
       intentRequests s x := by
   have hsingle := flatMap_eq_single s.intents x
     (fun y => List.filter (fun r => decide (r.owner = x.field.id)) (intentRequests s y))
-    hm.1 hx
+    hnd hx
   have hzero : ∀ y ∈ s.intents, y ≠ x →
       List.filter (fun r => decide (r.owner = x.field.id)) (intentRequests s y) = [] := by
     intro y hy hne
@@ -1023,11 +1024,7 @@ theorem filter_flatMap_intentRequests (s : Authoring) (x : AuthorFields.Intent)
     have hid : y.field.id = x.field.id := by
       rw [← hro]
       exact of_decide_eq_true htrue
-    have hfmem : x.field ∈ fields s := hm.2.2 x hx
-    obtain ⟨z,hz,hzf,huniq⟩ := hm.2.1 x.field hfmem
-    have hzx : x = z := huniq x hx rfl
-    have hyz : y = z := huniq y hy hid
-    exact hne (hyz.trans hzx.symm)
+    exact hne (huniq y hy hid)
   rw [hsingle hzero]
   apply List.filter_eq_self.mpr
   intro r hr
@@ -1035,7 +1032,10 @@ theorem filter_flatMap_intentRequests (s : Authoring) (x : AuthorFields.Intent)
   simp
 
 theorem requests_filter_owner (s : Authoring) (x : AuthorFields.Intent)
-    (hx : x ∈ s.intents) (hm : IntentsMatch s) (hu : FieldsUnowned s) :
+    (hx : x ∈ s.intents) (hxfield : x.field ∈ fields s)
+    (hnd : s.intents.Nodup)
+    (huniq : ∀ y ∈ s.intents, y.field.id = x.field.id → y = x)
+    (hu : FieldsUnowned s) :
     (requests s).filter (fun r => decide (r.owner = x.field.id)) =
       intentRequests s x := by
   unfold requests
@@ -1044,12 +1044,11 @@ theorem requests_filter_owner (s : Authoring) (x : AuthorFields.Intent)
       (fun r => decide (r.owner = x.field.id)) = [] := by
     rw [List.filter_eq_nil_iff]
     intro r hr htrue
-    have hmem : x.field.id ∈ fieldIds s :=
-      List.mem_map.mpr ⟨x.field,hm.2.2 x hx,rfl⟩
+    have hmem : x.field.id ∈ fieldIds s := List.mem_map.mpr ⟨x.field,hxfield,rfl⟩
     have howner : r.owner = x.field.id := of_decide_eq_true htrue
     exact hu r hr (by rw [howner]; exact hmem)
   rw [hhead,List.nil_append,List.filter_flatMap]
-  exact filter_flatMap_intentRequests s x hx hm
+  exact filter_flatMap_intentRequests s x hx hnd huniq
 
 theorem syntaxItems_atomItems (s : Authoring) (owner : Nat)
     (as : List (Spellings.Atom Vocabulary.Tree)) :
@@ -1089,8 +1088,15 @@ theorem byOwner_items_exact (s : Authoring) (items : List OptionTrees.Item)
       (Spellings.printSlot
         (Types.author x.element (AuthorFields.term s.environment x))).map
           (atomItem s x.field.id) := by
+  have hxfield : x.field ∈ fields s := hm.2.2 x hx
+  have hnd : s.intents.Nodup := hm.1
+  have huniq : ∀ y ∈ s.intents, y.field.id = x.field.id → y = x := by
+    intro y hy hid
+    obtain ⟨z,hz,hzf,huniq'⟩ := hm.2.1 x.field hxfield
+    have hzx : x = z := huniq' x hx rfl
+    exact (huniq' y hy hid).trans hzx.symm
   have hfilter := binds_filter_owner hv.2.2.2.1 x.field.id
-  rw [requests_filter_owner s x hx hm hu] at hfilter
+  rw [requests_filter_owner s x hx hxfield hnd huniq hu] at hfilter
   have hb1 := (OptionGroups.binding_exact _ _ _).mp hfilter
   have hb2 := bindAll_intentRequests s x hspell
   have heq : items.filter (fun y => decide (y.key.owner = x.field.id)) =
@@ -1829,7 +1835,9 @@ theorem toAuthorDelegates_legal (s : Authoring) (delegates : List DelegateDecl)
 
 theorem byOwner_local_items_exact (s : Authoring) (delegates : List DelegateDecl)
     (items : List OptionTrees.Item) (x : AuthorFields.Intent) (hx : x ∈ s.intents)
-    (hm : IntentsMatch s) (hu : FieldsUnowned s)
+    (hxfield : x.field ∈ fields s) (hnd : s.intents.Nodup)
+    (huniq : ∀ y ∈ s.intents, y.field.id = x.field.id → y = x)
+    (hu : FieldsUnowned s)
     (hdisjDel : ∀ d ∈ delegates, d.owner ≠ x.field.id)
     (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
       s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
@@ -1845,7 +1853,7 @@ theorem byOwner_local_items_exact (s : Authoring) (delegates : List DelegateDecl
           (atomItem s x.field.id) := by
   have hfull := hv.2.2.2.1
   have hfilt := binds_filter_owner hfull x.field.id
-  have hbase := requests_filter_owner s x hx hm hu
+  have hbase := requests_filter_owner s x hx hxfield hnd huniq hu
   have hdel : (delegates.flatMap delegateRequests).filter
       (fun r => decide (r.owner = x.field.id)) = [] := by
     rw [List.filter_flatMap,List.flatMap_eq_nil_iff]
@@ -1872,7 +1880,13 @@ theorem byOwner_local_items_exact (s : Authoring) (delegates : List DelegateDecl
 
 theorem field_local_with_delegates (s : Authoring) (delegates : List DelegateDecl)
     (items : List OptionTrees.Item)
-    (hm : IntentsMatch s) (hu : FieldsUnowned s)
+    (hnd : s.intents.Nodup)
+    (huniq : ∀ x ∈ s.intents, ∀ y ∈ s.intents,
+      y.field.id = x.field.id → y = x)
+    (hcoverLocal : ∀ f ∈ fields s, s.externalUse f.id = none →
+      ∃ x ∈ s.intents, x.field = f)
+    (hintentsFields : ∀ x ∈ s.intents, x.field ∈ fields s)
+    (hu : FieldsUnowned s)
     (hdisjDel : ∀ x ∈ s.intents, ∀ d ∈ delegates, d.owner ≠ x.field.id)
     (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
       s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
@@ -1885,12 +1899,14 @@ theorem field_local_with_delegates (s : Authoring) (delegates : List DelegateDec
           [Spellings.label a])
     (hsite : ∀ x ∈ s.intents, SiteAt s x)
     (htype : ∀ x ∈ s.intents, DeclaredFromSource s items x.element)
-    (hext : ∀ x ∈ s.intents, s.externalUse x.field.id = none)
-    (f : MessageSlots.Field) (hf : f ∈ fields s) :
+    (hlocalUse : ∀ x ∈ s.intents, s.externalUse x.field.id = none)
+    (f : MessageSlots.Field) (hf : f ∈ fields s)
+    (hfext : s.externalUse f.id = none) :
     ∃ x ∈ s.intents, x.field = f ∧
       ∃ b : NativeFields.Field,
         ClosureProgram.field (toInput s) items f = some (.localBody b) := by
-  obtain ⟨x,hx,hxf,huniq⟩ := hm.2.1 f hf
+  obtain ⟨x,hx,hxf⟩ := hcoverLocal f hf hfext
+  have hxfield : x.field ∈ fields s := hintentsFields x hx
   have hlegal := hintents x hx
   have hlegalFull := hintents x hx
   obtain ⟨_,hrole,helem,huse,hpol,hArm⟩ := hlegal
@@ -1905,8 +1921,8 @@ theorem field_local_with_delegates (s : Authoring) (delegates : List DelegateDec
       (match x.field.role with | .optional _ => d.explicitPresence = true | _ => True) := by
     simpa [SiteAt,term,d,slot] using hsitex
   rcases hsite' with ⟨hdowner,hdcar,hdloc,hdhere,hdmin,hpres⟩
-  have hby := byOwner_local_items_exact s delegates items x hx hm hu (hdisjDel x hx)
-    hv (hspell x hx) hdowner
+  have hby := byOwner_local_items_exact s delegates items x hx hxfield hnd
+    (huniq x hx) hu (hdisjDel x hx) hv (hspell x hx) hdowner
   have hby' : NativeFields.byOwner (s.sites x.field.id) items =
       (Spellings.printSlot (Types.author x.element term)).map
         (atomItem s x.field.id) := by
@@ -1930,7 +1946,108 @@ theorem field_local_with_delegates (s : Authoring) (delegates : List DelegateDec
     simpa [hbel] using hdecl
   have hfieldx : ClosureProgram.field (toInput s) items x.field = some (.localBody b) :=
     (ClosureProgram.local_exact (toInput s) items x.field b).mpr
-      ⟨hfit,hext x hx,hbody,hcomp,hOK,hdeclb⟩
+      ⟨hfit,hlocalUse x hx,hbody,hcomp,hOK,hdeclb⟩
   refine ⟨x,hx,hxf,?_⟩
   rw [← hxf]
   exact ⟨b,hfieldx⟩
+
+theorem field_toInputDelegates (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item) (f : MessageSlots.Field) :
+    ClosureProgram.field (toInputDelegates s delegates) items f =
+      ClosureProgram.field (toInput s) items f := by
+  unfold ClosureProgram.field toInputDelegates toInput
+  rfl
+
+theorem fields_admitted_mixed (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item)
+    (hnd : s.intents.Nodup)
+    (huniq : ∀ x ∈ s.intents, ∀ y ∈ s.intents,
+      y.field.id = x.field.id → y = x)
+    (hintentsFields : ∀ x ∈ s.intents, x.field ∈ fields s)
+    (hcoverLocal : ∀ f ∈ fields s, s.externalUse f.id = none →
+      ∃ x ∈ s.intents, x.field = f)
+    (hu : FieldsUnowned s)
+    (hdisjDel : ∀ x ∈ s.intents, ∀ d ∈ delegates, d.owner ≠ x.field.id)
+    (hv : OptionTrees.Valid s.source.graph (ImportRanks.rank s.source.graph)
+      s.source.root s.environment.depth (requestsWithDelegates s delegates) items)
+    (hintents : ∀ x ∈ s.intents, AuthorFields.Legal s.environment x)
+    (hspell : ∀ x ∈ s.intents,
+      ∀ a ∈ Spellings.printSlot
+        (Types.author x.element (AuthorFields.term s.environment x)),
+        Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+          (s.fileOf x.field.id) (s.spellOf x.field.id (Spellings.label a)) =
+          [Spellings.label a])
+    (hsite : ∀ x ∈ s.intents, SiteAt s x)
+    (htype : ∀ x ∈ s.intents, DeclaredFromSource s items x.element)
+    (hlocalUse : ∀ x ∈ s.intents, s.externalUse x.field.id = none)
+    (hdelegateCover : ∀ f ∈ fields s, ∀ u,
+      s.externalUse f.id = some u → ∃ d ∈ delegates, d.owner = f.id ∧ d.use = u)
+    (hdelNodup : delegates.Nodup)
+    (hdelUniq : ∀ x ∈ delegates, ∀ y ∈ delegates, y.owner = x.owner → y = x)
+    (hdelField : ∀ d ∈ delegates, d.owner ∈ fieldIds s)
+    (hdelDisjLocal : ∀ d ∈ delegates, ∀ x ∈ s.intents, x.field.id ≠ d.owner)
+    (hdelSpell : ∀ d ∈ delegates,
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        d.file d.delegateSpelling = [.delegate] ∧
+      Imports.symbols s.source.graph (ImportRanks.rank s.source.graph)
+        d.file d.frameSpelling = [.frame])
+    (hdelSiteOwner : ∀ d ∈ delegates, (s.sites d.owner).owner = d.owner)
+    (hdelFits : ∀ d ∈ delegates, ∀ f ∈ fields s, f.id = d.owner →
+      ClosureProgram.fits f (s.sites f.id) = true)
+    (hdelSite : ∀ d ∈ delegates,
+      (s.sites d.owner).site = .singular ∧
+      (s.sites d.owner).carrier = d.use.carrier ∧
+      DelegateRules.Operation.decode ∈ d.use.required)
+    (hdelFrame : ∀ d ∈ delegates, ∃ ys, d.frameTree = .node ys ∧
+      FrameRules.load (s.sites d.owner).here s.environment.depth ys =
+        some (FrameRules.Parameters.mk .rest none none none none))
+    (hdelResolve : ∀ d ∈ delegates, ∃ c,
+      DelegateRules.resolve s.contracts d.use = some c) :
+    ∀ f ∈ fields s, ∃ b, ClosureProgram.field (toInput s) items f = some b := by
+  intro f hf
+  cases huse : s.externalUse f.id with
+  | none =>
+    obtain ⟨x,hx,hxf,b,hfield⟩ :=
+      field_local_with_delegates s delegates items hnd huniq hcoverLocal
+        hintentsFields hu hdisjDel hv hintents hspell hsite htype hlocalUse f hf huse
+    exact ⟨.localBody b,hfield⟩
+  | some u =>
+    obtain ⟨d,hd,hdid,hdu⟩ := hdelegateCover f hf u huse
+    have hfid : f.id = d.owner := hdid.symm
+    obtain ⟨c,hc⟩ := hdelResolve d hd
+    have hext : s.externalUse f.id = some d.use := by
+      rw [huse,hdu]
+    have hfit := hdelFits d hd f hf hfid
+    have hsiteD : (s.sites f.id).site = .singular ∧
+        (s.sites f.id).carrier = d.use.carrier ∧
+        DelegateRules.Operation.decode ∈ d.use.required := by
+      simpa [hfid] using hdelSite d hd
+    have hframeD : ∃ ys, d.frameTree = .node ys ∧
+        FrameRules.load (s.sites f.id).here s.environment.depth ys =
+          some (FrameRules.Parameters.mk .rest none none none none) := by
+      simpa [hfid] using hdelFrame d hd
+    obtain ⟨c',hfieldDel⟩ := field_delegate_of_valid s delegates items d hd
+      hdelNodup (hdelUniq d hd) (hdelField d hd) hu (hdelDisjLocal d hd) hv
+      (hdelSpell d hd).1 (hdelSpell d hd).2 (hdelSiteOwner d hd) f hfid
+      hfit hext hsiteD hframeD hc
+    exact ⟨.delegated c',hfieldDel⟩
+
+theorem assemblyDelegated_of_parts (s : Authoring) (delegates : List DelegateDecl)
+    (items : List OptionTrees.Item)
+    (entry : ProfileOptions.Profile)
+    (hentry : ProfileOptions.select (ClosureProgram.profile (toInputDelegates s delegates))
+      s.environment.depth items = some entry)
+    (henums : ∃ enums, CheckPlans.annotate (ClosureProgram.enumerationUse items)
+      s.source.enums = some enums)
+    (hmessages : ∃ messages, CheckPlans.annotate (ClosureProgram.message items)
+      s.source.messages = some messages)
+    (hfields : ∀ f ∈ fields s, ∃ b, ClosureProgram.field (toInput s) items f = some b) :
+    ∃ a : AssemblyDelegated s delegates items, a.entry = entry := by
+  obtain ⟨enums,henums⟩ := henums
+  obtain ⟨messages,hmessages⟩ := hmessages
+  obtain ⟨slots,hslots⟩ := annotate_of_each
+    (ClosureProgram.field (toInputDelegates s delegates) items) (fields s) (by
+      intro f hf
+      obtain ⟨b,hb⟩ := hfields f hf
+      exact ⟨b, by rw [field_toInputDelegates]; exact hb⟩)
+  exact ⟨⟨entry,hentry,enums,henums,messages,hmessages,slots,hslots⟩,rfl⟩
