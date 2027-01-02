@@ -1,0 +1,85 @@
+edition = "2023";
+
+package nas.study;
+
+// Widths refer to NAS. The inner member retains explicit zero and false.
+// UIntN = INTEGER (0..2^N-1), BitN = BIT STRING (SIZE (N)), MSB first.
+message Boolean { bool value = 1; }
+message UInt1 { uint32 value = 1; }
+message UInt2 { uint32 value = 1; }
+message UInt3 { uint32 value = 1; }
+message UInt4 { uint32 value = 1; }
+message UInt5 { uint32 value = 1; }
+message UInt6 { uint32 value = 1; }
+message UInt7 { uint32 value = 1; }
+message UInt8 { uint32 value = 1; }
+message UInt10 { uint32 value = 1; }
+message UInt11 { uint32 value = 1; }
+message UInt12 { uint32 value = 1; }
+message UInt16 { uint32 value = 1; }
+message UInt20 { uint32 value = 1; }
+message UInt24 { uint32 value = 1; }
+message UInt32 { uint32 value = 1; }
+message UInt36 { uint64 value = 1; }
+message UInt64 { uint64 value = 1; }
+message Bit1 { bytes value = 1; }
+message Bit2 { bytes value = 1; }
+message Bit3 { bytes value = 1; }
+message Bit4 { bytes value = 1; }
+message Bit5 { bytes value = 1; }
+message Bit6 { bytes value = 1; }
+message Bit7 { bytes value = 1; }
+message Bit8 { bytes value = 1; }
+message Bit32 { bytes value = 1; }
+message Bit64 { bytes value = 1; }
+
+// Fixed size octet strings. Digit is decimal in four bits.
+message Octets1 { bytes value = 1; }
+message Octets2 { bytes value = 1; }
+message Octets3 { bytes value = 1; }
+message Octets4 { bytes value = 1; }
+message Octets5 { bytes value = 1; }
+message Octets6 { bytes value = 1; }
+message PositiveUInt6 { uint32 value = 1; }
+message Octets7 { bytes value = 1; }
+message Octets8 { bytes value = 1; }
+message PositiveUInt8 { uint32 value = 1; }
+message Octets10 { bytes value = 1; }
+message Octets12 { bytes value = 1; }
+message Octets13 { bytes value = 1; }
+message Octets14 { bytes value = 1; }
+message Octets16 { bytes value = 1; }
+message Octets17 { bytes value = 1; }
+message Octets32 { bytes value = 1; }
+message Digit { uint32 value = 1; }
+
+// Single-value INTEGER. Retain the exact width even for zero.
+message Zero4 {
+  enum Fixed { UNSET = 0; BITS = 4; }
+  enum Constant { VALUE = 0; }
+}
+
+message One1 {
+  enum Fixed { UNSET = 0; BITS = 1; }
+  enum Constant { VALUE_UNSET = 0; VALUE = 1; }
+}
+
+message Ones4 {
+  enum Fixed { UNSET = 0; BITS = 4; }
+  enum Constant { VALUE_UNSET = 0; VALUE = 15; }
+}
+
+message Fixed30 {
+  enum Fixed { UNSET = 0; BITS = 5; }
+  enum Constant { VALUE_UNSET = 0; VALUE = 30; }
+}
+
+// Spare positions. Canonical encoding writes zero. Receiving policy is separate.
+message Spare1 { enum Spare { UNSET = 0; BITS = 1; } }
+message Spare2 { enum Spare { UNSET = 0; BITS = 2; } }
+message Spare3 { enum Spare { UNSET = 0; BITS = 3; } }
+message Spare4 { enum Spare { UNSET = 0; BITS = 4; } }
+message Spare5 { enum Spare { UNSET = 0; BITS = 5; } }
+message Spare6 { enum Spare { UNSET = 0; BITS = 6; } }
+message Spare7 { enum Spare { UNSET = 0; BITS = 7; } }
+message Spare8 { enum Spare { UNSET = 0; BITS = 8; } }

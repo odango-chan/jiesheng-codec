@@ -12,30 +12,48 @@ on:
 permissions:
   contents: read
 jobs:
-  positions-source:
+  positions:
+    env:
+      TESTS: experiments/poc/nas-authoring-34
+      OUT: ${{ github.workspace }}/out-positions
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
-      - name: Verify the three affected layouts in TS 24.501 V19.6.2
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+      - name: Pin compiler and interpreter
         run: |
-          set -euo pipefail
-          if ! command -v pdftotext; then
-            sudo apt-get update -qq
-            sudo apt-get install -qq poppler-utils
-          fi
-          python3 - <<'PY'
-          import hashlib, subprocess, re, pathlib
-          url='https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf'
-          subprocess.run(['curl','--proto','=https','--retry','2','--max-time','85','-fsSL',url,'-o','source.pdf'],check=True)
-          assert hashlib.sha256(pathlib.Path('source.pdf').read_bytes()).hexdigest()=='7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a'
-          pages=subprocess.check_output(['pdftotext','-layout','source.pdf','-'],text=True).split('\f')
-          print(url)
-          for i in [955,959,972,973,974,975,976,977,1066,1067,1068,1069,1070]:
-              for line in pages[i-1].splitlines():
-                  line=' '.join(line.split())
-                  if re.search(r'number of optional|payload container type|rule operation|DQR|number of packet filters|SOR header|SOR data type|spare|PLMN ID|indication|secured packet|list type|additional parameter|\bAP\b|access technology|acknowledgement|packet filter list',line,re.I):
-                      print(i,line[:142])
-          PY
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o "$RUNNER_TEMP/pb.zip"
+          echo "46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  $RUNNER_TEMP/pb.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/pb.zip" -d "$RUNNER_TEMP/pb"
+          echo "$RUNNER_TEMP/pb/bin" >> "$GITHUB_PATH"
+          python -m pip install -r experiments/poc/nas-rc1/requirements.txt
+      - name: Compile the two complete previews in independent processes
+        run: |
+          for mode in widths structures; do
+            d="$OUT/$mode"
+            mkdir -p "$d/bindings"
+            cp -R "$TESTS/preview-$mode/." "$d/"
+            (
+              cd "$d"
+              protoc -I. -I"$RUNNER_TEMP/pb/include" --include_imports --descriptor_set_out=bindings/nas.pb --python_out=bindings --pyi_out=bindings core/options.proto nas.proto nas_ies.proto nas_numbers.proto nas_options.proto nas_types.proto
+              PYTHONPATH=bindings python -B -c 'import nas_pb2,nas_ies_pb2; assert len(nas_pb2.DESCRIPTOR.message_types_by_name)==58'
+            )
+          done
+      - name: Compare restructured business types with the preceding independent prefix preview
+        run: |
+          python -B "$TESTS/positions.py" "$OUT" widths
+          python -B "$TESTS/positions.py" "$OUT" structures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nas-positions
+          path: out-positions/
+          if-no-files-found: error
   prefix-widths:
     env:
       TESTS: experiments/poc/nas-authoring-34
