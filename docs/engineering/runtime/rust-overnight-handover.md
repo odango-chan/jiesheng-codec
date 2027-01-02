@@ -58,12 +58,12 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 
 ## 5. Tests, vectors and CI
 
-- Local Rust 1.101.0 on code candidate `bc5faebe`: 372 tests in debug and 372 in release.
-  - `budget` 11, `call` 12, `descriptor` 319, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
+- Local Rust 1.101.0 on code candidate `154853fc`: 373 tests in debug and 373 in release.
+  - `budget` 11, `call` 12, `descriptor` 320, `error` 7, `records` 13, `value` 8; core library includes 2 unit tests.
 - `.cargo/config.toml` sets `RUST_MIN_STACK=16777216` for deep test threads.
 - `cargo fmt --all --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`: pass.
 - Existing 22 vector-v1 records and manifest SHA-256 `db5a69c52e1f2e358f71518789427f058ea2e9e677391753f13e9bc454a77c26` are unchanged. New tests are contract-derived unit/integration tests and independently supplied SpanCase vectors from the tracked fixture, not new signed REVIEWED vector-v1 files.
-- Latest code candidate `bc5faebe`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
+- Latest code candidate `154853fc`; per Issue #65 section 18, candidate SHAs, Actions links and conclusions are centralized in Draft PR [#66](https://github.com/odango-chan/jiesheng-codec/pull/66).
 - Earlier code CI links are recorded in the batch 01 and 03–04 records and the Draft PR.
 
 ## 6. Key behavioral evidence
@@ -219,6 +219,7 @@ The implementation is a deliberately narrow, explainable baseline. Unsupported s
 - 05 C10 fixed enum delegate: 8-bit mapped Color delegate decodes 05 to RED1 and encodes GREEN2 as 07 with one host call each; host number99 fails DelegateContractViolation after one call, encode number3 fails InvalidStructuredValue with zero calls.
 - 05 C10 AT_BIT scalar delegate: lead BITS8 + BITS16 unsigned delegate at LAYOUT.AT_BIT8 decodes AA 00 2A and encodes AA 00 2B with one host call each; AtBit assertion precedes the call.
 - 05 C10 AT_BIT guarded scalar and fixed octets delegates: guarded scalar AT_BIT8 skips flags0 00 with zero calls and round-trips flags1 01 00 2A/01 00 2B with one call; fixed two-octet bytes AT_BIT8 round-trips AA 00 02/AA 00 03 with one call.
+- 05 C10 AT_BIT table scalar delegate: fact-key arm with choice prefix8, row prefix8 and AT_BIT16 on a 16-bit unsigned delegate decodes 01 02 00 2A and encodes 01 02 00 2B with one host call each.
 - 05 C10 guarded repeated delegates: a guarded COUNT.PREFIX_BITS repeated fixed-message delegate list skips flags0 with zero calls (wire 00) and round-trips flags1 01 02 00 02 00 03 as two typed items with exactly two calls in both directions.
 
 ## 7. NAS and profile projection status
