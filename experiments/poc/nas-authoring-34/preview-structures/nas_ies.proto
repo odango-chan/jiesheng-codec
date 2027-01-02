@@ -515,18 +515,307 @@ message FiveGsTrackingAreaIdentityList {
 
 message PartialTrackingAreaIdentityList {
   Spare1 spare_region_1 = 1;
-  Code2.TrackingAreaListType type_of_list = 2;
-  UInt5 number_of_elements = 3;
+  reserved 2 to 6;
+  enum ContentKey {
+    CONTENT_NON_CONSECUTIVE_TAC_LIST = 0;
+    CONTENT_CONSECUTIVE_TAC_LIST = 1;
+    CONTENT_DIFFERENT_PLMN_TAI_LIST = 2;
+  }
   oneof content {
-    NonConsecutiveTacList non_consecutive_tac_list = 4;
-    ConsecutiveTacList consecutive_tac_list = 5;
-    DifferentPlmnTaiList different_plmn_tai_list = 6;
+    option (codec.CHOICE).BIT_WIDTH = 2;
+    NonConsecutiveTacList non_consecutive_tac_list = 20;
+    ConsecutiveTacListByCode consecutive_tac_list = 21;
+    DifferentPlmnTaiList different_plmn_tai_list = 22;
   }
 }
 
-message NonConsecutiveTacList {
+message NonConsecutiveTacList1 {
   PlmnIdentity plmn = 1;
-  repeated TrackingAreaCode tacs = 2;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 1}}];
+}
+
+message NonConsecutiveTacList2 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 2}}];
+}
+
+message NonConsecutiveTacList3 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 3}}];
+}
+
+message NonConsecutiveTacList4 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 4}}];
+}
+
+message NonConsecutiveTacList5 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 5}}];
+}
+
+message NonConsecutiveTacList6 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 6}}];
+}
+
+message NonConsecutiveTacList7 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 7}}];
+}
+
+message NonConsecutiveTacList8 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 8}}];
+}
+
+message NonConsecutiveTacList9 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 9}}];
+}
+
+message NonConsecutiveTacList10 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 10}}];
+}
+
+message NonConsecutiveTacList11 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 11}}];
+}
+
+message NonConsecutiveTacList12 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 12}}];
+}
+
+message NonConsecutiveTacList13 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 13}}];
+}
+
+message NonConsecutiveTacList14 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 14}}];
+}
+
+message NonConsecutiveTacList15 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 15}}];
+}
+
+message NonConsecutiveTacList16 {
+  PlmnIdentity plmn = 1;
+  repeated TrackingAreaCode tacs = 2 [(CONSTRAINT) = {size: {single_value: 16}}];
+}
+
+message ConsecutiveTacListByCode {
+  enum QuantityKey {
+    QUANTITY_ITEMS_1 = 0;
+    QUANTITY_ITEMS_2 = 1;
+    QUANTITY_ITEMS_3 = 2;
+    QUANTITY_ITEMS_4 = 3;
+    QUANTITY_ITEMS_5 = 4;
+    QUANTITY_ITEMS_6 = 5;
+    QUANTITY_ITEMS_7 = 6;
+    QUANTITY_ITEMS_8 = 7;
+    QUANTITY_ITEMS_9 = 8;
+    QUANTITY_ITEMS_10 = 9;
+    QUANTITY_ITEMS_11 = 10;
+    QUANTITY_ITEMS_12 = 11;
+    QUANTITY_ITEMS_13 = 12;
+    QUANTITY_ITEMS_14 = 13;
+    QUANTITY_ITEMS_15 = 14;
+    QUANTITY_ITEMS_16 = 15;
+    QUANTITY_RAW_16 = 16;
+    QUANTITY_RAW_17 = 17;
+    QUANTITY_RAW_18 = 18;
+    QUANTITY_RAW_19 = 19;
+    QUANTITY_RAW_20 = 20;
+    QUANTITY_RAW_21 = 21;
+    QUANTITY_RAW_22 = 22;
+    QUANTITY_RAW_23 = 23;
+    QUANTITY_RAW_24 = 24;
+    QUANTITY_RAW_25 = 25;
+    QUANTITY_RAW_26 = 26;
+    QUANTITY_RAW_27 = 27;
+    QUANTITY_RAW_28 = 28;
+    QUANTITY_RAW_29 = 29;
+    QUANTITY_RAW_30 = 30;
+    QUANTITY_RAW_31 = 31;
+  }
+  oneof quantity {
+    option (codec.CHOICE).BIT_WIDTH = 5;
+    ConsecutiveTacList items_1 = 40;
+    ConsecutiveTacList items_2 = 41;
+    ConsecutiveTacList items_3 = 42;
+    ConsecutiveTacList items_4 = 43;
+    ConsecutiveTacList items_5 = 44;
+    ConsecutiveTacList items_6 = 45;
+    ConsecutiveTacList items_7 = 46;
+    ConsecutiveTacList items_8 = 47;
+    ConsecutiveTacList items_9 = 48;
+    ConsecutiveTacList items_10 = 49;
+    ConsecutiveTacList items_11 = 50;
+    ConsecutiveTacList items_12 = 51;
+    ConsecutiveTacList items_13 = 52;
+    ConsecutiveTacList items_14 = 53;
+    ConsecutiveTacList items_15 = 54;
+    ConsecutiveTacList items_16 = 55;
+    ConsecutiveTacList raw_16 = 56;
+    ConsecutiveTacList raw_17 = 57;
+    ConsecutiveTacList raw_18 = 58;
+    ConsecutiveTacList raw_19 = 59;
+    ConsecutiveTacList raw_20 = 60;
+    ConsecutiveTacList raw_21 = 61;
+    ConsecutiveTacList raw_22 = 62;
+    ConsecutiveTacList raw_23 = 63;
+    ConsecutiveTacList raw_24 = 64;
+    ConsecutiveTacList raw_25 = 65;
+    ConsecutiveTacList raw_26 = 66;
+    ConsecutiveTacList raw_27 = 67;
+    ConsecutiveTacList raw_28 = 68;
+    ConsecutiveTacList raw_29 = 69;
+    ConsecutiveTacList raw_30 = 70;
+    ConsecutiveTacList raw_31 = 71;
+  }
+}
+
+message DifferentPlmnTaiList1 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 1}}];
+}
+
+message DifferentPlmnTaiList2 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 2}}];
+}
+
+message DifferentPlmnTaiList3 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 3}}];
+}
+
+message DifferentPlmnTaiList4 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 4}}];
+}
+
+message DifferentPlmnTaiList5 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 5}}];
+}
+
+message DifferentPlmnTaiList6 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 6}}];
+}
+
+message DifferentPlmnTaiList7 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 7}}];
+}
+
+message DifferentPlmnTaiList8 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 8}}];
+}
+
+message DifferentPlmnTaiList9 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 9}}];
+}
+
+message DifferentPlmnTaiList10 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 10}}];
+}
+
+message DifferentPlmnTaiList11 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 11}}];
+}
+
+message DifferentPlmnTaiList12 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 12}}];
+}
+
+message DifferentPlmnTaiList13 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 13}}];
+}
+
+message DifferentPlmnTaiList14 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 14}}];
+}
+
+message DifferentPlmnTaiList15 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 15}}];
+}
+
+message DifferentPlmnTaiList16 {
+  repeated FiveGsTrackingAreaIdentity tai_entries = 2 [(CONSTRAINT) = {size: {single_value: 16}}];
+}
+
+message NonConsecutiveTacList {
+  reserved 1, 2;
+  enum QuantityKey {
+    QUANTITY_ITEMS_1 = 0;
+    QUANTITY_ITEMS_2 = 1;
+    QUANTITY_ITEMS_3 = 2;
+    QUANTITY_ITEMS_4 = 3;
+    QUANTITY_ITEMS_5 = 4;
+    QUANTITY_ITEMS_6 = 5;
+    QUANTITY_ITEMS_7 = 6;
+    QUANTITY_ITEMS_8 = 7;
+    QUANTITY_ITEMS_9 = 8;
+    QUANTITY_ITEMS_10 = 9;
+    QUANTITY_ITEMS_11 = 10;
+    QUANTITY_ITEMS_12 = 11;
+    QUANTITY_ITEMS_13 = 12;
+    QUANTITY_ITEMS_14 = 13;
+    QUANTITY_ITEMS_15 = 14;
+    QUANTITY_ITEMS_16 = 15;
+    QUANTITY_RAW_16 = 16;
+    QUANTITY_RAW_17 = 17;
+    QUANTITY_RAW_18 = 18;
+    QUANTITY_RAW_19 = 19;
+    QUANTITY_RAW_20 = 20;
+    QUANTITY_RAW_21 = 21;
+    QUANTITY_RAW_22 = 22;
+    QUANTITY_RAW_23 = 23;
+    QUANTITY_RAW_24 = 24;
+    QUANTITY_RAW_25 = 25;
+    QUANTITY_RAW_26 = 26;
+    QUANTITY_RAW_27 = 27;
+    QUANTITY_RAW_28 = 28;
+    QUANTITY_RAW_29 = 29;
+    QUANTITY_RAW_30 = 30;
+    QUANTITY_RAW_31 = 31;
+  }
+  oneof quantity {
+    option (codec.CHOICE).BIT_WIDTH = 5;
+    NonConsecutiveTacList1 items_1 = 40;
+    NonConsecutiveTacList2 items_2 = 41;
+    NonConsecutiveTacList3 items_3 = 42;
+    NonConsecutiveTacList4 items_4 = 43;
+    NonConsecutiveTacList5 items_5 = 44;
+    NonConsecutiveTacList6 items_6 = 45;
+    NonConsecutiveTacList7 items_7 = 46;
+    NonConsecutiveTacList8 items_8 = 47;
+    NonConsecutiveTacList9 items_9 = 48;
+    NonConsecutiveTacList10 items_10 = 49;
+    NonConsecutiveTacList11 items_11 = 50;
+    NonConsecutiveTacList12 items_12 = 51;
+    NonConsecutiveTacList13 items_13 = 52;
+    NonConsecutiveTacList14 items_14 = 53;
+    NonConsecutiveTacList15 items_15 = 54;
+    NonConsecutiveTacList16 items_16 = 55;
+    NonConsecutiveTacList16 raw_16 = 56;
+    NonConsecutiveTacList16 raw_17 = 57;
+    NonConsecutiveTacList16 raw_18 = 58;
+    NonConsecutiveTacList16 raw_19 = 59;
+    NonConsecutiveTacList16 raw_20 = 60;
+    NonConsecutiveTacList16 raw_21 = 61;
+    NonConsecutiveTacList16 raw_22 = 62;
+    NonConsecutiveTacList16 raw_23 = 63;
+    NonConsecutiveTacList16 raw_24 = 64;
+    NonConsecutiveTacList16 raw_25 = 65;
+    NonConsecutiveTacList16 raw_26 = 66;
+    NonConsecutiveTacList16 raw_27 = 67;
+    NonConsecutiveTacList16 raw_28 = 68;
+    NonConsecutiveTacList16 raw_29 = 69;
+    NonConsecutiveTacList16 raw_30 = 70;
+    NonConsecutiveTacList16 raw_31 = 71;
+  }
 }
 
 message ConsecutiveTacList {
@@ -535,7 +824,76 @@ message ConsecutiveTacList {
 }
 
 message DifferentPlmnTaiList {
-  repeated FiveGsTrackingAreaIdentity tai_entries = 1;
+  reserved 1, 2;
+  enum QuantityKey {
+    QUANTITY_ITEMS_1 = 0;
+    QUANTITY_ITEMS_2 = 1;
+    QUANTITY_ITEMS_3 = 2;
+    QUANTITY_ITEMS_4 = 3;
+    QUANTITY_ITEMS_5 = 4;
+    QUANTITY_ITEMS_6 = 5;
+    QUANTITY_ITEMS_7 = 6;
+    QUANTITY_ITEMS_8 = 7;
+    QUANTITY_ITEMS_9 = 8;
+    QUANTITY_ITEMS_10 = 9;
+    QUANTITY_ITEMS_11 = 10;
+    QUANTITY_ITEMS_12 = 11;
+    QUANTITY_ITEMS_13 = 12;
+    QUANTITY_ITEMS_14 = 13;
+    QUANTITY_ITEMS_15 = 14;
+    QUANTITY_ITEMS_16 = 15;
+    QUANTITY_RAW_16 = 16;
+    QUANTITY_RAW_17 = 17;
+    QUANTITY_RAW_18 = 18;
+    QUANTITY_RAW_19 = 19;
+    QUANTITY_RAW_20 = 20;
+    QUANTITY_RAW_21 = 21;
+    QUANTITY_RAW_22 = 22;
+    QUANTITY_RAW_23 = 23;
+    QUANTITY_RAW_24 = 24;
+    QUANTITY_RAW_25 = 25;
+    QUANTITY_RAW_26 = 26;
+    QUANTITY_RAW_27 = 27;
+    QUANTITY_RAW_28 = 28;
+    QUANTITY_RAW_29 = 29;
+    QUANTITY_RAW_30 = 30;
+    QUANTITY_RAW_31 = 31;
+  }
+  oneof quantity {
+    option (codec.CHOICE).BIT_WIDTH = 5;
+    DifferentPlmnTaiList1 items_1 = 40;
+    DifferentPlmnTaiList2 items_2 = 41;
+    DifferentPlmnTaiList3 items_3 = 42;
+    DifferentPlmnTaiList4 items_4 = 43;
+    DifferentPlmnTaiList5 items_5 = 44;
+    DifferentPlmnTaiList6 items_6 = 45;
+    DifferentPlmnTaiList7 items_7 = 46;
+    DifferentPlmnTaiList8 items_8 = 47;
+    DifferentPlmnTaiList9 items_9 = 48;
+    DifferentPlmnTaiList10 items_10 = 49;
+    DifferentPlmnTaiList11 items_11 = 50;
+    DifferentPlmnTaiList12 items_12 = 51;
+    DifferentPlmnTaiList13 items_13 = 52;
+    DifferentPlmnTaiList14 items_14 = 53;
+    DifferentPlmnTaiList15 items_15 = 54;
+    DifferentPlmnTaiList16 items_16 = 55;
+    DifferentPlmnTaiList16 raw_16 = 56;
+    DifferentPlmnTaiList16 raw_17 = 57;
+    DifferentPlmnTaiList16 raw_18 = 58;
+    DifferentPlmnTaiList16 raw_19 = 59;
+    DifferentPlmnTaiList16 raw_20 = 60;
+    DifferentPlmnTaiList16 raw_21 = 61;
+    DifferentPlmnTaiList16 raw_22 = 62;
+    DifferentPlmnTaiList16 raw_23 = 63;
+    DifferentPlmnTaiList16 raw_24 = 64;
+    DifferentPlmnTaiList16 raw_25 = 65;
+    DifferentPlmnTaiList16 raw_26 = 66;
+    DifferentPlmnTaiList16 raw_27 = 67;
+    DifferentPlmnTaiList16 raw_28 = 68;
+    DifferentPlmnTaiList16 raw_29 = 69;
+    DifferentPlmnTaiList16 raw_30 = 70;
+    DifferentPlmnTaiList16 raw_31 = 71;
+  }
 }
 
 message FiveGsUpdateType {
@@ -752,14 +1110,12 @@ message CipheringDataSet {
   UInt16 ciphering_set_id = 1;
   Octets16 ciphering_key = 2;
   Spare3 spare_region_1 = 3;
-  UInt5 c0_length = 4;  // 0..16
-  bytes c0 = 5;  // SIZE (0..16)
+  reserved 4, 7, 10;
+  bytes c0 = 5 [(M) = {format: LV PREFIX_BITS: 5 size: {range: {max: 16}}}];
   Spare4 eutra_pos_sib_length_spare_bits = 6;
-  UInt4 eutra_pos_sib_length = 7;
-  bytes eutra_pos_sib_applicability = 8;  // SIZE (0..15)
+  bytes eutra_pos_sib_applicability = 8 [(M) = {format: LV PREFIX_BITS: 4}];
   Spare4 nr_pos_sib_length_spare_bits = 9;
-  UInt4 nr_pos_sib_length = 10;
-  bytes nr_pos_sib_applicability = 11;  // SIZE (0..15)
+  bytes nr_pos_sib_applicability = 11 [(M) = {format: LV PREFIX_BITS: 4}];
   Octets5 validity_start_time = 12;
   UInt16 validity_duration = 13;
   reserved 14, 15;
@@ -1497,13 +1853,307 @@ message ServiceAreaList {
 
 message ServiceAreaListPartialList {
   Boolean allowed_type = 1;
-  Code2.ServiceAreaListTypeOfList type_of_list = 2;
-  UInt5 number_of_elements = 3;
+  reserved 2 to 7;
+  enum ContentKey {
+    CONTENT_NON_CONSECUTIVE_TAC_LIST = 0;
+    CONTENT_CONSECUTIVE_TAC_LIST = 1;
+    CONTENT_DIFFERENT_PLMN_TAI_LIST = 2;
+    CONTENT_ALL_TAIS = 3;
+  }
   oneof content {
-    ServiceAreaListPlmnTacs non_consecutive_tac_list = 4;
-    ServiceAreaListConsecutiveTacList consecutive_tac_list = 5;
-    ServiceAreaListDifferentPlmnTais different_plmn_tai_list = 6;
-    ServiceAreaListAllTais all_tais = 7;
+    option (codec.CHOICE).BIT_WIDTH = 2;
+    ServiceAreaListPlmnTacs non_consecutive_tac_list = 20;
+    ServiceAreaListConsecutiveTacListByCode consecutive_tac_list = 21;
+    ServiceAreaListDifferentPlmnTais different_plmn_tai_list = 22;
+    ServiceAreaListAllTaisByCode all_tais = 23;
+  }
+}
+
+message ServiceAreaListPlmnTacs1 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 1}}];
+}
+
+message ServiceAreaListPlmnTacs2 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 2}}];
+}
+
+message ServiceAreaListPlmnTacs3 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 3}}];
+}
+
+message ServiceAreaListPlmnTacs4 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 4}}];
+}
+
+message ServiceAreaListPlmnTacs5 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 5}}];
+}
+
+message ServiceAreaListPlmnTacs6 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 6}}];
+}
+
+message ServiceAreaListPlmnTacs7 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 7}}];
+}
+
+message ServiceAreaListPlmnTacs8 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 8}}];
+}
+
+message ServiceAreaListPlmnTacs9 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 9}}];
+}
+
+message ServiceAreaListPlmnTacs10 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 10}}];
+}
+
+message ServiceAreaListPlmnTacs11 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 11}}];
+}
+
+message ServiceAreaListPlmnTacs12 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 12}}];
+}
+
+message ServiceAreaListPlmnTacs13 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 13}}];
+}
+
+message ServiceAreaListPlmnTacs14 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 14}}];
+}
+
+message ServiceAreaListPlmnTacs15 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 15}}];
+}
+
+message ServiceAreaListPlmnTacs16 {
+  ServiceAreaListPlmn plmn = 1;
+  repeated ServiceAreaListTac tacs = 2 [(CONSTRAINT) = {size: {single_value: 16}}];
+}
+
+message ServiceAreaListConsecutiveTacListByCode {
+  enum QuantityKey {
+    QUANTITY_ITEMS_1 = 0;
+    QUANTITY_ITEMS_2 = 1;
+    QUANTITY_ITEMS_3 = 2;
+    QUANTITY_ITEMS_4 = 3;
+    QUANTITY_ITEMS_5 = 4;
+    QUANTITY_ITEMS_6 = 5;
+    QUANTITY_ITEMS_7 = 6;
+    QUANTITY_ITEMS_8 = 7;
+    QUANTITY_ITEMS_9 = 8;
+    QUANTITY_ITEMS_10 = 9;
+    QUANTITY_ITEMS_11 = 10;
+    QUANTITY_ITEMS_12 = 11;
+    QUANTITY_ITEMS_13 = 12;
+    QUANTITY_ITEMS_14 = 13;
+    QUANTITY_ITEMS_15 = 14;
+    QUANTITY_ITEMS_16 = 15;
+    QUANTITY_RAW_16 = 16;
+    QUANTITY_RAW_17 = 17;
+    QUANTITY_RAW_18 = 18;
+    QUANTITY_RAW_19 = 19;
+    QUANTITY_RAW_20 = 20;
+    QUANTITY_RAW_21 = 21;
+    QUANTITY_RAW_22 = 22;
+    QUANTITY_RAW_23 = 23;
+    QUANTITY_RAW_24 = 24;
+    QUANTITY_RAW_25 = 25;
+    QUANTITY_RAW_26 = 26;
+    QUANTITY_RAW_27 = 27;
+    QUANTITY_RAW_28 = 28;
+    QUANTITY_RAW_29 = 29;
+    QUANTITY_RAW_30 = 30;
+    QUANTITY_RAW_31 = 31;
+  }
+  oneof quantity {
+    option (codec.CHOICE).BIT_WIDTH = 5;
+    ServiceAreaListConsecutiveTacList items_1 = 40;
+    ServiceAreaListConsecutiveTacList items_2 = 41;
+    ServiceAreaListConsecutiveTacList items_3 = 42;
+    ServiceAreaListConsecutiveTacList items_4 = 43;
+    ServiceAreaListConsecutiveTacList items_5 = 44;
+    ServiceAreaListConsecutiveTacList items_6 = 45;
+    ServiceAreaListConsecutiveTacList items_7 = 46;
+    ServiceAreaListConsecutiveTacList items_8 = 47;
+    ServiceAreaListConsecutiveTacList items_9 = 48;
+    ServiceAreaListConsecutiveTacList items_10 = 49;
+    ServiceAreaListConsecutiveTacList items_11 = 50;
+    ServiceAreaListConsecutiveTacList items_12 = 51;
+    ServiceAreaListConsecutiveTacList items_13 = 52;
+    ServiceAreaListConsecutiveTacList items_14 = 53;
+    ServiceAreaListConsecutiveTacList items_15 = 54;
+    ServiceAreaListConsecutiveTacList items_16 = 55;
+    ServiceAreaListConsecutiveTacList raw_16 = 56;
+    ServiceAreaListConsecutiveTacList raw_17 = 57;
+    ServiceAreaListConsecutiveTacList raw_18 = 58;
+    ServiceAreaListConsecutiveTacList raw_19 = 59;
+    ServiceAreaListConsecutiveTacList raw_20 = 60;
+    ServiceAreaListConsecutiveTacList raw_21 = 61;
+    ServiceAreaListConsecutiveTacList raw_22 = 62;
+    ServiceAreaListConsecutiveTacList raw_23 = 63;
+    ServiceAreaListConsecutiveTacList raw_24 = 64;
+    ServiceAreaListConsecutiveTacList raw_25 = 65;
+    ServiceAreaListConsecutiveTacList raw_26 = 66;
+    ServiceAreaListConsecutiveTacList raw_27 = 67;
+    ServiceAreaListConsecutiveTacList raw_28 = 68;
+    ServiceAreaListConsecutiveTacList raw_29 = 69;
+    ServiceAreaListConsecutiveTacList raw_30 = 70;
+    ServiceAreaListConsecutiveTacList raw_31 = 71;
+  }
+}
+
+message ServiceAreaListDifferentPlmnTais1 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 1}}];
+}
+
+message ServiceAreaListDifferentPlmnTais2 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 2}}];
+}
+
+message ServiceAreaListDifferentPlmnTais3 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 3}}];
+}
+
+message ServiceAreaListDifferentPlmnTais4 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 4}}];
+}
+
+message ServiceAreaListDifferentPlmnTais5 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 5}}];
+}
+
+message ServiceAreaListDifferentPlmnTais6 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 6}}];
+}
+
+message ServiceAreaListDifferentPlmnTais7 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 7}}];
+}
+
+message ServiceAreaListDifferentPlmnTais8 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 8}}];
+}
+
+message ServiceAreaListDifferentPlmnTais9 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 9}}];
+}
+
+message ServiceAreaListDifferentPlmnTais10 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 10}}];
+}
+
+message ServiceAreaListDifferentPlmnTais11 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 11}}];
+}
+
+message ServiceAreaListDifferentPlmnTais12 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 12}}];
+}
+
+message ServiceAreaListDifferentPlmnTais13 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 13}}];
+}
+
+message ServiceAreaListDifferentPlmnTais14 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 14}}];
+}
+
+message ServiceAreaListDifferentPlmnTais15 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 15}}];
+}
+
+message ServiceAreaListDifferentPlmnTais16 {
+  repeated ServiceAreaListTai tais = 2 [(CONSTRAINT) = {size: {single_value: 16}}];
+}
+
+message ServiceAreaListAllTaisByCode {
+  enum QuantityKey {
+    QUANTITY_IGNORED_0 = 0;
+    QUANTITY_IGNORED_1 = 1;
+    QUANTITY_IGNORED_2 = 2;
+    QUANTITY_IGNORED_3 = 3;
+    QUANTITY_IGNORED_4 = 4;
+    QUANTITY_IGNORED_5 = 5;
+    QUANTITY_IGNORED_6 = 6;
+    QUANTITY_IGNORED_7 = 7;
+    QUANTITY_IGNORED_8 = 8;
+    QUANTITY_IGNORED_9 = 9;
+    QUANTITY_IGNORED_10 = 10;
+    QUANTITY_IGNORED_11 = 11;
+    QUANTITY_IGNORED_12 = 12;
+    QUANTITY_IGNORED_13 = 13;
+    QUANTITY_IGNORED_14 = 14;
+    QUANTITY_IGNORED_15 = 15;
+    QUANTITY_IGNORED_16 = 16;
+    QUANTITY_IGNORED_17 = 17;
+    QUANTITY_IGNORED_18 = 18;
+    QUANTITY_IGNORED_19 = 19;
+    QUANTITY_IGNORED_20 = 20;
+    QUANTITY_IGNORED_21 = 21;
+    QUANTITY_IGNORED_22 = 22;
+    QUANTITY_IGNORED_23 = 23;
+    QUANTITY_IGNORED_24 = 24;
+    QUANTITY_IGNORED_25 = 25;
+    QUANTITY_IGNORED_26 = 26;
+    QUANTITY_IGNORED_27 = 27;
+    QUANTITY_IGNORED_28 = 28;
+    QUANTITY_IGNORED_29 = 29;
+    QUANTITY_IGNORED_30 = 30;
+    QUANTITY_IGNORED_31 = 31;
+  }
+  oneof quantity {
+    option (codec.CHOICE).BIT_WIDTH = 5;
+    ServiceAreaListAllTais ignored_0 = 40;
+    ServiceAreaListAllTais ignored_1 = 41;
+    ServiceAreaListAllTais ignored_2 = 42;
+    ServiceAreaListAllTais ignored_3 = 43;
+    ServiceAreaListAllTais ignored_4 = 44;
+    ServiceAreaListAllTais ignored_5 = 45;
+    ServiceAreaListAllTais ignored_6 = 46;
+    ServiceAreaListAllTais ignored_7 = 47;
+    ServiceAreaListAllTais ignored_8 = 48;
+    ServiceAreaListAllTais ignored_9 = 49;
+    ServiceAreaListAllTais ignored_10 = 50;
+    ServiceAreaListAllTais ignored_11 = 51;
+    ServiceAreaListAllTais ignored_12 = 52;
+    ServiceAreaListAllTais ignored_13 = 53;
+    ServiceAreaListAllTais ignored_14 = 54;
+    ServiceAreaListAllTais ignored_15 = 55;
+    ServiceAreaListAllTais ignored_16 = 56;
+    ServiceAreaListAllTais ignored_17 = 57;
+    ServiceAreaListAllTais ignored_18 = 58;
+    ServiceAreaListAllTais ignored_19 = 59;
+    ServiceAreaListAllTais ignored_20 = 60;
+    ServiceAreaListAllTais ignored_21 = 61;
+    ServiceAreaListAllTais ignored_22 = 62;
+    ServiceAreaListAllTais ignored_23 = 63;
+    ServiceAreaListAllTais ignored_24 = 64;
+    ServiceAreaListAllTais ignored_25 = 65;
+    ServiceAreaListAllTais ignored_26 = 66;
+    ServiceAreaListAllTais ignored_27 = 67;
+    ServiceAreaListAllTais ignored_28 = 68;
+    ServiceAreaListAllTais ignored_29 = 69;
+    ServiceAreaListAllTais ignored_30 = 70;
+    ServiceAreaListAllTais ignored_31 = 71;
   }
 }
 
@@ -1521,8 +2171,76 @@ message ServiceAreaListTac {
 }
 
 message ServiceAreaListPlmnTacs {
-  ServiceAreaListPlmn plmn = 1;
-  repeated ServiceAreaListTac tacs = 2;  // SIZE (1..MAX)
+  reserved 1, 2;
+  enum QuantityKey {
+    QUANTITY_ITEMS_1 = 0;
+    QUANTITY_ITEMS_2 = 1;
+    QUANTITY_ITEMS_3 = 2;
+    QUANTITY_ITEMS_4 = 3;
+    QUANTITY_ITEMS_5 = 4;
+    QUANTITY_ITEMS_6 = 5;
+    QUANTITY_ITEMS_7 = 6;
+    QUANTITY_ITEMS_8 = 7;
+    QUANTITY_ITEMS_9 = 8;
+    QUANTITY_ITEMS_10 = 9;
+    QUANTITY_ITEMS_11 = 10;
+    QUANTITY_ITEMS_12 = 11;
+    QUANTITY_ITEMS_13 = 12;
+    QUANTITY_ITEMS_14 = 13;
+    QUANTITY_ITEMS_15 = 14;
+    QUANTITY_ITEMS_16 = 15;
+    QUANTITY_RAW_16 = 16;
+    QUANTITY_RAW_17 = 17;
+    QUANTITY_RAW_18 = 18;
+    QUANTITY_RAW_19 = 19;
+    QUANTITY_RAW_20 = 20;
+    QUANTITY_RAW_21 = 21;
+    QUANTITY_RAW_22 = 22;
+    QUANTITY_RAW_23 = 23;
+    QUANTITY_RAW_24 = 24;
+    QUANTITY_RAW_25 = 25;
+    QUANTITY_RAW_26 = 26;
+    QUANTITY_RAW_27 = 27;
+    QUANTITY_RAW_28 = 28;
+    QUANTITY_RAW_29 = 29;
+    QUANTITY_RAW_30 = 30;
+    QUANTITY_RAW_31 = 31;
+  }
+  oneof quantity {
+    option (codec.CHOICE).BIT_WIDTH = 5;
+    ServiceAreaListPlmnTacs1 items_1 = 40;
+    ServiceAreaListPlmnTacs2 items_2 = 41;
+    ServiceAreaListPlmnTacs3 items_3 = 42;
+    ServiceAreaListPlmnTacs4 items_4 = 43;
+    ServiceAreaListPlmnTacs5 items_5 = 44;
+    ServiceAreaListPlmnTacs6 items_6 = 45;
+    ServiceAreaListPlmnTacs7 items_7 = 46;
+    ServiceAreaListPlmnTacs8 items_8 = 47;
+    ServiceAreaListPlmnTacs9 items_9 = 48;
+    ServiceAreaListPlmnTacs10 items_10 = 49;
+    ServiceAreaListPlmnTacs11 items_11 = 50;
+    ServiceAreaListPlmnTacs12 items_12 = 51;
+    ServiceAreaListPlmnTacs13 items_13 = 52;
+    ServiceAreaListPlmnTacs14 items_14 = 53;
+    ServiceAreaListPlmnTacs15 items_15 = 54;
+    ServiceAreaListPlmnTacs16 items_16 = 55;
+    ServiceAreaListPlmnTacs16 raw_16 = 56;
+    ServiceAreaListPlmnTacs16 raw_17 = 57;
+    ServiceAreaListPlmnTacs16 raw_18 = 58;
+    ServiceAreaListPlmnTacs16 raw_19 = 59;
+    ServiceAreaListPlmnTacs16 raw_20 = 60;
+    ServiceAreaListPlmnTacs16 raw_21 = 61;
+    ServiceAreaListPlmnTacs16 raw_22 = 62;
+    ServiceAreaListPlmnTacs16 raw_23 = 63;
+    ServiceAreaListPlmnTacs16 raw_24 = 64;
+    ServiceAreaListPlmnTacs16 raw_25 = 65;
+    ServiceAreaListPlmnTacs16 raw_26 = 66;
+    ServiceAreaListPlmnTacs16 raw_27 = 67;
+    ServiceAreaListPlmnTacs16 raw_28 = 68;
+    ServiceAreaListPlmnTacs16 raw_29 = 69;
+    ServiceAreaListPlmnTacs16 raw_30 = 70;
+    ServiceAreaListPlmnTacs16 raw_31 = 71;
+  }
 }
 
 message ServiceAreaListConsecutiveTacList {
@@ -1536,7 +2254,76 @@ message ServiceAreaListTai {
 }
 
 message ServiceAreaListDifferentPlmnTais {
-  repeated ServiceAreaListTai tais = 1;  // SIZE (1..MAX)
+  reserved 1, 2;
+  enum QuantityKey {
+    QUANTITY_ITEMS_1 = 0;
+    QUANTITY_ITEMS_2 = 1;
+    QUANTITY_ITEMS_3 = 2;
+    QUANTITY_ITEMS_4 = 3;
+    QUANTITY_ITEMS_5 = 4;
+    QUANTITY_ITEMS_6 = 5;
+    QUANTITY_ITEMS_7 = 6;
+    QUANTITY_ITEMS_8 = 7;
+    QUANTITY_ITEMS_9 = 8;
+    QUANTITY_ITEMS_10 = 9;
+    QUANTITY_ITEMS_11 = 10;
+    QUANTITY_ITEMS_12 = 11;
+    QUANTITY_ITEMS_13 = 12;
+    QUANTITY_ITEMS_14 = 13;
+    QUANTITY_ITEMS_15 = 14;
+    QUANTITY_ITEMS_16 = 15;
+    QUANTITY_RAW_16 = 16;
+    QUANTITY_RAW_17 = 17;
+    QUANTITY_RAW_18 = 18;
+    QUANTITY_RAW_19 = 19;
+    QUANTITY_RAW_20 = 20;
+    QUANTITY_RAW_21 = 21;
+    QUANTITY_RAW_22 = 22;
+    QUANTITY_RAW_23 = 23;
+    QUANTITY_RAW_24 = 24;
+    QUANTITY_RAW_25 = 25;
+    QUANTITY_RAW_26 = 26;
+    QUANTITY_RAW_27 = 27;
+    QUANTITY_RAW_28 = 28;
+    QUANTITY_RAW_29 = 29;
+    QUANTITY_RAW_30 = 30;
+    QUANTITY_RAW_31 = 31;
+  }
+  oneof quantity {
+    option (codec.CHOICE).BIT_WIDTH = 5;
+    ServiceAreaListDifferentPlmnTais1 items_1 = 40;
+    ServiceAreaListDifferentPlmnTais2 items_2 = 41;
+    ServiceAreaListDifferentPlmnTais3 items_3 = 42;
+    ServiceAreaListDifferentPlmnTais4 items_4 = 43;
+    ServiceAreaListDifferentPlmnTais5 items_5 = 44;
+    ServiceAreaListDifferentPlmnTais6 items_6 = 45;
+    ServiceAreaListDifferentPlmnTais7 items_7 = 46;
+    ServiceAreaListDifferentPlmnTais8 items_8 = 47;
+    ServiceAreaListDifferentPlmnTais9 items_9 = 48;
+    ServiceAreaListDifferentPlmnTais10 items_10 = 49;
+    ServiceAreaListDifferentPlmnTais11 items_11 = 50;
+    ServiceAreaListDifferentPlmnTais12 items_12 = 51;
+    ServiceAreaListDifferentPlmnTais13 items_13 = 52;
+    ServiceAreaListDifferentPlmnTais14 items_14 = 53;
+    ServiceAreaListDifferentPlmnTais15 items_15 = 54;
+    ServiceAreaListDifferentPlmnTais16 items_16 = 55;
+    ServiceAreaListDifferentPlmnTais16 raw_16 = 56;
+    ServiceAreaListDifferentPlmnTais16 raw_17 = 57;
+    ServiceAreaListDifferentPlmnTais16 raw_18 = 58;
+    ServiceAreaListDifferentPlmnTais16 raw_19 = 59;
+    ServiceAreaListDifferentPlmnTais16 raw_20 = 60;
+    ServiceAreaListDifferentPlmnTais16 raw_21 = 61;
+    ServiceAreaListDifferentPlmnTais16 raw_22 = 62;
+    ServiceAreaListDifferentPlmnTais16 raw_23 = 63;
+    ServiceAreaListDifferentPlmnTais16 raw_24 = 64;
+    ServiceAreaListDifferentPlmnTais16 raw_25 = 65;
+    ServiceAreaListDifferentPlmnTais16 raw_26 = 66;
+    ServiceAreaListDifferentPlmnTais16 raw_27 = 67;
+    ServiceAreaListDifferentPlmnTais16 raw_28 = 68;
+    ServiceAreaListDifferentPlmnTais16 raw_29 = 69;
+    ServiceAreaListDifferentPlmnTais16 raw_30 = 70;
+    ServiceAreaListDifferentPlmnTais16 raw_31 = 71;
+  }
 }
 
 message ServiceAreaListAllTais {
@@ -2167,10 +2954,168 @@ message ExtendedRejectedNssai {
 
 message ExtendedRejectedNssaiPartialList {
   Spare1 spare_region_1 = 1;
-  Code3.ExtendedRejectedNssaiTypeOfList type_of_list = 2;
-  UInt4 number_of_elements = 3;
-  UInt8 back_off_timer_value = 4 [(C) = {}];
-  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 5 [(M) = {format: LV PREFIX_BITS: 4}];  // SIZE (1..MAX)
+  reserved 2 to 5;
+  enum ContentKey {
+    CONTENT_WITHOUT_BACK_OFF_TIMER = 0;
+    CONTENT_WITH_BACK_OFF_TIMER = 1;
+  }
+  oneof content {
+    option (codec.CHOICE).BIT_WIDTH = 3;
+    RejectionsByCode without_back_off_timer = 10;
+    TimedRejectionsByCode with_back_off_timer = 11;
+  }
+}
+
+message RejectionsByCode {
+  enum QuantityKey {
+    QUANTITY_ITEMS_1 = 0;
+    QUANTITY_ITEMS_2 = 1;
+    QUANTITY_ITEMS_3 = 2;
+    QUANTITY_ITEMS_4 = 3;
+    QUANTITY_ITEMS_5 = 4;
+    QUANTITY_ITEMS_6 = 5;
+    QUANTITY_ITEMS_7 = 6;
+    QUANTITY_ITEMS_8 = 7;
+    QUANTITY_RAW_8 = 8;
+    QUANTITY_RAW_9 = 9;
+    QUANTITY_RAW_10 = 10;
+    QUANTITY_RAW_11 = 11;
+    QUANTITY_RAW_12 = 12;
+    QUANTITY_RAW_13 = 13;
+    QUANTITY_RAW_14 = 14;
+    QUANTITY_RAW_15 = 15;
+  }
+  oneof quantity {
+    option (codec.CHOICE).BIT_WIDTH = 4;
+    Rejections1 items_1 = 40;
+    Rejections2 items_2 = 41;
+    Rejections3 items_3 = 42;
+    Rejections4 items_4 = 43;
+    Rejections5 items_5 = 44;
+    Rejections6 items_6 = 45;
+    Rejections7 items_7 = 46;
+    Rejections8 items_8 = 47;
+    Rejections8 raw_8 = 48;
+    Rejections8 raw_9 = 49;
+    Rejections8 raw_10 = 50;
+    Rejections8 raw_11 = 51;
+    Rejections8 raw_12 = 52;
+    Rejections8 raw_13 = 53;
+    Rejections8 raw_14 = 54;
+    Rejections8 raw_15 = 55;
+  }
+}
+
+message Rejections1 {
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 1}}];
+}
+
+message Rejections2 {
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 2}}];
+}
+
+message Rejections3 {
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 3}}];
+}
+
+message Rejections4 {
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 4}}];
+}
+
+message Rejections5 {
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 5}}];
+}
+
+message Rejections6 {
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 6}}];
+}
+
+message Rejections7 {
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 7}}];
+}
+
+message Rejections8 {
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 8}}];
+}
+
+message TimedRejectionsByCode {
+  enum QuantityKey {
+    QUANTITY_ITEMS_1 = 0;
+    QUANTITY_ITEMS_2 = 1;
+    QUANTITY_ITEMS_3 = 2;
+    QUANTITY_ITEMS_4 = 3;
+    QUANTITY_ITEMS_5 = 4;
+    QUANTITY_ITEMS_6 = 5;
+    QUANTITY_ITEMS_7 = 6;
+    QUANTITY_ITEMS_8 = 7;
+    QUANTITY_RAW_8 = 8;
+    QUANTITY_RAW_9 = 9;
+    QUANTITY_RAW_10 = 10;
+    QUANTITY_RAW_11 = 11;
+    QUANTITY_RAW_12 = 12;
+    QUANTITY_RAW_13 = 13;
+    QUANTITY_RAW_14 = 14;
+    QUANTITY_RAW_15 = 15;
+  }
+  oneof quantity {
+    option (codec.CHOICE).BIT_WIDTH = 4;
+    TimedRejections1 items_1 = 40;
+    TimedRejections2 items_2 = 41;
+    TimedRejections3 items_3 = 42;
+    TimedRejections4 items_4 = 43;
+    TimedRejections5 items_5 = 44;
+    TimedRejections6 items_6 = 45;
+    TimedRejections7 items_7 = 46;
+    TimedRejections8 items_8 = 47;
+    TimedRejections8 raw_8 = 48;
+    TimedRejections8 raw_9 = 49;
+    TimedRejections8 raw_10 = 50;
+    TimedRejections8 raw_11 = 51;
+    TimedRejections8 raw_12 = 52;
+    TimedRejections8 raw_13 = 53;
+    TimedRejections8 raw_14 = 54;
+    TimedRejections8 raw_15 = 55;
+  }
+}
+
+message TimedRejections1 {
+  UInt8 back_off_timer_value = 1;
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 1}}];
+}
+
+message TimedRejections2 {
+  UInt8 back_off_timer_value = 1;
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 2}}];
+}
+
+message TimedRejections3 {
+  UInt8 back_off_timer_value = 1;
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 3}}];
+}
+
+message TimedRejections4 {
+  UInt8 back_off_timer_value = 1;
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 4}}];
+}
+
+message TimedRejections5 {
+  UInt8 back_off_timer_value = 1;
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 5}}];
+}
+
+message TimedRejections6 {
+  UInt8 back_off_timer_value = 1;
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 6}}];
+}
+
+message TimedRejections7 {
+  UInt8 back_off_timer_value = 1;
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 7}}];
+}
+
+message TimedRejections8 {
+  UInt8 back_off_timer_value = 1;
+  repeated ExtendedRejectedNssaiRejectedSnssai rejected_snssais = 2 [(M) = {format: LV PREFIX_BITS: 4}, (CONSTRAINT) = {size: {single_value: 8}}];
 }
 
 message ExtendedRejectedNssaiRejectedSnssai {
@@ -3647,9 +4592,10 @@ message Non3gppDevice {
     CONNECTION_INFORMATION_ETHERNET_CONNECTION_INFORMATION = 5;
   }
   reserved 1;
-  Spare2 spare_region_1 = 2;
-  UInt6 length_of_non_3gpp_device_identifier = 3;
-  bytes non_3gpp_device_identifier = 4;  // SIZE (0..63)
+  // TS 24.501 figure 9.11.4.41.2, octet 6. Previous preview split this as 2+6.
+  reserved 2, 3;
+  Spare1 spare_region_1 = 9;
+  bytes non_3gpp_device_identifier = 4 [(M) = {format: LV PREFIX_BITS: 7}];
   oneof connection_information {
     Ipv4ConnectionInformation ipv4_connection_information = 5;
     Ipv6ConnectionInformation ipv6_connection_information = 6;
@@ -4022,7 +4968,7 @@ message ReceivedMbsContainer {
     size: {range: {min: 6 max: 65535}}
   };
 
-  repeated ReceivedMbsInformation received_mbs_information = 1;
+  repeated ReceivedMbsInformation raw_mbs_information = 1;
 }
 
 message ReceivedMbsInformation {

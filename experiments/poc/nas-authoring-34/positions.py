@@ -234,7 +234,7 @@ def meta(f):
     fmt = o.Extensions[opt.M].format or o.Extensions[opt.C].format
     fixed = list(o.Extensions[ie.CONSTRAINT].size.single_value)
     assert len(fixed) <= 1
-    return (o.HasExtension(opt.C), {0:0, opt.LV:8, opt.LV_E:16}[fmt],
+    return (o.HasExtension(opt.C), {0:0, opt.LV:o.Extensions[opt.M].PREFIX_BITS, opt.LV_E:16}[fmt],
             8 if seq.format == opt.LV else 0,
             seq.COUNT.PREFIX_BITS if seq.HasField('COUNT') else 0,
             fixed[0] if fixed else None, seq.size.range.min)
@@ -254,11 +254,12 @@ def octets(s):
     return int(s or '0', 2).to_bytes(len(s)//8, 'big')
 
 
-def frame(s, w):
+def frame(s, w, shared=False):
     if not w:
         return s
-    need(len(s) % 8 == 0)
-    return bits(len(s)//8, w) + s
+    n = len(s) - (4 if shared else 0)
+    need(n >= 0 and n % 8 == 0)
+    return bits(n//8, w) + s
 
 
 class Cursor:
@@ -273,8 +274,8 @@ class Cursor:
     def num(self, w):
         return int(self.take(w), 2)
 
-    def region(self, w):
-        return Cursor(self.take(8*self.num(w))) if w else self
+    def region(self, w, shared=False):
+        return Cursor(self.take(8*self.num(w)+(4 if shared else 0))) if w else self
 
 
 def atom(f, x, c):
@@ -314,6 +315,13 @@ def atom(f, x, c):
     return x
 
 
+def size_bound(f, v):
+    if not f.message_type and not f.enum_type:
+        for r in f.GetOptions().Extensions[opt.M].size.range:
+            need((not r.HasField('min') or len(v)>=r.min) and
+                 (not r.HasField('max') or len(v)<=r.max))
+
+
 def visit(x, c):
     read = c is not None
     wire = ''
@@ -332,6 +340,8 @@ def visit(x, c):
         conditional, inner, outer, cw, fixed, lower = meta(f)
         # Fixtures only use tail presence and the first optional empty LV_E.
         # Their presence is cross-checked against the independent old projection.
+        shared = bool(inner==4 and f.message_type and f.message_type.fields[0].enum_type
+                      and f.message_type.fields[0].enum_type.containing_type.name=='Code4')
         if conditional and not (c.s if read else x.HasField(f.name)):
             continue
         if read:
@@ -340,8 +350,9 @@ def visit(x, c):
             n = 0
             while (bool(region.s) if count is None else n < count):
                 left = len(region.s)
-                item = region.region(inner)
+                item = region.region(inner, shared)
                 v = atom(f, None, item)
+                size_bound(f, v)
                 need(not inner or not item.s)
                 if f.is_repeated:
                     need(len(region.s) < left)
@@ -356,11 +367,13 @@ def visit(x, c):
         else:
             v = getattr(x, f.name)
             items = v if f.is_repeated else [v]
+            for value in items:
+                size_bound(f, value)
             if not f.is_repeated and not (f.message_type and f.message_type.name.startswith(('Zero','Spare'))):
                 need(x.HasField(f.name))
             need(len(items) >= lower and (fixed is None or fixed == len(items)))
             body = bits(len(items), cw) if cw else ''
-            body += ''.join(frame(atom(f, it, None), inner) for it in items)
+            body += ''.join(frame(atom(f, it, None), inner, shared) for it in items)
             wire += frame(body, outer)
     return wire
 
@@ -417,7 +430,12 @@ def closure():
         new = b.keys()-a.keys()
         assert gone == ({'Count4','Selector3','Length8'} if file=='nas_types.proto' else set())
         assert new == ({'SorListWithParameters','SorParametersOnly','SorSecuredUpdate','SorListUpdate'} |
-                       {'PayloadWith%dOptionalIes'%i for i in range(16)} if file=='nas_ies.proto' else set())
+                       {'PayloadWith%dOptionalIes'%i for i in range(16)} |
+                       {'ConsecutiveTacListByCode', 'ServiceAreaListConsecutiveTacListByCode',
+                        'ServiceAreaListAllTaisByCode','RejectionsByCode','TimedRejectionsByCode'} |
+                       {s+str(i+1) for s in ('NonConsecutiveTacList','DifferentPlmnTaiList',
+                        'ServiceAreaListPlmnTacs','ServiceAreaListDifferentPlmnTais',
+                        'Rejections','TimedRejections') for i in range(8 if 'Rejections' in s else 16)} if file=='nas_ies.proto' else set())
         changed = {k for k in a.keys() & b.keys() if a[k] != b[k]}
         if file=='nas.proto':
             assert changed == {'RegistrationComplete'}
@@ -428,7 +446,10 @@ def closure():
         elif file=='nas_ies.proto':
             types = [f.message_type.name for f in ie.QosRuleContents.DESCRIPTOR.fields]
             assert changed == set(types) | {'SorTransparentContainer','SorUpdateData',
-                       'SorPlmnAccessTechnologyList','PayloadContainerEntry','QosRuleContents'}, changed
+                       'SorPlmnAccessTechnologyList','PayloadContainerEntry','QosRuleContents','CipheringDataSet','Non3gppDevice',
+                       'NonConsecutiveTacList','DifferentPlmnTaiList','PartialTrackingAreaIdentityList',
+                       'ServiceAreaListPlmnTacs','ServiceAreaListDifferentPlmnTais',
+                       'ServiceAreaListPartialList','ExtendedRejectedNssaiPartialList'}, changed
             for t in types:
                 assert b[t]['field'][0]['name']=='dqr'
                 assert a[t]['field'] == b[t]['field'][1:]
@@ -459,7 +480,98 @@ def sor_frame(raw):
     return decode(ie.SorTransparentContainer, raw[3:])
 
 
+
+def low_bits():
+    # Direct physical lengths at the end of a shared octet. In each old
+    # vector, the numeric source must equal the size of its byte string.
+    for k in range(17):
+        for e in range(16):
+            for r in range(16):
+                v = (bytes(18)+bytes([k])+b'a'*k+bytes([e])+b'b'*e+
+                     bytes([r])+b'c'*r+bytes(7)+b'\x00')
+                x = decode(ie.CipheringDataSet, v)
+                assert (x.c0, x.eutra_pos_sib_applicability, x.nr_pos_sib_applicability) == (
+                    b'a'*k, b'b'*e, b'c'*r)
+                assert encode(x) == v
+                stat['three low lengths'] += 1
+                if e == r == 15:
+                    for cut in range(len(v)):
+                        reject(decode,ie.CipheringDataSet,v[:cut])
+                        stat['low length cuts'] += 1
+    for k in range(17,32):
+        reject(decode,ie.CipheringDataSet, bytes(18)+bytes([k])+bytes(k+10))
+        x.c0 = bytes(k)
+        reject(encode,x)
+        stat['C0 outside SIZE'] += 1
+    # Logical counts. In TS 24.501 the last valid code and unused codes
+    # collapse at reception, and a range can be represented by one TAC.
+    for limit in (16,16,8):
+        values = [min(i+1,limit) for i in range(limit*2)]
+        assert len(set(values)) == limit and values.count(limit)==limit+1
+        stat['count code aliases'] += len(values)-len(set(values))
+        stat['logical count codes'] += len(values)
+
+
+
+def more_vectors():
+    # Non-3GPP identity only, followed by an independent sentinel (no attempt
+    # to parse the connection information selected by the enclosing IE).
+    spare, ident = ie.Non3gppDevice.DESCRIPTOR.fields[:2]
+    w = meta(ident)[1]
+    z = spare.message_type.enum_types[0].values_by_name['BITS'].number
+    assert (z,w)==(1,7)
+    for h in range(256):
+        n = h & 127
+        data = bytes(range(n))
+        c = Cursor(binary(bytes([h])+data+b'!'))
+        atom(spare, None, c)
+        part = c.region(w)
+        v = atom(ident, None, part)
+        assert v == data and not part.s and octets(c.s)==b'!'
+        assert octets(bits(0,z)+frame(binary(v),w)) == bytes([n])+data
+        stat['device header cases'] += 1
+        if n != (h & 63):
+            stat['device boundary changes'] += 1
+        if n:
+            reject(Cursor(binary(data[:-1])).take, 8*n)
+    # The first octet selects both variant and coded multiplicity.
+    # Produce the oracle without consulting new arm names or SIZE values.
+    plmn = bytes.fromhex('21f354')
+    for cls, nt, flags in ((ie.PartialTrackingAreaIdentityList,3,1),
+                           (ie.ServiceAreaListPartialList,4,2)):
+        for flag in range(flags):
+            for t in range(nt):
+                for code in range(32):
+                    n = min(16,code+1)
+                    header = bytes([flag << 7 | t << 5 | code])
+                    tacs = [(i+100).to_bytes(3,'big') for i in range(n)]
+                    tail = (plmn+b''.join(tacs),plmn+tacs[0],
+                            b''.join(plmn+s for s in tacs),plmn)[t]
+                    x = decode(cls,header+tail)
+                    kind, group = key(x)
+                    raw, body = key(group)
+                    assert (kind,raw) == (t,code) and encode(x)==header+tail
+                    if t in (0,2):
+                        assert len(getattr(body,body.DESCRIPTOR.fields[-1].name))==n
+                    reject(decode,cls,header+tail[:-1])
+                    stat['area cases'] += 1
+    for timed in (0,1):
+        for code in range(16):
+            n = min(code+1,8)
+            buf = bytes([timed<<4|code])+(b'\xb1' if timed else b'')
+            buf += b''.join(bytes([0x11,i+1]) for i in range(n))
+            x = decode(ie.ExtendedRejectedNssaiPartialList,buf)
+            t, group = key(x)
+            raw, body = key(group)
+            assert (t,raw,len(body.rejected_snssais)) == (timed,code,n)
+            assert encode(x)==buf
+            reject(decode, type(x), buf[:-1])
+            stat['extended rejection cases'] += 1
+
+
 occ = closure()
+low_bits()
+more_vectors()
 assert occ.format == opt.TLV_E and occ.iei == 0x73
 headers = {t:set() for t in ('qos','payload','sor')}
 for clsname, hx, expected in json.loads((out/'vectors.json').read_text()):
