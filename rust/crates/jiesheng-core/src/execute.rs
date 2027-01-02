@@ -7210,26 +7210,54 @@ fn encode_node_inner<'p, 'root>(
                 .first()
                 .map(|arm| field_site(plan, &arm.spec, next_event(event)))
                 .unwrap_or_else(|| root_site(plan, next_event(event)));
-            let mut supplied = spec
-                .arms
-                .iter()
-                .filter(|arm| values.check_present(arm.spec.field));
-            let Some(arm) = supplied.next() else {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::MissingRequiredField,
-                    Some(BitOffset(start)),
-                ));
+            let arm = if call.is_emission() {
+                let Some(index) = call.replay_decision() else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                let Some(arm) = usize::try_from(index)
+                    .ok()
+                    .and_then(|index| spec.arms.get(index))
+                else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InternalInvariantViolation,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                arm
+            } else {
+                let mut supplied = spec
+                    .arms
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, arm)| values.check_present(arm.spec.field));
+                let Some((index, arm)) = supplied.next() else {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::MissingRequiredField,
+                        Some(BitOffset(start)),
+                    ));
+                };
+                if supplied.next().is_some() {
+                    return Err(fail(
+                        call,
+                        &site,
+                        Code::InvalidStructuredValue,
+                        Some(BitOffset(start)),
+                    ));
+                }
+                if call.is_measurement() {
+                    call.record_decision(index as u64);
+                }
+                arm
             };
-            if supplied.next().is_some() {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::InvalidStructuredValue,
-                    Some(BitOffset(start)),
-                ));
-            }
             let Some(value) = values.check_value(arm.spec.field) else {
                 return Err(fail(
                     call,
