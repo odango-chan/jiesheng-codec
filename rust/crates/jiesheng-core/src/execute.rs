@@ -11,7 +11,9 @@
 
 use crate::budget::{Budget, BudgetFailure, Demand, Dimension, Limits};
 use crate::call::{CallStart, CallState, EventSite};
-use crate::delegate::{DelegateBinding, DelegateOutcome, DelegateRequest, DelegateUsage};
+use crate::delegate::{
+    DelegateBinding, DelegateOutcome, DelegateRequest, DelegateUsage, DelegateValueType,
+};
 use crate::error::{Code, Diagnostic, Operation, Phase};
 use crate::ir::{
     ArithmeticOp, BoolExpr, CheckOperand, CheckTest, ComparisonOp, ExitCheck, ExitCheckOp,
@@ -2666,13 +2668,30 @@ fn check_entry_forward(
     Ok(())
 }
 
+fn delegate_value_matches(value_type: DelegateValueType, value: &Value) -> bool {
+    match value_type {
+        DelegateValueType::Message(message) => matches!(
+            value,
+            Value::Message {
+                message_id: actual,
+                ..
+            } if *actual == message
+        ),
+        DelegateValueType::Bytes { length } => matches!(
+            value,
+            Value::Bytes(bytes)
+                if u64::try_from(bytes.len()).ok() == Some(length)
+        ),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn decode_delegate_node<'p, 'root>(
     plan: &'p ProfilePlan,
     field: FieldId,
     name: &'p str,
     delegate: &'p str,
-    message: crate::value::MessageId,
+    value_type: DelegateValueType,
     input_bits: u64,
     call: &mut CallState<'root, 'p>,
     frame: &mut Frame<'root>,
@@ -2761,15 +2780,7 @@ fn decode_delegate_node<'p, 'root>(
                     Some(start),
                 ));
             }
-            let Value::Message { message_id, .. } = &value else {
-                return Err(fail(
-                    call,
-                    &site,
-                    Code::DelegateContractViolation,
-                    Some(start),
-                ));
-            };
-            if *message_id != message {
+            if !delegate_value_matches(value_type, &value) {
                 return Err(fail(
                     call,
                     &site,
@@ -2804,7 +2815,7 @@ fn encode_delegate_node<'p, 'root>(
     field: FieldId,
     name: &'p str,
     delegate: &'p str,
-    message: crate::value::MessageId,
+    value_type: DelegateValueType,
     input_bits: u64,
     call: &mut CallState<'root, 'p>,
     frame: &mut Frame<'root>,
@@ -2822,19 +2833,29 @@ fn encode_delegate_node<'p, 'root>(
             Some(BitOffset(*offset)),
         ));
     };
-    let Some(value @ Value::Message { message_id, .. }) = values.get(&field) else {
+    let Some(value) = values.get(&field) else {
         return Err(fail(
             call,
             &site,
-            if values.contains_key(&field) {
-                Code::InvalidStructuredValue
-            } else {
-                Code::MissingRequiredField
-            },
+            Code::MissingRequiredField,
             Some(BitOffset(*offset)),
         ));
     };
-    if *message_id != message {
+    let value_matches = match value_type {
+        DelegateValueType::Message(message_id) => matches!(
+            value,
+            Value::Message {
+                message_id: actual,
+                ..
+            } if *actual == message_id
+        ),
+        DelegateValueType::Bytes { length } => matches!(
+            value,
+            Value::Bytes(bytes)
+                if u64::try_from(bytes.len()).ok() == Some(length)
+        ),
+    };
+    if !value_matches {
         return Err(fail(
             call,
             &site,
@@ -4854,14 +4875,14 @@ fn decode_node<'p, 'root>(
             field,
             name,
             delegate,
-            message,
+            value_type,
             input_bits,
         } => decode_delegate_node(
             plan,
             *field,
             name,
             delegate,
-            *message,
+            *value_type,
             *input_bits,
             call,
             frame,
@@ -8328,14 +8349,14 @@ fn encode_node<'p, 'root>(
             field,
             name,
             delegate,
-            message,
+            value_type,
             input_bits,
         } => encode_delegate_node(
             plan,
             *field,
             name,
             delegate,
-            *message,
+            *value_type,
             *input_bits,
             call,
             frame,

@@ -122,7 +122,7 @@ pub enum PlanNode {
         field: crate::value::FieldId,
         name: String,
         delegate: String,
-        message: crate::value::MessageId,
+        value_type: DelegateValueType,
         input_bits: u64,
     },
     LengthMessageCall {
@@ -1060,6 +1060,7 @@ enum OctetLowering {
     Length(LengthOctetsSpec),
     Rest(RestOctetsSpec),
     RowBounded(RowBoundedOctetsSpec),
+    Delegate { name: String, length: u64 },
 }
 
 fn lower_bit_string(
@@ -1311,9 +1312,30 @@ fn lower_octets(
     let mut rest = None;
     let mut reserve_bits = None;
     let mut at_bit = None;
+    let mut delegate_name = None;
     for option in codec_options(&source.options.decoded) {
         match option_suffix(&option.extension) {
             "WHEN" if allow_guard => {}
+            "DELEGATE" => {
+                let DecodedValue::String(value) = &option.value else {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.DELEGATE", contract_field.full_name),
+                    ));
+                };
+                if delegate_name.replace(value.clone()).is_some() {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::InvalidSource,
+                        format!("{}.DELEGATE", contract_field.full_name),
+                    ));
+                }
+            }
             "OCTET_STRING" => {
                 let DecodedValue::Message { fields, .. } = &option.value else {
                     return Err(plan_error(
@@ -1714,6 +1736,40 @@ fn lower_octets(
             reserve_bits: reserve_bits.unwrap_or(0),
             at_bit,
         }));
+    }
+    if let Some(delegate) = delegate_name {
+        let Some(length) = fixed else {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.DELEGATE", contract_field.full_name),
+            ));
+        };
+        if length == 0
+            || range.is_some()
+            || prefix_bits.is_some()
+            || length_ref.is_some()
+            || rest.is_some()
+            || reserve_bits.is_some()
+            || included_bits.is_some()
+            || unit.is_some()
+            || at_bit.is_some()
+            || length.checked_mul(8).is_none()
+        {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{}.DELEGATE", contract_field.full_name),
+            ));
+        }
+        return Ok(OctetLowering::Delegate {
+            name: delegate,
+            length,
+        });
     }
     match (fixed, range, prefix_bits, length_ref) {
         (Some(octets), None, None, None) => Ok(OctetLowering::Fixed(OctetStringSpec {
@@ -2347,7 +2403,7 @@ fn lower_message_call(
             field: contract_field.id,
             name: contract_field.full_name.clone(),
             delegate,
-            message: message_id,
+            value_type: DelegateValueType::Message(message_id),
             input_bits: fixed.unwrap_or(0).checked_mul(8).ok_or_else(|| {
                 plan_error(
                     artifact,
@@ -4029,7 +4085,7 @@ fn lower_table_arm(
             }),
             CheckedNode::Delegate {
                 delegate,
-                message,
+                value_type,
                 input_bits,
                 ..
             } => {
@@ -4050,7 +4106,7 @@ fn lower_table_arm(
                         field: contract_field.id,
                         name: contract_field.full_name.clone(),
                         delegate,
-                        message,
+                        value_type,
                         input_bits,
                     }),
                     plan_node: None,
@@ -4233,6 +4289,33 @@ fn lower_table_arm(
             }
             OctetLowering::RowBounded(spec) if spec.max_octets.checked_mul(8).is_some() => {
                 Ok(TableArmSpec::RowBoundedOctets(spec))
+            }
+            OctetLowering::Delegate {
+                name: delegate,
+                length,
+            } => {
+                let input_bits = length.checked_mul(8).ok_or_else(|| {
+                    plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::ArithmeticOverflow,
+                        contract_field.full_name.clone(),
+                    )
+                })?;
+                Ok(TableArmSpec::Message {
+                    field: contract_field.id,
+                    name: contract_field.full_name.clone(),
+                    width: input_bits,
+                    body: Box::new(CheckedNode::Delegate {
+                        field: contract_field.id,
+                        name: contract_field.full_name.clone(),
+                        delegate,
+                        value_type: DelegateValueType::Bytes { length },
+                        input_bits,
+                    }),
+                    plan_node: None,
+                })
             }
             _ => Err(plan_error(
                 artifact,
@@ -7867,7 +7950,7 @@ fn lower_repeated_message(
         }
         CheckedNode::Delegate {
             delegate,
-            message: call_message,
+            value_type,
             input_bits,
             ..
         } => {
@@ -7897,7 +7980,7 @@ fn lower_repeated_message(
                     field: contract_field.id,
                     name: contract_field.full_name.clone(),
                     delegate,
-                    message: call_message,
+                    value_type,
                     input_bits,
                 }),
             })))
@@ -9439,6 +9522,24 @@ fn lower_sequence(
                         OctetLowering::Prefixed(spec) => CheckedNode::PrefixedOctets(spec),
                         OctetLowering::Length(spec) => CheckedNode::LengthOctets(spec),
                         OctetLowering::Rest(spec) => CheckedNode::RestOctets(spec),
+                        OctetLowering::Delegate { name, length } => {
+                            let input_bits = length.checked_mul(8).ok_or_else(|| {
+                                plan_error(
+                                    artifact,
+                                    budget,
+                                    Phase::Lower,
+                                    Code::ArithmeticOverflow,
+                                    contract_field.full_name.clone(),
+                                )
+                            })?;
+                            CheckedNode::Delegate {
+                                field: contract_field.id,
+                                name: contract_field.full_name.clone(),
+                                delegate: name,
+                                value_type: DelegateValueType::Bytes { length },
+                                input_bits,
+                            }
+                        }
                         OctetLowering::RowBounded(_) => {
                             return Err(plan_error(
                                 artifact,
@@ -9725,6 +9826,15 @@ fn lower_sequence(
                             next_field.full_name.clone(),
                         ));
                     }
+                    OctetLowering::Delegate { .. } => {
+                        return Err(plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::UnsupportedRequiredConstruct,
+                            next_field.full_name.clone(),
+                        ));
+                    }
                 };
                 if body.prefix_bits % 8 != 0 {
                     return Err(plan_error(
@@ -9920,6 +10030,28 @@ fn lower_sequence(
                         contract_field.id,
                     );
                     children.push(CheckedNode::RestOctets(spec));
+                }
+                OctetLowering::Delegate { name, length } => {
+                    let input_bits = length.checked_mul(8).ok_or_else(|| {
+                        plan_error(
+                            artifact,
+                            budget,
+                            Phase::Lower,
+                            Code::ArithmeticOverflow,
+                            contract_field.full_name.clone(),
+                        )
+                    })?;
+                    presence_fields.insert(
+                        short_field_name(&contract_field.name).to_string(),
+                        contract_field.id,
+                    );
+                    children.push(CheckedNode::Delegate {
+                        field: contract_field.id,
+                        name: contract_field.full_name.clone(),
+                        delegate: name,
+                        value_type: DelegateValueType::Bytes { length },
+                        input_bits,
+                    });
                 }
                 OctetLowering::RowBounded(_) => {
                     return Err(plan_error(
@@ -11258,7 +11390,7 @@ fn validate_delegate_nodes(
         CheckedNode::Delegate {
             name,
             delegate,
-            message,
+            value_type,
             input_bits,
             ..
         } => {
@@ -11280,7 +11412,7 @@ fn validate_delegate_nodes(
                     format!("{name}.DELEGATE.VERSION"),
                 ));
             }
-            if binding.value_type != DelegateValueType::Message(*message) {
+            if binding.value_type != *value_type {
                 return Err(plan_error(
                     artifact,
                     budget,
@@ -11492,7 +11624,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
             field,
             name,
             delegate,
-            message,
+            value_type,
             input_bits,
         } => {
             let id = NodeId(nodes.len() as u32);
@@ -11500,7 +11632,7 @@ fn emit_plan(node: &CheckedNode, nodes: &mut Vec<PlanNode>) -> NodeId {
                 field: *field,
                 name: name.clone(),
                 delegate: delegate.clone(),
-                message: *message,
+                value_type: *value_type,
                 input_bits: *input_bits,
             });
             id

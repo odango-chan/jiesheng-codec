@@ -23486,3 +23486,144 @@ message B {
     let error = decode_plan(&strict_plan, &wire, roomy_call(strict_bytes.len())).unwrap_err();
     assert_eq!(error.code, Code::ExcessOccurrence);
 }
+
+struct BytesDelegateHost {
+    decoded: Vec<u8>,
+    calls: usize,
+}
+
+impl DelegateHost for BytesDelegateHost {
+    fn invoke(
+        &mut self,
+        _binding: &DelegateBinding,
+        request: DelegateRequest<'_>,
+    ) -> DelegateReply {
+        self.calls += 1;
+        let usage = DelegateUsage::Verified {
+            steps: 2,
+            allocated_bytes: 0,
+            peak_bytes: 0,
+        };
+        match request {
+            DelegateRequest::Decode { input } => DelegateReply {
+                outcome: DelegateOutcome::Decoded {
+                    value: Value::Bytes(self.decoded.clone()),
+                    consumed_octets: input.len() as u64,
+                },
+                usage,
+            },
+            DelegateRequest::Encode { value } => {
+                let bytes = match value {
+                    Value::Bytes(bytes) => bytes.clone(),
+                    _ => Vec::new(),
+                };
+                DelegateReply {
+                    outcome: DelegateOutcome::Encoded { bytes },
+                    usage,
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn c10_fixed_octets_delegate_round_trip_and_rejects_short_reply() {
+    let source = r#"syntax = "proto3";
+package pdelb;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdelb.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  bytes payload = 1 [
+    (codec.OCTET_STRING).SIZE.FIXED = 2,
+    (codec.DELEGATE) = "rev7"
+  ];
+}
+"#;
+    let bytes = compile_authoring(source);
+    let descriptor = read_descriptor(
+        "bytes-delegate.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    )
+    .unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let outer = contract.message("pdelb.Outer").unwrap();
+    let payload = outer.fields[0].id;
+    let binding = DelegateBinding {
+        name: "rev7".to_string(),
+        version: "1".to_string(),
+        value_type: DelegateValueType::Bytes { length: 2 },
+        input_bits: 16,
+        error_map: BTreeMap::from([(7u32, Code::InvalidStructuredValue)]),
+        transaction: DelegateTransaction::Pure,
+        retention: DelegateRetention::Owned,
+        limits: DelegateLimits::new()
+            .with(Dimension::EvaluationSteps, 3)
+            .with(Dimension::PeakLiveBytes, 2),
+    };
+    let bindings = delegate_bindings(binding);
+    let plan = PlanStore::default()
+        .load_with_delegates(
+            "bytes-delegate.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &bindings,
+        )
+        .unwrap();
+    let limits = roomy_call(bytes.len());
+
+    let mut host = BytesDelegateHost {
+        decoded: vec![0x00, 0x02],
+        calls: 0,
+    };
+    let decoded = decode_plan_with_delegate(&plan, &[0x00, 0x02], limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    assert_eq!(host.calls, 1);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(payload),
+        Some(&Presence::Present(Value::Bytes(vec![0x00, 0x02])))
+    );
+
+    host.calls = 0;
+    let mut input = EncodeInput::new();
+    input.insert(payload, Value::Bytes(vec![0x00, 0x03]));
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00, 0x03]);
+    assert_eq!(host.calls, 1);
+
+    host.calls = 0;
+    host.decoded = vec![0x00];
+    let error = decode_plan_with_delegate(&plan, &[0x00, 0x02], limits, &mut host).unwrap_err();
+    assert_eq!(error.code, Code::DelegateContractViolation);
+    assert_eq!(host.calls, 1);
+
+    let mismatch = DelegateBinding {
+        name: "rev7".to_string(),
+        version: "1".to_string(),
+        value_type: DelegateValueType::Bytes { length: 3 },
+        input_bits: 24,
+        error_map: BTreeMap::from([(7u32, Code::InvalidStructuredValue)]),
+        transaction: DelegateTransaction::Pure,
+        retention: DelegateRetention::Owned,
+        limits: DelegateLimits::new()
+            .with(Dimension::EvaluationSteps, 3)
+            .with(Dimension::PeakLiveBytes, 2),
+    };
+    let error = PlanStore::default()
+        .load_with_delegates(
+            "bytes-delegate-mismatch.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &delegate_bindings(mismatch),
+        )
+        .unwrap_err();
+    assert_eq!(error.code, Code::ContradictoryOption);
+    assert_eq!(error.path, "pdelb.Outer.payload.DELEGATE.TYPE");
+}

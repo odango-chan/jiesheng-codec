@@ -4,6 +4,7 @@
 //! source constructs are rejected during lowering instead of being encoded as
 //! placeholders.
 
+use crate::delegate::DelegateValueType;
 use crate::value::{FieldId, MessageId};
 use crate::wire::{BitOrder, ByteOrder};
 
@@ -517,7 +518,7 @@ pub enum CheckedNode {
         field: crate::value::FieldId,
         name: String,
         delegate: String,
-        message: crate::value::MessageId,
+        value_type: DelegateValueType,
         input_bits: u64,
     },
     LengthMessageCall {
