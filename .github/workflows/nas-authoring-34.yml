@@ -12,6 +12,42 @@ on:
 permissions:
   contents: read
 jobs:
+  nas-source-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Cross-check NAS clauses and figures on ETSI copies (review only)
+        run: |
+          set -euo pipefail
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -qq poppler-utils
+          fi
+          python3 - <<'PY'
+          import hashlib, subprocess, re, pathlib
+          url='https://www.etsi.org/deliver/etsi_ts/124500_124599/124501/19.06.02_60/ts_124501v190602p.pdf'
+          subprocess.run(['curl','--proto','=https','--retry','2','--max-time','85','-fsSL',url,'-o','source.pdf'],check=True)
+          assert hashlib.sha256(pathlib.Path('source.pdf').read_bytes()).hexdigest()=='7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a'
+          pages=subprocess.check_output(['pdftotext','-layout','source.pdf','-'],text=True).split('\f')
+          print(url)
+          for start,stop,expr in [
+            (910,935,'length of .*TAI|TAIs list|C0 length'),
+            (950,966,'length of .*S-NSSAI|number of optional IEs|rejected S-NSSAI .*cause'),
+            (970,981,'length of .*PLMN|AP bit|type of shape|octet .*AP'),
+            (980,1005,'length of .*data set|length of .*S-NSSAI|length of rejected'),
+            (1006,1022,'length of .*S-NSSAI|length of CAG|rejected S-NSSAI'),
+            (1030,1047,'type 6 IE|length of IE'),
+            (1050,1072,'length of .*EPS bearer context|length of .*parameter|rule operation code|number of .*param|length of QoS rule'),
+            (1103,1103,'octet .?[pqr]|length of'),
+            (1105,1117,'length of .*param|number of .*param|number of QFIs|number of packet filters'),
+            (1118,1124,'number of .*port ranges|port range presence')]:
+              found=[]
+              for i in range(start,stop+1):
+                  for l in pages[i-1].splitlines():
+                      line=' '.join(l.split())
+                      if re.search(expr,line,re.I): found.append((i,line[:115]))
+              print('Width source',start,len(found),found[:14])
+          PY
   admission-control:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
