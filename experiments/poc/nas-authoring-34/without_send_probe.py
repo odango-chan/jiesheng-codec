@@ -193,8 +193,10 @@ def exercise():
     for k,h,ok in examples:
         raw=bytes.fromhex(h)
         x=decode(k,raw)
-        if len(raw)==14:
+        if k==command and raw[3]==4:
             assert x.s_nssai.sd.HasField('value') and x.s_nssai.sd.value==0
+        if k==command and raw[3]==1:
+            assert not x.s_nssai.HasField('sd')
         original=x.SerializeToString()
         try:
             out=encode(x)

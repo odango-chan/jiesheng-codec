@@ -160,6 +160,16 @@ jobs:
         run: |
           export PATH="$RUNNER_TEMP/checker/node_modules/.bin:$PATH"
           python -B "$TESTS/without_send.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - name: Check documented examples in an isolated environment
+        run: |
+          python -m venv "$RUNNER_TEMP/asn-review"
+          "$RUNNER_TEMP/asn-review/bin/python" -m pip install asn1tools==0.167.0 pyparsing==3.2.3 bitstruct==8.21.0
+          "$RUNNER_TEMP/asn-review/bin/python" -B "$TESTS/review_examples.py" "$GITHUB_WORKSPACE/out-pb/trials/without-send"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-without-send-review
+          path: out-pb/trials/without-send/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -70,7 +70,7 @@ def reference():
             if not rules:
                 continue
             occupied[f.full_name]=len(rules)
-            for group,gen in [('value',values),('wire',from_headers)]:
+            for group,gen in [('value',values),('wire',lambda f: from_headers(f,{}))]:
                 for x,v in gen(f):
                     samples.append([k,f.number,group,x.SerializeToString().hex(),
                                     v.hex() if v is not None else None])
