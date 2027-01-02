@@ -23232,6 +23232,14 @@ fn packet_adjacent_fixture_roots_revalidate_r1_r2_and_af2() {
         .id;
     let r2 = [0xA0, 0x05, 0x01, 0x02, 0x01, 0x00, 0xFF, 0x05];
     let decoded = decode_plan(&packet, &r2, limits).unwrap();
+    let mut r2_steps = limits;
+    r2_steps.set(Dimension::EvaluationSteps, 39);
+    let error = decode_plan(&packet, &r2, r2_steps).unwrap_err();
+    assert_eq!(error.code, Code::ResourceExhausted);
+    assert_eq!(error.dimension, Some(Dimension::EvaluationSteps));
+    assert_eq!(error.bit, Some(BitOffset(24)));
+    assert_eq!(error.path, "demo.Item.body");
+    assert_eq!(error.budget.usage().get(Dimension::EvaluationSteps), 39);
     assert_eq!(decoded.end, BitOffset(64));
     let Value::Message { fields, .. } = &decoded.value else {
         panic!("Packet message expected");
