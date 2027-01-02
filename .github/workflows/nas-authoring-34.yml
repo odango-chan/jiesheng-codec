@@ -235,6 +235,13 @@ jobs:
           name: nas-preview-f
           path: out-pb/preview-f/
           if-no-files-found: error
+      - name: Compare nested LV and LV-E on the complete F graph
+        run: python -B "$TESTS/nested_review.py" "$GITHUB_WORKSPACE/out-pb" -I"$RUNNER_TEMP/pb/include"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nas-nested-review
+          path: out-pb/trials/nested/
+          if-no-files-found: error
       - name: Check documented examples in an isolated environment
         run: |
           python -m venv "$RUNNER_TEMP/asn-review"
