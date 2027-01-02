@@ -1,6 +1,26 @@
 # #68 · 仅由 Protobuf 声明的试验副本
 
-以下三段是 Actions 直接编译的原文，仅用于评审。正式作者稿不变。用原有的五份文件作为结构基线，另加一份原生 Protobuf 接口声明。接口只描述参数与结果类型，不部署服务。
+[收敛结论与验证范围](declarative-review.md) · [现有作者稿](README.md)
+
+Actions 直接编译第 1 至 3 节的 Protobuf 声明，并核对下方消息摘录。正式作者稿不变。用原有的五份文件作为结构基线，另加一份原生 Protobuf 接口声明。接口只描述参数与结果类型，不部署服务。
+
+## 先看一条完整消息
+
+下面摘自临时 nas.proto。M 上保留两种前缀与通用长度区间。第 3 节 Originating 中的同名使用位置给编码输入附加离散集合与成分约束。解码结果只引用 Pdu，故不会沿用那条输入约束。
+
+```protobuf
+message NetworkSliceSpecificAuthenticationCommand {
+  option (MESSAGE) = { name: "NETWORK SLICE-SPECIFIC AUTHENTICATION COMMAND" clause: "8.2.31" table: "8.2.31.1.1" message_type_code: 80 extended_protocol_discriminator: 126 direction: "network to UE" significance: "dual" };
+  Code8.ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(M) = {format: V wire_role: EPD}];
+  UInt4 spare_half_octet = 2 [(M) = {format: V wire_role: SPARE}];
+  Code4.SecurityHeaderType security_header_type = 3 [(M) = {format: V wire_role: PLAIN}];
+  Code8.Nas5gmmMessageType message_type = 4 [(M) = {format: V wire_role: MESSAGE_CODE}];
+  Snssai s_nssai = 5 [(M) = {format: LV size: {range: {max: 4}}}];
+  EapMessage eap_message = 6 [(M) = {format: LV_E size: {range: {max: 1500}}}];
+}
+```
+
+对照样本 `7e 00 50 02 01 02 00 05 01 07 00 05 01` 中，S-NSSAI 长度为 2，包含 SST 和映射 SST。共享 Snssai 能承载这个值。尝试从指定认证入口编码时，离散长度集合只有 1、4，映射字段也必须缺席，所以检查失败。这里只演示结构读取，不裁决上层过程是否接受。
 
 ## 1. 约束的 Protobuf 表示
 

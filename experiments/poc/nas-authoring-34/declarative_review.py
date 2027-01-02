@@ -48,6 +48,8 @@ def author():
         assert 'SEND' not in text and 'SendCondition' not in text and 'send_' not in text
         (src/file.name).write_text(text)
     (src/'contract.proto').write_text(contract+'\n')
+    excerpt,=re.findall(r'^```protobuf\n(.*?)\n```',doc,re.M|re.S)
+    assert excerpt in (src/'nas.proto').read_text()
     files=sorted(p.name for p in src.glob('*.proto'))
     subprocess.run(['protoc','-I.',sys.argv[2],'--python_out=../bindings','--pyi_out=../bindings',
                     '--include_imports','--descriptor_set_out=../bindings/nas.pb',*files],cwd=src,check=True)
@@ -65,8 +67,30 @@ def old_limits():
                                      if a.HasField('value_max_octets') else 2**64-1]]
     return result
 
+def compare_shapes():
+    from google.protobuf.descriptor_pb2 import FileDescriptorSet
+    from option_navigation import navigate
+    def shape(folder):
+        ds=FileDescriptorSet.FromString((folder/'bindings'/'nas.pb').read_bytes())
+        rows={}
+        for fd in ds.file:
+            if fd.name not in ('nas.proto','nas_ies.proto'):
+                continue
+            for m in fd.message_type:
+                for f in m.field:
+                    f.ClearField('options')
+                rows[m.name]=(tuple(r.SerializeToString() for r in m.oneof_decl),
+                              tuple(r.SerializeToString() for r in m.field))
+        return rows
+    old,new=shape(root),shape(target)
+    assert old==new
+    hits=navigate(target)
+    assert all(hits[:12]) and hits[12:]==[False,False]
+    print('Business shapes',len(new),sum(len(t) for _,t in new.values()),flush=True)
+
 def main():
     author()
+    compare_shapes()
     samples,expected,original_sites=reference()
     bounds,policy=boundaries()
     examples=json.loads((root/'trials'/'without-send'/'review'/'examples.json').read_text())
@@ -107,6 +131,23 @@ def main():
         (target/'review'/'plain.json').write_text(json.dumps(
             dict(inputs=[e['input'] for e in examples],outputs=messages,mutant=other,
                  edited=n,changed=diff),indent=2))
+        # Move the constrained component one octet later without changing its
+        # type, predicate or the interpreter. This detects a fixed offset shortcut.
+        shifted,n=re.subn(r'(?m)^(  UInt8 \w+ = 1 \[\(CONSTRAINT\))',
+                          r'  UInt8 padding = 999;\n\1',contract)
+        assert n==1
+        p.write_text(shifted)
+        subprocess.run(['protoc','-I.',sys.argv[2],'--python_out=../bindings','contract.proto'],
+                       cwd=p.parent,check=True)
+        subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('subtype_probe.py')),
+                        str(mutant),str(file)],check=True,timeout=90)
+        shifted,z,ls,ac,other,meta=json.loads((file.parent/'actual.json').read_text())
+        assert z==result and ls==limits and set(ac)==set(active) and meta==ie
+        delta=sum(x[0]!=y[0] for x,y in zip(observed,shifted))
+        assert delta and other!=messages
+        assert all((x is None and y is None) or x[1:]==y[1:]
+                   for (_,x),(_,y) in zip(observed,shifted))
+        print('Moved component, outcomes changed',delta,flush=True)
     assert result==policy and limits==old_limits()
     assert len(expected)==len(observed)
     stats=Counter()

@@ -34,11 +34,36 @@ def constraint(f):
 
 def content(name):
     m=api.DESCRIPTOR.pool.FindMessageTypeByName(name)
-    head,tail=m.fields
-    require(head.message_type.name=='UInt8' and tail.type==tail.TYPE_BYTES)
-    require(not head.is_repeated and not tail.is_repeated and not m.oneofs)
-    require(head.GetOptions().HasExtension(o.CONSTRAINT))
-    return constraint(head).value
+    require(m.fields and not m.oneofs)
+    result=[]
+    for f in m.fields:
+        require(not f.is_repeated)
+        if f.type==f.TYPE_BYTES:
+            require(f.index==len(m.fields)-1)
+            octets=None
+        else:
+            require(f.message_type and width(f)%8==0)
+            octets=width(f)//8
+        c=constraint(f) if f.GetOptions().HasExtension(o.CONSTRAINT) else None
+        if c is not None:
+            key='size' if octets is None else 'value'
+            require(c.HasField(key) and len(c.ListFields())==1)
+            intervals(getattr(c,key))
+        result.append((octets,c))
+    return result
+
+def contained(name,data):
+    pos=0
+    for n,c in content(name):
+        end=len(data) if n is None else pos+n
+        if end>len(data):
+            return False
+        raw=data[pos:end]
+        value=raw if n is None else int.from_bytes(raw,'big')
+        if c is not None and not test(c,value):
+            return False
+        pos=end
+    return pos==len(data)
 
 def validate(m,c):
     require(any(d.name!='name' for d,_ in c.ListFields()))
@@ -55,7 +80,7 @@ def validate(m,c):
         if c.HasField(key):
             intervals(getattr(c,key))
     if c.HasField('containing'):
-        intervals(content(c.containing))
+        content(c.containing)
     for child in c.with_components:
         f=m.fields_by_name[child.name]
         if child.HasField('containing'):
@@ -104,7 +129,7 @@ def test(c,x,span=None):
         n=scalar(x)
         if n is None or not admits(c.value,n):
             return False
-    if c.HasField('containing') and (not x or not admits(content(c.containing),x[0])):
+    if c.HasField('containing') and not contained(c.containing,x):
         return False
     if any(not x.HasField(n) for n in c.present) or any(x.HasField(n) for n in c.absent):
         return False
@@ -193,7 +218,9 @@ def run():
     probe(path,owners,rules)
     messages=roundtrips(owners,rules,vectors)
     all_sizes={}
-    for m in api.DESCRIPTOR.pool.FindFileByName('nas_ies.proto').message_types_by_name.values():
+    modules={owner.file for owner in owners.values()}
+    files=modules | {dep for module in modules for dep in module.dependencies}
+    for m in (item for module in files for item in module.message_types_by_name.values()):
         opts=m.GetOptions()
         if opts.HasExtension(o.IE):
             meta=opts.Extensions[o.IE]
