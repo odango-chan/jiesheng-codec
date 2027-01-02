@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        topic: [positions, widths, limits49, eap49]
+        topic: [delegates, framing, meaning]
     steps:
       - name: Locate applicable NAS clauses in the pinned ETSI publications
         env:
@@ -49,19 +49,33 @@ jobs:
                           ids.update(range(max(j-pre,0),min(j+post+1,len(lines))))
                   for j in sorted(ids):
                       print(src,page,j,lines[j])
-          if topic=='positions':
-              show('nas',781,864,r'^(?:8\.[23]\.\d{1,2}[\.\d]* |(?:[0-9A-F]{2} )?(?:EAP message|5GS mobile identity|requested NSSAI|allowed NSSAI|5G-GUTI|Additional GUTI|LADN information|access technology|SOR transparent container|5G-S-TMSI|IMEISV|non-IMEISV|requested LP-WUSPS|negotiated LP-WUSPS|Plain 5GS NAS|Message authentication code|S-NSSAI |Relay key request|Port management|Suggested interface))',0,0)
-          if topic=='widths':
-              show('nas',865,879,r'9\.11\.2\.2 |EAP message|1500|1501',0,3)
-              show('nas',935,947,r'LADN information|LADN DNN|minimum length of 3 octets|1715',1,4)
-              show('nas',1005,1056,r'LP-WUSPS assistance|access technology utilization control|relay key request parameters|^9\.11\.3\.11[01]|octets 3 and 4',1,4)
-              show('nas',1070,1116,r'port management information container',1,5)
-              show('nas',829,832,r'8\.2\.28|plain 5GS NAS|authentication code',0,4)
-          if topic=='limits49':
-              show('nas',86,771,r'(?:access technology utilization control IE|LP-WUSPS assistance information IE|LADN information IE|port management information container IE|(?:zero|0) length.*(?:LADN|technology)|5GS mobile identity IE.*(?:shall|set to)|(?:set|include).*5GS mobile identity IE.*(?:5G-GUTI|no identity|SUCI))',1,2)
-          if topic=='eap49':
-              show('nas',92,775,r'1500|1501|65535|65 535|(?:length|size|octets).*EAP (?:message|packet)|EAP (?:message|packet).*(?:length|size|octet)|plain 5GS NAS message.*(?:octet|length)|(?:octet|length).*plain 5GS NAS message|security protected 5GS NAS message.*(?:length|octet)',1,2)
-              show('nas',780,864,r'EAP message|LP-WUSPS|access technology utilization|5GS mobile identity|port management information|LADN information|relay key request parameters|message authentication code|plain 5GS NAS message',0,2)
+          if topic=='delegates':
+              import subprocess as sp,hashlib
+              def download(url):
+                  return sp.check_output(['curl','--proto','=https','--proto-redir','=https','-fsSL','--retry','2','--max-time','75',url])
+              for key,base,number in [('emm','124300_124399','124301'),('tt','124500_124599','124539')]:
+                  url='https://www.etsi.org/deliver/etsi_ts/'+base+'/'+number+'/'
+                  versions=sorted(set(re.findall(r'(19\.\d\d\.\d\d_60)/',download(url).decode(errors='replace'))))
+                  print(key,versions)
+                  if versions:
+                      ver=versions[-1]
+                      pdf=url+ver+'/ts_'+number+'v'+ver[:8].replace('.','')+'p.pdf'
+                      data=download(pdf)
+                      print(key,pdf,hashlib.sha256(data).hexdigest())
+                      open(key+'.pdf','wb').write(data)
+                      sp.run(['pdftotext','-layout',key+'.pdf',key+'.txt'],check=True)
+                      if key=='emm':
+                          show('emm',220,800,r'9\.9\.3\.3A |Access technology utilization control (?:is|information element (?:is|has))|Length of access technology utilization control contents octet',1,5)
+                      else:
+                          show('tt',13,160,r'^(?:8\.[0-9.]+ |.*message type .*M V|.*transaction identity .*M V|.* M (?:TL?V|LV|V) [0-9])|PDU SESSION ESTABLISHMENT REQUEST',0,1)
+          if topic=='framing':
+              show('nas',780,864,r'(?:EAP message EAP message|8\.2\.34\.|8\.3\.1\..*Port|access technology utilization control IE|5GS mobile identity IE|NSSAI.*O TLV |8\.2\.7\..*LADN)',0,2)
+              show('nas',863,878,r'9\.11\.2\.1B |DNN (?:is|information element is)|(?:minimum|maximum) length.*DNN',0,3)
+              show('nas',890,926,r'9\.11\.3\.4 |5GS mobile identity is|type of identity "No identity"|type of identity "SUCI"|octets? (?:4|5).*SUCI|5GS tracking area identity list is',0,4)
+              show('nas',942,944,r'(?:DNN|LADN|length|octets|shall|ignore)',0,1)
+              show('nas',1044,1046,r'(?:length|paging|subgroup|spare|reserved)',0,1)
+          if topic=='meaning':
+              show('nas',110,774,r'(?:length of (?:the )?(?:LADN information|access technology|LP-WUSPS)|LP-WUSPS assistance information IE|(?:set|encode).*?(?:5GS mobile identity IE|5GS mobile identity information element)|(?:5GS mobile identity IE|5GS mobile identity information element).*?(?:set|shall contain)|(?:5G-GUTI|SUCI).*DEREGISTRATION REQUEST|(?:no identity|no valid 5G-GUTI).*?(?:REGISTRATION REQUEST|DEREGISTRATION REQUEST)|(?:[Pp]ort management service|PMIC).*?(?:ESTABLISHMENT REQUEST|[Nn]otify)|[Pp]ort management information container IE.*?(?:request|notify))',1,2)
           PY
   admission-control:
     runs-on: ubuntu-24.04
