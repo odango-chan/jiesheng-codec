@@ -3148,4 +3148,89 @@ theorem gselector_unresolved_budget_value
         columns staticOK alias inverse forward entry) arm hxs2 hno)
     lim b hbudget
 
+theorem request_empty_trace_unavailable (r : OneChoice.SiteTable X)
+    (slot : Nat)
+    (hready : ∀ c ∈ r.columns, Supply.Ready c)
+    (hret : Supply.retained r.columns = none) :
+    (Located.trace (OneChoice.request r (.empty slot))).2 =
+      .error .unavailable := by
+  rcases prepare_trace_empty_of_ready r.columns slot hready with
+    ⟨_,herr⟩ | ⟨k,hk,_⟩
+  · unfold OneChoice.request
+    rw [(OneChoice.sequence (Supply.prepare r.columns (.empty slot))
+      (OneChoice.choose r)).2]
+    rw [herr]
+  · simp [hret] at hk
+
+theorem request_empty_trace_inverse (r : OneChoice.SiteTable X)
+    (slot : Nat) (k : Key)
+    (hready : ∀ c ∈ r.columns, Supply.Ready c)
+    (hret : Supply.retained r.columns = some k)
+    (hno : OneChoice.resolved r (.unit slot k) = none) :
+    (Located.trace (OneChoice.request r (.empty slot))).2 =
+      .error .inverse := by
+  rcases prepare_trace_empty_of_ready r.columns slot hready with
+    ⟨hnone,_⟩ | ⟨k',hk',hok⟩
+  · simp [hret] at hnone
+  · have hk : k' = k := by
+      rw [hret] at hk'
+      exact (Option.some.inj hk').symm
+    subst k'
+    unfold OneChoice.request
+    rw [(OneChoice.sequence (Supply.prepare r.columns (.empty slot))
+      (OneChoice.choose r)).2]
+    rw [hok]
+    simp [OneChoice.empty_inverse r (.unit slot k) hno]
+
+theorem gselector_unresolved_budget_empty
+    (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (columns : List Supply.Column) (staticOK : ObjectRows.Key → Bool)
+    (alias : Aliases.Policy ObjectRows.Key) (inverse forward : Located.Site)
+    (entry : Nat) (slot : Nat)
+    (hready : ∀ c ∈ columns, Supply.Ready c)
+    (hno : ∀ k, OneChoice.resolved (gselector (X := X) a site n keys xs t ht L
+      columns staticOK alias inverse forward entry) (.unit slot k) = none)
+    (lim : Budget.Vector) (b : Budget.Book)
+    (hbudget : ∀ kdim, Prefixes.required b
+      ((Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot))).1.map
+          Located.Tick.cost) kdim ≤ lim kdim) :
+    (Supply.retained columns = none ∧
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+        (Prefixes.finish b
+          ((Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry) (.empty slot))).1.map
+              Located.Tick.cost),
+          .done (.error .unavailable))) ∨
+    (∃ k, Supply.retained columns = some k ∧
+      Located.run lim b (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+        columns staticOK alias inverse forward entry) (.empty slot)) =
+        (Prefixes.finish b
+          ((Located.trace (OneChoice.request (gselector (X := X) a site n keys xs t ht L
+            columns staticOK alias inverse forward entry) (.empty slot))).1.map
+              Located.Tick.cost),
+          .done (.error .inverse))) := by
+  cases hret : Supply.retained columns with
+  | none =>
+    left
+    refine ⟨rfl,?_⟩
+    exact run_error_of_trace_of_budget _
+      .unavailable
+      (request_empty_trace_unavailable
+        (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry) slot hready hret)
+      lim b hbudget
+  | some k =>
+    right
+    refine ⟨k,rfl,?_⟩
+    exact run_error_of_trace_of_budget _
+      .inverse
+      (request_empty_trace_inverse
+        (gselector (X := X) a site n keys xs t ht L
+          columns staticOK alias inverse forward entry) slot k hready hret (hno k))
+      lim b hbudget
+
 end ObjectAdmission
