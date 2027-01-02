@@ -25159,3 +25159,106 @@ message Inner {
     assert_eq!(encoded.bytes, vec![0x01, 0x02, 0x00, 0x03]);
     assert_eq!(host.calls, 1);
 }
+
+#[test]
+fn c10_guarded_message_delegate_honors_at_bit() {
+    let source = r#"syntax = "proto3";
+package pdelgmat;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pdelgmat.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  uint32 flags = 1 [(codec.BITS) = 8];
+  Inner payload = 2 [
+    (codec.FRAME) = { FIXED: 2 },
+    (codec.LAYOUT).AT_BIT = 8,
+    (codec.DELEGATE) = "rev7",
+    (codec.WHEN) = {
+      SEND: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+      RECEIVE: { OP: EQ ARG: { REF: "flags" } ARG: { U: 1 } }
+    }
+  ];
+}
+message Inner {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 16];
+}
+"#;
+    let bytes = compile_authoring(source);
+    let descriptor = read_descriptor(
+        "guarded-message-delegate-at-bit.pb",
+        &bytes,
+        roomy_limits(bytes.len()),
+        DescriptorLimits::default(),
+    )
+    .unwrap();
+    let contract = SourceContract::build(descriptor).unwrap();
+    let outer = contract.message("pdelgmat.Outer").unwrap();
+    let inner = contract.message("pdelgmat.Inner").unwrap();
+    let (flags, payload) = (outer.fields[0].id, outer.fields[1].id);
+    let inner_value = inner.fields[0].id;
+    let binding = delegate_binding(inner.id);
+    let bindings = delegate_bindings(binding);
+    let plan = PlanStore::default()
+        .load_with_delegates(
+            "guarded-message-delegate-at-bit.pb",
+            &bytes,
+            roomy_limits(bytes.len()),
+            DescriptorLimits::default(),
+            &bindings,
+        )
+        .unwrap();
+    let limits = roomy_call(bytes.len());
+    let mut host = ScriptedDelegateHost {
+        message: inner.id,
+        field: inner_value,
+        mode: DelegateMode::default(),
+        calls: 0,
+    };
+
+    let decoded = decode_plan_with_delegate(&plan, &[0x00], limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(8));
+    assert_eq!(host.calls, 0);
+    let decoded = decode_plan_with_delegate(&plan, &[0x01, 0x12, 0x34], limits, &mut host).unwrap();
+    assert_eq!(decoded.end, BitOffset(24));
+    assert_eq!(host.calls, 1);
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    let Some(Presence::Present(Value::Message {
+        fields: inner_fields,
+        ..
+    })) = fields.get(payload)
+    else {
+        panic!("guarded message delegate payload expected");
+    };
+    assert_eq!(
+        inner_fields.get(inner_value),
+        Some(&Presence::Present(Value::uint(16, 0x1234).unwrap()))
+    );
+
+    host.calls = 0;
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 0).unwrap());
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x00]);
+    assert_eq!(host.calls, 0);
+
+    let mut input = EncodeInput::new();
+    input.insert(flags, Value::uint(8, 1).unwrap());
+    let mut inner_fields = FieldMap::default();
+    inner_fields.insert(
+        inner_value,
+        Presence::Present(Value::uint(16, 0x1235).unwrap()),
+    );
+    input.insert(
+        payload,
+        Value::Message {
+            message_id: inner.id,
+            fields: inner_fields,
+        },
+    );
+    let encoded = encode_plan_with_delegate(&plan, &input, limits, &mut host).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0x12, 0x35]);
+    assert_eq!(host.calls, 1);
+}
