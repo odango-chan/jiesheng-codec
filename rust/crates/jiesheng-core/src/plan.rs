@@ -10669,6 +10669,53 @@ fn lower_sequence(
     })
 }
 
+fn entry_prefix_node(
+    artifact: &str,
+    budget: Budget,
+    node: CheckedNode,
+    message: MessageId,
+    full_name: String,
+    prefix_bits: u64,
+) -> Result<CheckedNode, DescriptorError> {
+    if prefix_bits == 0 || prefix_bits > 64 {
+        return Err(plan_error(
+            artifact,
+            budget,
+            Phase::Lower,
+            Code::UnsupportedRequiredConstruct,
+            format!("{full_name}.ENTRY.FRAME.PREFIX_BITS"),
+        ));
+    }
+    let (region_bits, length_units) = match fixed_bits(&node) {
+        Some(bits) if bits > 0 && bits % 8 == 0 => (Some(bits), Some(bits / 8)),
+        Some(_) => {
+            return Err(plan_error(
+                artifact,
+                budget,
+                Phase::Lower,
+                Code::UnsupportedRequiredConstruct,
+                format!("{full_name}.ENTRY.FRAME.PREFIX_BITS"),
+            ));
+        }
+        None => (None, None),
+    };
+    Ok(CheckedNode::PrefixedMessageCall {
+        message,
+        full_name,
+        field: crate::value::FieldId(0),
+        scoped: false,
+        prefix_bits,
+        unit_bits: 8,
+        included_bits: 0,
+        region_bits,
+        length_units,
+        min_units: None,
+        max_units: None,
+        at_bit: None,
+        body: Box::new(node),
+    })
+}
+
 fn lower_root_node(
     artifact: &str,
     budget: Budget,
@@ -11071,7 +11118,7 @@ fn static_dispatch_root(
     value: &DecodedValue,
     contract: &SourceContract,
     tables: &BTreeMap<String, TableSpec>,
-) -> Result<String, DescriptorError> {
+) -> Result<(String, Option<u64>), DescriptorError> {
     let DecodedValue::Message { fields, .. } = value else {
         return Err(plan_error(
             artifact,
@@ -11245,16 +11292,7 @@ fn static_dispatch_root(
             "profile.DISPATCH.ENTRY".to_string(),
         ));
     }
-    if selected.frame_prefix_bits.is_some() {
-        return Err(plan_error(
-            artifact,
-            budget,
-            Phase::Lower,
-            Code::UnsupportedRequiredConstruct,
-            "profile.DISPATCH.ENTRY".to_string(),
-        ));
-    }
-    selected.entry.clone().ok_or_else(|| {
+    let entry = selected.entry.clone().ok_or_else(|| {
         plan_error(
             artifact,
             budget,
@@ -11262,7 +11300,8 @@ fn static_dispatch_root(
             Code::UnsupportedRequiredConstruct,
             "profile.DISPATCH.ENTRY".to_string(),
         )
-    })
+    })?;
+    Ok((entry, selected.frame_prefix_bits))
 }
 
 impl ProfilePlan {
@@ -11407,7 +11446,7 @@ impl ProfilePlan {
                     let root = format!(".{full_name}");
                     (CheckedNode::EntryDispatch(spec), message, full_name, root)
                 } else {
-                    let root = static_dispatch_root(
+                    let (root, frame_prefix_bits) = static_dispatch_root(
                         &artifact,
                         contract.budget,
                         dispatch,
@@ -11422,6 +11461,18 @@ impl ProfilePlan {
                         &tables,
                         normalized,
                     )?;
+                    let node = if let Some(prefix_bits) = frame_prefix_bits {
+                        entry_prefix_node(
+                            &artifact,
+                            contract.budget,
+                            node,
+                            message,
+                            full_name.clone(),
+                            prefix_bits,
+                        )?
+                    } else {
+                        node
+                    };
                     (node, message, full_name, root)
                 }
             }

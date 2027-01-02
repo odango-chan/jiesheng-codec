@@ -24276,3 +24276,43 @@ message Outer {
     assert_eq!(error.code, Code::InvalidStructuredValue);
     assert_eq!(host.calls, 0);
 }
+
+#[test]
+fn c11_static_entry_prefix_owns_length_once() {
+    let source = r#"syntax = "proto3";
+package pdepfx;
+import "core/options.proto";
+option (codec.PROFILE) = {
+  VERSION: "RC1"
+  DISPATCH: { TABLE: "entries" KEY: { U: 1 } }
+  SET: {
+    NAME: "entries" WIDTH: 8
+    ROW: { ID: "a" KEY: 1 ENTRY: ".pdepfx.A" FRAME: { PREFIX_BITS: 8 } }
+  }
+};
+message A {
+  option (codec.SEQUENCE) = true;
+  uint32 value = 1 [(codec.BITS) = 8];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let a = plan.contract.message("pdepfx.A").unwrap();
+    let value = a.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let decoded = decode_plan(&plan, &[0x01, 0xAA], limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(16));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    assert_eq!(
+        fields.get(value),
+        Some(&Presence::Present(Value::uint(8, 0xAA).unwrap()))
+    );
+    let mut input = EncodeInput::new();
+    input.insert(value, Value::uint(8, 0xAA).unwrap());
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, vec![0x01, 0xAA]);
+    let error = decode_plan(&plan, &[0x02, 0xAA], limits).unwrap_err();
+    assert_eq!(error.code, Code::InvalidLength);
+    assert_eq!(error.bit, Some(BitOffset(0)));
+}
