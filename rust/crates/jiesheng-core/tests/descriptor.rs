@@ -21591,3 +21591,114 @@ message B {
     let error = encode_plan(&plan, &unknown, limits).unwrap_err();
     assert_eq!(error.code, Code::InvalidStructuredValue);
 }
+
+#[test]
+fn c8_scoped_duplicate_instances_isolate_lists_through_single_wrapper() {
+    let source = r#"syntax = "proto3";
+package pc8l;
+import "core/options.proto";
+option (codec.PROFILE) = { VERSION: "RC1" ROOT: ".pc8l.Outer" };
+message Outer {
+  option (codec.SEQUENCE) = true;
+  Wrapper wrapper = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+message Wrapper {
+  option (codec.SEQUENCE) = true;
+  Item first = 1 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+  Item second = 2 [(codec.FRAME) = { PREFIX_BITS: 8 }];
+}
+message Item {
+  option (codec.SEQUENCE) = true;
+  repeated uint32 values = 1 [
+    (codec.BITS) = 8,
+    (codec.SEQUENCE_OF) = { COUNT: { PREFIX_BITS: 8 } MAX_PHYSICAL: 4 }
+  ];
+}
+"#;
+    let (bytes, plan) = authoring_plan(source);
+    let wrapper = plan.contract.message("pc8l.Wrapper").unwrap();
+    let item = plan.contract.message("pc8l.Item").unwrap();
+    let (first, second) = (wrapper.fields[0].id, wrapper.fields[1].id);
+    let values = item.fields[0].id;
+    let limits = roomy_call(bytes.len());
+    let repeated = |items: Vec<Value>| {
+        Presence::Present(Value::Repeated {
+            field: values,
+            items,
+        })
+    };
+
+    let wire = [0x07, 0x02, 0x01, 0x11, 0x03, 0x02, 0x22, 0x33];
+    let decoded = decode_plan(&plan, &wire, limits).unwrap();
+    assert_eq!(decoded.end, BitOffset(64));
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    let Some(Presence::Present(Value::Message {
+        fields: first_fields,
+        ..
+    })) = fields.get(first)
+    else {
+        panic!("first scoped instance expected");
+    };
+    let Some(Presence::Present(Value::Message {
+        fields: second_fields,
+        ..
+    })) = fields.get(second)
+    else {
+        panic!("second scoped instance expected");
+    };
+    assert_eq!(
+        first_fields.get(values),
+        Some(&repeated(vec![Value::uint(8, 0x11).unwrap()]))
+    );
+    assert_eq!(
+        second_fields.get(values),
+        Some(&repeated(vec![
+            Value::uint(8, 0x22).unwrap(),
+            Value::uint(8, 0x33).unwrap()
+        ]))
+    );
+
+    let mut first_fields = FieldMap::default();
+    first_fields.insert(values, repeated(vec![Value::uint(8, 0x11).unwrap()]));
+    let mut second_fields = FieldMap::default();
+    second_fields.insert(
+        values,
+        repeated(vec![
+            Value::uint(8, 0x22).unwrap(),
+            Value::uint(8, 0x33).unwrap(),
+        ]),
+    );
+    let mut input = EncodeInput::new();
+    input.insert(
+        first,
+        Value::Message {
+            message_id: item.id,
+            fields: first_fields,
+        },
+    );
+    input.insert(
+        second,
+        Value::Message {
+            message_id: item.id,
+            fields: second_fields,
+        },
+    );
+    let encoded = encode_plan(&plan, &input, limits).unwrap();
+    assert_eq!(encoded.bytes, wire);
+
+    let empty_wire = [0x06, 0x01, 0x00, 0x03, 0x02, 0x22, 0x33];
+    let decoded = decode_plan(&plan, &empty_wire, limits).unwrap();
+    let Value::Message { fields, .. } = &decoded.value else {
+        panic!("message expected");
+    };
+    let Some(Presence::Present(Value::Message {
+        fields: first_fields,
+        ..
+    })) = fields.get(first)
+    else {
+        panic!("first scoped instance expected");
+    };
+    assert_eq!(first_fields.get(values), Some(&repeated(Vec::new())));
+}
