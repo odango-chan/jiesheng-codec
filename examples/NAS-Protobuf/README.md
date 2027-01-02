@@ -16,7 +16,9 @@ protoc -I. --include_imports --descriptor_set_out=out/nas.pb \
 
 Actions 使用 protoc 37.1，并显式提供发行包中 descriptor.proto 的 include 目录。Python 从 nas_pb2 导入消息，从 nas_ies_pb2 导入 IE。运行生产 Load 的准入条件没有改变。
 
-**[最新评审 · 在字段使用位置声明约束](inline-review.md)** · [完整消息和 17 个位置](inline-example.md) · [五份 proto、生成类和差分结果](https://github.com/odango-chan/jiesheng-codec/actions/runs/53224069622/artifacts/18435022698) · [执行日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53224069622/job/164821366501)
+**[最新评审 · 原字段、值域和接收处置](direct-review.md)** · [完整试验声明](direct-example.md) · [五份源文件及生成类](https://github.com/odango-chan/jiesheng-codec/actions/runs/53225164502/artifacts/18435901568)
+
+[前轮同名映射](inline-review.md) · [完整消息和 17 个位置](inline-example.md) · [五份 proto、生成类和差分结果](https://github.com/odango-chan/jiesheng-codec/actions/runs/53224069622/artifacts/18435022698) · [执行日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53224069622/job/164821366501)
 
 [上轮接口包装方案](declarative-review.md) · [上轮示例](declarative-example.md) · [六份完整 proto、Python 生成类与逐项工件](https://github.com/odango-chan/jiesheng-codec/actions/runs/53222648091/artifacts/18433684874) · [执行日志](https://github.com/odango-chan/jiesheng-codec/actions/runs/53222648091/job/164816759623)
 

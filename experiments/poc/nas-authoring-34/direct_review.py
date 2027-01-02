@@ -96,11 +96,11 @@ def main():
     with TemporaryDirectory() as temp:
         file=Path(temp)/'data.json'
         file.write_text(json.dumps([samples,bounds,[e['input'] for e in examples]]))
-        def probe(folder,fail=False):
+        def probe(folder,fail=None):
             r=subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('direct_probe.py')),
-                              str(folder),str(file)],check=not fail,timeout=90,capture_output=fail,text=True)
+                              str(folder),str(file)],check=not fail,timeout=90,capture_output=bool(fail),text=True)
             if fail:
-                assert r.returncode and 'in template' in r.stderr,r.stderr
+                assert r.returncode and fail in r.stderr,r.stderr
                 return
             return json.loads((file.parent/'actual.json').read_text())
         base=probe(target)
@@ -140,12 +140,33 @@ def main():
         assert plain==[['rejected',None] if a=='parent' else [a,b] for a,b in messages]
         reports=dict(recovered=recovery,strict=rejected,plain=messages,strict_plain=plain,
                      boundary_changes=sum(a!=b for a,b in zip(meas,result)))
-        # Remove only one exception, keeping every other occurrence unchanged.
-        once=source.replace(' exception: RETAIN_PARENT','',1)
-        compile_copy(once)
-        delta=probe(folder)
-        assert len(delta[-1])==1 and Counter(delta[-2])+Counter(delta[-1])==Counter(recovery)
-        reports['single']=delta[-1]
+        # Move each occurrence separately to strict mode, without changing membership.
+        by_site={}
+        owner=None
+        for line in source.splitlines():
+            if line.startswith('message '):
+                owner=line.split()[1]
+            if ' exception: RETAIN_PARENT' not in line:
+                continue
+            f=b.all_types[owner].fields_by_name[line.split()[1]]
+            once=source
+            start=once.index('message '+owner+' {')
+            once=once[:start]+once[start:].replace(line,line.replace(' exception: RETAIN_PARENT',''),1)
+            compile_copy(once)
+            data,measure,ls,sites,msgs,metadata,other,failed=probe(folder)
+            assert ls==limits and sites==active and metadata==ie
+            assert Counter(other)+Counter(failed)==Counter(recovery)
+            assert set(failed)<={f.full_name}
+            assert all(x[0]==y[0] and (x[1] is None or
+                       (x[1][0]==y[1][0] and x[1][2]==y[1][2])) for x,y in zip(data,observed))
+            affected=[(owner,num) for (owner,num,_,_),x,y in zip(bounds,result,measure) if x!=y]
+            assert all(b.all_types[k].fields_by_number[num].full_name==f.full_name for k,num in affected)
+            assert [x[1] for x in msgs]==[x[1] for x in messages]
+            by_site[f.full_name]=[sum(failed.values()),len(affected),sum(x!=y for x,y in zip(msgs,messages))]
+        assert sorted(by_site)==active
+        assert [sum(col) for col in zip(*by_site.values())]==[735,21,2]
+        reports['per_site']=by_site
+        print('Individual exception controls',len(by_site),sum(any(v) for v in by_site.values()),flush=True)
         # Mutate contents, not any exception or the interpreter.
         changed,n=re.subn(r'value: \{single_value: (\d+)\}',
                           lambda x:'value: {single_value: '+str(int(x[1])^1)+'}',definitions)
@@ -174,7 +195,14 @@ def main():
         misplaced,n=re.subn(r'absent: \{\w+: \{\w+: \{\} \w+: \{\}\}\}', 'present: '+wrong,source,count=1)
         assert n==1
         compile_copy(misplaced)
-        probe(folder,fail=True)
+        probe(folder,fail='in template')
+        # Test ambiguous inference using the first list-bearing use in the proposal.
+        target_type=re.search(r'(?m)^  (\w+) \w+ = .*sequence_of:',source)[1]
+        with_extra,n=re.subn(r'(?m)^message '+re.escape(target_type)+r' \{',
+                             lambda x:x[0]+'\n  repeated bytes more = 999;',definitions)
+        assert n==1
+        compile_copy(types=with_extra)
+        probe(folder,fail='in validate')
         print('Controls',reports,flush=True)
         (target/'review'/'comparison.json').write_text(json.dumps(reports,indent=2))
     assert result==policy and limits==old_limits()

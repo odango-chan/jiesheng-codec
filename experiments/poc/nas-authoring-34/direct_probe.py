@@ -102,6 +102,17 @@ def bind():
             validate(m,c)
             require(c.exception==ie.Constraint.REJECT)
             print('Shared extents',sorted(shapes(m,shared)),flush=True)
+        for f in m.fields:
+            if not f.GetOptions().HasExtension(ie.CONSTRAINT):
+                continue
+            c=f.GetOptions().Extensions[ie.CONSTRAINT]
+            key='size' if f.is_repeated else 'value'
+            require(len(c.ListFields())==1 and c.HasField(key))
+            domain=getattr(c,key)
+            for lo,hi in intervals(domain):
+                for n in (lo-1,lo,hi,hi+1):
+                    require(admits(domain,n)==(lo<=n<=hi))
+            print('Direct local constraint',f.full_name,intervals(domain),flush=True)
     return owners,rules,meta
 
 def permitted(f,x,n,rules):
