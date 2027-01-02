@@ -2154,4 +2154,115 @@ theorem gselector_evaluate_empty_admitted (a : Authority) (site : Operands.Site)
   · exact ⟨r,Or.inl hr,hact,hmatch,hwrit,heval⟩
   · exact ⟨r,Or.inr hr,hact,hmatch,hwrit,heval⟩
 
+def GCompiledAdmitted (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (dom : List ObjectRows.Key) (evidence : ObjectRows.Key → Bool) : Prop :=
+  ObjectRows.RowsFits t.widths (compile (gspecsOf (X := X) a site n keys xs t ht L)) ∧
+  ObjectRows.IdsDistinct (compile (gspecsOf (X := X) a site n keys xs t ht L)) L.fallback ∧
+  ObjectRows.DomainSound t.widths dom ∧ ObjectRows.EvidenceSound t.widths evidence ∧
+  (∀ r ∈ compile (gspecsOf (X := X) a site n keys xs t ht L),
+    ∃ s ∈ gspecsOf (X := X) a site n keys xs t ht L,
+      r.entry.edge = L.edge s.row ∧ ActionMatches s.row r.entry.edge ∧
+      r.entry.edge.writable = true ∧
+      (∀ v, r.entry.edge.action = .value v → v = L.arm s.row)) ∧
+  (∀ e, L.fallback = some e →
+    ∃ r, L.fallbackSource = some r ∧ e.edge = L.edge r ∧
+      ActionMatches r e.edge ∧ e.edge.writable = true ∧
+      (∀ v, e.edge.action = .value v → v = L.arm r))
+
+theorem gcompiled_admitted (a : Authority) (site : Operands.Site) (n : Nat)
+    (keys : List ObjectRows.Key) (xs : List Expressions.Child) (t : ObjectSets.Table)
+    (ht : ObjectSets.table a site n keys xs = some t) (L : GeneralLowering t.widths X t)
+    (dom : List ObjectRows.Key) (evidence : ObjectRows.Key → Bool)
+    (hDom : ObjectRows.DomainSound t.widths dom)
+    (hEv : ObjectRows.EvidenceSound t.widths evidence) :
+    GCompiledAdmitted (X := X) a site n keys xs t ht L dom evidence := by
+  let specs := gspecsOf (X := X) a site n keys xs t ht L
+  have hlen : specs.length = t.ordered.length := by simp [specs,gspecsOf]
+  have hrows : ObjectRows.RowsFits t.widths (compile specs) := by
+    intro r hr
+    obtain ⟨s,hs,htests,_⟩ := compileFrom_mem (i := 0) (by simpa [compile] using hr)
+    rw [htests]
+    exact mask_fits_ordinary s.testExact
+  have hfbId : ∀ e, L.fallback = some e → e.id = specs.length := by
+    intro e he
+    cases hs : L.fallbackSource with
+    | none =>
+      have hb : L.fallback = none := by
+        have hb := L.fallbackBuild
+        rw [hs] at hb
+        exact hb.symm
+      rw [hb] at he
+      contradiction
+    | some r =>
+      have hb : L.fallback =
+          some ⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩ := by
+        have hb := L.fallbackBuild
+        rw [hs] at hb
+        exact hb.symm
+      have heq : e = ⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩ :=
+        Option.some.inj (he.symm.trans hb)
+      rw [heq,← hlen]
+  have hids : ObjectRows.IdsDistinct (compile specs) L.fallback := by
+    refine ⟨compile_ids_nodup specs,?_⟩
+    intro r hr e he
+    have hlt : r.entry.id < specs.length := by
+      have hmem : r.entry.id ∈ (compile specs).map (fun r => r.entry.id) :=
+        List.mem_map.mpr ⟨r,hr,rfl⟩
+      have h := compileFrom_ids_lt (specs := specs) (i := 0)
+        (by simpa [compile] using hmem)
+      simpa using h
+    have hid := hfbId e he
+    omega
+  have hord : ∀ r ∈ compile specs,
+      ∃ s ∈ specs, r.entry.edge = L.edge s.row ∧
+        ActionMatches s.row r.entry.edge ∧ r.entry.edge.writable = true ∧
+        (∀ v, r.entry.edge.action = .value v → v = L.arm s.row) := by
+    intro r hr
+    obtain ⟨s,hs,htests,hedge⟩ := compileFrom_mem (i := 0) (by simpa [compile] using hr)
+    have hsrow : s.row ∈ t.ordered := by
+      have hm : s.row ∈ specs.map RowSpec.row := List.mem_map.mpr ⟨s,hs,rfl⟩
+      rwa [gspecsOf_rows (X := X) a site n keys xs t ht L] at hm
+    have hfld := gspecsOf_fields a site n keys xs t ht L s hs
+    have hedgeEq : r.entry.edge = L.edge s.row := by
+      rw [hedge,hfld.2.2.1]
+    refine ⟨s,hs,hedgeEq,?_,?_,?_⟩
+    · simpa [hedgeEq] using L.edgeOK s.row hsrow
+    · simpa [hedgeEq] using L.writable s.row hsrow
+    · intro v hv
+      have hv' : (L.edge s.row).action = .value v := by rwa [← hedgeEq]
+      simpa [hv'] using L.armOK s.row hsrow
+  have hfb : ∀ e, L.fallback = some e →
+      ∃ r, L.fallbackSource = some r ∧ e.edge = L.edge r ∧
+        ActionMatches r e.edge ∧ e.edge.writable = true ∧
+        (∀ v, e.edge.action = .value v → v = L.arm r) := by
+    intro e he
+    cases hs : L.fallbackSource with
+    | none =>
+      have hb : L.fallback = none := by
+        have hb := L.fallbackBuild
+        rw [hs] at hb
+        exact hb.symm
+      rw [hb] at he
+      contradiction
+    | some r =>
+      have hb : L.fallback =
+          some ⟨t.ordered.length,L.owner r,L.frame r,L.edge r,L.accepts r⟩ := by
+        have hb := L.fallbackBuild
+        rw [hs] at hb
+        exact hb.symm
+      have heq : e = ⟨t.ordered.length,L.owner r,L.frame r, L.edge r,L.accepts r⟩ :=
+        Option.some.inj (he.symm.trans hb)
+      have hok := L.fallbackOK r hs
+      subst e
+      refine ⟨r,rfl,rfl,?_,?_,?_⟩
+      · simpa using hok.1
+      · simpa using hok.2.1
+      · intro v hv
+        have hokarm := hok.2.2
+        rw [hv] at hokarm
+        simpa using hokarm
+  exact ⟨hrows,hids,hDom,hEv,hord,hfb⟩
+
 end ObjectAdmission
