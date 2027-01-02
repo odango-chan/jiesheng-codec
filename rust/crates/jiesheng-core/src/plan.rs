@@ -9704,14 +9704,51 @@ fn lower_sequence(
                 source_field,
                 true,
             )?;
-            if has_delegate_option(source_field) {
-                return Err(plan_error(
-                    artifact,
-                    budget,
-                    Phase::Lower,
-                    Code::UnsupportedRequiredConstruct,
-                    format!("{}.DELEGATE", contract_field.full_name),
-                ));
+            if let Some(delegate) =
+                delegate_option_name(artifact, budget, source_field, &contract_field.full_name)?
+            {
+                if group_bits.is_some()
+                    || spec.constraint.is_some()
+                    || spec.at_bit.is_some()
+                    || spec.byte_order != ByteOrder::Big
+                    || spec.bit_order != BitOrder::MsbFirst
+                    || spec.width == 0
+                    || spec.width % 8 != 0
+                    || !matches!(
+                        spec.primitive,
+                        PrimitiveType::Unsigned | PrimitiveType::Signed
+                    )
+                {
+                    return Err(plan_error(
+                        artifact,
+                        budget,
+                        Phase::Lower,
+                        Code::UnsupportedRequiredConstruct,
+                        format!("{}.DELEGATE", contract_field.full_name),
+                    ));
+                }
+                children.push(CheckedNode::GuardedNode {
+                    guard,
+                    child: Box::new(CheckedNode::Delegate {
+                        field: contract_field.id,
+                        name: contract_field.full_name.clone(),
+                        delegate,
+                        value_type: DelegateValueType::Scalar {
+                            primitive: spec.primitive,
+                            width: spec.width,
+                        },
+                        input_bits: spec.width,
+                    }),
+                    field: contract_field.id,
+                    body_fields: vec![contract_field.id],
+                    direct_field: true,
+                });
+                presence_fields.insert(
+                    short_field_name(&contract_field.name).to_string(),
+                    contract_field.id,
+                );
+                field_index += 1;
+                continue;
             }
             if group_bits.is_some() {
                 return Err(plan_error(
