@@ -4453,22 +4453,45 @@ fn lower_table_arm(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn fixed_message_arm_details(arm: &TableArmSpec) -> Option<(&str, &[ExitCheck])> {
-    let TableArmSpec::Message { body, .. } = arm else {
+fn table_arm_message_name(arm: &TableArmSpec, contract: &SourceContract) -> Option<String> {
+    let field = contract
+        .messages
+        .iter()
+        .flat_map(|message| message.fields.iter())
+        .find(|field| field.id == arm.field())?;
+    let Some(TypeRef::Message(message_id)) = field.type_ref else {
         return None;
     };
-    let CheckedNode::MessageCall {
-        full_name,
-        body: inner,
-        ..
-    } = body.as_ref()
-    else {
-        return None;
-    };
-    let CheckedNode::Sequence { checks, .. } = inner.as_ref() else {
-        return None;
-    };
-    Some((full_name.as_str(), checks))
+    Some(contract.message_by_id(message_id)?.full_name.clone())
+}
+
+fn fixed_message_arm_details<'a>(
+    arm: &'a TableArmSpec,
+    contract: &SourceContract,
+) -> Option<(String, &'a [ExitCheck])> {
+    match arm {
+        TableArmSpec::Message { body, .. } => {
+            let CheckedNode::MessageCall {
+                full_name,
+                body: inner,
+                ..
+            } = body.as_ref()
+            else {
+                return None;
+            };
+            let CheckedNode::Sequence { checks, .. } = inner.as_ref() else {
+                return None;
+            };
+            Some((full_name.clone(), checks))
+        }
+        TableArmSpec::LengthMessage { body, .. } | TableArmSpec::PrefixedMessage { body, .. } => {
+            let CheckedNode::Sequence { checks, .. } = body.as_ref() else {
+                return None;
+            };
+            Some((table_arm_message_name(arm, contract)?, checks))
+        }
+        _ => None,
+    }
 }
 
 fn resolve_skip_on_range(
@@ -4483,8 +4506,8 @@ fn resolve_skip_on_range(
     if arm.name().rsplit('.').next() != Some(member) {
         return None;
     }
-    let (child_name, _) = fixed_message_arm_details(arm)?;
-    let message = contract.message(child_name)?;
+    let (child_name, _) = fixed_message_arm_details(arm, contract)?;
+    let message = contract.message(&child_name)?;
     let field = message.fields.iter().find(|field| field.name == tail)?;
     if !matches!(
         field.kind,
@@ -4750,22 +4773,12 @@ fn lower_table_choice(
         } else {
             None
         };
-        if matches!(
-            &spec,
-            Some(TableArmSpec::LengthMessage { .. } | TableArmSpec::PrefixedMessage { .. })
-        ) && row.frame_prefix_bits.is_some()
+        if let (Some(spec), Some(frame_bits)) = (&spec, row.frame_prefix_bits)
+            && !matches!(
+                spec,
+                TableArmSpec::LengthMessage { .. } | TableArmSpec::PrefixedMessage { .. }
+            )
         {
-            return Err(plan_error(
-                artifact,
-                budget,
-                Phase::Lower,
-                Code::UnsupportedRequiredConstruct,
-                spec.as_ref()
-                    .map(|arm| arm.name().to_string())
-                    .unwrap_or_default(),
-            ));
-        }
-        if let (Some(spec), Some(frame_bits)) = (&spec, row.frame_prefix_bits) {
             let width = spec.width();
             let Some(octets) = width.checked_div(8).filter(|_| width % 8 == 0) else {
                 return Err(plan_error(
@@ -4816,7 +4829,9 @@ fn lower_table_choice(
         let skip_on_check_paths = if row.skip_on_check.is_empty() {
             Vec::new()
         } else {
-            let Some((full_name, checks)) = spec.as_ref().and_then(fixed_message_arm_details)
+            let Some((full_name, checks)) = spec
+                .as_ref()
+                .and_then(|arm| fixed_message_arm_details(arm, contract))
             else {
                 return Err(plan_error(
                     artifact,

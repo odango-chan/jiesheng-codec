@@ -26799,8 +26799,8 @@ message Body {
 message Item {
   oneof body {
     option (codec.CHOICE) = { TABLE: "entries" PREFIX_BITS: 8 };
-    bytes alpha = 2 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 0 MAX: 4 }];
-    Tainted taint = 4;
+    bytes alpha = 2 [(codec.OCTET_STRING).SIZE.RANGE = { MIN: 0 MAX: 3 }];
+    Tainted taint = 4 [(codec.FRAME) = { PREFIX_BITS: 8 }];
   }
 }
 message Tainted {
@@ -26838,9 +26838,9 @@ message Entry {
 
     // The tainted item reaches MATCH threshold 2, acquires a witness, then
     // fails its exit check and is locally skipped. The alpha item is kept.
-    let wire = [0x02, 0x04, 0x02, 0x01, 0x01, 0x01, 0x01, 0x41, 0xFF];
+    let wire = [0x02, 0x04, 0x03, 0x02, 0x01, 0x01, 0x01, 0x01, 0x41, 0xFF];
     let decoded = decode_plan(&plan, &wire, limits).unwrap();
-    assert_eq!(decoded.end, BitOffset(72));
+    assert_eq!(decoded.end, BitOffset(80));
     let Value::Message { fields, .. } = &decoded.value else {
         panic!("message expected");
     };

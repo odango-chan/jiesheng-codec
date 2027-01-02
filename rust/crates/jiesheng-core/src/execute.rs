@@ -2338,6 +2338,8 @@ fn encode_table_row_prefix<'p, 'root>(
         TableArmSpec::PrefixedOctets(_)
             | TableArmSpec::LengthOctets(_)
             | TableArmSpec::RowBoundedOctets(_)
+            | TableArmSpec::LengthMessage { .. }
+            | TableArmSpec::PrefixedMessage { .. }
     ) {
         let octets = arm.width().checked_div(8).ok_or_else(|| {
             fail(
@@ -8119,6 +8121,20 @@ fn encode_node_inner<'p, 'root>(
                             Some(BitOffset(arm_start)),
                         )
                     })?;
+                    if let Some(frame_bits) = row.frame_prefix_bits {
+                        write_deferred_row_prefix(
+                            plan,
+                            spec,
+                            row,
+                            arm_site,
+                            call,
+                            frame,
+                            event,
+                            arm_start,
+                            region_bits,
+                            frame_bits,
+                        )?;
+                    }
                     return Ok(());
                 }
                 if let TableArmSpec::PrefixedMessage {
@@ -8261,6 +8277,20 @@ fn encode_node_inner<'p, 'root>(
                             Some(BitOffset(arm_start)),
                         )
                     })?;
+                    if let Some(frame_bits) = row.frame_prefix_bits {
+                        let arm_bits = prefix_bits.checked_add(local).ok_or_else(|| {
+                            fail(
+                                call,
+                                &arm_site,
+                                Code::ArithmeticOverflow,
+                                Some(BitOffset(arm_start)),
+                            )
+                        })?;
+                        write_deferred_row_prefix(
+                            plan, spec, row, arm_site, call, frame, event, arm_start, arm_bits,
+                            frame_bits,
+                        )?;
+                    }
                     return Ok(());
                 }
                 encode_node(
