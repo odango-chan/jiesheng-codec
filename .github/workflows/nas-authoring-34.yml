@@ -12,6 +12,49 @@ on:
 permissions:
   contents: read
 jobs:
+  nas-source-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Cross-check NAS clauses and figures on ETSI copies (review only)
+        run: |
+          set -euo pipefail
+          if ! command -v pdftotext; then
+            sudo apt-get update -qq
+            sudo apt-get install -qq poppler-utils
+          fi
+          python3 - <<'PY'
+          import hashlib, subprocess, re, pathlib
+          docs = {
+            '124500_124599/124501/19.06.02_60/ts_124501v190602p': [
+              'extended protocol discriminator', 'plain 5gs nas message', 'security protected 5gs nas message',
+              'spare half octet', 'IMEISV request', 'Non-3GPP NW provided policies', 'Release assistance indication',
+              'Length of ECS supported PLMNs information list contents','Length of supported PLMN information contents',
+              'Length of TMGI contents','Number of optional IEs', 'Number of IPv4 port ranges',
+              'Number of packet filters', 'rule operation code', 'Length of QoS rule',
+              'Length of CAG-ID list','Length of S-NSSAI list', 'Length of ECSP identifier contents'],
+            '124000_124099/124007/19.05.00_60/ts_124007v190500p': [
+              'Type 1 information element','Type 6 information element','comprehension required'],
+            '124000_124099/124008/19.05.00_60/ts_124008v190500p': [
+              'Table 10.5.154','Container identifier','Length of container identifier contents'],
+          }
+          for path, terms in docs.items():
+              url = 'https://www.etsi.org/deliver/etsi_ts/'+path+'.pdf'
+              subprocess.run(['curl','--proto','=https','--retry','2','--max-time','85','-fsSL',url,'-o','source.pdf'],check=True)
+              digest = hashlib.sha256(pathlib.Path('source.pdf').read_bytes()).hexdigest()
+              print(url,digest)
+              if '124501' in path:
+                  assert digest=='7ecc04ee5d129aaed34748bbe117d64b5bf60c45547c4f6ea7f5a3d0026c543a'
+              raw=subprocess.check_output(['pdftotext','-layout','source.pdf','-'],text=True)
+              pages=raw.split('\f')
+              def norm(x):
+                  return re.sub('[^a-z0-9]','',x.lower())
+              lines=[(p+1,' '.join(l.split()),norm(l)) for p,page in enumerate(pages) for l in page.splitlines() if l.strip()]
+              for t in terms:
+                  hits=[(p,l) for p,l,s in lines if norm(t) in s]
+                  print('Evidence',t,len(hits),[str(p)+' '+l[:108] for p,l in (hits[:1]+hits[-2:])])
+              assert len(pages)>100
+          PY
   admission-control:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
